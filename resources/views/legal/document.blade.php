@@ -43,8 +43,8 @@
                 <details data-legal-toc>
                     <summary><i class="fas fa-list-ol" aria-hidden="true"></i> On this page <span>{{ count($doc['toc']) }} sections</span></summary>
                     <ol>
-                        @foreach($doc['toc'] as [$id, $label])
-                            <li><a href="#{{ $id }}" data-toc-link="{{ $id }}">{{ preg_replace('/^\d+[.)]\s*/', '', $label) }}</a></li>
+                        @foreach($doc['toc'] as $index => [$id, $label])
+                            <li><a href="#{{ $id }}" data-toc-link="{{ $id }}"><span class="legal-doc__toc-number">{{ str_pad($index + 1, 2, '0', STR_PAD_LEFT) }}</span>{{ preg_replace('/^\d+[.)]\s*/', '', $label) }}</a></li>
                         @endforeach
                     </ol>
                 </details>
