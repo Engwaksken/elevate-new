@@ -42,6 +42,17 @@ class CmsLegalFaqAndDashboardTest extends TestCase
         $this->get('/terms')->assertOk()->assertSee('Terms of Use')->assertSee('class="legal-doc__toc"', false);
     }
 
+    public function test_legal_heading_anchors_and_numbers_are_normalised(): void
+    {
+        [$html, $toc] = app(CmsContentService::class)->withHeadingAnchors(
+            '<section><h2>1. First section</h2></section><section><h2>1. Second section</h2></section>'
+        );
+
+        $this->assertStringContainsString('<h2 id="first-section">1. First section</h2>', $html);
+        $this->assertStringContainsString('<h2 id="second-section">2. Second section</h2>', $html);
+        $this->assertSame(['first-section', 'second-section'], array_column($toc, 0));
+    }
+
     public function test_admin_edits_prefilled_legal_text_and_publishes_it(): void
     {
         $this->admin();

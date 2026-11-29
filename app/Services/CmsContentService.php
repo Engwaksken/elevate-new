@@ -368,7 +368,10 @@ class CmsContentService
         $dom->loadHTML('<?xml encoding="utf-8" ?><div id="__root">'.$html.'</div>');
         libxml_clear_errors();
         libxml_use_internal_errors($prev);
-        $root = $dom->getElementById('__root');
+        // HTML parsing does not consistently register arbitrary id attributes
+        // with DOMDocument::getElementById across libxml versions. Use XPath so
+        // anchor generation and heading renumbering always run.
+        $root = (new \DOMXPath($dom))->query('//*[@id="__root"]')->item(0);
         if (! $root) return [$html, []];
         $toc = [];
         $used = [];
