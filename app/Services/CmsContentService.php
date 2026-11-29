@@ -372,9 +372,15 @@ class CmsContentService
         if (! $root) return [$html, []];
         $toc = [];
         $used = [];
+        $sectionNumber = 0;
         foreach ($root->getElementsByTagName('h2') as $h2) {
             $label = trim(preg_replace('/\s+/', ' ', $h2->textContent));
             if ($label === '') continue;
+            // CMS-authored copies sometimes repeat "1." on every heading.
+            // Re-number all section headings consistently for both legal pages.
+            $label = preg_replace('/^\d+[.)]\s*/', '', $label);
+            $sectionNumber++;
+            $h2->textContent = $sectionNumber.'. '.$label;
             // The built-in text wraps each heading in <section id="...">; reuse that anchor.
             $parent = $h2->parentNode;
             if ($parent instanceof \DOMElement && $parent->tagName === 'section' && $parent->getAttribute('id') !== '') {
