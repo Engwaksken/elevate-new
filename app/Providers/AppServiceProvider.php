@@ -54,6 +54,11 @@ class AppServiceProvider extends ServiceProvider
         // Super administrators may perform every ability checked through Gates/Policies.
         Gate::before(fn ($user) => method_exists($user,'isSuperAdmin') && $user->isSuperAdmin() ? true : null);
 
+        // Event registration / check-in links: at a venue many attendees share one Wi-Fi
+        // address, so the limit is generous and counted per address, event and action.
+        \Illuminate\Support\Facades\RateLimiter::for('event-links', fn (\Illuminate\Http\Request $request) => \Illuminate\Cache\RateLimiting\Limit::perMinute($request->isMethod('post') ? 120 : 300)
+            ->by($request->ip().'|'.(string) data_get($request->route('event'), 'id', $request->route('event')).'|'.$request->route()?->getName()));
+
         // Resent verification emails use the branded template instead of Laravel's default.
         VerifyEmail::toMailUsing(fn ($notifiable, string $url) => (new SystemMail(
             subjectLine: 'Verify your '.config('app.name', 'ElevateHer360').' email address',

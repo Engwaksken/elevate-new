@@ -1131,11 +1131,18 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff'])->group(fun
 
 Route::get('/events/{event}/calendar.ics',[EventCheckinController::class,'calendar'])->name('events.calendar');
 
+// Shared registration and check-in links (QR codes). Open to guests: the token grants access.
+Route::middleware('throttle:event-links')->group(function(){
+    Route::get('/events/{event}/join/{token}',[EventCheckinController::class,'join'])->name('events.join');
+    Route::post('/events/{event}/join/{token}',[EventCheckinController::class,'joinStore'])->name('events.join.store');
+    Route::get('/events/{event}/check-in/{token}',[EventCheckinController::class,'checkin'])->name('events.checkin');
+    Route::post('/events/{event}/check-in/{token}',[EventCheckinController::class,'checkinStore'])->name('events.checkin.store');
+});
+
 Route::middleware(['auth', 'verified'])->group(function(){
     Route::get('/feedback',[EventEngagementController::class,'feedbackIndex'])->name('participant.feedback.index');
     Route::get('/courses/{course}/feedback',[EventEngagementController::class,'courseFeedback'])->name('courses.feedback');
     Route::post('/courses/{course}/feedback',[EventEngagementController::class,'saveCourseFeedback'])->name('courses.feedback.store');
-    Route::get('/events/{event}/check-in/{token}',[EventCheckinController::class,'checkin'])->name('events.checkin');
 });
 
 Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff'])->group(function(){
@@ -1147,6 +1154,9 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff'])->group(fun
     Route::post('/events/{event}/invitations',[EventOperationsController::class,'invite'])->name('events.invitations.store');
     Route::delete('/events/{event}/invitations/{invitation}',[EventOperationsController::class,'revokeInvitation'])->name('events.invitations.destroy');
     Route::post('/events/{event}/appreciation',[EventOperationsController::class,'appreciate'])->name('events.appreciation.send');
+    Route::get('/events/{event}/qr/{type}.svg',[EventOperationsController::class,'qr'])->where('type','register|checkin')->name('events.qr');
+    Route::get('/events/{event}/qr-poster/{type}',[EventOperationsController::class,'poster'])->where('type','register|checkin')->name('events.qr-poster');
+    Route::post('/events/{event}/links/regenerate',[EventOperationsController::class,'regenerateLinks'])->name('events.links.regenerate');
 
     // Event certificates: admins, the event's creator and staff assigned to the event (checked in the controller).
     Route::post('/events/{event}/certificates/send',[\App\Http\Controllers\Admin\EventCertificateController::class,'send'])->middleware('throttle:20,1')->name('events.certificates.send');

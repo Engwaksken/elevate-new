@@ -29,6 +29,13 @@
 @endphp
 <div class="appraisal-admin-kra-panel" data-event-panel="people">
 @if($errors->any())<div class="alert alert-error" role="alert">{{ $errors->first() }}</div>@endif
+<div class="admin-stats-grid compact">
+<div class="admin-stat"><span class="admin-stat-icon"><i class="fas fa-link"></i></span><div><small>Registered via link / QR</small><strong>{{ $linkStats['via_link'] }}</strong></div></div>
+<div class="admin-stat"><span class="admin-stat-icon"><i class="fas fa-person-walking-arrow-right"></i></span><div><small>Walk-ins</small><strong>{{ $linkStats['walk_ins'] }}</strong></div></div>
+<div class="admin-stat"><span class="admin-stat-icon"><i class="fas fa-user-tag"></i></span><div><small>Guests (no account)</small><strong>{{ $linkStats['guests'] }}</strong></div></div>
+<div class="admin-stat"><span class="admin-stat-icon"><i class="fas fa-qrcode"></i></span><div><small>Checked in by QR</small><strong>{{ $linkStats['qr_checkins'] }}</strong></div></div>
+</div>
+@include('admin.events.partials.links')
 <div class="event-ops-grid">
 <section class="admin-panel">
 <div class="admin-panel-head"><div><h2>Invite People</h2><p>Invite staff or participants. Each person gets an in-app notification and an email.</p></div></div>
@@ -72,6 +79,24 @@
 @endforelse
 </tbody></table></div>
 </section>
+
+<section class="admin-panel">
+<div class="admin-panel-head"><div><h2>Guest registrations</h2><p>{{ $guestRegistrations->count() }} {{ \Illuminate\Support\Str::plural('person', $guestRegistrations->count()) }} without an account registered through the link or checked in as a walk-in. Mark their attendance on the Attendance page.</p></div></div>
+<div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Name</th><th>Contact</th><th>Organisation</th><th>Registered</th><th>Attendance</th></tr></thead><tbody>
+@forelse($guestRegistrations as $guest)
+@php $guestRecord = $attendanceByRegistration->get($guest->id); @endphp
+<tr>
+<td><strong>{{ $guest->displayName() }}</strong></td>
+<td>{{ $guest->guest_email ?: '—' }}<small class="admin-cell-hint">{{ $guest->guest_phone }}</small></td>
+<td>{{ $guest->guest_organisation ?: '—' }}</td>
+<td>{{ $guest->registered_at?->format('d M Y H:i') }}<small class="admin-cell-hint">{{ $guest->sourceLabel() }}</small></td>
+<td>@if($guestRecord){{ ucfirst((string) $guestRecord->attendance_status) }}<small class="admin-cell-hint">{{ $guestRecord->check_in_at?->format('d M H:i') }}{{ $guestRecord->check_in_method === 'qr' ? ' · QR' : '' }}</small>@else Not recorded @endif</td>
+</tr>
+@empty
+<tr><td colspan="5"><div class="admin-empty">No guest registrations yet.</div></td></tr>
+@endforelse
+</tbody></table></div>
+</section>
 </div>
 
 <div class="eh-modal" id="appreciation-modal" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="appreciation-title"><div class="eh-modal-dialog">
@@ -92,7 +117,7 @@
 @endif
 
 <div class="appraisal-admin-kra-panel active" data-event-panel="checkin">
-<section class="admin-panel"><div class="admin-panel-head"><div><h2>Quick Check-in QR</h2><p>Display at the event for signed-in participants.</p></div></div><div class="event-qr-wrap">@if($event->checkin_token)<div class="event-qr">{!! \SimpleSoftwareIO\QrCode\Facades\QrCode::size(190)->margin(1)->generate(route('events.checkin',[$event,$event->checkin_token])) !!}</div>@endif</div></section>
+@include('admin.events.partials.links', ['only' => 'checkin'])
 </div>
 
 <div class="appraisal-admin-kra-panel" data-event-panel="outputs">

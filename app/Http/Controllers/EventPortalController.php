@@ -57,7 +57,7 @@ class EventPortalController extends Controller
 
         EventRegistration::firstOrCreate(
             ['event_id'=>$event->id,'user_id'=>auth()->id()],
-            ['status'=>'registered','registered_at'=>now()]
+            ['status'=>'registered','registered_at'=>now(),'source'=>'portal']
         );
         $event->invitations()->where('user_id',auth()->id())->update(['status'=>'registered']);
 

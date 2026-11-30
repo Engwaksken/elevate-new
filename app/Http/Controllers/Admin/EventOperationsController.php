@@ -30,7 +30,23 @@ class EventOperationsController extends Controller
         $certificateAttendees=$canManageCertificates ? $certificateService->attendees($event) : collect();
         $event->load('staff');
 
+        // Shared registration / check-in links and how people used them.
+        $event->ensureLinkTokens();
+        $registrations=$event->registrations;
+        $linkStats=[
+            'via_link'=>$registrations->where('source','link')->count(),
+            'walk_ins'=>$registrations->where('source','walk_in')->count(),
+            'guests'=>$registrations->whereNull('user_id')->count(),
+            'qr_checkins'=>$attendance->where('check_in_method','qr')->count(),
+        ];
+
         return view('admin.events.show',[
+            'registrationUrl'=>$event->registrationUrl(),
+            'checkinUrl'=>$event->checkinUrl(),
+            'linkStats'=>$linkStats,
+            'guestRegistrations'=>$registrations->whereNull('user_id')->sortByDesc('registered_at')->values(),
+            'attendanceByRegistration'=>$attendance->keyBy('event_registration_id'),
+            'canManageLinks'=>$canManageCertificates,
             'canManageCertificates'=>$canManageCertificates,
             'isEventAdmin'=>$certificateService->isAdmin($user),
             'certificateAttendees'=>$certificateAttendees,
@@ -48,6 +64,44 @@ class EventOperationsController extends Controller
             'people'=>$invitations->people($event),
             'inviteGroups'=>$invitations->groups($event),
         ]);
+    }
+
+    /** QR code (SVG) for the event's registration or check-in link. */
+    public function qr(Event $event, string $type)
+    {
+        $svg=(string)\SimpleSoftwareIO\QrCode\Facades\QrCode::format('svg')->size(600)->margin(2)->errorCorrection('M')
+            ->generate($type==='register' ? $event->registrationUrl() : $event->checkinUrl());
+
+        return response($svg,200,[
+            'Content-Type'=>'image/svg+xml',
+            'Content-Disposition'=>'attachment; filename="event-'.$event->id.'-'.$type.'-qr.svg"',
+            'Cache-Control'=>'private, no-store',
+        ]);
+    }
+
+    /** Printable A4 page with the QR code, for the venue entrance or a flyer. */
+    public function poster(Event $event, string $type)
+    {
+        return view('admin.events.qr-poster',[
+            'event'=>$event,
+            'type'=>$type,
+            'url'=>$type==='register' ? $event->registrationUrl() : $event->checkinUrl(),
+        ]);
+    }
+
+    /** New links (e.g. after a link was shared too widely); the old links and QR codes stop working. */
+    public function regenerateLinks(Request $request, Event $event)
+    {
+        abort_unless(app(\App\Services\EventCertificateService::class)->canManage($request->user(),$event),403,'Only administrators and staff assigned to this event can change its links.');
+
+        $data=$request->validate(['type'=>['required','in:register,checkin,both']]);
+        $event->forceFill(array_filter([
+            'registration_token'=>in_array($data['type'],['register','both'],true) ? (string)\Illuminate\Support\Str::uuid() : null,
+            'checkin_token'=>in_array($data['type'],['checkin','both'],true) ? (string)\Illuminate\Support\Str::uuid() : null,
+        ]))->save();
+
+        return redirect()->to(route('admin.events.view',$event).'#people')
+            ->with('success','New link created. Old links and printed QR codes no longer work.');
     }
 
     /** People-picker search for event invitations (?event= enables the course / cohort groups). */
@@ -147,17 +201,22 @@ class EventOperationsController extends Controller
 
         return response()->streamDownload(function() use($event,$records){
             $out=fopen('php://output','w');
-            fputcsv($out,['Participant','Email','Registration Status','Attendance Status','Check In','Notes']);
+            fputcsv($out,['Participant','Email','Phone','Organisation','Account','Registered Via','Registration Status','Attendance Status','Check In','Check-in Method','Notes']);
 
             foreach($event->registrations as $registration){
                 $record=$records->get($registration->id);
 
                 fputcsv($out,[
-                    $registration->user?->name ?: 'Participant',
-                    $registration->user?->email ?: '',
+                    $registration->displayName(),
+                    $registration->displayEmail() ?: '',
+                    $registration->displayPhone() ?: '',
+                    $registration->guest_organisation ?: '',
+                    $registration->isGuest() ? 'Guest' : 'Account',
+                    $registration->sourceLabel(),
                     $registration->status,
                     $record?->attendance_status ?: 'not_recorded',
                     optional($record?->check_in_at)->format('Y-m-d H:i:s'),
+                    $record?->check_in_method==='qr' ? 'QR code' : ($record ? 'Staff' : ''),
                     $record?->notes,
                 ]);
             }

@@ -47,8 +47,11 @@ class EventController extends Controller{
   if($format=$this->exportFormat($r)){
    $records=$event->attendanceRecords->keyBy('event_registration_id');
    return $this->exportTable($format,'Event Attendance: '.$event->title,$event->registrations,[
-    'Participant'=>fn($reg)=>$reg->user?->name ?: 'Participant',
-    'Email'=>'user.email',
+    'Participant'=>fn($reg)=>$reg->displayName(),
+    'Email'=>fn($reg)=>$reg->displayEmail(),
+    'Phone'=>fn($reg)=>$reg->displayPhone(),
+    'Account'=>fn($reg)=>$reg->isGuest() ? 'Guest' : 'Account',
+    'Registered via'=>fn($reg)=>$reg->sourceLabel(),
     'Registration status'=>fn($reg)=>ucfirst((string)$reg->status),
     'Attendance'=>fn($reg)=>ucfirst(str_replace('_',' ',(string)($records->get($reg->id)?->attendance_status ?: 'not_recorded'))),
     'Check in'=>fn($reg)=>$records->get($reg->id)?->check_in_at,

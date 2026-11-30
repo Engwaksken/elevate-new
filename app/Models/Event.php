@@ -22,6 +22,49 @@ class Event extends Model
         'certificate_requires_feedback'=>'boolean',
     ];
 
+    /** Every event has its own registration and check-in links (and QR codes). */
+    protected static function booted(): void
+    {
+        static::creating(function (Event $event) {
+            $event->checkin_token ??= (string) \Illuminate\Support\Str::uuid();
+            $event->registration_token ??= (string) \Illuminate\Support\Str::uuid();
+        });
+    }
+
+    /** Fill in missing link tokens (events created before tokens were set automatically). */
+    public function ensureLinkTokens(): void
+    {
+        if (! $this->checkin_token || ! $this->registration_token) {
+            $this->forceFill([
+                'checkin_token' => $this->checkin_token ?: (string) \Illuminate\Support\Str::uuid(),
+                'registration_token' => $this->registration_token ?: (string) \Illuminate\Support\Str::uuid(),
+            ])->saveQuietly();
+        }
+    }
+
+    public function registrationUrl(): string
+    {
+        $this->ensureLinkTokens();
+
+        return route('events.join', [$this, $this->registration_token]);
+    }
+
+    public function checkinUrl(): string
+    {
+        $this->ensureLinkTokens();
+
+        return route('events.checkin', [$this, $this->checkin_token]);
+    }
+
+    /** Check-in opens 3 hours before the start and closes at the end of the event's last day. */
+    public function checkinOpen(): bool
+    {
+        $opens = $this->starts_at->copy()->subHours(3);
+        $closes = ($this->ends_at ?: $this->starts_at)->copy()->endOfDay();
+
+        return now()->between($opens, $closes);
+    }
+
     public function registrations(){ return $this->hasMany(EventRegistration::class); }
     public function attendanceRecords(){ return $this->hasMany(EventAttendanceRecord::class); }
     public function reminders(){ return $this->hasMany(EventReminder::class); }
