@@ -26,8 +26,15 @@ class AttendanceController extends Controller
             ->orderBy('user_id')
             ->get();
 
-        $recentSessions=AttendanceSession::withCount('records')
-            ->where('course_id',$course->id)
+        $user=auth()->user();
+        $sessionQuery=fn()=>$scope->scopeAttendanceSessions(AttendanceSession::query()
+            ->where('attendance_sessions.course_id',$course->id),$user,$course);
+        $recordQuery=fn(string $status)=>$scope->scopeParticipants(AttendanceRecord::query()
+            ->whereHas('session',fn($q)=>$q->where('course_id',$course->id))
+            ->where('status',$status),$user,$course);
+
+        $recentSessions=$sessionQuery()
+            ->withCount(['records'=>fn($q)=>$scope->scopeParticipants($q,$user,$course)])
             ->latest('session_date')
             ->limit(8)
             ->get();
@@ -39,15 +46,9 @@ class AttendanceController extends Controller
             'recentSessions'=>$recentSessions,
             'stats'=>[
                 'learners'=>$learners->count(),
-                'sessions'=>AttendanceSession::where('course_id',$course->id)->count(),
-                'present'=>AttendanceRecord::whereHas(
-                    'session',
-                    fn($q)=>$q->where('course_id',$course->id)
-                )->where('status','present')->count(),
-                'absent'=>AttendanceRecord::whereHas(
-                    'session',
-                    fn($q)=>$q->where('course_id',$course->id)
-                )->where('status','absent')->count(),
+                'sessions'=>$sessionQuery()->count(),
+                'present'=>$recordQuery('present')->count(),
+                'absent'=>$recordQuery('absent')->count(),
             ],
         ]);
     }

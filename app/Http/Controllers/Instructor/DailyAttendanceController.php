@@ -7,6 +7,7 @@ use App\Models\AttendanceRecord;
 use App\Models\AttendanceSession;
 use App\Models\Course;
 use App\Models\Enrolment;
+use App\Services\Learning\InstructorScope;
 use Illuminate\Http\Request;
 
 class DailyAttendanceController extends Controller
@@ -18,18 +19,25 @@ class DailyAttendanceController extends Controller
         $dateFrom=$request->date('from') ?: now()->startOfMonth();
         $dateTo=$request->date('to') ?: now()->endOfMonth();
 
-        $sessions=AttendanceSession::query()
-            ->where('course_id',$course->id)
-            ->whereBetween('session_date',[$dateFrom->toDateString(),$dateTo->toDateString()])
+        // Branch instructors only see their own branches' participants and sessions.
+        $user=auth()->user();
+        $scope=app(InstructorScope::class);
+
+        $sessions=$scope->scopeAttendanceSessions(AttendanceSession::query()
+            ->where('attendance_sessions.course_id',$course->id),$user,$course)
+            ->whereDate('session_date','>=',$dateFrom->toDateString())
+            ->whereDate('session_date','<=',$dateTo->toDateString())
             ->orderBy('session_date')
             ->get();
 
-        $records=AttendanceRecord::with('user')
-            ->whereIn('attendance_session_id',$sessions->pluck('id'))
+        $records=$scope->scopeParticipants(AttendanceRecord::with('user')
+            ->whereIn('attendance_session_id',$sessions->pluck('id')),$user,$course)
             ->get();
 
-        $enrolments=Enrolment::with('user')
-            ->where('course_id',$course->id)
+        $enrolments=$scope->scopeEnrolments(Enrolment::with('user')
+            ->where('enrolments.course_id',$course->id)
+            ->whereHas('user',fn($q)=>$q->where('user_type','participant')),$user,$course)
+            ->orderBy('user_id')
             ->get();
 
         $matrix=[];

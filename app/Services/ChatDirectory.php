@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Course;
 use App\Models\User;
+use App\Services\Learning\InstructorScope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
@@ -12,9 +13,11 @@ use Illuminate\Support\Collection;
  *
  *  - Staff can message every active staff member.
  *  - Staff who instruct courses (course_instructors) can also message the
- *    participants enrolled in those courses.
- *  - Participants can message other active participants and the
- *    instructors of the courses they are enrolled in.
+ *    participants of those courses they work with: everyone for leads, admins
+ *    and instructors with no branch; their own branches' participants for a
+ *    branch instructor (see InstructorScope).
+ *  - Participants can message other active participants and the instructors
+ *    of their courses who work with them.
  *
  * Mentors and employers have no chat.
  */
@@ -22,6 +25,10 @@ class ChatDirectory
 {
     /** Enrolment states that still count as "in the course". */
     private const ACTIVE_ENROLMENT = ['enrolled', 'in_progress', 'completed'];
+
+    public function __construct(private readonly InstructorScope $scope)
+    {
+    }
 
     public static function canChat(?User $user): bool
     {
@@ -41,22 +48,21 @@ class ChatDirectory
         if (self::isStaffSide($viewer)) {
             $courseIds = $this->instructedCourseIds($viewer);
 
-            return $query->where(function (Builder $q) use ($courseIds) {
+            return $query->where(function (Builder $q) use ($courseIds, $viewer) {
                 $q->where('user_type', 'staff');
                 if ($courseIds->isNotEmpty()) {
-                    $q->orWhere(fn (Builder $p) => $this->participantsIn($p, $courseIds));
+                    $q->orWhere(fn (Builder $p) => $this->participantsIn($viewer, $p, $courseIds));
                 }
             });
         }
 
         if ($viewer->isParticipant()) {
-            $courseIds = $viewer->enrolments()->whereIn('status', self::ACTIVE_ENROLMENT)->pluck('course_id');
+            $instructorIds = $this->instructorIdsFor($viewer);
 
-            return $query->where(function (Builder $q) use ($courseIds) {
+            return $query->where(function (Builder $q) use ($instructorIds) {
                 $q->where('user_type', 'participant');
-                if ($courseIds->isNotEmpty()) {
-                    $q->orWhere(fn (Builder $s) => $s->where('user_type', 'staff')
-                        ->whereHas('instructedCourses', fn (Builder $c) => $c->whereIn('courses.id', $courseIds)));
+                if ($instructorIds->isNotEmpty()) {
+                    $q->orWhere(fn (Builder $s) => $s->where('user_type', 'staff')->whereIn('id', $instructorIds));
                 }
             });
         }
@@ -137,16 +143,40 @@ class ChatDirectory
         }
 
         if (preg_match('/^course-(\d+)$/', $group, $m) && $this->instructedCourseIds($viewer)->contains((int) $m[1])) {
-            return $query->where(fn (Builder $p) => $this->participantsIn($p, collect([(int) $m[1]])));
+            return $query->where(fn (Builder $p) => $this->participantsIn($viewer, $p, collect([(int) $m[1]])));
         }
 
         return $query->whereRaw('1 = 0');
     }
 
-    private function participantsIn(Builder $query, Collection $courseIds): Builder
+    /** Active participants of these courses whom the viewer works with (their branches, for a branch instructor). */
+    private function participantsIn(User $viewer, Builder $query, Collection $courseIds): Builder
     {
+        $courses = Course::query()->whereIn('id', $courseIds)->get();
+
         return $query->where('user_type', 'participant')
-            ->whereHas('enrolments', fn (Builder $e) => $e->whereIn('course_id', $courseIds)->whereIn('status', self::ACTIVE_ENROLMENT));
+            ->whereHas('enrolments', fn (Builder $e) => $e->whereIn('enrolments.status', self::ACTIVE_ENROLMENT)
+                ->where(function (Builder $any) use ($viewer, $courses) {
+                    foreach ($courses as $course) {
+                        $any->orWhere(fn (Builder $one) => $this->scope->scopeEnrolments(
+                            $one->where('enrolments.course_id', $course->id),
+                            $viewer,
+                            $course
+                        ));
+                    }
+                }));
+    }
+
+    /** Instructors of the participant's active courses who work with them. */
+    private function instructorIdsFor(User $participant): Collection
+    {
+        $courseIds = $participant->enrolments()->whereIn('status', self::ACTIVE_ENROLMENT)->pluck('course_id');
+
+        return Course::query()->whereIn('id', $courseIds)->get()
+            ->flatMap(fn (Course $course) => $this->scope->instructorsFor($course, (int) $participant->id)->pluck('id'))
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values();
     }
 
     private function instructedCourseIds(User $viewer): Collection

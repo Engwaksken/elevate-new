@@ -5,6 +5,7 @@ namespace App\Services\Learning;
 use App\Models\Cohort;
 use App\Models\Course;
 use App\Models\Enrolment;
+use App\Models\Profile;
 use App\Models\User;
 use Illuminate\Support\Collection;
 
@@ -13,9 +14,9 @@ use Illuminate\Support\Collection;
  *
  * - Admins, the course's lead instructor(s) and instructors with no branch
  *   see the whole course.
- * - Any other instructor is a "branch instructor": they see only participants in
- *   the course's cohorts that run at the branch(es) assigned to them, plus
- *   cohort-less participants whose profile branch is one of theirs.
+ * - Any other instructor is a "branch instructor": they see every participant of
+ *   the course who is in a cohort running at one of the branches assigned to
+ *   them, or whose profile branch is one of theirs (with or without a cohort).
  *
  * Shared course content (modules, shared lessons, assessments, questions,
  * course settings) can be changed by everyone with full access. Once a course
@@ -92,11 +93,50 @@ class InstructorScope
             return $query;
         }
 
-        return $query->where(function ($q) use ($scope) {
-            $q->whereIn('enrolments.cohort_id', $scope['cohort_ids'] ?: [0])
-                ->orWhere(fn ($q) => $q->whereNull('enrolments.cohort_id')
-                    ->whereHas('user.profile', fn ($p) => $p->whereIn('branch_id', $scope['branch_ids'] ?: [0])));
+        $branchIds = $scope['branch_ids'] ?: [0];
+
+        return $query->where(function ($q) use ($branchIds) {
+            // In a cohort that runs at one of their branches (pivot or legacy
+            // column), whether or not that cohort is linked to the course...
+            $q->whereIn('enrolments.cohort_id', Cohort::query()
+                ->select('cohorts.id')
+                ->where(fn ($c) => $c->whereIn('cohorts.branch_id', $branchIds)
+                    ->orWhereHas('branches', fn ($b) => $b->whereIn('branches.id', $branchIds)))
+                ->toBase())
+                // ...or registered at one of their branches, whatever their cohort.
+                ->orWhereIn('enrolments.user_id', Profile::query()
+                    ->select('profiles.user_id')
+                    ->whereIn('profiles.branch_id', $branchIds)
+                    ->toBase());
         });
+    }
+
+    /** Number of the course's participants (enrolments) the user works with. */
+    public function participantCount(User $user, Course $course): int
+    {
+        if ($this->seesWholeCourse($user, $course)) {
+            return $course->enrolments_count !== null ? (int) $course->enrolments_count : $course->enrolments()->count();
+        }
+
+        return $this->scopeEnrolments($course->enrolments(), $user, $course)->count();
+    }
+
+    /**
+     * Limit an attendance-sessions query (for this course) to the sessions of the
+     * user's own cohorts, or ones that recorded any of their participants.
+     */
+    public function scopeAttendanceSessions($query, User $user, Course $course)
+    {
+        $scope = $this->resolve($user, $course);
+
+        if ($scope['all']) {
+            return $query;
+        }
+
+        $participantIds = $this->participantIds($user, $course);
+
+        return $query->where(fn ($q) => $q->whereIn('attendance_sessions.cohort_id', $scope['cohort_ids'] ?: [0])
+            ->orWhereHas('records', fn ($r) => $r->whereIn('user_id', $participantIds ?: [0])));
     }
 
     /** Ids of the course's participants the user works with, or null for "everyone". */

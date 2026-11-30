@@ -410,6 +410,107 @@ class BranchScopedLearningTest extends TestCase
         $this->assertTrue(UserNotification::where('user_id', $this->kampalaInstructor->id)->where('type', 'assignment_submitted')->exists());
     }
 
+    public function test_branch_instructor_sees_every_participant_of_their_branches_and_cohorts(): void
+    {
+        $gulu = Branch::where('code', 'GUL')->firstOrFail();
+        $mbale = Branch::create(['name' => 'Mbale', 'code' => 'MBL', 'is_active' => true]);
+        $this->kampalaInstructor->branches()->attach($mbale->id);
+
+        // A Kampala cohort that was never linked to the course.
+        $unlinked = Cohort::create(['name' => 'Kampala Feb', 'code' => 'KLA-2', 'branch_id' => $this->kampala->id, 'status' => 'active']);
+        $inUnlinked = $this->learner($unlinked);
+
+        // A cohort that runs at Mbale through the branch pivot only.
+        $pivotCohort = Cohort::create(['name' => 'Mbale Jan', 'code' => 'MBL-1', 'status' => 'active']);
+        $pivotCohort->branches()->attach($mbale->id);
+        $this->course->cohorts()->attach($pivotCohort->id);
+        $inPivot = $this->learner($pivotCohort);
+
+        // Registered at Kampala but placed in the Gulu cohort.
+        $kampalaInGulu = $this->learner($this->guluCohort);
+        \App\Models\Profile::updateOrCreate(['user_id' => $kampalaInGulu->id], ['branch_id' => $this->kampala->id]);
+
+        // Registered at Kampala, in a cohort with no branch set.
+        $noBranchCohort = Cohort::create(['name' => 'Online', 'code' => 'ONL-1', 'status' => 'active']);
+        $kampalaOnline = $this->learner($noBranchCohort);
+        \App\Models\Profile::updateOrCreate(['user_id' => $kampalaOnline->id], ['branch_id' => $this->kampala->id]);
+
+        // Registered at Mbale, no cohort.
+        $mbaleNoCohort = User::factory()->create(['user_type' => 'participant', 'status' => 'active']);
+        Enrolment::create(['course_id' => $this->course->id, 'user_id' => $mbaleNoCohort->id, 'status' => 'enrolled']);
+        \App\Models\Profile::updateOrCreate(['user_id' => $mbaleNoCohort->id], ['branch_id' => $mbale->id]);
+
+        // Not theirs: a Gulu participant in the Gulu cohort.
+        $guluOnly = $this->learner($this->guluCohort);
+        \App\Models\Profile::updateOrCreate(['user_id' => $guluOnly->id], ['branch_id' => $gulu->id]);
+
+        $seen = $this->actingAs($this->kampalaInstructor)
+            ->get(route('instructor.courses.manage', [$this->course, 'tab' => 'participants']))
+            ->assertOk()
+            ->viewData('participants')
+            ->pluck('user_id')->map(fn ($id) => (int) $id)->sort()->values()->all();
+
+        $expected = collect([$this->kampalaLearner, $inUnlinked, $inPivot, $kampalaInGulu, $kampalaOnline, $mbaleNoCohort])
+            ->pluck('id')->sort()->values()->all();
+        $this->assertSame($expected, $seen);
+
+        $scope = app(\App\Services\Learning\InstructorScope::class);
+        $this->assertFalse($scope->coversParticipant($this->kampalaInstructor, $this->course, $this->guluLearner->id));
+        $this->assertFalse($scope->coversParticipant($this->kampalaInstructor, $this->course, $guluOnly->id));
+    }
+
+    public function test_daily_attendance_and_dashboard_counts_are_branch_scoped(): void
+    {
+        $kampalaSession = \App\Models\AttendanceSession::create(['course_id' => $this->course->id, 'cohort_id' => $this->kampalaCohort->id, 'title' => 'Kampala day 1', 'session_date' => now()->toDateString()]);
+        $guluSession = \App\Models\AttendanceSession::create(['course_id' => $this->course->id, 'cohort_id' => $this->guluCohort->id, 'title' => 'Gulu day 1', 'session_date' => now()->toDateString()]);
+        \App\Models\AttendanceRecord::create(['attendance_session_id' => $kampalaSession->id, 'user_id' => $this->kampalaLearner->id, 'status' => 'present']);
+        \App\Models\AttendanceRecord::create(['attendance_session_id' => $guluSession->id, 'user_id' => $this->guluLearner->id, 'status' => 'present']);
+
+        $daily = $this->actingAs($this->kampalaInstructor)
+            ->get(route('instructor.attendance.daily', $this->course))
+            ->assertOk();
+        $this->assertSame([$this->kampalaLearner->id], array_keys($daily->viewData('matrix')));
+        $this->assertSame([$kampalaSession->id], $daily->viewData('sessions')->pluck('id')->all());
+
+        $create = $this->actingAs($this->kampalaInstructor)
+            ->get(route('instructor.attendance.create', $this->course))
+            ->assertOk();
+        $this->assertSame(1, $create->viewData('stats')['sessions']);
+        $this->assertSame(1, $create->viewData('stats')['present']);
+
+        // The lead still sees both branches.
+        $this->assertCount(2, $this->actingAs($this->lead)->get(route('instructor.attendance.daily', $this->course))->viewData('matrix'));
+
+        $this->assertSame(1, $this->actingAs($this->kampalaInstructor)->get(route('admin.my-courses'))->viewData('stats')['learners']);
+        $this->assertSame(2, $this->actingAs($this->lead)->get(route('admin.my-courses'))->viewData('stats')['learners']);
+    }
+
+    public function test_chat_is_limited_to_the_branch_instructors_own_participants(): void
+    {
+        $directory = app(\App\Services\ChatDirectory::class);
+        $ids = fn (User $viewer) => $directory->query($viewer)->pluck('id')->map(fn ($id) => (int) $id);
+
+        // Branch instructor: their own branch's participant only.
+        $contacts = $ids($this->kampalaInstructor);
+        $this->assertTrue($contacts->contains($this->kampalaLearner->id));
+        $this->assertFalse($contacts->contains($this->guluLearner->id));
+        $this->assertTrue($directory->allows($this->kampalaInstructor, collect([$this->kampalaLearner->id])));
+        $this->assertFalse($directory->allows($this->kampalaInstructor, collect([$this->guluLearner->id])));
+
+        $group = $directory->search($this->kampalaInstructor, null, 'course-'.$this->course->id)->pluck('id')->all();
+        $this->assertSame([$this->kampalaLearner->id], $group);
+
+        // The lead reaches everyone.
+        $lead = $ids($this->lead);
+        $this->assertTrue($lead->contains($this->kampalaLearner->id) && $lead->contains($this->guluLearner->id));
+
+        // Participants see the instructors who work with them.
+        $this->assertTrue($ids($this->kampalaLearner)->contains($this->kampalaInstructor->id));
+        $this->assertTrue($ids($this->kampalaLearner)->contains($this->lead->id));
+        $this->assertFalse($ids($this->guluLearner)->contains($this->kampalaInstructor->id));
+        $this->assertTrue($ids($this->guluLearner)->contains($this->lead->id));
+    }
+
     public function test_instructor_without_a_branch_keeps_full_access(): void
     {
         $this->kampalaInstructor->branches()->detach();
@@ -452,12 +553,13 @@ class BranchScopedLearningTest extends TestCase
             ])
             ->assertSessionHas('success');
 
-        // Still limited to their own branch's participants (none here).
+        // Still limited to their own branch's participants: the learner in the
+        // Kampala cohort stays visible even though that cohort is not linked to the course.
         $participants = $this->actingAs($this->kampalaInstructor)
             ->get(route('instructor.courses.manage', [$this->course, 'tab' => 'participants']))
             ->assertOk()
             ->viewData('participants');
-        $this->assertCount(0, $participants);
+        $this->assertSame([$this->kampalaLearner->id], $participants->pluck('user_id')->map(fn ($id) => (int) $id)->all());
     }
 
     public function test_upload_limit_never_exceeds_what_php_accepts(): void

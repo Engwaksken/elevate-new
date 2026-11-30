@@ -28,6 +28,10 @@ class InstructorDashboardController extends Controller
             403
         );
 
+        // Learner counts only include the participants this instructor works with
+        // (their own branches' participants, for a branch instructor).
+        $scope = app(\App\Services\Learning\InstructorScope::class);
+
         $query = $user->instructedCourses()
             ->with(['cohorts' => fn ($q) => $q->active()])
             ->withCount('enrolments');
@@ -72,7 +76,7 @@ class InstructorDashboardController extends Controller
                 'Course' => 'title',
                 'Code' => 'code',
                 'Cohorts' => fn ($c) => $c->cohorts->pluck('name')->join(', '),
-                'Learners' => 'enrolments_count',
+                'Learners' => fn ($c) => $scope->participantCount($user, $c),
                 'Lead instructor' => fn ($c) => (bool) data_get($c, 'pivot.is_lead', false),
                 'Status' => 'status',
                 'Start date' => 'start_date',
@@ -84,6 +88,8 @@ class InstructorDashboardController extends Controller
             ->orderBy('title')
             ->paginate(12)
             ->withQueryString();
+
+        $courses->getCollection()->each(fn ($course) => $course->setAttribute('enrolments_count', $scope->participantCount($user, $course)));
 
         $allCourses = $user->instructedCourses()
             ->withCount('enrolments')
@@ -107,7 +113,7 @@ class InstructorDashboardController extends Controller
             'cohortOptions' => $cohortOptions,
             'stats' => [
                 'courses' => $allCourses->count(),
-                'learners' => (int) $allCourses->sum('enrolments_count'),
+                'learners' => (int) $allCourses->sum(fn ($course) => $scope->participantCount($user, $course)),
                 'lead_courses' => $allCourses->filter(
                     fn ($course) => (bool) data_get($course,'pivot.is_lead',false)
                 )->count(),
