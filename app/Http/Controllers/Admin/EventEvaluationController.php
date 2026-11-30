@@ -148,8 +148,10 @@ class EventEvaluationController extends Controller
             ->get();
 
         $feedback=EventFeedbackResponse::whereIn('event_id',$events->pluck('id'))->get();
+        $certificates=EventCertificate::whereIn('event_id',$events->pluck('id'))->get()->groupBy('event_id');
 
-        $rows=$events->map(function($event) use($feedback){
+        $rows=$events->map(function($event) use($feedback,$certificates){
+            $eventCertificates=$certificates->get($event->id,collect());
             $attended=$event->attendanceRecords()
                 ->whereIn('attendance_status',['present','late'])
                 ->count();
@@ -167,6 +169,9 @@ class EventEvaluationController extends Controller
                 'overall_rating'=>round((float)$eventFeedback->avg('overall_rating'),2),
                 'relevance_rating'=>round((float)$eventFeedback->avg('relevance_rating'),2),
                 'recommend_rating'=>round((float)$eventFeedback->avg('recommend_rating'),2),
+                'certificates_issued'=>$eventCertificates->count(),
+                'certificates_emailed'=>$eventCertificates->where('email_status',EventCertificate::EMAIL_SENT)->count(),
+                'certificates_downloaded'=>$eventCertificates->filter(fn($c)=>(int)$c->download_count>0)->count(),
             ];
         });
 
@@ -182,6 +187,9 @@ class EventEvaluationController extends Controller
                 'Overall rating'=>'overall_rating',
                 'Relevance rating'=>'relevance_rating',
                 'Recommend rating'=>'recommend_rating',
+                'Certificates issued'=>'certificates_issued',
+                'Certificates emailed'=>'certificates_emailed',
+                'Certificates downloaded'=>'certificates_downloaded',
             ],['From'=>$from->format('Y-m-d'),'To'=>$to->format('Y-m-d')]);
         }
 
@@ -195,6 +203,8 @@ class EventEvaluationController extends Controller
                 'attended'=>$rows->sum('attended'),
                 'feedback'=>$rows->sum('feedback_count'),
                 'avg_satisfaction'=>round((float)$feedback->avg('overall_rating'),2),
+                'certificates'=>$rows->sum('certificates_issued'),
+                'certificates_downloaded'=>$rows->sum('certificates_downloaded'),
             ],
         ]);
     }

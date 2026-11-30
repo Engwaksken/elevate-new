@@ -50,7 +50,7 @@
 <div class="eh-form-grid">
 <div class="full"><label>Session Title *</label><input name="title" value="{{ old('title') }}" required placeholder="e.g. Week 2 practical session"></div>
 <div><label>Date *</label><input type="date" name="session_date" value="{{ old('session_date',now()->format('Y-m-d')) }}" required></div>
-<div><label>Cohort</label><select name="cohort_id"><option value="">All enrolled learners</option>@foreach($course->cohorts as $cohort)<option value="{{ $cohort->id }}" @selected((string)old('cohort_id')===(string)$cohort->id)>{{ $cohort->name }}</option>@endforeach</select></div>
+<div><label>Cohort</label><select name="cohort_id"><option value="">All enrolled learners</option>@foreach($cohorts as $cohort)<option value="{{ $cohort->id }}" @selected((string)old('cohort_id')===(string)$cohort->id)>{{ $cohort->name }}</option>@endforeach</select></div>
 <div><label>Starts At</label><input type="time" name="starts_at" value="{{ old('starts_at') }}"></div>
 <div><label>Ends At</label><input type="time" name="ends_at" value="{{ old('ends_at') }}"></div>
 <div class="full"><label>Venue</label><input name="venue" value="{{ old('venue') }}" placeholder="Physical venue or online session"></div>

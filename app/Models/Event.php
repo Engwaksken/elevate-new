@@ -31,4 +31,9 @@ class Event extends Model
     public function cohort(){ return $this->belongsTo(Cohort::class); }
     public function course(){ return $this->belongsTo(Course::class); }
     public function creator(){ return $this->belongsTo(User::class,'created_by'); }
+
+    /** Staff assigned to the event; they may upload its certificate template and send certificates. */
+    public function staff(){ return $this->belongsToMany(User::class,'event_staff')->withPivot('assigned_by')->withTimestamps(); }
+
+    public function certificateTemplates(){ return $this->hasMany(CertificateTemplate::class)->where('context_type','event'); }
 }

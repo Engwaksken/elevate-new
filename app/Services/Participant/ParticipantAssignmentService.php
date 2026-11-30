@@ -141,6 +141,17 @@ class ParticipantAssignmentService
     }
 
     /**
+     * True while the participant's own deadline (group date and approved extension
+     * included) has not passed, or when the assessment has no deadline.
+     */
+    public function isOpenFor(User $user, Assessment $assessment): bool
+    {
+        $due = $this->effectiveDueAt($assessment, $this->context($user, [$assessment->id]));
+
+        return $due === null || $due->isFuture();
+    }
+
+    /**
      * Participant-specific fields for one assessment.
      */
     public function state(Assessment $assessment, array $context): array

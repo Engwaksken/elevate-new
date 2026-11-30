@@ -36,7 +36,7 @@ class CourseManagementController extends Controller
     {
         $this->authorise($course);
 
-        $course->load(['cohorts']);
+        $course->load(['cohorts' => fn ($q) => $q->active()]);
 
         $user = $request->user();
         $scope = $this->scope();
@@ -216,6 +216,13 @@ class CourseManagementController extends Controller
             ->withQueryString();
 
         $this->attachEarlierAttempts($submissions->getCollection());
+
+        // A submission can be deleted (so the participant resubmits) while their deadline is open.
+        $assignmentRules = app(ParticipantAssignmentService::class);
+        foreach ($submissions->getCollection() as $listedAttempt) {
+            $listedAttempt->setAttribute('can_delete', $listedAttempt->user && $listedAttempt->assessment
+                && $assignmentRules->isOpenFor($listedAttempt->user, $listedAttempt->assessment));
+        }
 
         $extensionRequests = AssignmentExtensionRequest::query()
             ->with(['assessment', 'user', 'reviewer'])
@@ -982,6 +989,45 @@ class CourseManagementController extends Controller
         ]);
 
         return back()->with('success', 'Submission review saved.');
+    }
+
+    /**
+     * Remove a participant's submission so they can submit again. Only while their
+     * own deadline is still open, by admins or an instructor of the course who
+     * works with that participant.
+     */
+    public function destroySubmission(Course $course, AssessmentAttempt $attempt, ParticipantAssignmentService $assignments)
+    {
+        $this->authorise($course);
+
+        $attempt->loadMissing(['assessment', 'user', 'files']);
+        abort_unless((int) $attempt->assessment?->course_id === (int) $course->id, 404);
+        $this->authoriseParticipant($course, (int) $attempt->user_id);
+
+        abort_unless(
+            $attempt->user && $assignments->isOpenFor($attempt->user, $attempt->assessment),
+            403,
+            'The deadline for this participant has passed, so the submission can no longer be deleted.'
+        );
+
+        $assessment = $attempt->assessment;
+        $participant = $attempt->user;
+
+        DB::transaction(function () use ($attempt) {
+            $attempt->files->each(fn ($file) => $file->deleteStoredFile());
+            $attempt->delete();
+        });
+
+        app(\App\Services\UserNotificationService::class)->sendToManySafely(
+            [$participant->id],
+            'submission_deleted',
+            'Submission removed: '.$assessment->title,
+            "Your instructor removed your submission for \"{$assessment->title}\" in \"{$course->title}\". You can submit it again before the deadline.",
+            route('learning.assessment.show', $assessment),
+            ['course_id' => $course->id, 'assessment_id' => $assessment->id]
+        );
+
+        return back()->with('success', 'Submission deleted. '.$participant->name.' can now submit again.');
     }
 
     public function aiMarkSubmissions(Request $request, Course $course, CareerAiService $ai, DocumentTextExtractor $extractor)

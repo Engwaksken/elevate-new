@@ -4,6 +4,7 @@ namespace App\Mail;
 
 use Illuminate\Bus\Queueable;
 use Illuminate\Mail\Mailable;
+use Illuminate\Mail\Mailables\Attachment;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Queue\SerializesModels;
@@ -18,6 +19,7 @@ class SystemMail extends Mailable
 
     /**
      * @param  list<string>  $lines
+     * @param  list<array{data:string,name:string,mime:string}>  $files  Files attached to the email.
      */
     public function __construct(
         public string $subjectLine,
@@ -27,6 +29,7 @@ class SystemMail extends Mailable
         public string $actionLabel = 'Open',
         public string $greeting = 'Hello',
         public ?string $trackingUrl = null,
+        public array $files = [],
     ) {
     }
 
@@ -38,5 +41,13 @@ class SystemMail extends Mailable
     public function content(): Content
     {
         return new Content(view: 'emails.system');
+    }
+
+    public function attachments(): array
+    {
+        return array_map(
+            fn (array $file) => Attachment::fromData(fn () => $file['data'], $file['name'])->withMime($file['mime']),
+            $this->files
+        );
     }
 }

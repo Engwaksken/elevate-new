@@ -200,16 +200,19 @@ class EventEngagementController extends Controller
             );
         }
 
-        $template=CertificateTemplate::resolveFor(null,$event->id);
+        return app(\App\Services\ParticipantCertificateService::class)->response($certificate);
+    }
 
-        $pdf=Pdf::loadView('events.certificates.pdf',[
-            'event'=>$event,
-            'user'=>auth()->user(),
-            'certificate'=>$certificate,
-            'template'=>$template,
-        ])->setPaper('a4',$template?->orientation ?: 'landscape');
+    /** Download link sent in the certificate email (signed, so it works without signing in). */
+    public function signedDownload(EventCertificate $certificate)
+    {
+        $service=app(\App\Services\ParticipantCertificateService::class);
+        $response=$service->response($certificate,true);
+        $service->recordEventDownload($certificate);
 
-        return $pdf->download('event-certificate-'.$event->id.'-'.$certificate->certificate_code.'.pdf');
+        $response->headers->set('Content-Disposition','attachment; filename="certificate-'.preg_replace('/[^A-Za-z0-9_-]/','_',$certificate->certificate_code).'.pdf"');
+
+        return $response;
     }
 
     public function verify(string $code)

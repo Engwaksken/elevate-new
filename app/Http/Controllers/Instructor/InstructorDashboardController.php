@@ -29,7 +29,7 @@ class InstructorDashboardController extends Controller
         );
 
         $query = $user->instructedCourses()
-            ->with('cohorts')
+            ->with(['cohorts' => fn ($q) => $q->active()])
             ->withCount('enrolments');
 
         if ($search = trim((string) $request->get('search'))) {
@@ -47,7 +47,7 @@ class InstructorDashboardController extends Controller
         if ($request->filled('cohort_id')) {
             $cohortId = (int) $request->get('cohort_id');
 
-            $query->whereHas('cohorts', fn ($q) => $q->where('cohorts.id', $cohortId));
+            $query->whereHas('activeCohorts', fn ($q) => $q->where('cohorts.id', $cohortId));
         }
 
         if ($request->filled('status')) {
@@ -90,7 +90,7 @@ class InstructorDashboardController extends Controller
             ->get();
 
         $courseOptions = $user->instructedCourses()
-            ->with('cohorts')
+            ->with(['cohorts' => fn ($q) => $q->active()])
             ->select('courses.id', 'courses.title')
             ->orderBy('title')
             ->get();

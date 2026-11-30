@@ -152,6 +152,12 @@ class Course extends Model
             ->withTimestamps();
     }
 
+    /** The course's cohorts that are currently running (the only ones shown to participants and instructors). */
+    public function activeCohorts()
+    {
+        return $this->cohorts()->where('cohorts.status', Cohort::STATUS_ACTIVE);
+    }
+
     public function enrolments()
     {
         return $this->hasMany(Enrolment::class);

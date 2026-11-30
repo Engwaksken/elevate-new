@@ -97,7 +97,7 @@ class ParticipantController extends Controller
 
         $query = Course::query()
             ->whereHas('enrolments', fn ($q) => $q->where('user_id', $user->id))
-            ->with(['cohorts', 'branches'])
+            ->with(['cohorts' => fn ($q) => $q->active(), 'branches'])
             ->withCount('modules');
 
         if ($request->filled('search')) {
@@ -142,7 +142,7 @@ class ParticipantController extends Controller
         $cohortId = $enrolment?->cohort_id ? (int) $enrolment->cohort_id : null;
 
         $course->load([
-            'cohorts',
+            'cohorts' => fn ($q) => $q->active(),
             'branches',
             'modules' => fn ($q) => $q->where('is_published', true)->orderBy('position'),
             'modules.lessons' => fn ($q) => $q->where('is_published', true)->visibleToCohort($cohortId)->orderBy('position'),

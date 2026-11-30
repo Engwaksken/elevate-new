@@ -22,7 +22,7 @@ use Illuminate\Support\Collection;
  *
  * Settings and releases apply to a target: one group, every group of one branch
  * ("branch:ID") or all of the instructor's groups ("all"). Branch instructors
- * manage their own groups; leads, admins and multi-branch instructors manage all groups.
+ * manage the groups at their own branch(es); leads and admins manage all groups.
  */
 class ModuleAccessController extends Controller
 {

@@ -23,7 +23,23 @@ class EventOperationsController extends Controller
         $registered=$event->registrations->count();
         $attended=$attendance->whereIn('attendance_status',['present','late'])->count();
 
+        // Certificates tab: admins, the event's creator and assigned staff.
+        $certificateService=app(\App\Services\EventCertificateService::class);
+        $user=request()->user();
+        $canManageCertificates=$certificateService->canManage($user,$event);
+        $certificateAttendees=$canManageCertificates ? $certificateService->attendees($event) : collect();
+        $event->load('staff');
+
         return view('admin.events.show',[
+            'canManageCertificates'=>$canManageCertificates,
+            'isEventAdmin'=>$certificateService->isAdmin($user),
+            'certificateAttendees'=>$certificateAttendees,
+            'certificateStats'=>$canManageCertificates ? $certificateService->stats($event,$certificateAttendees) : null,
+            'certificateTemplate'=>\App\Models\CertificateTemplate::resolveFor(null,$event->id),
+            'eventTemplate'=>$event->certificateTemplates()->where('is_active',true)->latest('id')->first(),
+            'staffOptions'=>$certificateService->isAdmin($user)
+                ? \App\Models\User::where('user_type','staff')->where('status','active')->orderBy('name')->get(['id','name','email'])
+                : collect(),
             'event'=>$event,
             'reminders'=>$reminders,
             'registered'=>$registered,

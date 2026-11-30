@@ -11,6 +11,19 @@ class Cohort extends Model {
     public function branch(): BelongsTo { return $this->belongsTo(Branch::class); }
     public function branches(): BelongsToMany { return $this->belongsToMany(Branch::class); }
 
+    /** Status of a cohort that is currently running; only these are shown to participants and instructors. */
+    public const STATUS_ACTIVE = 'active';
+
+    public function scopeActive($query)
+    {
+        return $query->where('cohorts.status', self::STATUS_ACTIVE);
+    }
+
+    public function isActive(): bool
+    {
+        return $this->status === self::STATUS_ACTIVE;
+    }
+
     /** Cohorts that run at the given branch, via the pivot or the legacy branch_id column. */
     public function scopeAtBranch($query, $branchId)
     {

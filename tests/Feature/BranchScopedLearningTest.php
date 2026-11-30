@@ -51,8 +51,8 @@ class BranchScopedLearningTest extends TestCase
         $gulu = Branch::create(['name' => 'Gulu', 'code' => 'GUL', 'is_active' => true]);
 
         $this->course = Course::create(['title' => 'Digital Skills', 'code' => 'DS', 'programme_id' => $programme->id, 'status' => 'published']);
-        $this->kampalaCohort = Cohort::create(['name' => 'Kampala Jan', 'code' => 'KLA-1', 'programme_id' => $programme->id, 'branch_id' => $this->kampala->id]);
-        $this->guluCohort = Cohort::create(['name' => 'Gulu Jan', 'code' => 'GUL-1', 'programme_id' => $programme->id, 'branch_id' => $gulu->id]);
+        $this->kampalaCohort = Cohort::create(['name' => 'Kampala Jan', 'code' => 'KLA-1', 'programme_id' => $programme->id, 'branch_id' => $this->kampala->id, 'status' => 'active']);
+        $this->guluCohort = Cohort::create(['name' => 'Gulu Jan', 'code' => 'GUL-1', 'programme_id' => $programme->id, 'branch_id' => $gulu->id, 'status' => 'active']);
         $this->course->cohorts()->attach([$this->kampalaCohort->id, $this->guluCohort->id]);
 
         $this->kampalaLearner = $this->learner($this->kampalaCohort);
@@ -300,6 +300,101 @@ class BranchScopedLearningTest extends TestCase
             ->get(route('instructor.courses.manage', [$this->course, 'tab' => 'participants']))
             ->viewData('participants');
         $this->assertCount(2, $all);
+    }
+
+    public function test_submission_can_be_deleted_while_the_deadline_is_open_so_the_participant_resubmits(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake('local');
+        $assessment = $this->assignment();
+        $attempt = AssessmentAttempt::create(['assessment_id' => $assessment->id, 'user_id' => $this->kampalaLearner->id, 'attempt_number' => 1, 'status' => 'submitted', 'submitted_at' => now()]);
+        $file = $attempt->files()->create(['original_name' => 'plan.pdf', 'disk' => 'local', 'path' => 'submissions/plan.pdf', 'mime_type' => 'application/pdf', 'size_bytes' => 4]);
+        \Illuminate\Support\Facades\Storage::disk('local')->put($file->path, 'data');
+
+        $listed = $this->actingAs($this->kampalaInstructor)
+            ->get(route('instructor.courses.manage', [$this->course, 'tab' => 'submissions']))
+            ->assertOk()
+            ->assertSee(route('instructor.courses.submissions.destroy', [$this->course, $attempt]), false)
+            ->viewData('submissions');
+        $this->assertTrue((bool) $listed->first()->can_delete);
+
+        $this->actingAs($this->kampalaInstructor)
+            ->delete(route('instructor.courses.submissions.destroy', [$this->course, $attempt]))
+            ->assertSessionHas('success');
+
+        $this->assertModelMissing($attempt);
+        $this->assertDatabaseMissing('assessment_attempt_files', ['id' => $file->id]);
+        \Illuminate\Support\Facades\Storage::disk('local')->assertMissing('submissions/plan.pdf');
+        $this->assertTrue(UserNotification::where('user_id', $this->kampalaLearner->id)->where('type', 'submission_deleted')->exists());
+
+        // The one allowed attempt is free again.
+        Sanctum::actingAs($this->kampalaLearner, ['participant']);
+        $state = collect($this->getJson(self::API."/courses/{$this->course->id}")->assertOk()->json('course.assessments'))->firstWhere('id', $assessment->id);
+        $this->assertTrue($state['can_submit']);
+    }
+
+    public function test_submission_cannot_be_deleted_after_the_deadline_or_from_another_branch(): void
+    {
+        $open = $this->assignment();
+        $guluAttempt = AssessmentAttempt::create(['assessment_id' => $open->id, 'user_id' => $this->guluLearner->id, 'attempt_number' => 1, 'status' => 'submitted', 'submitted_at' => now()]);
+
+        // Another branch's participant.
+        $this->actingAs($this->kampalaInstructor)
+            ->delete(route('instructor.courses.submissions.destroy', [$this->course, $guluAttempt]))
+            ->assertForbidden();
+        $this->assertModelExists($guluAttempt);
+
+        // Deadline passed (course date), even for the lead.
+        $closed = $this->assignment(['title' => 'Closed', 'due_at' => now()->subDay()]);
+        $late = AssessmentAttempt::create(['assessment_id' => $closed->id, 'user_id' => $this->kampalaLearner->id, 'attempt_number' => 1, 'status' => 'submitted', 'submitted_at' => now()->subDays(2)]);
+
+        $listed = $this->actingAs($this->lead)
+            ->get(route('instructor.courses.manage', [$this->course, 'tab' => 'submissions']))
+            ->viewData('submissions');
+        $this->assertFalse((bool) $listed->firstWhere('id', $late->id)->can_delete);
+
+        $this->actingAs($this->lead)
+            ->delete(route('instructor.courses.submissions.destroy', [$this->course, $late]))
+            ->assertForbidden();
+        $this->assertModelExists($late);
+
+        // A group deadline that is still open counts, and admins may delete too.
+        AssessmentCohortDeadline::create(['assessment_id' => $closed->id, 'cohort_id' => $this->kampalaCohort->id, 'due_at' => now()->addDay()]);
+        $admin = User::factory()->create(['user_type' => 'staff', 'status' => 'active']);
+        $admin->roles()->attach(Role::firstOrCreate(['slug' => 'administrator'], ['name' => 'Administrator']));
+
+        $this->actingAs($admin)
+            ->delete(route('instructor.courses.submissions.destroy', [$this->course, $late]))
+            ->assertSessionHas('success');
+        $this->assertModelMissing($late);
+    }
+
+    public function test_only_active_cohorts_are_shown_to_instructors_and_participants(): void
+    {
+        $this->guluCohort->update(['status' => 'completed']);
+
+        // Lead: every active group, but not the completed one.
+        $lead = $this->actingAs($this->lead)
+            ->get(route('instructor.courses.manage', [$this->course, 'tab' => 'participants']))
+            ->assertOk();
+        $this->assertSame(['Kampala Jan'], $lead->viewData('scopeCohorts')->pluck('name')->all());
+
+        $this->actingAs($this->lead)
+            ->get(route('instructor.courses.module-access', $this->course))
+            ->assertOk()
+            ->assertDontSee('Gulu Jan');
+
+        // A completed group cannot be targeted.
+        $this->actingAs($this->lead)
+            ->post(route('instructor.courses.announcements.store', $this->course), ['title' => 'Hi', 'body' => 'Hello', 'cohort_id' => $this->guluCohort->id])
+            ->assertForbidden();
+
+        // Instructor dashboard cohort filter.
+        $this->assertSame(['Kampala Jan'], $this->actingAs($this->lead)->get(route('admin.my-courses'))->viewData('cohortOptions')->pluck('name')->all());
+
+        // Participant app: the course lists active cohorts only.
+        Sanctum::actingAs($this->guluLearner, ['participant']);
+        $cohorts = $this->getJson(self::API."/courses/{$this->course->id}")->assertOk()->json('course.cohorts');
+        $this->assertSame(['Kampala Jan'], collect($cohorts)->pluck('name')->all());
     }
 
     public function test_submission_notifications_go_to_the_participants_own_branch_instructor(): void

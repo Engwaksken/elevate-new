@@ -42,8 +42,8 @@ class ModuleAccessByGroupTest extends TestCase
         $gulu = Branch::create(['name' => 'Gulu', 'code' => 'GUL', 'is_active' => true]);
 
         $this->course = Course::create(['title' => 'Digital Skills', 'code' => 'DS', 'programme_id' => $programme->id, 'status' => 'published']);
-        $this->kampalaCohort = Cohort::create(['name' => 'Kampala Jan', 'code' => 'KLA-1', 'programme_id' => $programme->id, 'branch_id' => $kampala->id]);
-        $this->guluCohort = Cohort::create(['name' => 'Gulu Jan', 'code' => 'GUL-1', 'programme_id' => $programme->id, 'branch_id' => $gulu->id]);
+        $this->kampalaCohort = Cohort::create(['name' => 'Kampala Jan', 'code' => 'KLA-1', 'programme_id' => $programme->id, 'branch_id' => $kampala->id, 'status' => 'active']);
+        $this->guluCohort = Cohort::create(['name' => 'Gulu Jan', 'code' => 'GUL-1', 'programme_id' => $programme->id, 'branch_id' => $gulu->id, 'status' => 'active']);
         $this->course->cohorts()->attach([$this->kampalaCohort->id, $this->guluCohort->id]);
 
         $this->kampalaLearner = $this->learner($this->kampalaCohort);
@@ -211,21 +211,33 @@ class ModuleAccessByGroupTest extends TestCase
         $this->assertSame(0, CourseCohortLearningSetting::count());
     }
 
-    public function test_instructor_with_several_branches_sees_every_participant_and_group(): void
+    public function test_instructor_with_several_branches_sees_only_their_branches_participants(): void
     {
+        // Kampala + Mbale (no group at Mbale): still only Kampala participants and groups.
         $this->kampalaInstructor->branches()->attach(Branch::create(['name' => 'Mbale', 'code' => 'MBL', 'is_active' => true])->id);
 
         $participants = $this->actingAs($this->kampalaInstructor)
             ->get(route('instructor.courses.manage', [$this->course, 'tab' => 'participants']))
             ->assertOk()
             ->viewData('participants');
-        $this->assertCount(2, $participants);
+        $this->assertSame([$this->kampalaLearner->id], $participants->pluck('user_id')->map(fn ($id) => (int) $id)->all());
 
         $this->actingAs($this->kampalaInstructor)
             ->get(route('instructor.courses.module-access', $this->course))
             ->assertOk()
-            ->assertSee('Gulu Jan')
-            ->assertSee('All groups (2)');
+            ->assertDontSee('Gulu Jan');
+
+    }
+
+    public function test_instructor_with_both_branches_sees_both_branches_participants(): void
+    {
+        $this->kampalaInstructor->branches()->attach($this->guluCohort->branch_id);
+
+        $participants = $this->actingAs($this->kampalaInstructor)
+            ->get(route('instructor.courses.manage', [$this->course, 'tab' => 'participants']))
+            ->assertOk()
+            ->viewData('participants');
+        $this->assertCount(2, $participants);
 
         $this->actingAs($this->kampalaInstructor)
             ->put(route('instructor.courses.module-access.settings', $this->course), ['target' => 'all', 'mode' => 'sequential'])

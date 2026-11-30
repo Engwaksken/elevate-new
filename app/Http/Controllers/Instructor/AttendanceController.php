@@ -7,6 +7,7 @@ use App\Models\AttendanceRecord;
 use App\Models\AttendanceSession;
 use App\Models\Course;
 use App\Models\Enrolment;
+use App\Services\Learning\InstructorScope;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -17,9 +18,11 @@ class AttendanceController extends Controller
     {
         $this->authoriseInstructor($course);
 
-        $learners=Enrolment::with('user')
-            ->where('course_id',$course->id)
-            ->whereHas('user',fn($q)=>$q->where('user_type','participant'))
+        $scope=app(InstructorScope::class);
+        // Branch instructors only see learners of their own branch(es).
+        $learners=$scope->scopeEnrolments(Enrolment::with('user')
+            ->where('enrolments.course_id',$course->id)
+            ->whereHas('user',fn($q)=>$q->where('user_type','participant')),auth()->user(),$course)
             ->orderBy('user_id')
             ->get();
 
@@ -30,7 +33,8 @@ class AttendanceController extends Controller
             ->get();
 
         return view('instructor.attendance-create',[
-            'course'=>$course->load('cohorts'),
+            'course'=>$course,
+            'cohorts'=>$scope->cohorts(auth()->user(),$course),
             'learners'=>$learners,
             'recentSessions'=>$recentSessions,
             'stats'=>[
@@ -69,15 +73,20 @@ class AttendanceController extends Controller
             ],
         ]);
 
-        $validUserIds=Enrolment::query()
-            ->where('course_id',$course->id)
+        $scope=app(InstructorScope::class);
+        if(! empty($data['cohort_id'])){
+            abort_unless($scope->coversCohort(auth()->user(),$course,(int)$data['cohort_id']),403,'Choose one of your own active cohorts.');
+        }
+
+        $validUserIds=$scope->scopeEnrolments(Enrolment::query()
+            ->where('enrolments.course_id',$course->id),auth()->user(),$course)
             ->whereIn('user_id',array_keys($data['attendance']))
             ->pluck('user_id')
             ->map(fn($id)=>(int)$id)
             ->all();
 
         if(count($validUserIds)!==count($data['attendance'])){
-            abort(422,'Attendance can only be recorded for learners enrolled in this course.');
+            abort(422,'Attendance can only be recorded for learners enrolled in this course at your branch.');
         }
 
         DB::transaction(function() use($course,$data,$validUserIds){

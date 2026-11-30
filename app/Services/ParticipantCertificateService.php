@@ -57,6 +57,11 @@ class ParticipantCertificateService
             $path = 'certificates/events/'.$certificate->id.'.pdf';
             Storage::disk('local')->put($path, $pdf->output());
             $number = $certificate->certificate_code;
+
+            // Downloads by the participant themselves count in the event's certificate statistics.
+            if (! $preview && (int) auth()->id() === (int) $certificate->user_id) {
+                $this->recordEventDownload($certificate);
+            }
         }
         $name = 'certificate-'.preg_replace('/[^A-Za-z0-9_-]/','_', $number).'.pdf';
         $headers = ['Content-Type'=>'application/pdf','Cache-Control'=>'private, no-store','X-Content-Type-Options'=>'nosniff','X-Robots-Tag'=>'noindex, nofollow'];
@@ -78,6 +83,23 @@ class ParticipantCertificateService
         $certificate->setRelation('event', $event)->setRelation('user', $user);
 
         return $this->eventPdf($certificate)->output();
+    }
+
+    /** PDF bytes of an issued event certificate (for email attachments). */
+    public function eventPdfBytes(EventCertificate $certificate): string
+    {
+        $certificate->loadMissing(['event','user']);
+
+        return $this->eventPdf($certificate)->output();
+    }
+
+    public function recordEventDownload(EventCertificate $certificate): void
+    {
+        $now = now();
+        EventCertificate::whereKey($certificate->id)->increment('download_count', 1, array_filter([
+            'last_downloaded_at' => $now,
+            'first_downloaded_at' => $certificate->first_downloaded_at ? null : $now,
+        ]));
     }
 
     private function eventPdf(EventCertificate $certificate)

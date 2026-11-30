@@ -6,6 +6,7 @@
 <div class="admin-page-actions"><a href="{{ route('admin.events.index') }}" class="btn btn-outline"><i class="fas fa-arrow-left"></i> Events</a><a href="{{ route('admin.events.attendance',$event) }}" class="btn btn-primary"><i class="fas fa-user-check"></i> Attendance</a></div>
 </div>
 @if(session('success'))<div class="alert alert-success">{{ session('success') }}</div>@endif
+@if(session('error'))<div class="alert alert-error" role="alert">{{ session('error') }}</div>@endif
 
 <div class="admin-stats-grid compact">
 <div class="admin-stat"><span class="admin-stat-icon"><i class="fas fa-users"></i></span><div><small>Registered</small><strong>{{ $registered }}</strong></div></div>
@@ -19,6 +20,7 @@
 <button type="button" class="appraisal-admin-kra-tab" data-event-tab="outputs"><i class="fas fa-chart-line"></i> Outputs</button>
 <button type="button" class="appraisal-admin-kra-tab" data-event-tab="people"><i class="fas fa-users"></i> People &amp; Appreciation</button>
 <button type="button" class="appraisal-admin-kra-tab" data-event-tab="settings"><i class="fas fa-gears"></i> Settings &amp; Reminders</button>
+@if($canManageCertificates)<button type="button" class="appraisal-admin-kra-tab" data-event-tab="certificates"><i class="fas fa-award"></i> Certificates</button>@endif
 </div>
 
 @php
@@ -82,6 +84,12 @@
 </div></div>
 <div class="eh-modal-footer"><button type="button" class="btn btn-outline" data-modal-close>Cancel</button><button class="btn btn-primary"><i class="fas fa-heart"></i> Send Appreciation</button></div>
 </form></div></div>
+
+@if($canManageCertificates)
+<div class="appraisal-admin-kra-panel" data-event-panel="certificates">
+@include('admin.events.partials.certificates')
+</div>
+@endif
 
 <div class="appraisal-admin-kra-panel active" data-event-panel="checkin">
 <section class="admin-panel"><div class="admin-panel-head"><div><h2>Quick Check-in QR</h2><p>Display at the event for signed-in participants.</p></div></div><div class="event-qr-wrap">@if($event->checkin_token)<div class="event-qr">{!! \SimpleSoftwareIO\QrCode\Facades\QrCode::size(190)->margin(1)->generate(route('events.checkin',[$event,$event->checkin_token])) !!}</div>@endif</div></section>

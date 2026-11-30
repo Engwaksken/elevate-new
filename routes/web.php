@@ -1148,11 +1148,22 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff'])->group(fun
     Route::delete('/events/{event}/invitations/{invitation}',[EventOperationsController::class,'revokeInvitation'])->name('events.invitations.destroy');
     Route::post('/events/{event}/appreciation',[EventOperationsController::class,'appreciate'])->name('events.appreciation.send');
 
+    // Event certificates: admins, the event's creator and staff assigned to the event (checked in the controller).
+    Route::post('/events/{event}/certificates/send',[\App\Http\Controllers\Admin\EventCertificateController::class,'send'])->middleware('throttle:20,1')->name('events.certificates.send');
+    Route::get('/events/{event}/certificates/export',[\App\Http\Controllers\Admin\EventCertificateController::class,'export'])->name('events.certificates.export');
+    Route::get('/events/{event}/certificates/preview',[\App\Http\Controllers\Admin\EventCertificateController::class,'preview'])->name('events.certificates.preview');
+    Route::post('/events/{event}/certificates/template',[\App\Http\Controllers\Admin\EventCertificateController::class,'storeTemplate'])->name('events.certificates.template.store');
+    Route::delete('/events/{event}/certificates/template/{template}',[\App\Http\Controllers\Admin\EventCertificateController::class,'destroyTemplate'])->name('events.certificates.template.destroy');
+    Route::put('/events/{event}/certificates/staff',[\App\Http\Controllers\Admin\EventCertificateController::class,'updateStaff'])->name('events.certificates.staff');
+
     Route::get('/attendance-analytics',[EventOperationsController::class,'analytics'])->name('attendance-analytics.index');
     Route::get('/attendance-analytics.csv',[EventOperationsController::class,'analyticsCsv'])->name('attendance-analytics.csv');
 });
 
 Route::get('/event-certificates/verify/{code}',[EventEngagementController::class,'verify'])->name('events.certificates.verify');
+// Link in the certificate email: signed, so the attendee can download without signing in.
+Route::get('/event-certificates/{certificate}/download',[EventEngagementController::class,'signedDownload'])
+    ->middleware(['signed','throttle:30,1'])->name('events.certificates.download');
 
 Route::middleware(['auth', 'verified'])->group(function(){
     Route::get('/events/{event}/feedback',[EventEngagementController::class,'feedback'])->name('events.feedback');
@@ -1531,6 +1542,11 @@ Route::middleware(['auth','staff','role:instructor,trainer,administrator,super-a
             '/{course}/submissions/{attempt}/review',
             [\App\Http\Controllers\Instructor\CourseManagementController::class,'reviewSubmission']
         )->name('instructor.courses.submissions.review');
+
+        Route::delete(
+            '/{course}/submissions/{attempt}',
+            [\App\Http\Controllers\Instructor\CourseManagementController::class,'destroySubmission']
+        )->name('instructor.courses.submissions.destroy');
 
         Route::post('/{course}/submissions/ai-mark', [\App\Http\Controllers\Instructor\CourseManagementController::class, 'aiMarkSubmissions'])->name('instructor.courses.submissions.ai-mark');
         Route::post('/{course}/submissions/ai-approve', [\App\Http\Controllers\Instructor\CourseManagementController::class, 'approveAiMarks'])->name('instructor.courses.submissions.ai-approve');

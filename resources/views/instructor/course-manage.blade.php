@@ -565,6 +565,12 @@ document.addEventListener('DOMContentLoaded', function () {
                             <x-learning.file-list compact :files="$attempt->files" />
                         @endif
                         <button type="button" class="btn btn-primary btn-sm" data-modal-open="review-attempt-{{ $attempt->id }}"><i class="fas fa-pen-to-square"></i> Grade / feedback</button>
+                        @if($attempt->can_delete)
+                            <form method="POST" action="{{ route('instructor.courses.submissions.destroy', [$course, $attempt]) }}" style="display:inline" onsubmit="return confirm('Delete {{ e(addslashes($attempt->user?->name ?? 'this participant')) }}\'s submission (attempt {{ $attempt->attempt_number }}) and its files? They will be able to submit again before the deadline.')">
+                                @csrf @method('DELETE')
+                                <button class="btn btn-outline btn-sm" style="color:#b42318" title="Delete so the participant can resubmit"><i class="fas fa-trash"></i> Delete</button>
+                            </form>
+                        @endif
                     </td>
                 </tr>
             @empty
@@ -753,7 +759,7 @@ document.addEventListener('DOMContentLoaded', function () {
         <input type="hidden" name="tab" value="participants">
         <input name="participant_search" value="{{ request('participant_search') }}" placeholder="Search name, email or participant ID">
         <select name="participant_status"><option value="">All statuses</option>@foreach(['enrolled','in_progress','completed','withdrawn','failed'] as $status)<option value="{{ $status }}" @selected(request('participant_status')===$status)>{{ ucfirst(str_replace('_',' ',$status)) }}</option>@endforeach</select>
-        <select name="cohort_id"><option value="">All cohorts</option>@foreach($course->cohorts as $cohort)<option value="{{ $cohort->id }}" @selected((string)request('cohort_id')===(string)$cohort->id)>{{ $cohort->name }}</option>@endforeach</select>
+        <select name="cohort_id"><option value="">All cohorts</option>@foreach($scopeCohorts as $cohort)<option value="{{ $cohort->id }}" @selected((string)request('cohort_id')===(string)$cohort->id)>{{ $cohort->name }}</option>@endforeach</select>
         <span></span>
         <button class="btn btn-outline">Filter</button>
     </form>
