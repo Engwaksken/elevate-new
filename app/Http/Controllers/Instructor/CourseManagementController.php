@@ -372,13 +372,14 @@ class CourseManagementController extends Controller
         $this->authoriseCohortTarget($course, $cohortId);
 
         if ($request->has('lessons')) {
+            $this->normaliseLessonLinks($request);
             $data = $request->validate([
                 'lessons' => ['required', 'array', 'min:1', 'max:30'],
                 'lessons.*.title' => ['required', 'string', 'max:190'],
                 'lessons.*.content' => ['nullable', 'string'],
                 'lessons.*.content_type' => ['required', 'in:text,video,file,link,mixed'],
-                'lessons.*.video_url' => ['nullable', 'url'],
-                'lessons.*.external_url' => ['nullable', 'url'],
+                'lessons.*.video_url' => ['nullable', 'url', 'max:2048'],
+                'lessons.*.external_url' => ['nullable', 'url', 'max:2048'],
                 'lessons.*.estimated_minutes' => ['nullable', 'integer', 'min:1'],
             ] + $this->files()->uploadRules('resource_files', 'lesson_mimes', 'resource_file'),
                 $this->files()->uploadMessages('resource_files', 'resource_file'));
@@ -1413,14 +1414,42 @@ class CourseManagementController extends Controller
             ->each(fn (LearningFile $file) => $this->files()->deleteLearningFile($file));
     }
 
+    /** Add a missing https:// etc. to pasted lesson links, for single and multi-row lesson forms. */
+    private function normaliseLessonLinks(Request $request): void
+    {
+        $fields = ['video_url', 'external_url'];
+
+        if (is_array($request->input('lessons'))) {
+            $request->merge(['lessons' => collect($request->input('lessons'))->map(function ($row) use ($fields) {
+                if (is_array($row)) {
+                    foreach ($fields as $field) {
+                        if (array_key_exists($field, $row)) {
+                            $row[$field] = Lesson::normaliseLink($row[$field]);
+                        }
+                    }
+                }
+
+                return $row;
+            })->all()]);
+        }
+
+        foreach ($fields as $field) {
+            if ($request->has($field)) {
+                $request->merge([$field => Lesson::normaliseLink($request->input($field))]);
+            }
+        }
+    }
+
     private function validateLesson(Request $request): array
     {
+        $this->normaliseLessonLinks($request);
+
         return $request->validate([
             'title' => ['required', 'string', 'max:190'],
             'content' => ['nullable', 'string'],
             'content_type' => ['required', 'in:text,video,file,link,mixed'],
-            'video_url' => ['nullable', 'url'],
-            'external_url' => ['nullable', 'url'],
+            'video_url' => ['nullable', 'url', 'max:2048'],
+            'external_url' => ['nullable', 'url', 'max:2048'],
             'estimated_minutes' => ['nullable', 'integer', 'min:1'],
             'position' => ['nullable', 'integer', 'min:1'],
             'is_published' => ['nullable', 'boolean'],

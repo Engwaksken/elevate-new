@@ -242,8 +242,8 @@
                 <div><label>Lesson title</label><input name="lessons[0][title]" required></div>
                 <div><label>Content type</label><select name="lessons[0][content_type]" required>@foreach(['text','video','file','link','mixed'] as $type)<option value="{{ $type }}">{{ ucfirst($type) }}</option>@endforeach</select></div>
                 <div><label>Estimated minutes</label><input type="number" name="lessons[0][estimated_minutes]" min="1"></div>
-                <div><label>Video URL</label><input type="url" name="lessons[0][video_url]"></div>
-                <div><label>External URL</label><input type="url" name="lessons[0][external_url]"></div>
+                <div><label>Video URL</label><input type="text" inputmode="url" name="lessons[0][video_url]" placeholder="https://..."></div>
+                <div><label>External URL</label><input type="text" inputmode="url" name="lessons[0][external_url]" placeholder="https://..."></div>
                 <div class="full"><label>Lesson content</label><textarea name="lessons[0][content]"></textarea></div>
             </div>
         </div>
@@ -310,8 +310,8 @@ document.addEventListener('DOMContentLoaded', function () {
                     <div><label>Type</label><select name="content_type">@foreach(['text','video','file','link','mixed'] as $type)<option value="{{ $type }}" @selected($lesson->content_type===$type)>{{ ucfirst($type) }}</option>@endforeach</select></div>
                     <div><label>Estimated minutes</label><input type="number" name="estimated_minutes" min="1" value="{{ $lesson->estimated_minutes }}"></div>
                     <div><label>Position</label><input type="number" name="position" min="1" value="{{ $lesson->position }}"></div>
-                    <div><label>Video URL</label><input type="url" name="video_url" value="{{ $lesson->video_url }}"></div>
-                    <div><label>External URL</label><input type="url" name="external_url" value="{{ $lesson->external_url }}"></div>
+                    <div><label>Video URL</label><input type="text" inputmode="url" name="video_url" placeholder="https://..." value="{{ $lesson->video_url }}"></div>
+                    <div><label>External URL</label><input type="text" inputmode="url" name="external_url" placeholder="https://..." value="{{ $lesson->external_url }}"></div>
                     <x-learning.multi-file-input class="full" name="resource_files" label="Add files" mimes="lesson_mimes" :hint="'Adds to the files already on this lesson. Use Remove on a file above to delete it.'" />
                     <div class="full"><label>Content</label><textarea name="content">{{ $lesson->content }}</textarea></div>
                     @include('instructor.partials.audience-select', $audience + ['sharedLabel' => 'Whole course (shared lesson)', 'selected' => $lesson->cohort_id ? (int) $lesson->cohort_id : null])

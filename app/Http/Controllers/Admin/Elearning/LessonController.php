@@ -65,12 +65,18 @@ class LessonController extends Controller
             'remove_files.*'=>['integer'],
         ], $this->files()->uploadMessages('resource_files'));
 
+        foreach (['video_url','external_url'] as $field) {
+            if ($request->has($field)) {
+                $request->merge([$field => Lesson::normaliseLink($request->input($field))]);
+            }
+        }
+
         return $request->validate([
             'title'=>['required','string','max:190'],
             'content'=>['nullable','string'],
             'content_type'=>['required','in:text,video,file,link,mixed'],
-            'video_url'=>['nullable','url'],
-            'external_url'=>['nullable','url'],
+            'video_url'=>['nullable','url','max:2048'],
+            'external_url'=>['nullable','url','max:2048'],
             'file_path'=>['nullable','string','max:255'],
             'estimated_minutes'=>['nullable','integer','min:1'],
             'position'=>['nullable','integer','min:1'],
