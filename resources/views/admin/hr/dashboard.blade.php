@@ -14,6 +14,7 @@
 <div class="admin-stats-grid compact">
 @foreach([
     ['employees','Employees','fa-users', route('admin.hr.employees.index')],
+    ['on_leave','Staff currently on leave','fa-person-walking-luggage', '#hr-current-leave'],
     ['open_vacancies','Open vacancies','fa-briefcase', route('admin.hr.recruitment.index', ['status' => 'open'])],
     ['new_applicants','New applicants','fa-inbox', route('admin.hr.recruitment.index')],
     ['shortlisted','Shortlisted / interview','fa-list-check', route('admin.hr.recruitment.index')],
@@ -24,6 +25,35 @@
 ] as [$key,$label,$icon,$url])
 <a class="admin-stat" href="{{ $url }}" style="text-decoration:none;color:inherit"><span class="admin-stat-icon"><i class="fas {{ $icon }}" aria-hidden="true"></i></span><div><small>{{ $label }}</small><strong>{{ number_format($stats[$key] ?? 0) }}</strong></div></a>
 @endforeach
+</div>
+
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;margin:16px 0">
+    <section class="admin-panel" id="hr-current-leave">
+        <h2 style="margin-top:0;font-size:1.05rem">Staff currently on leave</h2>
+        @forelse($currentLeave as $leave)
+            <div style="display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--ad-border,#eee)">
+                <div><a href="{{ route('admin.hr.employees.show', $leave->employee) }}"><strong>{{ $leave->employee?->user?->name ?? 'Staff member' }}</strong></a><small class="admin-cell-hint">{{ $leave->leaveType?->name ?? 'Leave' }}</small></div>
+                <div style="text-align:right">Returns {{ $leave->end_date?->copy()->addDay()->format('d M Y') }}<small class="admin-cell-hint">Through {{ $leave->end_date?->format('d M Y') }}</small></div>
+            </div>
+        @empty<div class="admin-empty">No staff are currently on approved leave.</div>@endforelse
+    </section>
+    <section class="admin-panel">
+        <h2 style="margin-top:0;font-size:1.05rem">Contracts for review (next 3 months)</h2>
+        @forelse($upcomingContracts as $contract)
+            <div style="display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--ad-border,#eee)">
+                <a href="{{ route('admin.hr.employees.show', $contract->employee) }}"><strong>{{ $contract->employee?->user?->name ?? 'Staff member' }}</strong></a>
+                <span>Expires {{ $contract->end_date?->format('d M Y') }}</span>
+            </div>
+        @empty<div class="admin-empty">No active contracts expire in the next three months.</div>@endforelse
+    </section>
+    <section class="admin-panel" style="grid-column:1/-1">
+        <h2 style="margin-top:0;font-size:1.05rem">Staff leave balances — {{ now()->year }}</h2>
+        <div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Staff member</th><th>Leave type</th><th>Remaining</th></tr></thead><tbody>
+        @forelse($leaveBalances as $balance)
+            <tr><td><a href="{{ route('admin.hr.employees.show', $balance->employee) }}">{{ $balance->employee?->user?->name ?? 'Staff member' }}</a></td><td>{{ $balance->leaveType?->name ?? 'Leave' }}</td><td>{{ number_format((float) $balance->remaining, 2) }} days</td></tr>
+        @empty<tr><td colspan="3" class="admin-empty">No leave balance records for this year.</td></tr>@endforelse
+        </tbody></table></div>
+    </section>
 </div>
 
 <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px">

@@ -13,6 +13,8 @@ use App\Models\LeaveRequest;
 use App\Models\MentorMatch;
 use App\Models\ParticipantOutcome;
 use App\Models\Programme;
+use App\Models\Project;
+use App\Models\Activity;
 use App\Models\PurchaseRequest;
 use App\Models\User;
 use App\Models\Workplan;
@@ -41,6 +43,11 @@ class ExecutiveDashboardService
             'pending_leave'=>LeaveRequest::whereIn('status',['submitted','pending','supervisor_approved'])->count(),
             'active_assets'=>Asset::whereNotIn('status',['retired','disposed','lost'])->count(),
             'open_purchase_requests'=>PurchaseRequest::whereNotIn('status',['closed','cancelled','rejected','received'])->count(),
+            'active_projects'=>Project::where('status','active')->count(),
+            'project_follow_up'=>Activity::where(function ($query) {
+                $query->whereNotNull('next_action')->where('next_action', '!=', '')
+                    ->orWhere(function ($overdue) { $overdue->whereDate('end_date', '<', today())->whereNotIn('status', ['completed', 'cancelled']); });
+            })->count(),
         ];
     }
 }

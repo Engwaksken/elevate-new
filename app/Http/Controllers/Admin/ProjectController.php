@@ -21,6 +21,21 @@ class ProjectController extends Controller
         return Project::class;
     }
 
+    public function dashboard()
+    {
+        $projects = Project::with(['programme', 'activities.responsible'])
+            ->withCount('activities')->latest()->get();
+
+        return view('admin.projects.dashboard', [
+            'projects' => $projects,
+            'stats' => [
+                'total' => $projects->count(),
+                'active' => $projects->where('status', 'active')->count(),
+                'follow_up' => $projects->sum(fn ($project) => $project->activities->filter(fn ($activity) => filled($activity->next_action) || ($activity->end_date && $activity->end_date->isPast() && ! in_array($activity->status, ['completed', 'cancelled'], true)))->count()),
+            ],
+        ]);
+    }
+
     public function index(Request $request)
     {
         $query=Project::with('programme');

@@ -32,6 +32,8 @@ $groups=[
         ['pending_leave','Pending Leave','fa-calendar-minus'],
         ['active_assets','Active Assets','fa-laptop'],
         ['open_purchase_requests','Open Purchase Requests','fa-cart-shopping'],
+        ['active_projects','Active Projects','fa-diagram-project'],
+        ['project_follow_up','Project Activities Needing Follow-up','fa-bell'],
     ],
 ];
 @endphp
@@ -54,6 +56,10 @@ $groups=[
 <div class="admin-panel-head"><div><h2>Quick Management Access</h2><p>Open the main administration areas from one place.</p></div></div>
 <div class="executive-links">
 @foreach([
+['admin.projects.dashboard','Projects dashboard','fa-diagram-project'],
+['admin.learning-reports.index','Learning reports','fa-graduation-cap'],
+['admin.reports.mentorship-tracking','Mentorship tracking','fa-handshake'],
+['admin.reports.jobs-tracking','Jobs tracking','fa-briefcase'],
 ['admin.programmes.index','Programmes','fa-diagram-project'],
 ['admin.elearning.courses.index','Courses','fa-graduation-cap'],
 ['admin.mentorship.mentors.index','Mentorship','fa-handshake'],

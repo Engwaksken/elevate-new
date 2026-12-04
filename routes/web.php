@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin\ProgrammeManagement\ActivityController;
 use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
+use App\Http\Controllers\Admin\ExecutiveDashboardController;
 use App\Http\Controllers\Admin\Elearning\LessonController as AdminElearningLessonController;
 use App\Http\Controllers\Admin\AdminProfileController;
 use App\Http\Controllers\Employer\ApplicantController;
@@ -331,6 +332,9 @@ Route::prefix('admin')
     ->middleware(['auth', 'staff'])
     ->group(function () {
         Route::post('/logout', [StaffAuthController::class, 'logout'])->name('logout');
+
+        Route::get('/projects/dashboard', [ProjectController::class, 'dashboard'])
+            ->middleware('permission:programmes.view')->name('projects.dashboard');
 
         Route::delete('/programmes/bulk-delete', [ProgrammeController::class, 'bulkDestroy'])->middleware('permission:programmes.manage')->name('programmes.bulk-destroy');
 
@@ -1081,9 +1085,8 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff'])->group(fun
 });
 
 Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff'])->group(function () {
-    Route::get('/executive-dashboard', function () {
-        return redirect()->route('admin.dashboard');
-    })->name('executive-dashboard');
+    Route::get('/executive-dashboard', [ExecutiveDashboardController::class, 'index'])
+        ->middleware('permission:reports.view')->name('executive-dashboard');
 
     Route::get('/learning-reports', [LearningReportController::class, 'index'])
         ->middleware('permission:reports.view')->name('learning-reports.index');

@@ -36,3 +36,4 @@ Schedule::call(fn () => app(\App\Services\DocumentLibraryService::class)->purgeE
 
 // HR compliance: chase staff with missing documents / unacknowledged policies (at most every 3 days each).
 Schedule::command('hr:send-compliance-reminders')->weekdays()->at('08:00')->timezone('Africa/Kampala')->withoutOverlapping();
+Schedule::command('hr:send-contract-expiry-reminders')->dailyAt('08:00')->timezone('Africa/Kampala')->withoutOverlapping();
