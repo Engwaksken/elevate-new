@@ -261,7 +261,7 @@
                 ['route' => 'admin.users.index', 'label' => 'Users', 'icon' => 'fa-users', 'permissions' => ['users.edit'], 'keywords' => 'accounts logins staff create user'],
                 ['route' => 'admin.roles.index', 'label' => 'Roles & Permissions', 'icon' => 'fa-user-shield', 'permissions' => ['roles.manage', 'permissions.manage'], 'keywords' => 'access rights'],
                 ['route' => 'admin.notifications.index', 'label' => 'Notifications', 'icon' => 'fa-bell', 'permissions' => ['reports.view'], 'keywords' => 'announcements send messages'],
-                ['route' => 'admin.cms.index', 'label' => 'Frontend CMS', 'icon' => 'fa-file-pen', 'permissions' => ['cms.manage'], 'active' => ['admin.cms.*'], 'keywords' => 'website pages public site'],
+                ['route' => 'admin.cms.index', 'label' => 'Frontend Pages', 'icon' => 'fa-file-pen', 'permissions' => ['cms.manage'], 'active' => ['admin.cms.*'], 'keywords' => 'website pages public site'],
                 ['route' => 'admin.import-centre.index', 'label' => 'Import Centre', 'icon' => 'fa-file-import', 'permissions' => ['settings.manage'], 'keywords' => 'upload excel csv bulk migrate'],
                 ['route' => 'admin.audit-logs.index', 'label' => 'Audit Logs', 'icon' => 'fa-clock-rotate-left', 'permissions' => ['reports.view'], 'keywords' => 'history activity security'],
                 ['route' => 'admin.account-deletions.index', 'label' => 'Account Deletions', 'icon' => 'fa-user-xmark', 'permissions' => ['users.delete'], 'keywords' => 'delete requests privacy'],

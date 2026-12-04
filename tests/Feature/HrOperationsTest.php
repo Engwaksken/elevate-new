@@ -368,8 +368,8 @@ class HrOperationsTest extends TestCase
         $dept = \App\Models\Department::firstOrCreate(['name' => 'Programmes'], ['is_active' => true]);
         Employee::create(['user_id' => $amy->id, 'employee_number' => 'E-7', 'status' => 'active', 'department_id' => $dept->id]);
         $this->actingAs($this->hr())->get(route('admin.hr.employees.index'))->assertOk()
-            ->assertSee('data-emp-grid', false)->assertSee('ag-section', false)
-            ->assertSeeInOrder(['Programmes', 'Amy Staff', 'Details &amp; actions'], false);
+            ->assertSee('data-employee-tabs', false)->assertSee('role="tablist"', false)
+            ->assertSeeInOrder(['Programmes', 'Amy Staff', 'Open file'], false);
     }
 
     public function test_hr_pages_render_and_need_hr_permission(): void

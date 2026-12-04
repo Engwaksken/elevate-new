@@ -16,6 +16,12 @@
     </div>
 </div>
 
+<section class="admin-panel" data-cms-tabs>
+<div class="admin-tab-nav" role="tablist" aria-label="Website content">
+    <button type="button" class="admin-tab-button active" role="tab" id="cms-tab-pages" aria-controls="cms-pane-pages" aria-selected="true" tabindex="0" data-cms-tab="pages"><i class="fas fa-file-lines" aria-hidden="true"></i> Pages</button>
+    <button type="button" class="admin-tab-button" role="tab" id="cms-tab-catalogue" aria-controls="cms-pane-catalogue" aria-selected="false" tabindex="-1" data-cms-tab="catalogue"><i class="fas fa-layer-group" aria-hidden="true"></i> Catalogue content</button>
+</div>
+<div class="admin-tab-pane active" role="tabpanel" id="cms-pane-pages" aria-labelledby="cms-tab-pages" tabindex="0" data-cms-pane="pages">
 <div class="cms-dash">
     @if($home)
     <a class="cms-dash__card cms-dash__card--hero" href="{{ route('admin.cms.edit', $home) }}">
@@ -63,7 +69,7 @@
     @endif
 </div>
 
-<div class="admin-panel">
+<div class="admin-panel" style="margin-top:16px">
     <h2 class="cms-panel-title"><i class="fas fa-file-lines"></i> Pages</h2>
     <table class="admin-table"><thead><tr><th>Page</th><th>Status</th><th>Last updated</th><th>Actions</th></tr></thead><tbody>
     @foreach($pages->reject(fn ($p) => in_array($p->slug, ['home', 'site-header', 'site-footer'], true)) as $page)
@@ -78,9 +84,43 @@
     </tbody></table>
 </div>
 
-<div class="admin-panel"><h2 class="cms-panel-title"><i class="fas fa-layer-group"></i> Catalogue content</h2><p class="cms-hint">Courses, jobs, events and other listings shown on the website are managed in their own modules.</p><div class="action-group">
+<div class="admin-tab-pane" role="tabpanel" id="cms-pane-catalogue" aria-labelledby="cms-tab-catalogue" tabindex="0" data-cms-pane="catalogue" hidden>
+<h2 class="cms-panel-title"><i class="fas fa-layer-group"></i> Catalogue content</h2><p class="cms-hint">Courses, jobs, events and other listings shown on the website are managed in their own modules.</p><div class="action-group">
 @foreach(['admin.elearning.courses.index'=>'Courses','admin.jobs.index'=>'Jobs','admin.library.index'=>'Library','admin.events.index'=>'Events','admin.mentorship.mentors.index'=>'Mentors','admin.jobs.employers.index'=>'Employers'] as $route=>$label)@if(Route::has($route))<a class="btn btn-outline btn-sm" href="{{ route($route) }}">Manage {{ $label }}</a>@endif @endforeach
 </div></div>
+</section>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const root = document.querySelector('[data-cms-tabs]');
+    if (!root) return;
+    const tabs = [...root.querySelectorAll('[data-cms-tab]')];
+    const panels = [...root.querySelectorAll('[data-cms-pane]')];
+    function activate(name, focus) {
+        tabs.forEach(tab => {
+            const selected = tab.dataset.cmsTab === name;
+            tab.classList.toggle('active', selected);
+            tab.setAttribute('aria-selected', selected ? 'true' : 'false');
+            tab.tabIndex = selected ? 0 : -1;
+            if (selected && focus) tab.focus();
+        });
+        panels.forEach(panel => {
+            const selected = panel.dataset.cmsPane === name;
+            panel.hidden = !selected;
+            panel.classList.toggle('active', selected);
+        });
+    }
+    tabs.forEach((tab, index) => {
+        tab.addEventListener('click', () => activate(tab.dataset.cmsTab, false));
+        tab.addEventListener('keydown', event => {
+            if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+            event.preventDefault();
+            const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : (index + (event.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length;
+            activate(tabs[next].dataset.cmsTab, true);
+        });
+    });
+});
+</script>
 
 <div class="eh-modal" id="createPageModal" aria-hidden="true" @if($errors->any()) data-modal-autoopen @endif><div class="eh-modal-dialog eh-modal-sm">
 <div class="eh-modal-header"><div><h2>Add page</h2><p>Creates a draft page you can build with sections and publish.</p></div><button type="button" class="eh-modal-close" data-modal-close><i class="fas fa-xmark"></i></button></div>

@@ -33,7 +33,8 @@ class CmsWebsiteManagerTest extends TestCase
     public function test_admin_screens_render(): void
     {
         $this->admin();
-        $this->get(route('admin.cms.index'))->assertOk()->assertSee('Home page')->assertSee('Header &amp; site identity', false)->assertSee('Footer');
+        $this->get(route('admin.cms.index'))->assertOk()->assertSee('Home page')->assertSee('Header &amp; site identity', false)->assertSee('Footer')
+            ->assertSee('data-cms-tab="pages"', false)->assertSee('data-cms-tab="catalogue"', false);
         foreach (['home', 'site-header', 'site-footer', 'faqs'] as $slug) {
             $this->get(route('admin.cms.edit', CmsPage::where('slug', $slug)->first()))->assertOk();
         }
