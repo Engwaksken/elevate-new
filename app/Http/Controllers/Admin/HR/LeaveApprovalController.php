@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Models\LeaveRequest;
 use App\Models\LeaveType;
 use App\Services\LeaveService;
+use App\Services\NotificationDispatcher;
 use App\Support\LeaveApprovalAccess as Access;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -43,7 +44,9 @@ class LeaveApprovalController extends Controller
                 ->orWhere('email', 'like', "%{$search}%"));
         }
 
-        if (in_array($status = $request->get('status'), self::STATUSES, true)) {
+        if ($request->get('status') === 'cancellation_requested') {
+            $query->where('status', 'hr_approved')->whereNotNull('cancellation_requested_at');
+        } elseif (in_array($status = $request->get('status'), self::STATUSES, true)) {
             // "Awaiting supervisor" covers both stored values.
             in_array($status, Access::AWAITING_SUPERVISOR, true)
                 ? $query->whereIn('status', Access::AWAITING_SUPERVISOR)
@@ -59,7 +62,8 @@ class LeaveApprovalController extends Controller
                 'End Date' => 'end_date',
                 'Days' => 'days_requested',
                 'Reason' => 'reason',
-                'Status' => fn ($r) => self::statusLabel($r->status),
+                'Status' => fn ($r) => self::statusLabel($r->status).($r->hasCancellationRequest() ? ' (cancellation requested)' : ''),
+                'Cancellation reason' => 'cancellation_reason',
                 'Supervisor Approved' => 'supervisor_approved_at',
                 'HR Approved' => 'hr_approved_at',
                 'Decision Notes' => 'decision_notes',
@@ -78,6 +82,7 @@ class LeaveApprovalController extends Controller
                 'awaiting_supervisor' => $visible()->whereIn('status', Access::AWAITING_SUPERVISOR)->count(),
                 'awaiting_hr' => $visible()->where('status', 'supervisor_approved')->count(),
                 'approved' => $visible()->where('status', 'hr_approved')->count(),
+                'cancellation_requested' => $visible()->where('status', 'hr_approved')->whereNotNull('cancellation_requested_at')->count(),
             ],
         ]);
     }
@@ -148,14 +153,57 @@ class LeaveApprovalController extends Controller
     }
 
     /** HR cancels an approved request; its days return to the balance. */
-    public function cancel(Request $request, LeaveRequest $leave, LeaveService $service)
+    public function cancel(Request $request, LeaveRequest $leave, LeaveService $service, NotificationDispatcher $notifier)
     {
         abort_unless(Access::canCancel($request->user(), $leave), 403);
 
         $data = $request->validate(['decision_notes' => ['nullable', 'string', 'max:2000']]);
+        $requested = $leave->hasCancellationRequest();
         $service->cancelApproved($leave, $data['decision_notes'] ?? null);
 
-        return back()->with('success', 'Approved leave cancelled and the days returned to the balance.');
+        $this->tellEmployee($leave, $notifier, 'leave_cancelled',
+            $requested ? 'Leave cancellation approved' : 'Your approved leave was cancelled',
+            ($requested ? 'HR approved your request to cancel ' : 'HR cancelled your ').$this->describe($leave).'. The days are back in your balance.'
+                .(! empty($data['decision_notes']) ? ' Note: '.$data['decision_notes'] : ''));
+
+        return back()->with('success', $requested
+            ? 'Cancellation approved and the days returned to the balance.'
+            : 'Approved leave cancelled and the days returned to the balance.');
+    }
+
+    /** HR keeps the leave approved and turns down the employee's cancellation request. */
+    public function declineCancellation(Request $request, LeaveRequest $leave, NotificationDispatcher $notifier)
+    {
+        abort_unless(Access::canDecideCancellation($request->user(), $leave), 403);
+
+        $data = $request->validate(['decision_notes' => ['nullable', 'string', 'max:2000']]);
+        $note = trim((string) ($data['decision_notes'] ?? ''));
+
+        $leave->update([
+            'cancellation_requested_at' => null,
+            'cancellation_reason' => null,
+            'decision_notes' => $note !== '' ? 'Cancellation declined: '.$note : $leave->decision_notes,
+        ]);
+
+        $this->tellEmployee($leave, $notifier, 'leave_cancellation_declined', 'Leave cancellation declined',
+            'HR kept your '.$this->describe($leave).' approved.'.($note !== '' ? ' Note: '.$note : ''));
+
+        return back()->with('success', 'Cancellation request declined. The leave stays approved.');
+    }
+
+    private function describe(LeaveRequest $leave): string
+    {
+        $leave->loadMissing('leaveType');
+
+        return ($leave->leaveType?->name ?? 'leave').' from '.$leave->start_date->format('d M').' to '.$leave->end_date->format('d M Y');
+    }
+
+    private function tellEmployee(LeaveRequest $leave, NotificationDispatcher $notifier, string $type, string $title, string $message): void
+    {
+        $user = $leave->loadMissing('employee.user')->employee?->user;
+        if ($user && (int) $user->id !== (int) auth()->id()) {
+            $notifier->notify($user, $type, $title, $message, route('hr.leave.index'), ['leave_request_id' => $leave->id]);
+        }
     }
 
     public static function statusLabel(?string $status): string

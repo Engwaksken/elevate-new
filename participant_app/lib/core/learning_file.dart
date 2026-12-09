@@ -15,8 +15,19 @@ String fileExtension(String? name) {
   return ext.contains(RegExp(r'[\\/]')) ? '' : ext;
 }
 
+/// Documents participants only ever read inside the app: PDFs, and Word
+/// documents the server converts to PDF for the in-app reader. These are
+/// never saved to the device, whatever the server payload says.
+const Set<String> readOnlyDocumentExtensions = {'pdf', 'docx', 'odt', 'rtf'};
+
+/// Whether [name] (or [mimeType]) is a read-only document (see above).
+bool isReadOnlyDocument(String? name, [String? mimeType]) =>
+    readOnlyDocumentExtensions.contains(fileExtension(name)) ||
+    (mimeType ?? '').toLowerCase() == 'application/pdf';
+
 /// Whether the download policy lets participants keep a file with [name].
 bool isDownloadableFileName(String? name) =>
+    !isReadOnlyDocument(name) &&
     downloadableExtensions.contains(fileExtension(name));
 
 /// How the in-app viewer shows a file.
@@ -82,10 +93,12 @@ class LearningFileInfo {
     return path;
   }
 
-  /// Server flags win (`downloadable`, then `view_only`); payloads without
-  /// them fall back to the extension policy.
+  /// PDFs and Word documents are always read in the app. Otherwise server
+  /// flags win (`downloadable`, then `view_only`); payloads without them fall
+  /// back to the extension policy.
   bool get downloadable {
     if (ownSubmission) return true;
+    if (isReadOnlyDocument(name, mimeType)) return false;
     if (raw['downloadable'] != null) return isTruthy(raw['downloadable']);
     if (raw['view_only'] != null) return !isTruthy(raw['view_only']);
     return isDownloadableFileName(name);

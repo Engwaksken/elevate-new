@@ -336,6 +336,11 @@ Route::prefix('admin')
         Route::get('/projects/dashboard', [ProjectController::class, 'dashboard'])
             ->middleware('permission:programmes.view')->name('projects.dashboard');
 
+        // Programs Lead / Program Manager: every branch. Program Officer: their assigned branches.
+        Route::get('/branch-oversight', [\App\Http\Controllers\Admin\ProgrammeManagement\BranchOversightController::class, 'index'])
+            ->middleware('role:'.implode(',', \App\Http\Controllers\Admin\ProgrammeManagement\BranchOversightController::ROLES))
+            ->name('branch-oversight.index');
+
         Route::delete('/programmes/bulk-delete', [ProgrammeController::class, 'bulkDestroy'])->middleware('permission:programmes.manage')->name('programmes.bulk-destroy');
 
         Route::resource('programmes', ProgrammeController::class)->except('show')
@@ -358,10 +363,10 @@ Route::prefix('admin')
         Route::resource('branches', BranchController::class)->except('show')
             ->middleware('permission:programmes.manage');
 
-        Route::delete('/cohorts/bulk-delete', [CohortController::class, 'bulkDestroy'])->middleware(['permission:cohorts.manage','role:administrator,super-administrator,super-admin'])->name('cohorts.bulk-destroy');
+        Route::delete('/cohorts/bulk-delete', [CohortController::class, 'bulkDestroy'])->middleware(['permission:cohorts.manage','role:administrator,super-administrator,super-admin,programs-lead,program-manager'])->name('cohorts.bulk-destroy');
 
         Route::resource('cohorts', CohortController::class)->except('show')
-            ->middleware(['permission:cohorts.manage','role:administrator,super-administrator,super-admin']);
+            ->middleware(['permission:cohorts.manage','role:administrator,super-administrator,super-admin,programs-lead,program-manager']);
 
         Route::get('/roles', [RoleController::class, 'index'])
             ->middleware('permission:roles.manage')->name('roles.index');
@@ -953,6 +958,8 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff'])->group(fun
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/hr/leave',[LeaveRequestController::class,'index'])->name('hr.leave.index');
     Route::post('/hr/leave',[LeaveRequestController::class,'store'])->name('hr.leave.store');
+    Route::put('/hr/leave/{leave}',[LeaveRequestController::class,'update'])->name('hr.leave.update');
+    Route::post('/hr/leave/{leave}/cancel',[LeaveRequestController::class,'cancel'])->name('hr.leave.cancel');
 
     Route::get('/staff/appraisals',[StaffAppraisalController::class,'index'])->name('staff.appraisals.index');
     Route::get('/staff/appraisals/team',[StaffAppraisalController::class,'team'])->name('staff.appraisals.team');
@@ -1005,6 +1012,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff'])->group(fun
         Route::post('/leave/{leave}/reject',[LeaveApprovalController::class,'reject'])->name('leave.reject');
         Route::put('/leave/{leave}',[LeaveApprovalController::class,'update'])->name('leave.update');
         Route::post('/leave/{leave}/cancel',[LeaveApprovalController::class,'cancel'])->name('leave.cancel');
+        Route::post('/leave/{leave}/decline-cancellation',[LeaveApprovalController::class,'declineCancellation'])->name('leave.decline-cancellation');
 
         Route::get('/kpi-templates',[KpiTemplateController::class,'index'])->middleware(['permission:appraisals.view','role:hr,administrator,super-administrator,super-admin'])->name('kpi-templates.index');
         Route::post('/kpi-templates',[KpiTemplateController::class,'store'])->middleware(['permission:appraisals.manage','role:hr,administrator,super-administrator,super-admin'])->name('kpi-templates.store');

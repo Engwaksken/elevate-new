@@ -9,6 +9,7 @@ use App\Models\Course;
 use App\Models\Enrolment;
 use App\Models\User;
 use App\Services\EnrolmentService;
+use App\Support\BranchScope;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -25,9 +26,23 @@ class EnrolmentAdminController extends Controller
         return Enrolment::class;
     }
 
+    /** Program Officers can only delete enrolments at their own branches. */
+    protected function bulkDeleteExcludedIds(array $ids): array
+    {
+        $viewer=auth()->user();
+        if(!BranchScope::isLimited($viewer)) return [];
+
+        $allowed=BranchScope::scopeEnrolments(Enrolment::query()->whereKey($ids),$viewer)->pluck('id')->map(fn($id)=>(int)$id)->all();
+
+        return array_values(array_diff(array_map('intval',$ids),$allowed));
+    }
+
     public function index(Request $request)
     {
-        $query=Enrolment::with(['course','user','cohort'])->latest();
+        $viewer=$request->user();
+        // Program Officers see the enrolments of participants at their branches.
+        $query=BranchScope::scopeEnrolments(Enrolment::with(['course','user','cohort'])->latest(),$viewer);
+        $scoped=fn()=>BranchScope::scopeEnrolments(Enrolment::query(),$viewer);
 
         if($search=trim((string)$request->get('search'))){
             $query->where(fn ($q) => $q->where('enrolment_code', 'like', "%{$search}%")
@@ -58,13 +73,13 @@ class EnrolmentAdminController extends Controller
         return view('admin.elearning.enrolments.index',[
             'enrolments'=>$query->paginate(25)->withQueryString(),
             'courses'=>Course::orderBy('title')->get(),
-            'cohorts'=>Cohort::orderBy('name')->get(),
-            'learners'=>User::where('user_type','participant')->orderBy('name')->get(),
+            'cohorts'=>BranchScope::scopeCohorts(Cohort::query(),$viewer)->orderBy('name')->get(),
+            'learners'=>BranchScope::scopeUsers(User::where('user_type','participant'),$viewer)->orderBy('name')->get(),
             'stats'=>[
-                'total'=>Enrolment::count(),
-                'active'=>Enrolment::whereIn('status',['enrolled','active','in_progress'])->count(),
-                'completed'=>Enrolment::where('status','completed')->count(),
-                'withdrawn'=>Enrolment::whereIn('status',['withdrawn','cancelled'])->count(),
+                'total'=>$scoped()->count(),
+                'active'=>$scoped()->whereIn('status',['enrolled','active','in_progress'])->count(),
+                'completed'=>$scoped()->where('status','completed')->count(),
+                'withdrawn'=>$scoped()->whereIn('status',['withdrawn','cancelled'])->count(),
             ],
         ]);
     }
@@ -79,6 +94,7 @@ class EnrolmentAdminController extends Controller
         ]);
 
         $cohortId=isset($data['cohort_id']) ? (int)$data['cohort_id'] : null;
+        $this->authoriseTarget($request,User::findOrFail($data['user_id']),$cohortId);
         $status=$data['status'] ?? 'enrolled';
         $existing=Enrolment::where('course_id',$data['course_id'])->where('user_id',$data['user_id'])->first();
 
@@ -118,6 +134,8 @@ class EnrolmentAdminController extends Controller
         ]);
 
         $cohortId=isset($data['cohort_id']) ? (int)$data['cohort_id'] : null;
+        $this->authoriseEnrolment($request,$enrolment);
+        $this->authoriseTarget($request,$enrolment->user,$cohortId);
         $courseId=(int)($data['course_id'] ?? $enrolment->course_id);
 
         if($courseId!==(int)$enrolment->course_id){
@@ -167,10 +185,27 @@ class EnrolmentAdminController extends Controller
         return back()->with('success',"Participant moved from \"{$from}\" to \"{$course->title}\". The previous enrolment is kept as withdrawn.");
     }
 
-    public function destroy(Enrolment $enrolment)
+    public function destroy(Request $request,Enrolment $enrolment)
     {
+        $this->authoriseEnrolment($request,$enrolment);
         $enrolment->delete();
 
         return back()->with('success','Enrolment removed.');
+    }
+
+    /** Program Officers change enrolments of participants at their branches only. */
+    private function authoriseEnrolment(Request $request,Enrolment $enrolment): void
+    {
+        abort_unless(
+            BranchScope::scopeEnrolments(Enrolment::query()->whereKey($enrolment->getKey()),$request->user())->exists(),
+            403,'This enrolment is not at a branch assigned to you.'
+        );
+    }
+
+    private function authoriseTarget(Request $request,?User $learner,?int $cohortId): void
+    {
+        $viewer=$request->user();
+        abort_unless($learner && BranchScope::coversUser($viewer,$learner),403,'This participant is not at a branch assigned to you.');
+        abort_unless(BranchScope::coversCohort($viewer,$cohortId),403,'That cohort does not run at a branch assigned to you.');
     }
 }

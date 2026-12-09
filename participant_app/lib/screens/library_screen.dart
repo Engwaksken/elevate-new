@@ -425,7 +425,11 @@ class _LibraryBookScreenState extends State<LibraryBookScreen> {
                   child: Text('This book is not a PDF, so it opens on the website.', style: theme.textTheme.bodySmall),
                 ),
               const SizedBox(height: AppSpacing.md),
-              if (onRequest && _book['can_download'] != true) ...[
+              // PDF books are read here in the app only: no download or
+              // download request from the phone.
+              if (readable)
+                const _Note(icon: Icons.lock_outline, text: 'Read this book here in the app. Pinch or use the zoom buttons to enlarge pages. Books can’t be downloaded.')
+              else if (onRequest && _book['can_download'] != true) ...[
                 if (request?['status'] == 'pending')
                   const _Note(icon: Icons.hourglass_top, text: 'Your download request is waiting for the library team. You can keep reading here meanwhile.')
                 else ...[
@@ -438,8 +442,7 @@ class _LibraryBookScreenState extends State<LibraryBookScreen> {
                     label: const Text('Request download'),
                   ),
                 ],
-              ] else if (readable)
-                const _Note(icon: Icons.public, text: 'You can save a copy of this book from the library on the website.'),
+              ],
               if (description.isNotEmpty) ...[
                 const SizedBox(height: AppSpacing.lg),
                 Text('About this book', style: theme.textTheme.titleMedium),

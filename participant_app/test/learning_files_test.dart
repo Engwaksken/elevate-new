@@ -43,7 +43,11 @@ void main() {
 
     test('server flags win over the extension', () {
       expect(
-          LearningFileInfo({'name': 'a.pdf', 'downloadable': true})
+          LearningFileInfo({'name': 'a.zip', 'downloadable': false})
+              .downloadable,
+          isFalse);
+      expect(
+          LearningFileInfo({'name': 'notes.txt', 'downloadable': true})
               .downloadable,
           isTrue);
       expect(
@@ -53,6 +57,26 @@ void main() {
           isTrue);
       expect(LearningFileInfo({'name': 'a.pdf'}).viewOnly, isTrue);
       expect(LearningFileInfo({'name': 'a.csv'}).downloadable, isTrue);
+    });
+
+    test('PDFs and Word documents are always read in the app', () {
+      for (final raw in [
+        {'name': 'a.pdf', 'downloadable': true},
+        {'name': 'b.docx', 'view_only': false},
+        {'name': 'scan', 'mime_type': 'application/pdf', 'downloadable': 1},
+      ]) {
+        final file = LearningFileInfo(raw);
+        expect(file.downloadable, isFalse, reason: '$raw');
+        expect(file.viewKind, FileViewKind.pdf, reason: '$raw');
+      }
+      expect(
+          LessonInfo({'file_name': 'notes.pdf', 'file_downloadable': true})
+              .fileDownloadable,
+          isFalse);
+      expect(
+          LessonInfo({'file_name': 'data.xlsx', 'file_downloadable': true})
+              .fileDownloadable,
+          isTrue);
     });
 
     test('her own submissions are always downloadable', () {

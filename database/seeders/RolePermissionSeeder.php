@@ -23,6 +23,13 @@ class RolePermissionSeeder extends Seeder {
         Role::whereIn('slug',['it-lead','it-assistant'])->each(function (Role $role) use ($itSupportPermissions): void {
             $role->permissions()->syncWithoutDetaching($itSupportPermissions);
         });
+        // Programme delivery roles (see App\Support\ProgrammeRoles and the 2026_12_09 grant migration).
+        foreach (\App\Support\ProgrammeRoles::grants() as $slug=>$grants) {
+            $role=Role::where('slug',$slug)->first();
+            if (! $role) continue;
+            if (blank($role->description)) $role->update(['description'=>\App\Support\ProgrammeRoles::DESCRIPTIONS[$slug] ?? null]);
+            $role->permissions()->syncWithoutDetaching(Permission::whereIn('slug',$grants)->pluck('id'));
+        }
         // Procurement Admin access (see the 2026_10_07 grant migration).
         foreach (['procurement-officer'=>['procurement.view','procurement.create','procurement.approve','procurement.receive'],'finance'=>['procurement.view','procurement.approve']] as $slug=>$grants) {
             Role::where('slug',$slug)->first()?->permissions()->syncWithoutDetaching(Permission::whereIn('slug',$grants)->pluck('id'));

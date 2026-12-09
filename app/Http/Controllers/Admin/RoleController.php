@@ -21,7 +21,11 @@ class RoleController extends Controller
             ->orderBy('name');
 
         if ($search = trim((string) $request->get('search'))) {
-            $query->where('name','like',"%{$search}%");
+            // Role name, key or description, or any permission the role holds.
+            $query->where(fn ($q) => $q->where('name','like',"%{$search}%")
+                ->orWhere('slug','like',"%{$search}%")
+                ->orWhere('description','like',"%{$search}%")
+                ->orWhereHas('permissions', fn ($p) => $p->where('name','like',"%{$search}%")->orWhere('slug','like',"%{$search}%")));
         }
 
         if ($format = $this->exportFormat($request)) {

@@ -4,7 +4,6 @@ import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
-import 'package:printing/printing.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:video_player/video_player.dart';
 
@@ -15,6 +14,7 @@ import '../services/api_service.dart';
 import '../services/download_service.dart';
 import '../services/secure_screen.dart';
 import '../widgets/feedback.dart';
+import '../widgets/pdf_page_reader.dart';
 import '../widgets/state_views.dart';
 
 /// In-app viewer for view-only course files.
@@ -22,7 +22,9 @@ import '../widgets/state_views.dart';
 /// The file is fetched with the signed-in client into memory (PDF, images,
 /// text) or streamed by the player (audio, video). Nothing is written to
 /// the offline downloads folder, and there is no share, print, save or
-/// "open in another app" action. On Android the screen is marked
+/// "open in another app" action. PDFs (and Word documents, converted to PDF
+/// by the server) open in [PdfPageReader], which zooms up to 5× for notes and
+/// small print. On Android the screen is marked
 /// FLAG_SECURE while open, which blocks screenshots and screen recording.
 class FileViewerScreen extends StatefulWidget {
   const FileViewerScreen({
@@ -167,15 +169,8 @@ class _FileViewerScreenState extends State<FileViewerScreen> {
 
     switch (_kind) {
       case FileViewKind.pdf:
-        return PdfPreview(
-          build: (_) async => bytes.bytes,
-          useActions: false,
-          allowPrinting: false,
-          allowSharing: false,
-          canChangePageFormat: false,
-          canChangeOrientation: false,
-          canDebug: false,
-          pdfFileName: widget.file.name,
+        return PdfPageReader(
+          bytes: bytes.bytes,
           onError: (context, _) => const _MessageView(
             icon: Icons.picture_as_pdf_outlined,
             message: "This PDF couldn't be shown in the app.",

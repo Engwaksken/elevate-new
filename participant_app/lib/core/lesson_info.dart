@@ -71,9 +71,11 @@ class LessonInfo {
 
   int? get fileSizeBytes => int.tryParse(raw['file_size_bytes']?.toString() ?? '');
 
-  /// Whether the lesson's primary file may be saved on the device. Server
-  /// `file_downloadable` wins; older payloads use the extension policy.
+  /// Whether the lesson's primary file may be saved on the device. PDFs and
+  /// Word documents never are (read in the app); otherwise the server's
+  /// `file_downloadable` wins and older payloads use the extension policy.
   bool get fileDownloadable {
+    if (isReadOnlyDocument(fileName, fileMimeType)) return false;
     if (raw['file_downloadable'] != null) return isTruthy(raw['file_downloadable']);
     return isDownloadableFileName(fileName);
   }

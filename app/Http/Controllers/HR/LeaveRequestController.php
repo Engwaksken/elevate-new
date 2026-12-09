@@ -9,7 +9,10 @@ use App\Models\LeaveBalance;
 use App\Models\LeaveRequest;
 use App\Models\LeaveType;
 use App\Services\LeaveService;
+use App\Services\NotificationDispatcher;
+use App\Support\LeaveApprovalAccess;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 
 class LeaveRequestController extends Controller
 {
@@ -79,5 +82,92 @@ class LeaveRequestController extends Controller
         $employee->leaveRequests()->create($data+['status'=>'submitted']);
 
         return redirect()->route('hr.leave.index')->with('success','Leave request submitted for approval.');
+    }
+
+    /** The employee changes a request nobody has approved yet. */
+    public function update(StoreLeaveRequest $request, LeaveRequest $leave, LeaveService $service)
+    {
+        $this->authoriseOwn($leave);
+
+        if (! $leave->isEditableByEmployee()) {
+            return back()->with('error', 'This request has already been reviewed, so it can no longer be edited.');
+        }
+
+        $data = $request->validated();
+        $data['days_requested'] = $service->workingDays($data['start_date'], $data['end_date']);
+
+        if ($data['days_requested'] <= 0) {
+            throw ValidationException::withMessages(['end_date' => 'The leave must include at least one working day.']);
+        }
+
+        $leave->update($data);
+
+        return redirect()->route('hr.leave.index')->with('success', 'Leave request updated.');
+    }
+
+    /**
+     * Withdraw a request that is still waiting for approval, or ask HR to
+     * cancel one that has been approved (HR decides; the leave stays approved
+     * until then).
+     */
+    public function cancel(Request $request, LeaveRequest $leave, NotificationDispatcher $notifier)
+    {
+        $this->authoriseOwn($leave);
+
+        $data = $request->validate(['cancellation_reason' => ['nullable', 'string', 'max:2000']]);
+        $reason = trim((string) ($data['cancellation_reason'] ?? '')) ?: null;
+        $leave->loadMissing(['employee.user', 'employee.supervisor', 'leaveType']);
+        $name = $leave->employee?->user?->name ?? 'A staff member';
+        $what = ($leave->leaveType?->name ?? 'Leave').' from '.$leave->start_date->format('d M').' to '.$leave->end_date->format('d M Y');
+
+        if ($leave->isWithdrawableByEmployee()) {
+            $wasSupervisorApproved = $leave->status === LeaveRequest::STATUS_SUPERVISOR_APPROVED;
+            $leave->update(['status' => 'cancelled', 'decision_notes' => $reason ? 'Withdrawn by employee: '.$reason : 'Withdrawn by employee.']);
+
+            // Whoever was going to review it next no longer needs to.
+            $reviewers = $wasSupervisorApproved ? LeaveApprovalAccess::hrUsers() : collect([$leave->employee?->supervisor])->filter();
+            $notifier->notifyMany(
+                $reviewers->reject(fn ($u) => (int) $u->id === (int) auth()->id()),
+                'leave_withdrawn',
+                'Leave request withdrawn',
+                "{$name} withdrew their request for {$what}.",
+                route('admin.hr.leave.index'),
+                ['leave_request_id' => $leave->id],
+                false,
+            );
+
+            return redirect()->route('hr.leave.index')->with('success', 'Leave request withdrawn.');
+        }
+
+        if (! $leave->canRequestCancellation()) {
+            return back()->with('error', $leave->hasCancellationRequest()
+                ? 'You have already asked HR to cancel this leave.'
+                : 'This leave can no longer be cancelled.');
+        }
+
+        $leave->update(['cancellation_requested_at' => now(), 'cancellation_reason' => $reason]);
+
+        $recipients = LeaveApprovalAccess::hrUsers()
+            ->push($leave->employee?->supervisor)
+            ->filter()
+            ->unique('id')
+            ->reject(fn ($u) => (int) $u->id === (int) auth()->id());
+
+        $notifier->notifyMany(
+            $recipients,
+            'leave_cancellation_requested',
+            'Leave cancellation requested',
+            "{$name} asked to cancel their approved {$what}.".($reason ? " Reason: {$reason}" : ''),
+            route('admin.hr.leave.index', ['status' => 'cancellation_requested']),
+            ['leave_request_id' => $leave->id],
+        );
+
+        return redirect()->route('hr.leave.index')->with('success', 'Cancellation request sent to HR. Your leave stays approved until HR responds.');
+    }
+
+    private function authoriseOwn(LeaveRequest $leave): void
+    {
+        $employeeId = Employee::where('user_id', auth()->id())->value('id');
+        abort_unless($employeeId && (int) $leave->employee_id === (int) $employeeId, 403, 'You can only change your own leave requests.');
     }
 }

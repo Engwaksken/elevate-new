@@ -96,6 +96,20 @@ final class LeaveApprovalAccess
         return self::isHr($user) && in_array($leave->status, [...self::AWAITING_SUPERVISOR, 'supervisor_approved'], true);
     }
 
+    /** Active HR / administrator accounts (who hear about cancellation requests). */
+    public static function hrUsers(): \Illuminate\Support\Collection
+    {
+        return User::query()->where('status', 'active')
+            ->whereHas('roles', fn ($r) => $r->whereIn('slug', self::HR_ROLES)->orWhereIn('name', self::HR_ROLES))
+            ->get();
+    }
+
+    /** HR accepts or declines an employee's request to cancel approved leave. */
+    public static function canDecideCancellation(User $user, LeaveRequest $leave): bool
+    {
+        return self::isHr($user) && $leave->hasCancellationRequest();
+    }
+
     /** An approved request can be cancelled by HR (days go back to the balance). */
     public static function canCancel(User $user, LeaveRequest $leave): bool
     {

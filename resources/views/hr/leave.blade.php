@@ -48,6 +48,21 @@
                 <li class="{{ $step >= 2 ? 'done' : ($step === 1 ? 'current' : '') }}">Supervisor</li>
                 <li class="{{ $step >= 3 ? 'done' : ($step === 2 ? 'current' : '') }}">HR</li>
             </ol>
+            @if($leave->hasCancellationRequest())
+                <p class="lv-note lv-note-info"><i class="fas fa-rotate-left"></i> You asked HR to cancel this leave {{ $leave->cancellation_requested_at->diffForHumans() }}. It stays approved until HR responds.</p>
+            @endif
+            @if($leave->isEditableByEmployee() || $leave->isWithdrawableByEmployee() || $leave->canRequestCancellation())
+            <div class="lv-actions">
+                @if($leave->isEditableByEmployee())
+                    <button type="button" class="btn btn-outline btn-sm" data-modal-open="leave-edit-{{ $leave->id }}"><i class="fas fa-pen"></i> Edit</button>
+                @endif
+                @if($leave->isWithdrawableByEmployee())
+                    <button type="button" class="btn btn-outline btn-sm lv-danger" data-modal-open="leave-cancel-{{ $leave->id }}"><i class="fas fa-ban"></i> Cancel request</button>
+                @elseif($leave->canRequestCancellation())
+                    <button type="button" class="btn btn-outline btn-sm lv-danger" data-modal-open="leave-cancel-{{ $leave->id }}"><i class="fas fa-rotate-left"></i> Request cancellation</button>
+                @endif
+            </div>
+            @endif
         </article>
     @empty
         <div class="admin-empty"><i class="fas fa-umbrella-beach"></i><strong>No leave requests yet</strong><span>Use “Request leave” to apply for time off.</span></div>
@@ -68,7 +83,7 @@
 </div>
 
 {{-- Request leave --}}
-<div class="eh-modal" id="leave-new" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="leave-new-title" @if($errors->any()) data-modal-autoopen @endif>
+<div class="eh-modal" id="leave-new" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="leave-new-title" @if($errors->any() && ! old('leave_id')) data-modal-autoopen @endif>
 <div class="eh-modal-dialog">
 <form method="POST" action="{{ route('hr.leave.store') }}">
     @csrf
@@ -77,7 +92,7 @@
         <button type="button" class="eh-modal-close" data-modal-close aria-label="Close"><i class="fas fa-xmark"></i></button>
     </div>
     <div class="eh-modal-body">
-        @if($errors->any())<div class="icm-notice" role="alert"><span><i class="fas fa-triangle-exclamation"></i> {{ $errors->first() }}</span></div>@endif
+        @if($errors->any() && ! old('leave_id'))<div class="icm-notice" role="alert"><span><i class="fas fa-triangle-exclamation"></i> {{ $errors->first() }}</span></div>@endif
         @if($leaveTypes->isEmpty())<div class="icm-notice" role="alert"><span><i class="fas fa-circle-info"></i> No leave types have been set up yet, so leave can't be requested. Please ask HR to add them.</span></div>@endif
         <div class="modal-grid">
             <div class="form-group full"><label for="leave-type">Leave type *</label>
@@ -98,6 +113,64 @@
 </form>
 </div>
 </div>
+{{-- Edit / cancel modals for each request on this page --}}
+@foreach($requests as $leave)
+@if($leave->isEditableByEmployee())
+@php($editing = $errors->any() && (int) old('leave_id') === $leave->id)
+<div class="eh-modal" id="leave-edit-{{ $leave->id }}" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="leave-edit-title-{{ $leave->id }}" @if($editing) data-modal-autoopen @endif>
+<div class="eh-modal-dialog">
+<form method="POST" action="{{ route('hr.leave.update', $leave) }}">
+    @csrf @method('PUT')
+    <input type="hidden" name="leave_id" value="{{ $leave->id }}">
+    <div class="eh-modal-header">
+        <div><h2 id="leave-edit-title-{{ $leave->id }}">Edit leave request</h2><p>You can change it until your supervisor reviews it.</p></div>
+        <button type="button" class="eh-modal-close" data-modal-close aria-label="Close"><i class="fas fa-xmark"></i></button>
+    </div>
+    <div class="eh-modal-body">
+        @if($editing)<div class="icm-notice" role="alert"><span><i class="fas fa-triangle-exclamation"></i> {{ $errors->first() }}</span></div>@endif
+        <div class="modal-grid">
+            <div class="form-group full"><label for="le-type-{{ $leave->id }}">Leave type *</label>
+                <select id="le-type-{{ $leave->id }}" name="leave_type_id" required>
+                    @foreach($leaveTypes as $type)<option value="{{ $type->id }}" @selected((int) ($editing ? old('leave_type_id') : $leave->leave_type_id) === $type->id)>{{ $type->name }}</option>@endforeach
+                </select>
+            </div>
+            <div class="form-group"><label for="le-start-{{ $leave->id }}">First day *</label><input id="le-start-{{ $leave->id }}" type="date" name="start_date" value="{{ $editing ? old('start_date') : $leave->start_date->toDateString() }}" min="{{ today()->toDateString() }}" required></div>
+            <div class="form-group"><label for="le-end-{{ $leave->id }}">Last day *</label><input id="le-end-{{ $leave->id }}" type="date" name="end_date" value="{{ $editing ? old('end_date') : $leave->end_date->toDateString() }}" min="{{ today()->toDateString() }}" required></div>
+            <div class="form-group full"><label for="le-reason-{{ $leave->id }}">Reason</label><textarea id="le-reason-{{ $leave->id }}" name="reason" rows="3" maxlength="2000">{{ $editing ? old('reason') : $leave->reason }}</textarea></div>
+        </div>
+        <p class="lv-muted">Weekends aren’t counted as leave days.</p>
+    </div>
+    <div class="eh-modal-footer">
+        <button type="button" class="btn btn-outline" data-modal-close>Close</button>
+        <button class="btn btn-primary"><i class="fas fa-floppy-disk"></i> Save changes</button>
+    </div>
+</form>
+</div>
+</div>
+@endif
+@if($leave->isWithdrawableByEmployee() || $leave->canRequestCancellation())
+@php($withdraw = $leave->isWithdrawableByEmployee())
+<div class="eh-modal" id="leave-cancel-{{ $leave->id }}" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="leave-cancel-title-{{ $leave->id }}">
+<div class="eh-modal-dialog eh-modal-sm">
+<form method="POST" action="{{ route('hr.leave.cancel', $leave) }}">
+    @csrf
+    <div class="eh-modal-header">
+        <div><h2 id="leave-cancel-title-{{ $leave->id }}">{{ $withdraw ? 'Cancel leave request' : 'Request cancellation' }}</h2><p>{{ $leave->leaveType?->name ?? 'Leave' }} · {{ $leave->start_date->format('d M') }} – {{ $leave->end_date->format('d M Y') }}</p></div>
+        <button type="button" class="eh-modal-close" data-modal-close aria-label="Close"><i class="fas fa-xmark"></i></button>
+    </div>
+    <div class="eh-modal-body">
+        <p>{{ $withdraw ? 'The request is withdrawn straight away. No days were taken from your balance.' : 'This leave is already approved, so HR has to agree. It stays approved until HR responds, and the days go back to your balance if HR accepts.' }}</p>
+        <div class="form-group"><label for="lc-reason-{{ $leave->id }}">Reason {{ $withdraw ? '(optional)' : '(shared with HR)' }}</label><textarea id="lc-reason-{{ $leave->id }}" name="cancellation_reason" rows="3" maxlength="2000"></textarea></div>
+    </div>
+    <div class="eh-modal-footer">
+        <button type="button" class="btn btn-outline" data-modal-close>Keep it</button>
+        <button class="btn btn-danger">{{ $withdraw ? 'Cancel request' : 'Send to HR' }}</button>
+    </div>
+</form>
+</div>
+</div>
+@endif
+@endforeach
 @endif
 
 <style>
@@ -125,6 +198,9 @@
 .lv-balance{display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px dashed #eef0f3;font-size:.84rem;color:#344054}
 .lv-balance strong{font-size:1rem;color:#172033}
 .lv-muted{margin:10px 0 0;color:#667085;font-size:.74rem}
+.lv-note-info{background:#eff8ff;color:#175cd3}
+.lv-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.lv-actions .lv-danger{color:#b42318;border-color:#fda29b}
 @media(max-width:1100px){.lv-list{grid-template-columns:1fr}}
 @media(max-width:900px){.lv-layout{grid-template-columns:1fr}}
 </style>

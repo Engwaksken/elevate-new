@@ -12,6 +12,7 @@ use App\Models\Role;
 use App\Models\User;
 use App\Services\AuditService;
 use App\Services\EnrolmentService;
+use App\Support\BranchScope;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
@@ -41,6 +42,9 @@ class UserController extends Controller
             'enrolments.cohort:id,name',
         ])->latest();
 
+        // Program Officers only see people at the branches assigned to them.
+        BranchScope::scopeUsers($query, $request->user());
+
         if ($search = trim((string) $request->get('search'))) {
             $query->where(function ($q) use ($search) {
                 $q->where('name','like',"%{$search}%")
@@ -62,6 +66,7 @@ class UserController extends Controller
         }
 
         if ($branchId = $request->integer('branch_id')) {
+            abort_unless(BranchScope::coversBranch($request->user(), $branchId), 403, 'That branch is not assigned to you.');
             $this->scopeToBranch($query, $branchId);
         }
 
@@ -98,7 +103,10 @@ class UserController extends Controller
             ? (int) $request->get('per_page')
             : 20;
 
-        $branches = Branch::orderBy('name')->get(['id','name','code','is_active']);
+        $limitedTo = BranchScope::branchIds($request->user());
+        $branches = Branch::orderBy('name')
+            ->when($limitedTo !== null, fn ($q) => $q->whereIn('id', $limitedTo ?: [0]))
+            ->get(['id','name','code','is_active']);
 
         if ($forcedType === 'participant') {
             [$stats, $branchStats] = $this->participantStats($branches, $branchId ?: null);
@@ -116,13 +124,14 @@ class UserController extends Controller
             $activity = null;
             $signIns = null;
             $branchStats = null;
+            $users = fn () => BranchScope::scopeUsers(User::query(), $request->user());
             $stats = [
-                'total' => User::count(),
-                'participants' => User::where('user_type','participant')->count(),
-                'staff' => User::where('user_type','staff')->count(),
-                'mentors' => User::where('user_type','mentor')->count(),
-                'employers' => User::where('user_type','employer')->count(),
-                'inactive' => User::whereIn('status',['inactive','suspended','pending'])->count(),
+                'total' => $users()->count(),
+                'participants' => $users()->where('user_type','participant')->count(),
+                'staff' => $users()->where('user_type','staff')->count(),
+                'mentors' => $users()->where('user_type','mentor')->count(),
+                'employers' => $users()->where('user_type','employer')->count(),
+                'inactive' => $users()->whereIn('status',['inactive','suspended','pending'])->count(),
             ];
         }
 
@@ -132,7 +141,7 @@ class UserController extends Controller
             'roles' => Role::orderBy('name')->get(),
             'branches' => $branches,
             'courses' => Course::orderBy('title')->get(['id','title','code']),
-            'cohorts' => Cohort::orderBy('name')->get(['id','name']),
+            'cohorts' => BranchScope::scopeCohorts(Cohort::query(), $request->user())->orderBy('name')->get(['id','name']),
             'stats' => $stats,
             'branchStats' => $branchStats,
             'activity' => $activity,
@@ -161,7 +170,7 @@ class UserController extends Controller
     /** Participant accounts, optionally limited to one branch. */
     private function participantQuery(?int $branchId)
     {
-        $query = User::query()->where('user_type', 'participant');
+        $query = BranchScope::scopeUsers(User::query()->where('user_type', 'participant'), auth()->user());
 
         return $branchId ? $this->scopeToBranch($query, $branchId) : $query;
     }
@@ -312,10 +321,7 @@ class UserController extends Controller
      */
     private function participantStats($branches, ?int $branchId): array
     {
-        $base = function () use ($branchId) {
-            $q = User::where('user_type', 'participant');
-            return $branchId ? $this->scopeToBranch($q, $branchId) : $q;
-        };
+        $base = fn () => $this->participantQuery($branchId);
 
         $now = now();
 
@@ -329,10 +335,10 @@ class UserController extends Controller
         ];
 
         $branchStats = [
-            'all' => User::where('user_type', 'participant')->count(),
+            'all' => $this->participantQuery(null)->count(),
             'items' => $branches->map(fn ($branch) => [
                 'branch' => $branch,
-                'count' => $this->scopeToBranch(User::where('user_type', 'participant'), $branch->id)->count(),
+                'count' => $this->participantQuery($branch->id)->count(),
             ]),
         ];
 
@@ -346,8 +352,7 @@ class UserController extends Controller
             'ids.*' => ['integer','exists:users,id'],
         ]);
 
-        $users = User::query()
-            ->whereKey($data['ids'])
+        $users = $this->manageable(User::query()->whereKey($data['ids']))
             ->where('id', '!=', auth()->id())
             ->get()
             // Super administrator accounts can never be removed in bulk.
@@ -382,8 +387,9 @@ class UserController extends Controller
             'branch_id' => ['required','integer','exists:branches,id'],
         ]);
 
+        abort_unless(BranchScope::coversBranch($request->user(), (int) $data['branch_id']), 403, 'You can only move people to a branch assigned to you.');
         $branch = Branch::findOrFail($data['branch_id']);
-        $users = User::query()->whereKey($data['ids'])->with(['profile', 'branches:id'])->get();
+        $users = $this->manageable(User::query()->whereKey($data['ids']))->with(['profile', 'branches:id'])->get();
         $changed = 0;
 
         \Illuminate\Support\Facades\DB::transaction(function () use ($users, $branch, $audit, &$changed) {
@@ -430,7 +436,7 @@ class UserController extends Controller
             'status' => ['required','in:active,inactive,suspended,pending'],
         ]);
 
-        $candidates = User::query()->whereKey($data['ids'])->get();
+        $candidates = $this->manageable(User::query()->whereKey($data['ids']))->get();
 
         // An administrator cannot lock themselves out, and super administrator
         // accounts can only be deactivated one at a time from the edit form.
@@ -469,6 +475,7 @@ class UserController extends Controller
     public function store(Request $request, AuditService $audit, EnrolmentService $enrolments)
     {
         $data = $this->validated($request);
+        $data = $this->limitToOwnBranches($data);
         $roleIds = $this->validatedRoleIds($data['user_type'], $data['roles'] ?? []);
 
         $user = User::create([
@@ -546,6 +553,8 @@ class UserController extends Controller
 
     public function edit(User $user)
     {
+        $this->authoriseManage($user);
+
         return redirect()
             ->route('admin.users.index')
             ->with('open_user_modal','edit-'.$user->id);
@@ -554,6 +563,7 @@ class UserController extends Controller
     public function syncParticipantCompulsory(User $user, EnrolmentService $enrolments)
     {
         abort_unless($user->isParticipant(), 404);
+        $this->authoriseManage($user);
 
         $user->load(['enrolments.course.compulsoryFor', 'enrolments.course.compulsoryCourses']);
         $coreEnrolments = $user->enrolments->filter(fn ($enrolment) =>
@@ -581,8 +591,9 @@ class UserController extends Controller
 
     public function update(Request $request, User $user, AuditService $audit, EnrolmentService $enrolments)
     {
+        $this->authoriseManage($user);
         $old = $user->load(['roles', 'branches', 'instructedCourses'])->toArray();
-        $data = $this->validated($request, $user);
+        $data = $this->limitToOwnBranches($this->validated($request, $user), $user);
         $roleIds = $this->validatedRoleIds($data['user_type'], $data['roles'] ?? []);
 
         if (
@@ -637,6 +648,59 @@ class UserController extends Controller
         return redirect()
             ->route('admin.users.index')
             ->with('success','User updated.');
+    }
+
+    /**
+     * Accounts the signed-in user may change. Program Officers manage the
+     * participant accounts at their branches only (never staff accounts).
+     */
+    private function manageable($query)
+    {
+        $viewer = auth()->user();
+        if (! BranchScope::isLimited($viewer)) {
+            return $query;
+        }
+
+        return BranchScope::scopeUsers($query->where('user_type', 'participant'), $viewer);
+    }
+
+    private function authoriseManage(User $user): void
+    {
+        abort_unless(
+            $this->manageable(User::query()->whereKey($user->getKey()))->exists(),
+            403,
+            'You can only manage participants at the branches assigned to you.'
+        );
+    }
+
+    /**
+     * A Program Officer creates and edits participant accounts at their own
+     * branches: the type stays participant, the branch must be one of theirs,
+     * and only participant roles can be given.
+     */
+    private function limitToOwnBranches(array $data, ?User $user = null): array
+    {
+        $own = BranchScope::branchIds(auth()->user());
+        if ($own === null) {
+            return $data;
+        }
+
+        if ($data['user_type'] !== 'participant') {
+            throw ValidationException::withMessages(['user_type' => 'You can only create and manage participant accounts.']);
+        }
+
+        $branches = array_map('intval', $data['branches'] ?? []);
+        if ($branches === [] && $user === null) {
+            throw ValidationException::withMessages(['branches' => 'Choose one of your branches for this participant.']);
+        }
+        if (array_diff($branches, $own)) {
+            throw ValidationException::withMessages(['branches' => 'You can only place participants in a branch assigned to you.']);
+        }
+
+        $participantRoles = Role::whereIn('slug', self::PARTICIPANT_ROLE_SLUGS)->pluck('id')->map(fn ($id) => (int) $id)->all();
+        $data['roles'] = array_values(array_intersect(array_map('intval', $data['roles'] ?? []), $participantRoles));
+
+        return $data;
     }
 
     private function validated(Request $request, ?User $user = null): array

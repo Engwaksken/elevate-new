@@ -10,6 +10,7 @@ use App\Services\EnrolmentService;
 use App\Models\User;
 use App\Observers\LearningNotificationObserver;
 use App\Services\UserNotificationService;
+use App\Support\BranchScope;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -61,7 +62,8 @@ class BulkEnrolmentController extends Controller
             $perPage = 25;
         }
 
-        $participants = User::query()
+        // Program Officers only see participants at their own branches.
+        $participants = BranchScope::scopeUsers(User::query(), request()->user())
             ->where('user_type', 'participant')
             ->where('status', 'active')
             ->when($search = trim((string) request('p_search')), function ($query) use ($search) {
@@ -77,13 +79,13 @@ class BulkEnrolmentController extends Controller
 
         return view('admin.elearning.bulk-enrolment.create', [
             'courses' => Course::query()->orderBy('title')->get(),
-            'cohorts' => Cohort::query()->orderBy('name')->get(),
+            'cohorts' => BranchScope::scopeCohorts(Cohort::query(), request()->user())->orderBy('name')->get(),
             'participants' => $participants,
             'stats' => [
                 'courses' => Course::count(),
-                'participants' => User::where('user_type', 'participant')->count(),
-                'enrolments' => Enrolment::count(),
-                'completed' => Enrolment::where('status', 'completed')->count(),
+                'participants' => BranchScope::scopeUsers(User::where('user_type', 'participant'), request()->user())->count(),
+                'enrolments' => BranchScope::scopeEnrolments(Enrolment::query(), request()->user())->count(),
+                'completed' => BranchScope::scopeEnrolments(Enrolment::where('status', 'completed'), request()->user())->count(),
             ],
         ]);
     }
@@ -101,6 +103,12 @@ class BulkEnrolmentController extends Controller
         $service = app(EnrolmentService::class);
         $course = Course::findOrFail($data['course_id']);
         $cohortId = $data['cohort_id'] ? (int) $data['cohort_id'] : null;
+
+        // Program Officers enrol participants at their own branches into their branches' cohorts.
+        if (BranchScope::isLimited($request->user())) {
+            abort_unless(BranchScope::coversCohort($request->user(), $cohortId), 403, 'That cohort does not run at a branch assigned to you.');
+            $userIds = BranchScope::scopeUsers(User::query()->whereKey($userIds->all()), $request->user())->pluck('id')->values();
+        }
 
         [$created, $updated, $conflicts] = DB::transaction(function () use ($data, $userIds, $service, $course, $cohortId) {
             $created = 0;
@@ -294,6 +302,12 @@ class BulkEnrolmentController extends Controller
                         ]);
                     }
 
+                    if (! BranchScope::coversCohort(auth()->user(), $cohortId)) {
+                        throw ValidationException::withMessages([
+                            'cohort_id' => 'That cohort does not run at a branch assigned to you.',
+                        ]);
+                    }
+
                     $status = trim((string) ($row['status'] ?? '')) ?: 'enrolled';
 
                     if (! in_array($status, self::ALLOWED_STATUSES, true)) {
@@ -446,6 +460,12 @@ class BulkEnrolmentController extends Controller
         if (! $user) {
             throw ValidationException::withMessages([
                 'user_id' => 'Participant not found using the supplied user_id, email or participant_code.',
+            ]);
+        }
+
+        if (! BranchScope::coversUser(auth()->user(), $user)) {
+            throw ValidationException::withMessages([
+                'user_id' => 'This participant is not at a branch assigned to you.',
             ]);
         }
 
