@@ -123,7 +123,8 @@ class ParticipantWelcomeVerificationTest extends TestCase
 
         $url = str_replace(sha1($user->email), sha1('someone@else.com'), $user->emailVerificationUrl());
 
-        $this->get($url)->assertForbidden();
+        // Not verified, and explained on the sign-in page instead of an error page.
+        $this->get($url)->assertRedirect(route('login'))->assertSessionHas('error');
         $this->assertFalse($user->fresh()->hasVerifiedEmail());
     }
 

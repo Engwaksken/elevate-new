@@ -29,6 +29,9 @@
     @if(session('success'))
         <div class="alert alert-success" style="margin-top:14px">{{ session('success') }}</div>
     @endif
+    @if(session('error'))
+        <div class="alert alert-error" style="margin-top:14px">{{ session('error') }}</div>
+    @endif
     @if($errors->any())
         <div class="alert alert-error" style="margin-top:14px">{{ $errors->first() }}</div>
     @endif

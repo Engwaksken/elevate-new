@@ -243,11 +243,39 @@ Route::post('/reset-password', [PasswordResetController::class, 'reset'])
 
 // Email links must verify even when opened on a device that is not signed in;
 // the signed URL and hash check identify the user instead of the session.
+// Never ends on an error page: an expired or reused link, or one opened while
+// someone else is signed in, lands on a page that says what happened.
 Route::get('/email/verify/{id}/{hash}', function (Request $request, string $id, string $hash) {
-    $user = \App\Models\User::findOrFail($id);
-    abort_unless(hash_equals(sha1($user->getEmailForVerification()), $hash), 403);
+    $user = \App\Models\User::find($id);
 
-    if (! $user->hasVerifiedEmail()) {
+    $loginPath = fn (?\App\Models\User $user) => match (true) {
+        $user === null => '/login',
+        $user->isStaff() => '/admin/login',
+        $user->isMentor() || $user->hasRole('mentor') => '/mentors/login',
+        $user->isEmployer() || $user->hasRole('employer') => '/employers/login',
+        default => '/login',
+    };
+    // Same host as the link that was opened, so the session (and message) carries over.
+    $toLogin = fn (?\App\Models\User $user) => redirect()->to(url($loginPath($user)));
+
+    if (! $user || ! hash_equals(sha1($user->getEmailForVerification()), $hash)) {
+        return $toLogin($user)->with('error', 'This verification link is not valid. Sign in and use "Resend verification email" to get a new one.');
+    }
+
+    $alreadyVerified = $user->hasVerifiedEmail();
+
+    // Expired or altered link: fine if the address is already verified (email
+    // apps often open links first, and people click twice); otherwise explain.
+    if (! $request->hasValidSignature() && ! $alreadyVerified) {
+        if ((int) $request->user()?->getKey() === (int) $user->getKey()) {
+            return redirect()->route('verification.notice')
+                ->with('error', 'That verification link has expired. Use "Resend verification email" below to get a new one.');
+        }
+
+        return $toLogin($user)->with('error', 'That verification link has expired. Sign in and use "Resend verification email" to get a new one.');
+    }
+
+    if (! $alreadyVerified) {
         $user->markEmailAsVerified();
         event(new \Illuminate\Auth\Events\Verified($user));
     }
@@ -258,29 +286,24 @@ Route::get('/email/verify/{id}/{hash}', function (Request $request, string $id, 
         $user->forceFill(['status' => 'active'])->save();
     }
 
+    $message = $alreadyVerified ? 'Your email is already verified.' : 'Email verified.';
+    $signedIn = $request->user();
+
     // Opened in the browser where they are already signed in: go straight in.
-    if ((int) $request->user()?->getKey() === (int) $user->getKey()) {
+    if ($signedIn && (int) $signedIn->getKey() === (int) $user->getKey()) {
         return redirect()->to(\App\Support\RoleShell::homeUrl($user) ?? route('dashboard'))
-            ->with('success', 'Email verified. Welcome to ElevateHer360!');
+            ->with('success', $message.' Welcome to ElevateHer360!');
     }
 
-    $loginPath = match (true) {
-        $user->isStaff() => '/admin/login',
-        $user->isMentor() || $user->hasRole('mentor') => '/mentors/login',
-        $user->isEmployer() || $user->hasRole('employer') => '/employers/login',
-        default => '/login',
-    };
-
-    if (\Illuminate\Support\Facades\Auth::check()) {
-        \Illuminate\Support\Facades\Auth::logout();
-        $request->session()->invalidate();
-        $request->session()->regenerateToken();
+    // Someone else is signed in here (e.g. an administrator checking a new
+    // account): keep their session; signing them out broke their open tabs.
+    if ($signedIn) {
+        return redirect()->to(\App\Support\RoleShell::homeUrl($signedIn) ?? url('/'))
+            ->with('success', 'The email address '.$user->email.' is verified. '.$user->name.' can now sign in.');
     }
 
-    $siteUrl = rtrim((string) config('app.url', url('/')), '/');
-
-    return redirect()->to($siteUrl.$loginPath)->with('success', 'Email verified. You can now sign in.');
-})->middleware(['signed', 'throttle:6,1'])->name('verification.verify');
+    return $toLogin($user)->with('success', $alreadyVerified ? 'Your email is already verified. You can sign in.' : 'Email verified. You can now sign in.');
+})->middleware('throttle:20,1')->name('verification.verify');
 
 Route::middleware('auth')->group(function () {
     Route::post('/logout', [ParticipantAuthController::class, 'logout'])->name('logout');
