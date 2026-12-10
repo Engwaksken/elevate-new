@@ -96,7 +96,8 @@
 .es-message{margin:0;font-size:.85rem;color:#344054;overflow-wrap:anywhere}
 .es-activity{list-style:none;margin:0;padding:0;display:grid;gap:8px;font-size:.8rem;color:#344054;max-height:320px;overflow:auto}
 .es-activity small{display:block;color:#667085;font-size:.72rem}
-.es-forget{text-align:center}
+.es-forget{display:flex;justify-content:center;align-items:center;gap:14px;flex-wrap:wrap;font-size:.85rem}.es-forget form{margin:0}
+.es-auto-note{margin:8px 0;padding:10px 12px;border-radius:10px;background:#ecfdf3;border:1px solid #abefc6;color:#05603a;font-size:.85rem}.es-auto-note .btn-link{font-weight:700;color:#05603a;text-decoration:underline}
 .btn-link{background:none;border:0;color:#667085;text-decoration:underline;cursor:pointer;font-size:.78rem}
 @media(max-width:1100px){.es-layout{grid-template-columns:1fr}.es-pages{max-height:none}}
 @media(max-width:560px){.es-item{flex-wrap:wrap}.es-item-meta{width:100%;align-items:flex-start;text-align:left;padding-left:50px}}

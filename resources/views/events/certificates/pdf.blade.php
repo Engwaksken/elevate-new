@@ -38,7 +38,7 @@
 <p>attended</p>
 <div class="event">{{ $event->title }}</div>
 <p>held on {{ $event->starts_at->format('d F Y') }}@if($event->venue), at {{ $event->venue }}@endif.</p>
-<div class="signature"><strong>{{ $event->certificate_signatory_name ?: 'Women in Technology Uganda' }}</strong><br>{{ $event->certificate_signatory_title ?: 'Authorised Signatory' }}</div>
+<div class="signature">@if($signatureImage ?? null)<img src="{{ $signatureImage }}" alt="" style="height:52px;max-width:220px;display:block;margin:0 auto 2px"><div style="width:220px;margin:0 auto 4px;border-top:1px solid #555"></div>@endif<strong>{{ $event->certificate_signatory_name ?: 'Women in Technology Uganda' }}</strong><br>{{ $event->certificate_signatory_title ?: 'Authorised Signatory' }}</div>
 <p class="small">@if($participantId ?? $user->participant_code)Participant ID: {{ $participantId ?? $user->participant_code }} · @endif Certificate Code: {{ $certificate->certificate_code }} · Verify: {{ route('events.certificates.verify',$certificate->certificate_code) }}</p>
 </div>
 @endif

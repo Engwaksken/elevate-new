@@ -10,6 +10,8 @@ use App\Models\EventFeedbackResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use App\Support\ParticipantFeedbackAccess;
+use App\Services\SignatureRequestService;
+use Illuminate\Validation\ValidationException;
 
 class EventEvaluationController extends Controller
 {
@@ -23,7 +25,22 @@ class EventEvaluationController extends Controller
             'feedback_enabled'=>['nullable','boolean'],
             'certificate_enabled'=>['nullable','boolean'],
             'certificate_requires_feedback'=>['nullable','boolean'],
+            'certificate_signature'=>['nullable','in:keep,mine,none'],
         ]);
+
+        // Only the signer can put their own saved signature on certificates; anyone who
+        // manages the event can take it off again.
+        $signatoryId=$event->certificate_signatory_user_id;
+        $choice=$data['certificate_signature'] ?? 'keep';
+        if($choice==='mine'){
+            if(! app(SignatureRequestService::class)->savedSignaturePng($request->user())){
+                throw ValidationException::withMessages(['certificate_signature'=>'Save your signature in My Profile first.']);
+            }
+            $signatoryId=$request->user()->id;
+            $data['certificate_signatory_name']=filled($data['certificate_signatory_name'] ?? null) ? $data['certificate_signatory_name'] : $request->user()->name;
+        }elseif($choice==='none'){
+            $signatoryId=null;
+        }
 
         $event->update([
             'feedback_enabled'=>$request->boolean('feedback_enabled'),
@@ -32,6 +49,7 @@ class EventEvaluationController extends Controller
             'certificate_title'=>$data['certificate_title'] ?? null,
             'certificate_signatory_name'=>$data['certificate_signatory_name'] ?? null,
             'certificate_signatory_title'=>$data['certificate_signatory_title'] ?? null,
+            'certificate_signatory_user_id'=>$signatoryId,
         ]);
 
         return back()->with('success','Event evaluation and certificate settings updated.');

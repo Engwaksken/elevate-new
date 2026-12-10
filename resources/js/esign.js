@@ -156,7 +156,7 @@ if (viewer) {
         stamp.el.style.height = stamp.fh * h + 'px';
     }
 
-    open();
+    const ready = open();
 
     /* ---------------- Signature pad ---------------- */
 
@@ -327,13 +327,14 @@ if (viewer) {
 
         const captionLines = () => [`${viewer.dataset.signerName} · ${viewer.dataset.roleAction}`, `${formatNow()} · ${viewer.dataset.reference}`];
 
-        const addStamp = (pageEl, clientX, clientY) => {
+        // `auto` places it at the bottom right of the page instead of where it was tapped.
+        const addStamp = (pageEl, clientX, clientY, auto = false) => {
             const pageNumber = Number(pageEl.dataset.page);
             const rect = pageEl.getBoundingClientRect();
             const fw = Math.min(0.4, Math.max(0.18, 200 / rect.width));
             const fh = (fw * rect.width / STAMP_ASPECT) / rect.height;
-            const fx = Math.min(1 - fw, Math.max(0, (clientX - rect.left) / rect.width - fw / 2));
-            const fy = Math.min(1 - fh, Math.max(0, (clientY - rect.top) / rect.height - fh / 2));
+            const fx = auto ? Math.max(0, 1 - fw - 0.07) : Math.min(1 - fw, Math.max(0, (clientX - rect.left) / rect.width - fw / 2));
+            const fy = auto ? Math.max(0, 1 - fh - 0.08) : Math.min(1 - fh, Math.max(0, (clientY - rect.top) / rect.height - fh / 2));
 
             const el = document.createElement('div');
             el.className = 'es-stamp';
@@ -431,8 +432,37 @@ if (viewer) {
 
             setPlacing(false);
             updateFinish();
-            el.focus();
+            if (!auto) el.focus();
         };
+
+        // A saved signature (from My Profile or an earlier document) goes straight onto the
+        // last page, so signing can be one click. It can still be moved, removed or added to.
+        if (savedImg && mode === 'saved') {
+            ready.then(() => {
+                const last = pages[pages.length - 1];
+                if (!last || stamps.length > 0) return;
+                refreshSignature();
+                if (!signatureUrl) return;
+                addStamp(last.el, 0, 0, true);
+                const note = pad.querySelector('[data-esign-auto-note]');
+                if (note) {
+                    note.innerHTML = '';
+                    const text = document.createElement('span');
+                    text.textContent = `Your saved signature has been placed at the bottom of page ${last.number}. Drag it where it belongs, or select “Finish and sign”. `;
+                    const show = document.createElement('button');
+                    show.type = 'button';
+                    show.className = 'btn-link';
+                    show.textContent = 'Show me';
+                    show.addEventListener('click', () => {
+                        const stamp = stamps[0];
+                        stamp?.el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        stamp?.el.focus({ preventScroll: true });
+                    });
+                    note.append(text, show);
+                    note.hidden = false;
+                }
+            });
+        }
 
         viewer.addEventListener('click', (event) => {
             if (!placing) return;

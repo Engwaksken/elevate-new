@@ -8,14 +8,41 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use App\Support\NotificationPreferences;
+use App\Services\SignatureRequestService;
 
 class AdminProfileController extends Controller
 {
-    public function edit()
+    public function edit(SignatureRequestService $signatures)
     {
+        $user = auth()->user();
+
         return view('admin.profile.edit',[
-            'user'=>auth()->user(),
+            'user'=>$user,
+            'savedSignature'=>$signatures->savedSignature($user),
         ]);
+    }
+
+    /** Save the signature drawn or uploaded on My Profile (a transparent PNG made in the browser). */
+    public function signature(Request $request, SignatureRequestService $signatures)
+    {
+        $data = $request->validate([
+            'signature' => ['required', 'string', 'max:1500000'],
+            'confirm' => ['accepted'],
+        ], [
+            'signature.required' => 'Upload or draw your signature first.',
+            'confirm.accepted' => 'Confirm that this is your own signature.',
+        ]);
+
+        $signatures->storeSavedSignature($request->user(), $data['signature']);
+
+        return redirect()->to(route('admin.profile.edit').'#signature')->with('success', 'Signature saved. It will be placed for you when you sign documents.');
+    }
+
+    public function forgetSignature(Request $request, SignatureRequestService $signatures)
+    {
+        $signatures->forgetSignature($request->user());
+
+        return redirect()->to(route('admin.profile.edit').'#signature')->with('success', 'Your saved signature was removed.');
     }
 
     public function update(Request $request)

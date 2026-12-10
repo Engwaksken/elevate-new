@@ -138,6 +138,24 @@
 <div class="form-group full"><label>Certificate Title</label><input name="certificate_title" value="{{ $event->certificate_title }}" placeholder="e.g. Certificate of Attendance"><small class="form-hint">Optional. Defaults to Certificate of Attendance.</small></div>
 <div class="form-group"><label>Signatory Name</label><input name="certificate_signatory_name" value="{{ $event->certificate_signatory_name }}" placeholder="e.g. Executive Director"></div>
 <div class="form-group"><label>Signatory Title</label><input name="certificate_signatory_title" value="{{ $event->certificate_signatory_title }}" placeholder="e.g. Executive Director, WITU"></div>
+@php
+    $certSigner = $event->certificateSignatory;
+    $iAmSigner = $certSigner && $certSigner->id === auth()->id();
+    $iHaveSignature = (bool) app(\App\Services\SignatureRequestService::class)->savedSignaturePng(auth()->user());
+@endphp
+<div class="form-group full">
+<label>Signature on certificates</label>
+<div class="eh-choice-grid">
+<label class="eh-choice-card"><input type="radio" name="certificate_signature" value="none" @checked(! $certSigner)><span class="eh-choice-card__text">No signature image</span></label>
+@if($certSigner && ! $iAmSigner)
+<label class="eh-choice-card"><input type="radio" name="certificate_signature" value="keep" checked><span class="eh-choice-card__text">Keep {{ $certSigner->name }}'s signature</span></label>
+@endif
+@if($iHaveSignature)
+<label class="eh-choice-card"><input type="radio" name="certificate_signature" value="{{ $iAmSigner ? 'keep' : 'mine' }}" @checked($iAmSigner)><span class="eh-choice-card__text">Sign with my saved signature</span></label>
+@endif
+</div>
+<small class="form-hint">@if($iHaveSignature)Your signature from My Profile is printed above the signatory name on the standard certificate. Only you can add your own signature.@else<a href="{{ route('admin.profile.edit') }}#signature">Save your signature in My Profile</a> to sign these certificates with it.@endif Certificates made from a designed template use the template's own artwork.</small>
+</div>
 </div>
 <div class="eh-form-actions"><button class="btn btn-primary">Save Settings</button></div>
 </form>

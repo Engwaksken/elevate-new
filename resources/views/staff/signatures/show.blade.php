@@ -89,6 +89,7 @@
         <button type="button" class="btn btn-primary es-wide" data-esign-place><i class="fas fa-signature" aria-hidden="true"></i> Place signature</button>
         <p class="es-hint" data-esign-place-hint>Then tap the page where your signature goes. Drag it to move it, and use the corner to resize it. You can place it on more than one page.</p>
         <ul class="es-placed" data-esign-placed aria-live="polite"></ul>
+        <p class="es-auto-note" data-esign-auto-note role="status" hidden></p>
 
         <label for="es-comment">Comment (optional)</label>
         <textarea id="es-comment" rows="2" maxlength="1000" data-esign-comment placeholder="Shown to {{ $isSender ? 'everyone on the request' : $sr->sender?->name }}"></textarea>
@@ -164,7 +165,10 @@
     </section>
 
     @if($savedSignature)
-    <form method="POST" action="{{ route('staff.signatures.saved-signature.destroy') }}" class="es-forget">@csrf @method('DELETE')<button class="btn-link" type="submit">Remove my saved signature</button></form>
+    <div class="es-forget">
+        <a href="{{ route('admin.profile.edit') }}#signature">Change my saved signature</a>
+        <form method="POST" action="{{ route('staff.signatures.saved-signature.destroy') }}">@csrf @method('DELETE')<button class="btn-link" type="submit">Remove it</button></form>
+    </div>
     @endif
 </aside>
 </div>

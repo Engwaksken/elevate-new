@@ -300,6 +300,30 @@ class SignatureRequestService
         return 'data:image/png;base64,'.base64_encode(Storage::disk(self::DISK)->get($saved->image_path));
     }
 
+    /**
+     * Save a signature from My Profile (uploaded and cleaned, or drawn, in the
+     * browser as a transparent PNG). It is then placed for the person
+     * automatically when they sign a document or certificate.
+     */
+    public function storeSavedSignature(User $user, string $dataUrl): void
+    {
+        $this->saveSignature($user, $this->decodeSignature($dataUrl));
+        $this->audit->log('esign', 'signature_saved', $user, [], ['user_id' => $user->id]);
+    }
+
+    /** The saved signature as raw PNG bytes (for PDFs), or null. */
+    public function savedSignaturePng(User|int|null $user): ?string
+    {
+        $id = $user instanceof User ? $user->id : $user;
+        if (! $id) return null;
+        $saved = UserSavedSignature::where('user_id', $id)->first();
+        if (! $saved || ! Storage::disk(self::DISK)->exists($saved->image_path)) {
+            return null;
+        }
+
+        return Storage::disk(self::DISK)->get($saved->image_path);
+    }
+
     public function forgetSignature(User $user): void
     {
         $saved = UserSavedSignature::where('user_id', $user->id)->first();

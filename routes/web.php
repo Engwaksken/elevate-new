@@ -1265,6 +1265,8 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff'])->group(fun
     Route::put('/profile',[AdminProfileController::class,'update'])->name('profile.update');
     Route::put('/profile/notifications',[AdminProfileController::class,'notifications'])->name('profile.notifications');
     Route::put('/profile/password',[AdminProfileController::class,'password'])->name('profile.password');
+    Route::put('/profile/signature',[AdminProfileController::class,'signature'])->middleware('throttle:20,1')->name('profile.signature');
+    Route::delete('/profile/signature',[AdminProfileController::class,'forgetSignature'])->name('profile.signature.destroy');
 });
 
 /*

@@ -121,7 +121,13 @@ class ParticipantCertificateService
             'issued' => optional($certificate->issued_at)->format('d M Y') ?? now()->format('d M Y'),
         ];
 
-        return Pdf::loadView('events.certificates.pdf', compact('event','user','certificate','template','participantId','layout','fields'))
+        // The chosen signer's saved signature (My Profile), on the standard certificate.
+        $signaturePng = $event->certificate_signatory_user_id
+            ? app(SignatureRequestService::class)->savedSignaturePng($event->certificate_signatory_user_id)
+            : null;
+        $signatureImage = $signaturePng ? 'data:image/png;base64,'.base64_encode($signaturePng) : null;
+
+        return Pdf::loadView('events.certificates.pdf', compact('event','user','certificate','template','participantId','layout','fields','signatureImage'))
             ->setPaper('a4', $template?->orientation ?: 'landscape');
     }
 
