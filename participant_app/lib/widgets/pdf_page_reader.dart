@@ -8,12 +8,17 @@ import 'package:printing/printing.dart';
 
 import '../core/theme/app_theme.dart';
 
-/// Reads a PDF page by page inside the app, with zoom for small print.
+/// Reads a PDF in the app as one continuous document, with zoom for small
+/// print.
 ///
-/// - Swipe or use the arrows to turn pages; tap the page number to jump.
-/// - Pinch, double-tap or use the zoom buttons (up to 5×) to read notes and
-///   small print; while zoomed in, dragging pans the page instead of turning it.
-/// - Pages are re-rendered sharper as you zoom, so text stays crisp.
+/// - Pages are stacked top to bottom and fitted to the screen width, so text
+///   is as large as possible at 100%. Drag up and down to read through every
+///   page; the arrows and the page number jump between pages.
+/// - Pinch, double-tap or use the zoom buttons (up to 5×). Zooming keeps the
+///   whole document scrollable: drag in any direction to move around and on
+///   to the next page, without having to zoom out first.
+/// - Only the pages on screen are rendered, and they are re-rendered sharper
+///   as you zoom so text stays crisp.
 ///
 /// The document only lives in memory: there is no save, share or print action.
 class PdfPageReader extends StatefulWidget {
@@ -30,7 +35,8 @@ class PdfPageReader extends StatefulWidget {
   /// 0-based page to open at.
   final int initialPage;
 
-  /// Called with the 0-based page index and the page count after a turn.
+  /// Called with the 0-based page index and the page count when the page in
+  /// view changes.
   final void Function(int index, int pageCount)? onPageChanged;
 
   /// Shown when the PDF can't be opened at all.
@@ -40,20 +46,44 @@ class PdfPageReader extends StatefulWidget {
   static const double maxScale = 5;
   static const List<double> _zoomSteps = [1, 1.5, 2, 3, 4, 5];
 
+  /// Space between pages, and around the document.
+  static const double _gap = 8;
+
+  /// Resolution used to measure the pages when the document opens.
+  static const double _measureDpi = 10;
+
   @override
   State<PdfPageReader> createState() => _PdfPageReaderState();
 }
 
-class _PdfPageReaderState extends State<PdfPageReader> {
-  /// Page sizes in inches (rendered at 1 dpi).
+class _PdfPageReaderState extends State<PdfPageReader>
+    with SingleTickerProviderStateMixin {
+  /// Page sizes in inches.
   List<Size> _pages = const [];
   Object? _error;
-  PageController? _controller;
-  int _current = 0;
-  double _scale = 1;
+
   final TransformationController _transform = TransformationController();
-  final GlobalKey _viewerKey = GlobalKey();
+  late final AnimationController _animation = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 250))
+    ..addListener(_onAnimate);
+  Animation<Matrix4>? _tween;
   TapDownDetails? _doubleTap;
+
+  /// Viewport size, and the page layout for its width (unscaled, in logical
+  /// pixels): where each page starts and how tall it is.
+  Size? _viewport;
+  List<double> _tops = const [];
+  List<double> _heights = const [];
+  double _pageWidth = 0;
+  double _contentHeight = 0;
+
+  /// Page to show once the layout is known (opening, or after a resize).
+  int? _pendingPage;
+
+  int _current = 0;
+  int _first = 0;
+  int _last = 0;
+  double _scale = 1;
 
   /// Rendered pages, keyed by "page:quality".
   final _images = <String, Future<ui.Image?>>{};
@@ -76,10 +106,10 @@ class _PdfPageReaderState extends State<PdfPageReader> {
 
   @override
   void dispose() {
+    _animation.dispose();
     _transform
       ..removeListener(_onTransform)
       ..dispose();
-    _controller?.dispose();
     _disposeImages();
     super.dispose();
   }
@@ -95,31 +125,129 @@ class _PdfPageReaderState extends State<PdfPageReader> {
     setState(() {
       _error = null;
       _pages = const [];
+      _viewport = null;
     });
     try {
       final sizes = <Size>[];
-      await for (final page in Printing.raster(widget.bytes, dpi: 1)) {
-        sizes.add(Size(page.width.toDouble(), page.height.toDouble()));
+      await for (final page
+          in Printing.raster(widget.bytes, dpi: PdfPageReader._measureDpi)) {
+        sizes.add(Size(
+          math.max(1, page.width) / PdfPageReader._measureDpi,
+          math.max(1, page.height) / PdfPageReader._measureDpi,
+        ));
       }
       if (sizes.isEmpty) throw StateError("This document couldn't be opened.");
-      final start = widget.initialPage.clamp(0, sizes.length - 1);
       if (!mounted) return;
-      final old = _controller;
+      final start = widget.initialPage.clamp(0, sizes.length - 1);
+      _transform.value = Matrix4.identity();
       setState(() {
         _pages = sizes;
         _current = start;
-        _controller = PageController(initialPage: start);
+        _first = start;
+        _last = start;
+        _scale = 1;
+        _pendingPage = start;
       });
-      old?.dispose();
     } catch (error) {
       if (mounted) setState(() => _error = error);
     }
   }
 
+  // ---------------------------------------------------------------------------
+  // Layout
+
+  /// Lays the pages out for [viewport]'s width. Returns true when it changed.
+  bool _layout(Size viewport) {
+    final old = _viewport;
+    if (old != null && (old.width - viewport.width).abs() < 0.5) {
+      _viewport = viewport;
+      return false;
+    }
+    _viewport = viewport;
+    const gap = PdfPageReader._gap;
+    _pageWidth = math.max(1, viewport.width - 2 * gap);
+    final tops = <double>[];
+    final heights = <double>[];
+    var y = gap;
+    for (final page in _pages) {
+      final h = _pageWidth * page.height / page.width;
+      tops.add(y);
+      heights.add(h);
+      y += h + gap;
+    }
+    _tops = tops;
+    _heights = heights;
+    _contentHeight = y;
+    // A new width moves every page: go back to the page being read.
+    if (old != null) _pendingPage ??= _current;
+    return true;
+  }
+
+  /// Height of the scrollable content: never shorter than the viewport.
+  double get _childHeight =>
+      math.max(_contentHeight, _viewport?.height ?? _contentHeight);
+
+  /// Keeps the document covering the viewport (no blank beyond its edges).
+  Matrix4 _clamped(double scale, double tx, double ty) {
+    final viewport = _viewport ?? Size.zero;
+    final s = scale.clamp(PdfPageReader.minScale, PdfPageReader.maxScale);
+    final minX = math.min(0.0, viewport.width - viewport.width * s);
+    final minY = math.min(0.0, viewport.height - _childHeight * s);
+    return Matrix4.identity()
+      ..translateByDouble(tx.clamp(minX, 0.0), ty.clamp(minY, 0.0), 0, 1)
+      ..scaleByDouble(s, s, 1, 1);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Scrolling and zooming
+
   void _onTransform() {
-    final scale = _transform.value.getMaxScaleOnAxis();
-    // The zoom label follows the gesture; ignore sub-percent jitter.
-    if ((scale - _scale).abs() > 0.01) setState(() => _scale = scale);
+    final viewport = _viewport;
+    if (viewport == null || _tops.isEmpty) return;
+    final m = _transform.value;
+    final scale = m.getMaxScaleOnAxis();
+    final top = -m.getTranslation().y / scale;
+    final bottom = top + viewport.height / scale;
+
+    var first = _pageAt(top);
+    var last = _pageAt(bottom);
+    // The page being read: the one across the upper third of the screen, or
+    // the last page once the end of the document is in view.
+    final atEnd = bottom >= _contentHeight - PdfPageReader._gap - 1;
+    final current =
+        atEnd ? _pages.length - 1 : _pageAt(top + (bottom - top) / 3);
+    first = first.clamp(0, _pages.length - 1);
+    last = last.clamp(first, _pages.length - 1);
+
+    final changedPage = current != _current;
+    if (changedPage ||
+        first != _first ||
+        last != _last ||
+        (scale - _scale).abs() > 0.01 ||
+        _quality(scale) != _quality(_scale)) {
+      setState(() {
+        _current = current;
+        _first = first;
+        _last = last;
+        _scale = scale;
+      });
+      _evictFarPages();
+    }
+    if (changedPage) widget.onPageChanged?.call(current, _pages.length);
+  }
+
+  /// Index of the page at vertical position [y] (unscaled content pixels).
+  int _pageAt(double y) {
+    var lo = 0, hi = _tops.length - 1;
+    while (lo < hi) {
+      final mid = (lo + hi + 1) >> 1;
+      if (_tops[mid] <= y) {
+        lo = mid;
+      } else {
+        hi = mid - 1;
+      }
+    }
+    return lo;
   }
 
   bool get _zoomed => _scale > 1.01;
@@ -127,23 +255,14 @@ class _PdfPageReaderState extends State<PdfPageReader> {
   /// Render quality bucket for a zoom level (1, 2 or 4× the fitted size).
   static int _quality(double scale) => scale < 1.5 ? 1 : (scale < 3 ? 2 : 4);
 
-  void _onPageChanged(int index) {
-    _transform.value = Matrix4.identity();
-    setState(() {
-      _current = index;
-      _scale = 1;
-    });
-    _evictFarPages();
-    widget.onPageChanged?.call(index, _pages.length);
-  }
-
   void _evictFarPages() {
     for (final key in _images.keys.toList()) {
       final parts = key.split(':');
       final page = int.parse(parts[0]);
       final quality = int.parse(parts[1]);
-      final keep = (page - _current).abs() <= 1 &&
-          (quality == 1 || page == _current);
+      final near = page >= _first - 1 && page <= _last + 1;
+      final onScreen = page >= _first && page <= _last;
+      final keep = near && (quality == 1 || onScreen);
       if (!keep) _images.remove(key)?.then((i) => i?.dispose());
     }
   }
@@ -156,44 +275,70 @@ class _PdfPageReaderState extends State<PdfPageReader> {
         return raster.toImage();
       });
 
-  void _goTo(int index) {
-    final target = index.clamp(0, _pages.length - 1);
-    _controller?.animateToPage(target,
-        duration: const Duration(milliseconds: 250), curve: Curves.easeOut);
+  void _animateTo(Matrix4 target) {
+    _animation.stop();
+    _tween = Matrix4Tween(begin: _transform.value.clone(), end: target)
+        .animate(CurvedAnimation(parent: _animation, curve: Curves.easeOut));
+    _animation.forward(from: 0);
   }
 
-  /// Zooms around the centre of the viewport ([focal] when given).
-  void _zoomTo(double scale, {Offset? focal, Size? viewport}) {
-    final target = scale.clamp(PdfPageReader.minScale, PdfPageReader.maxScale);
-    if (target <= 1.001) {
-      _transform.value = Matrix4.identity();
-      return;
+  void _onAnimate() {
+    final tween = _tween;
+    if (tween != null) _transform.value = tween.value;
+  }
+
+  void _stopAnimation() {
+    if (_animation.isAnimating) _animation.stop();
+  }
+
+  /// Scrolls so page [index] starts at the top of the screen.
+  void _goTo(int index, {bool animate = true}) {
+    if (_tops.isEmpty) return;
+    final page = index.clamp(0, _pages.length - 1);
+    final m = _transform.value;
+    final scale = m.getMaxScaleOnAxis();
+    final target = _clamped(scale, m.getTranslation().x,
+        -(_tops[page] - PdfPageReader._gap) * scale);
+    if (animate) {
+      _animateTo(target);
+    } else {
+      _stopAnimation();
+      _transform.value = target;
     }
-    final size = viewport ?? _viewerKey.currentContext?.size ?? Size.zero;
-    final point = focal ?? Offset(size.width / 2, size.height / 2);
-    // Keep the page point under the finger (or the centre) in place.
-    final scenePoint = _transform.toScene(point);
-    _transform.value = Matrix4.identity()
-      ..translateByDouble(point.dx, point.dy, 0, 1)
-      ..scaleByDouble(target, target, 1, 1)
-      ..translateByDouble(-scenePoint.dx, -scenePoint.dy, 0, 1);
+  }
+
+  /// Zooms around [focal] (a point in the viewport; the centre by default).
+  void _zoomTo(double scale, {Offset? focal}) {
+    final viewport = _viewport;
+    if (viewport == null) return;
+    final target = scale.clamp(PdfPageReader.minScale, PdfPageReader.maxScale);
+    final point = focal ?? viewport.center(Offset.zero);
+    // Keep the document point under the finger (or the centre) in place.
+    final scene = _transform.toScene(point);
+    _animateTo(_clamped(
+      target,
+      point.dx - scene.dx * target,
+      point.dy - scene.dy * target,
+    ));
   }
 
   void _zoomIn() {
-    final next = PdfPageReader._zoomSteps
-        .firstWhere((s) => s > _scale + 0.05, orElse: () => PdfPageReader.maxScale);
+    final next = PdfPageReader._zoomSteps.firstWhere(
+        (s) => s > _scale + 0.05,
+        orElse: () => PdfPageReader.maxScale);
     _zoomTo(next);
   }
 
   void _zoomOut() {
-    final previous = PdfPageReader._zoomSteps.reversed
-        .firstWhere((s) => s < _scale - 0.05, orElse: () => PdfPageReader.minScale);
+    final previous = PdfPageReader._zoomSteps.reversed.firstWhere(
+        (s) => s < _scale - 0.05,
+        orElse: () => PdfPageReader.minScale);
     _zoomTo(previous);
   }
 
   void _onDoubleTap() {
     if (_zoomed) {
-      _zoomTo(1);
+      _zoomTo(1, focal: _doubleTap?.localPosition);
     } else {
       _zoomTo(2.5, focal: _doubleTap?.localPosition);
     }
@@ -227,6 +372,9 @@ class _PdfPageReaderState extends State<PdfPageReader> {
     if (page != null) _goTo(page - 1);
   }
 
+  // ---------------------------------------------------------------------------
+  // Build
+
   @override
   Widget build(BuildContext context) {
     final error = _error;
@@ -240,8 +388,7 @@ class _PdfPageReaderState extends State<PdfPageReader> {
             ),
           );
     }
-    final controller = _controller;
-    if (controller == null || _pages.isEmpty) {
+    if (_pages.isEmpty) {
       return const Center(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           CircularProgressIndicator(),
@@ -253,6 +400,7 @@ class _PdfPageReaderState extends State<PdfPageReader> {
 
     final theme = Theme.of(context);
     final percent = (_scale * 100).round();
+    final quality = _quality(_scale);
 
     return Column(children: [
       LinearProgressIndicator(
@@ -260,36 +408,59 @@ class _PdfPageReaderState extends State<PdfPageReader> {
       Expanded(
         child: ColoredBox(
           color: theme.colorScheme.surfaceContainerHighest,
-          child: PageView.builder(
-            controller: controller,
-            itemCount: _pages.length,
-            // While zoomed in, a drag pans the page instead of turning it.
-            physics: _zoomed
-                ? const NeverScrollableScrollPhysics()
-                : const PageScrollPhysics(),
-            onPageChanged: _onPageChanged,
-            itemBuilder: (context, index) {
-              final isCurrent = index == _current;
-              final page = _PdfPage(
-                size: _pages[index],
-                pageNumber: index + 1,
-                quality: isCurrent ? _quality(_scale) : 1,
-                render: (dpi, quality) => _render(index, dpi, quality),
-              );
-              if (!isCurrent) return page;
-              return GestureDetector(
-                onDoubleTapDown: (details) => _doubleTap = details,
-                onDoubleTap: _onDoubleTap,
-                child: InteractiveViewer(
-                  key: _viewerKey,
-                  transformationController: _transform,
-                  minScale: PdfPageReader.minScale,
-                  maxScale: PdfPageReader.maxScale,
-                  child: page,
+          child: LayoutBuilder(builder: (context, constraints) {
+            final viewport = constraints.biggest;
+            if (_layout(viewport) || _pendingPage != null) {
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (!mounted) return;
+                final page = _pendingPage;
+                _pendingPage = null;
+                if (page != null) {
+                  _goTo(page, animate: false);
+                } else {
+                  _transform.value = _clamped(
+                      _scale,
+                      _transform.value.getTranslation().x,
+                      _transform.value.getTranslation().y);
+                }
+                _onTransform();
+              });
+            }
+            return GestureDetector(
+              onDoubleTapDown: (details) => _doubleTap = details,
+              onDoubleTap: _onDoubleTap,
+              child: InteractiveViewer(
+                transformationController: _transform,
+                constrained: false,
+                minScale: PdfPageReader.minScale,
+                maxScale: PdfPageReader.maxScale,
+                boundaryMargin: EdgeInsets.zero,
+                onInteractionStart: (_) => _stopAnimation(),
+                child: SizedBox(
+                  width: viewport.width,
+                  height: _childHeight,
+                  child: Stack(children: [
+                    for (var i = 0; i < _pages.length; i++)
+                      Positioned(
+                        left: PdfPageReader._gap,
+                        top: _tops[i],
+                        width: _pageWidth,
+                        height: _heights[i],
+                        child: _PdfPage(
+                          key: ValueKey(i),
+                          size: _pages[i],
+                          displayWidth: _pageWidth,
+                          pageNumber: i + 1,
+                          active: i >= _first - 1 && i <= _last + 1,
+                          quality: i >= _first && i <= _last ? quality : 1,
+                          render: (dpi, q) => _render(i, dpi, q),
+                        ),
+                      ),
+                  ]),
                 ),
-              );
-            },
-          ),
+              ),
+            );
+          }),
         ),
       ),
       SafeArea(
@@ -324,7 +495,7 @@ class _PdfPageReaderState extends State<PdfPageReader> {
               icon: const Icon(Icons.zoom_out),
             ),
             Semantics(
-              label: 'Zoom $percent percent. Tap to fit the page.',
+              label: 'Zoom $percent percent. Tap to fit the page width.',
               button: true,
               excludeSemantics: true,
               child: TextButton(
@@ -337,7 +508,8 @@ class _PdfPageReaderState extends State<PdfPageReader> {
             ),
             IconButton(
               tooltip: 'Zoom in',
-              onPressed: _scale < PdfPageReader.maxScale - 0.05 ? _zoomIn : null,
+              onPressed:
+                  _scale < PdfPageReader.maxScale - 0.05 ? _zoomIn : null,
               icon: const Icon(Icons.zoom_in),
             ),
           ]),
@@ -347,18 +519,29 @@ class _PdfPageReaderState extends State<PdfPageReader> {
   }
 }
 
-/// One page, fitted to the screen and rendered sharp for the zoom level.
+/// One page of the document, rendered sharp for the zoom level while it is
+/// on or near the screen.
 class _PdfPage extends StatefulWidget {
   const _PdfPage({
+    super.key,
     required this.size,
+    required this.displayWidth,
     required this.pageNumber,
+    required this.active,
     required this.quality,
     required this.render,
   });
 
   /// Page size in inches.
   final Size size;
+
+  /// Width the page is laid out at, in logical pixels (before zoom).
+  final double displayWidth;
   final int pageNumber;
+
+  /// Whether the page is on or near the screen. Inactive pages drop their
+  /// image and show a blank sheet.
+  final bool active;
 
   /// 1, 2 or 4: how many times sharper than the fitted size to render.
   final int quality;
@@ -380,6 +563,17 @@ class _PdfPageState extends State<_PdfPage> {
   String? _requested;
 
   @override
+  void didUpdateWidget(_PdfPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!widget.active && oldWidget.active) {
+      _shown?.dispose();
+      _shown = null;
+      _requested = null;
+      _error = null;
+    }
+  }
+
+  @override
   void dispose() {
     _shown?.dispose();
     super.dispose();
@@ -399,48 +593,44 @@ class _PdfPageState extends State<_PdfPage> {
       });
       previous?.dispose();
     }, onError: (Object error) {
-      if (mounted && _shown == null) setState(() => _error = error);
+      if (mounted && _requested == key && _shown == null) {
+        setState(() => _error = error);
+      }
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    final pixelRatio = MediaQuery.devicePixelRatioOf(context);
     final size = widget.size;
-
-    return LayoutBuilder(builder: (context, constraints) {
-      final fit = math.min(constraints.maxWidth / size.width,
-          constraints.maxHeight / size.height);
+    if (widget.active) {
+      final pixelRatio = MediaQuery.devicePixelRatioOf(context);
+      final fit = widget.displayWidth / size.width;
       final cap = math.sqrt(_PdfPage.maxPixels / (size.width * size.height));
       final double dpi = (fit * pixelRatio * widget.quality)
           .clamp(72.0, math.max(72.0, math.min(400.0, cap)))
           .toDouble();
       _request(dpi);
+    }
 
-      final image = _shown;
-      return Center(
-        child: SizedBox(
-          width: size.width * fit,
-          height: size.height * fit,
-          child: image == null
-              ? Center(
-                  child: _error != null
-                      ? const Text("This page couldn't be shown.")
-                      : const CircularProgressIndicator(),
-                )
-              : Semantics(
-                  label: 'Page ${widget.pageNumber}',
-                  image: true,
-                  child: ColoredBox(
-                    color: Colors.white,
-                    child: RawImage(
-                        image: image,
-                        fit: BoxFit.contain,
-                        filterQuality: FilterQuality.medium),
+    final image = _shown;
+    return Semantics(
+      label: 'Page ${widget.pageNumber}',
+      image: true,
+      child: ColoredBox(
+        color: Colors.white,
+        child: image != null
+            ? RawImage(
+                image: image,
+                fit: BoxFit.fill,
+                filterQuality: FilterQuality.medium)
+            : !widget.active
+                ? null
+                : Center(
+                    child: _error != null
+                        ? const Text("This page couldn't be shown.")
+                        : const CircularProgressIndicator(),
                   ),
-                ),
-        ),
-      );
-    });
+      ),
+    );
   }
 }
