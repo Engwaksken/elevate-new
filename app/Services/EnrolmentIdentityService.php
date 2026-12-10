@@ -124,7 +124,7 @@ class EnrolmentIdentityService
         $year = ($enrolment->enrolled_at ?? $enrolment->created_at ?? now())->format('y');
 
         return implode('/', [
-            $this->segment($project?->code ?: $programme?->code, 'PRG'),
+            $this->programmeSegment($project?->code ?: $programme?->code),
             $this->segment($branch?->code, 'BR'),
             $this->courseSegment($course),
             $year,
@@ -155,6 +155,18 @@ class EnrolmentIdentityService
     private function segment(?string $code, string $fallback): string
     {
         return substr(preg_replace('/[^A-Z0-9_-]/', '', strtoupper(trim($code ?? ''))), 0, 40) ?: $fallback;
+    }
+
+    /**
+     * The programme/project part of a participant ID: the short code only.
+     * Record numbers such as "EH-2026-001" or the automatic "PRG-2026-001"
+     * become "EH" and "PRG" (the year and number are already in the ID).
+     */
+    public function programmeSegment(?string $code): string
+    {
+        $segment = $this->segment($code, 'PRG');
+
+        return preg_replace('/^(.+?)-\d{4}-\d+$/', '$1', $segment) ?: 'PRG';
     }
 
     public function cohortSegment(?string $code): string
