@@ -1,4 +1,11 @@
 {
+  "_pdf.worker.min-TBomsfdZ.js": {
+    "file": "assets/pdf.worker.min-TBomsfdZ.js",
+    "name": "pdf.worker.min",
+    "assets": [
+      "assets/pdf.worker.min-Dkey6ZUl.mjs"
+    ]
+  },
   "node_modules/@fortawesome/fontawesome-free/webfonts/fa-brands-400.woff2": {
     "file": "assets/fa-brands-400-Bs6tcqqs.woff2",
     "src": "node_modules/@fortawesome/fontawesome-free/webfonts/fa-brands-400.woff2"
@@ -20,7 +27,7 @@
     "src": "node_modules/pdfjs-dist/legacy/build/pdf.worker.min.mjs"
   },
   "resources/css/app.css": {
-    "file": "assets/app-COaFpH3Q.css",
+    "file": "assets/app-Ci182-Dr.css",
     "src": "resources/css/app.css",
     "isEntry": true,
     "name": "app",
@@ -34,13 +41,22 @@
     "src": "resources/js/app.js",
     "isEntry": true
   },
+  "resources/js/esign.js": {
+    "file": "assets/esign-DcopwM9u.js",
+    "name": "esign",
+    "src": "resources/js/esign.js",
+    "isEntry": true,
+    "imports": [
+      "_pdf.worker.min-TBomsfdZ.js"
+    ]
+  },
   "resources/js/library-reader.js": {
-    "file": "assets/library-reader-f8LvdVD4.js",
+    "file": "assets/library-reader-XKTusCiv.js",
     "name": "library-reader",
     "src": "resources/js/library-reader.js",
     "isEntry": true,
-    "assets": [
-      "assets/pdf.worker.min-Dkey6ZUl.mjs"
+    "imports": [
+      "_pdf.worker.min-TBomsfdZ.js"
     ]
   }
 }

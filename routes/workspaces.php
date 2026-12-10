@@ -147,3 +147,24 @@ Route::middleware(['auth', 'staff'])
         Route::get('/', [\App\Http\Controllers\Staff\StaffSupportController::class, 'index'])->name('index');
         Route::post('/', [\App\Http\Controllers\Staff\StaffSupportController::class, 'store'])->middleware('throttle:10,1')->name('store');
     });
+
+// E-signatures (My Work): send PDFs to reviewers and approvers and sign what is waiting.
+// Access is checked per request in the controller (sender and recipients only).
+Route::middleware(['auth', 'staff'])
+    ->prefix('staff/signatures')
+    ->name('staff.signatures.')
+    ->controller(\App\Http\Controllers\Staff\SignatureRequestController::class)
+    ->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::post('/', 'store')->middleware('throttle:20,1')->name('store');
+        Route::delete('/saved-signature', 'forgetSignature')->name('saved-signature.destroy');
+        Route::get('/{signatureRequest}', 'show')->name('show');
+        Route::get('/{signatureRequest}/document', 'document')->name('document');
+        Route::post('/{signatureRequest}/sign', 'sign')->middleware('throttle:20,1')->name('sign');
+        Route::post('/{signatureRequest}/decline', 'decline')->name('decline');
+        Route::post('/{signatureRequest}/remind', 'remind')->middleware('throttle:10,1')->name('remind');
+        Route::post('/{signatureRequest}/cancel', 'cancel')->name('cancel');
+        Route::get('/{signatureRequest}/download', 'download')->name('download');
+        Route::get('/{signatureRequest}/original', 'original')->name('original');
+        Route::get('/{signatureRequest}/certificate', 'certificate')->name('certificate');
+    });

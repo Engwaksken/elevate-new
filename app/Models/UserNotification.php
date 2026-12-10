@@ -21,6 +21,7 @@ class UserNotification extends Model
         'procurement',
         'workplan',
         'performance',
+        'esign',
     ];
 
     protected $fillable=[

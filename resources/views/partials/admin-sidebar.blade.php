@@ -44,6 +44,15 @@
         }
     }
 
+    // E-signatures waiting for this person's signature.
+    $signaturePending = 0;
+    if ($sidebarUser && \Illuminate\Support\Facades\Schema::hasTable('signature_requests')) {
+        try {
+            $signaturePending = \App\Models\SignatureRequest::awaiting($sidebarUser->id)->count();
+        } catch (\Throwable) {
+        }
+    }
+
     // Pending appointment requests addressed to this instructor (sidebar badge).
     $appointmentPending = 0;
     if ($sidebarUser && ($isInstructor || $isSuperAdmin) && Route::has('instructor.appointments.index')) {
@@ -149,6 +158,7 @@
         ['route' => 'hr.leave.index', 'label' => 'My Leave', 'icon' => 'fa-umbrella-beach', 'permissions' => [], 'active' => ['hr.leave.*'], 'keywords' => 'holiday time off annual sick absence'],
         ['route' => 'staff.hr.index', 'label' => 'My HR', 'icon' => 'fa-file-shield', 'permissions' => [], 'active' => ['staff.hr.*'], 'badge' => $hrPolicyPending, 'keywords' => 'policies acknowledge my documents national id certificates upload'],
         ['route' => 'staff.interviews.index', 'label' => 'My Interview Panels', 'icon' => 'fa-user-tie', 'permissions' => [], 'active' => ['staff.interviews.*'], 'badge' => $hrPanelPending, 'visible' => $hrHasPanels, 'keywords' => 'recruitment score candidates'],
+        ['route' => 'staff.signatures.index', 'label' => 'E-Signatures', 'icon' => 'fa-file-signature', 'permissions' => [], 'active' => ['staff.signatures.*'], 'badge' => $signaturePending, 'keywords' => 'sign signature approve review pdf document adobe acrobat docusign'],
         ['route' => 'staff.purchase-requests.index', 'label' => 'My Purchase Requests', 'icon' => 'fa-cart-plus', 'permissions' => [], 'active' => ['staff.purchase-requests.*'], 'keywords' => 'procurement buy requisition order'],
         ['route' => 'staff.documents.index', 'label' => 'Document Libraries', 'icon' => 'fa-folder-tree', 'permissions' => [], 'active' => ['staff.documents.*'], 'keywords' => 'files sharepoint folders department shared'],
         ['route' => 'staff.support.index', 'label' => 'Help & Support', 'icon' => 'fa-life-ring', 'permissions' => [], 'active' => ['staff.support.*'], 'keywords' => 'it ticket laptop problem request helpdesk'],
