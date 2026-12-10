@@ -42,17 +42,66 @@ class CourseParticipantIdsAndCertificateAccessTest extends TestCase
         return Certificate::create(['course_id'=>$course->id,'user_id'=>$user->id,'certificate_number'=>'COURSE-'.$user->id,'issued_on'=>now(),'verification_token'=>'verify-'.$user->id]);
     }
 
-    public function test_id_segment_is_the_course_number_not_the_cohort_label(): void
+    public function test_id_segment_is_the_cohort_number_read_from_its_code(): void
     {
         [$course,$cohort] = $this->context();
         $user = $this->participant();
         $enrolment = Enrolment::create(['course_id'=>$course->id,'cohort_id'=>$cohort->id,'user_id'=>$user->id,'enrolled_at'=>'2026-10-02']);
+        // Cohort code KLA-C1-2026 gives C1.
         $this->assertSame('PRG/KLA/C1/26/001', $enrolment->enrolment_code);
+        // Another course in the same cohort shares the cohort's numbering.
         $other = Course::create(['title'=>'Design','programme_id'=>$course->programme_id,'branch_id'=>$course->branch_id,'status'=>'published']);
-        $second = Enrolment::create(['course_id'=>$other->id,'cohort_id'=>$cohort->id,'user_id'=>$user->id,'enrolled_at'=>'2026-10-02']);
-        $this->assertSame('PRG/KLA/C2/26/001', $second->enrolment_code);
-        $this->getJson('/api/v1/participant/courses/'.$other->id)->assertOk()->assertJsonPath('course.enrolment.participant_code','PRG/KLA/C2/26/001');
+        $second = Enrolment::create(['course_id'=>$other->id,'cohort_id'=>$cohort->id,'user_id'=>$this->participant()->id,'enrolled_at'=>'2026-10-02']);
+        $this->assertSame('PRG/KLA/C1/26/002', $second->enrolment_code);
         $this->assertSame('PRG/KLA/C1/26/001', $user->fresh()->participant_code);
+    }
+
+    public function test_cohort_label_rules_and_the_course_only_cohort(): void
+    {
+        $identity = app(\App\Services\EnrolmentIdentityService::class);
+        $label = fn (string $code, string $name = 'X') => $identity->cohortLabel(new Cohort(['code' => $code, 'name' => $name]));
+        $this->assertSame('C4', $label('4'));
+        $this->assertSame('C4', $label('C04'));
+        $this->assertSame('C4', $label('COHORT-4'));
+        $this->assertSame('C2', $label('GUL-C2-2026'));
+        $this->assertSame('C7', $label('', 'Cohort 7 (Gulu)'));
+        $this->assertSame('C0', $identity->cohortLabel(null));
+
+        // No cohort on the enrolment: the course's only cohort is used.
+        [$course, $cohort] = $this->context();
+        $course->cohorts()->attach($cohort->id);
+        $enrolment = Enrolment::create(['course_id' => $course->id, 'user_id' => $this->participant()->id, 'enrolled_at' => '2026-10-02']);
+        $this->assertSame('PRG/KLA/C1/26/001', $enrolment->enrolment_code);
+    }
+
+    public function test_migration_moves_course_based_ids_to_cohort_based_without_duplicates(): void
+    {
+        Storage::fake('local');
+        [$course, $cohort] = $this->context();
+        $other = Course::create(['title' => 'Design', 'programme_id' => $course->programme_id, 'branch_id' => $course->branch_id, 'status' => 'published']);
+        $a = $this->participant();
+        $b = $this->participant();
+        // Old format: both courses numbered from 001 on their own.
+        $rows = [];
+        foreach ([[$course, $a, 'PRG/KLA/C'.$course->id.'/26/001'], [$other, $b, 'PRG/KLA/C'.$other->id.'/26/001']] as [$c, $user, $old]) {
+            $row = Enrolment::create(['course_id' => $c->id, 'cohort_id' => $cohort->id, 'user_id' => $user->id, 'enrolled_at' => '2026-10-02']);
+            DB::table('enrolments')->where('id', $row->id)->update(['enrolment_code' => $old]);
+            DB::table('users')->where('id', $user->id)->update(['participant_code' => $old]);
+            $rows[] = $row;
+        }
+        DB::table('enrolment_identity_sequences')->delete();
+
+        (require database_path('migrations/2026_12_10_000004_use_cohort_in_participant_ids.php'))->up();
+
+        $this->assertSame('PRG/KLA/C1/26/001', $rows[0]->fresh()->enrolment_code);
+        $this->assertSame('PRG/KLA/C1/26/002', $rows[1]->fresh()->enrolment_code);
+        $this->assertSame('PRG/KLA/C1/26/002', $b->fresh()->participant_code);
+        $this->assertDatabaseHas('participant_id_aliases', ['user_id' => $b->id, 'alias' => 'PRG/KLA/C'.$other->id.'/26/001']);
+        $next = Enrolment::create(['course_id' => $course->id, 'cohort_id' => $cohort->id, 'user_id' => $this->participant()->id, 'enrolled_at' => '2026-10-02']);
+        $this->assertSame('PRG/KLA/C1/26/003', $next->enrolment_code);
+
+        (require database_path('migrations/2026_12_10_000004_use_cohort_in_participant_ids.php'))->up();
+        $this->assertSame('PRG/KLA/C1/26/002', $rows[1]->fresh()->enrolment_code);
     }
 
     public function test_migration_fixes_the_screenshot_value_preserves_numbers_and_invalidates_generated_pdfs(): void
@@ -103,7 +152,8 @@ class CourseParticipantIdsAndCertificateAccessTest extends TestCase
         $course = Course::create(['title' => 'Web', 'project_id' => $project->id, 'branch_id' => $branch->id, 'status' => 'published']);
         $user = $this->participant();
         $enrolment = Enrolment::create(['course_id' => $course->id, 'user_id' => $user->id, 'enrolled_at' => '2026-10-02']);
-        $this->assertSame('EH/GUL/C'.$course->id.'/26/001', $enrolment->enrolment_code);
+        // No cohort: C0.
+        $this->assertSame('EH/GUL/C0/26/001', $enrolment->enrolment_code);
 
         $identity = app(\App\Services\EnrolmentIdentityService::class);
         $this->assertSame('PRG', $identity->programmeSegment('PRG-2026-001'));

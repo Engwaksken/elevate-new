@@ -37,6 +37,22 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+            <!-- Android App Links: course, job, event and library links to the
+                 website open in the app. Verified against
+                 https://site.elevateher360.org/.well-known/assetlinks.json -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="https" android:host="site.elevateher360.org"/>
+                <data android:pathPrefix="/learning"/>
+                <data android:pathPrefix="/jobs"/>
+                <data android:pathPrefix="/events"/>
+                <data android:pathPrefix="/library"/>
+                <data android:path="/app"/>
+            </intent-filter>
+            <!-- Links are handled by the app_links package, not Flutter's router. -->
+            <meta-data android:name="flutter_deeplinking_enabled" android:value="false"/>
         </activity>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->

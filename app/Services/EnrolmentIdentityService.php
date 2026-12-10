@@ -114,10 +114,12 @@ class EnrolmentIdentityService
             $call = CourseApplication::with('courseCall')->find($enrolment->source_id)?->courseCall;
         }
 
-        $cohort = Cohort::find($enrolment->cohort_id) ?: ($call?->cohort_id ? Cohort::find($call->cohort_id) : null);
+        $profileBranch = Profile::where('user_id', $enrolment->user_id)->value('branch_id');
+        $cohort = Cohort::find($enrolment->cohort_id)
+            ?: ($call?->cohort_id ? Cohort::find($call->cohort_id) : null)
+            ?: $this->onlyCourseCohort($course, $profileBranch);
         $project = Project::find($cohort?->project_id ?? $call?->project_id ?? $course?->project_id);
         $programme = Programme::find($cohort?->programme_id ?? $call?->programme_id ?? $course?->programme_id ?? $project?->programme_id);
-        $profileBranch = Profile::where('user_id', $enrolment->user_id)->value('branch_id');
         $participantBranch = $profileBranch && $course?->branches()->whereKey($profileBranch)->exists() ? $profileBranch : null;
         $branchId = $cohort?->branch_id ?? $participantBranch ?? $course?->branch_id ?? $profileBranch;
         $branch = Branch::find($branchId);
@@ -126,7 +128,7 @@ class EnrolmentIdentityService
         return implode('/', [
             $this->programmeSegment($project?->code ?: $programme?->code),
             $this->segment($branch?->code, 'BR'),
-            $this->courseSegment($course),
+            $this->cohortLabel($cohort),
             $year,
         ]);
     }
@@ -176,6 +178,37 @@ class EnrolmentIdentityService
             return 'C'.(ltrim($matches[1], '0') ?: '0');
         }
         return str_starts_with($segment, 'C') ? $segment : 'C'.$segment;
+    }
+
+    /**
+     * The cohort part of a participant ID: "C" and the cohort's number, read
+     * from its code ("1", "C1", "KLA-C1-2026") or name ("Cohort 4"); C0 when
+     * the enrolment has no cohort.
+     */
+    public function cohortLabel(?Cohort $cohort): string
+    {
+        if (! $cohort) return 'C0';
+        $code = strtoupper(trim((string) $cohort->code));
+        if ($code !== '' && preg_match('/^(?:C(?:OHORT)?[-_ ]?)?0*(\d+)$/', $code, $m)) return 'C'.(ltrim($m[1], '0') ?: '0');
+        if ($code !== '' && preg_match('/(?:^|[^A-Z0-9])C(?:OHORT)?[-_ ]?0*(\d{1,3})(?:[^0-9]|$)/', $code, $m)) return 'C'.(ltrim($m[1], '0') ?: '0');
+        if (preg_match('/cohort\s*[-_#]?\s*0*(\d+)/i', (string) $cohort->name, $m)) return 'C'.(ltrim($m[1], '0') ?: '0');
+        if ($code !== '') return $this->cohortSegment($code);
+
+        return 'C'.$cohort->id;
+    }
+
+    /** The course's only cohort (or only cohort at the participant's branch), if there is exactly one. */
+    private function onlyCourseCohort(?Course $course, ?int $branchId): ?Cohort
+    {
+        if (! $course) return null;
+        $cohorts = $course->cohorts()->get();
+        if ($cohorts->count() === 1) return $cohorts->first();
+        if ($branchId) {
+            $atBranch = $cohorts->where('branch_id', $branchId)->values();
+            if ($atBranch->count() === 1) return $atBranch->first();
+        }
+
+        return null;
     }
 
     public function courseSegment(?Course $course): string

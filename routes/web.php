@@ -182,6 +182,20 @@ Route::get('/faqs', [\App\Http\Controllers\Public\ContentPageController::class, 
 // Participant app download page (Google Play link and QR code) and the sitemap that points search engines at it.
 Route::get('/app', [\App\Http\Controllers\Public\ContentPageController::class, 'app'])->name('public.app');
 Route::get('/sitemap.xml', [\App\Http\Controllers\Public\ContentPageController::class, 'sitemap'])->name('public.sitemap');
+// Android App Links: lets course, job and event links open in the participant app.
+Route::get('/.well-known/assetlinks.json', function () {
+    $fingerprints = array_values(array_filter((array) config('app_links.android_sha256'),
+        fn ($f) => preg_match('/^([0-9A-F]{2}:){31}[0-9A-F]{2}$/', (string) $f)));
+
+    return response()->json([[
+        'relation' => ['delegate_permission/common.handle_all_urls'],
+        'target' => [
+            'namespace' => 'android_app',
+            'package_name' => config('app_links.android_package'),
+            'sha256_cert_fingerprints' => $fingerprints,
+        ],
+    ]], 200, ['Cache-Control' => 'public, max-age=3600'], JSON_UNESCAPED_SLASHES);
+})->name('public.assetlinks');
 Route::get('/pages/{slug}', [\App\Http\Controllers\Public\ContentPageController::class, 'show'])->where('slug', '[a-z][a-z0-9-]*')->name('public.pages.show');
 
 // Email open-tracking pixel (marks a notification as opened).

@@ -21,6 +21,7 @@ import 'career_documents_screen.dart';
 import 'dashboard_screen.dart';
 import 'downloads_screen.dart';
 import 'help_support_screen.dart';
+import 'course_detail_screen.dart';
 import 'jobs_screen.dart';
 import 'learning_screen.dart';
 import 'library_screen.dart';
@@ -31,6 +32,7 @@ import 'profile_screen.dart';
 import 'progress_screen.dart';
 import 'certificates_screen.dart';
 import 'settings_screen.dart';
+import '../services/app_link_service.dart';
 
 /// Root shell: bottom navigation for the five most used places, and a
 /// navigation drawer (menu button) listing every destination.
@@ -88,6 +90,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
     _notificationSubscription = NotificationService.instance.destinationStream
         .listen(_openNotificationDestination);
+    AppLinkService.instance.attach(_openAppLink);
 
     final pending = NotificationService.instance.consumePendingDestination();
     if (pending != null) {
@@ -102,6 +105,7 @@ class _HomeScreenState extends State<HomeScreen> {
     SyncService.instance.dataVersion.removeListener(_loadUnread);
     ParticipantDataService.instance.profileVersion.removeListener(_loadUser);
     _notificationSubscription?.cancel();
+    AppLinkService.instance.detach(_openAppLink);
     super.dispose();
   }
 
@@ -141,7 +145,7 @@ class _HomeScreenState extends State<HomeScreen> {
       case AppDestination.assignments:
         _push(const AssignmentsScreen());
       case AppDestination.progress:
-        _push(const ProgressScreen());
+        _push(ProgressScreen(onOpen: _openFromProgress));
       case AppDestination.certificates:
         _push(const CertificatesScreen());
       case AppDestination.events:
@@ -167,6 +171,15 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  /// A Highlights card on My progress: tabs close My progress first; other
+  /// screens open on top of it, so Back returns there.
+  void _openFromProgress(AppDestination destination) {
+    if (_tabs.any((t) => t.destination == destination)) {
+      Navigator.of(context).popUntil((route) => route.isFirst);
+    }
+    _open(destination);
+  }
+
   void _onDrawerSelected(AppDestination destination) {
     Navigator.of(context).pop(); // close the drawer first
     _open(destination);
@@ -190,6 +203,40 @@ class _HomeScreenState extends State<HomeScreen> {
       MaterialPageRoute(builder: (_) => const LoginScreen()),
       (_) => false,
     );
+  }
+
+  /// A website link (course, job or event) tapped on this phone.
+  Future<void> _openAppLink(AppLinkTarget target) async {
+    if (!mounted) return;
+    // Back to the main screens first, so the link's screen opens on top.
+    Navigator.of(context).popUntil((route) => route.isFirst);
+
+    switch (target.kind) {
+      case AppLinkKind.course:
+        final courses = await LocalDatabase.instance.readCollection('courses');
+        final course = courses.where((c) => c['id']?.toString() == target.id.toString()).firstOrNull;
+        if (!mounted) return;
+        if (course != null) {
+          _push(CourseDetailScreen(courseId: target.id!, initialCourse: course));
+        } else {
+          _open(AppDestination.learning);
+          showAppSnackBar(context, "You aren't enrolled in that course yet. Ask your programme team how to join.");
+        }
+      case AppLinkKind.courses:
+        _open(AppDestination.learning);
+      case AppLinkKind.job:
+        _open(AppDestination.jobs);
+        JobsScreen.openRequest.value = target.id;
+      case AppLinkKind.jobs:
+        _open(AppDestination.jobs);
+      case AppLinkKind.event:
+      case AppLinkKind.events:
+        _open(AppDestination.events);
+      case AppLinkKind.library:
+        _open(AppDestination.library);
+      case AppLinkKind.home:
+        _open(AppDestination.home);
+    }
   }
 
   void _openNotificationDestination(String destination) {

@@ -6,6 +6,7 @@ import '../core/theme/app_theme.dart';
 import '../services/participant_data_service.dart';
 import '../services/reading_time_service.dart';
 import '../services/sync_service.dart';
+import '../widgets/app_drawer.dart' show AppDestination;
 import '../widgets/decorations.dart';
 import '../widgets/feedback.dart';
 import '../widgets/progress_widgets.dart';
@@ -54,7 +55,10 @@ class ProgressData {
 }
 
 class ProgressScreen extends StatefulWidget {
-  const ProgressScreen({super.key});
+  const ProgressScreen({super.key, this.onOpen});
+
+  /// Opens the screen behind a Highlights card (lessons, assignments, ...).
+  final void Function(AppDestination destination)? onOpen;
 
   @override
   State<ProgressScreen> createState() => _ProgressScreenState();
@@ -153,15 +157,18 @@ class _ProgressScreenState extends State<ProgressScreen> {
         ),
       );
     }
-    return RefreshIndicator(onRefresh: _refresh, child: ProgressView(data: _data!));
+    return RefreshIndicator(onRefresh: _refresh, child: ProgressView(data: _data!, onOpen: widget.onOpen));
   }
 }
 
 /// The progress page content (separate so it can be tested without I/O).
 class ProgressView extends StatelessWidget {
-  const ProgressView({super.key, required this.data});
+  const ProgressView({super.key, required this.data, this.onOpen});
 
   final ProgressData data;
+
+  /// When set, each Highlights card opens the screen it summarises.
+  final void Function(AppDestination destination)? onOpen;
 
   @override
   Widget build(BuildContext context) {
@@ -184,12 +191,14 @@ class ProgressView extends StatelessWidget {
     final attended = data.n('mentorship_sessions_attended');
     final sessionsTotal = data.n('mentorship_sessions_total');
     double share(int a, int b) => b == 0 ? 0 : a / b;
+    VoidCallback? open(AppDestination d) => onOpen == null ? null : () => onOpen!(d);
 
     final stats = <Widget>[
       StatCard(
         icon: Icons.auto_stories_outlined,
         value: '$lessonsDone/$lessonsTotal',
         label: 'Lessons completed',
+        onTap: open(AppDestination.learning),
         compact: true,
         progress: share(lessonsDone, lessonsTotal),
       ),
@@ -197,6 +206,7 @@ class ProgressView extends StatelessWidget {
         icon: Icons.schedule_rounded,
         value: formatDuration(data.timeSpentSeconds),
         label: 'Reading time',
+        onTap: open(AppDestination.learning),
         compact: true,
         tint: scheme.secondaryContainer,
       ),
@@ -204,6 +214,7 @@ class ProgressView extends StatelessWidget {
         icon: Icons.task_alt_rounded,
         value: '$submitted/$assignmentsTotal',
         label: 'Assignments submitted',
+        onTap: open(AppDestination.assignments),
         compact: true,
         progress: share(submitted, assignmentsTotal),
         tint: scheme.secondaryContainer,
@@ -212,6 +223,7 @@ class ProgressView extends StatelessWidget {
         icon: Icons.grade_outlined,
         value: '${data.n('assignments_graded')}',
         label: 'Graded',
+        onTap: open(AppDestination.assignments),
         compact: true,
         caption: data.n('assignments_pending') > 0
             ? '${data.n('assignments_pending')} waiting for a grade'
@@ -222,6 +234,7 @@ class ProgressView extends StatelessWidget {
         icon: Icons.event_busy_outlined,
         value: '${data.n('assignments_overdue')}',
         label: 'Overdue',
+        onTap: open(AppDestination.assignments),
         compact: true,
         caption: data.n('extension_requests_pending') > 0
             ? '${data.n('extension_requests_pending')} extension request pending'
@@ -232,6 +245,7 @@ class ProgressView extends StatelessWidget {
         icon: Icons.diversity_3_outlined,
         value: '$attended/$sessionsTotal',
         label: 'Sessions attended',
+        onTap: open(AppDestination.mentorship),
         compact: true,
         progress: share(attended, sessionsTotal),
         tint: scheme.tertiaryContainer,
@@ -240,12 +254,14 @@ class ProgressView extends StatelessWidget {
         icon: Icons.event_note_outlined,
         value: '${data.n('mentorship_sessions_missed')}',
         label: 'Sessions missed',
+        onTap: open(AppDestination.mentorship),
         compact: true,
       ),
       StatCard(
         icon: Icons.upcoming_outlined,
         value: '${data.n('mentorship_sessions_upcoming')}',
         label: 'Upcoming sessions',
+        onTap: open(AppDestination.mentorship),
         compact: true,
         tint: scheme.secondaryContainer,
       ),
@@ -254,6 +270,7 @@ class ProgressView extends StatelessWidget {
           icon: Icons.celebration_outlined,
           value: '${data.n('events_attended')}',
           label: 'Events attended',
+          onTap: open(AppDestination.events),
           compact: true,
           tint: scheme.tertiaryContainer,
         ),

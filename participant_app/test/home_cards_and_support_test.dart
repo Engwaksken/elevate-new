@@ -3,8 +3,10 @@ import 'package:elevateher360_participant/core/theme/app_theme.dart';
 import 'package:elevateher360_participant/screens/help_support_screen.dart';
 import 'package:elevateher360_participant/screens/dashboard_screen.dart';
 import 'package:elevateher360_participant/screens/progress_screen.dart';
+import 'package:elevateher360_participant/widgets/app_drawer.dart' show AppDestination;
 import 'package:elevateher360_participant/widgets/progress_widgets.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Widget _app(Widget child) => MaterialApp(
@@ -32,6 +34,24 @@ void main() {
     expect(value.dx, greaterThan(icon.dx));
     expect(tester.takeException(), isNull);
   });
+  testWidgets('progress highlights open the screen they summarise', (tester) async {
+    final opened = <AppDestination>[];
+    await tester.pumpWidget(_app(ProgressView(
+      onOpen: opened.add,
+      data: ProgressData({
+        'summary': {'courses_enrolled': 1, 'lessons_total': 4, 'lessons_completed': 2, 'assignments_overdue': 1, 'events_attended': 2},
+      }),
+    )));
+    for (final label in ['Lessons completed', 'Overdue', 'Sessions attended', 'Events attended']) {
+      await tester.scrollUntilVisible(find.text(label), 200);
+      await tester.tap(find.text(label));
+    }
+    expect(opened, [AppDestination.learning, AppDestination.assignments, AppDestination.mentorship, AppDestination.events]);
+    // Screen readers can activate the cards too.
+    final semantics = tester.getSemantics(find.bySemanticsLabel(RegExp('^Overdue')));
+    expect(semantics.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
+  });
+
   group('StatCard compact', () {
     testWidgets('puts the value on the same row as the icon', (tester) async {
       await tester.pumpWidget(_app(const SizedBox(

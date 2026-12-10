@@ -136,4 +136,23 @@ class PublicSeoTest extends TestCase
         }
         $this->assertNotFalse(simplexml_load_string($xml));
     }
+
+    public function test_assetlinks_lets_the_android_app_open_site_links(): void
+    {
+        config(['app_links.android_sha256' => [
+            '81:F8:63:0B:E6:E9:A5:9D:61:07:CE:FF:BE:7C:70:5D:1D:3D:92:8D:E1:6C:96:C1:DA:62:E2:EA:50:82:F6:3C',
+            'not-a-fingerprint',
+        ]]);
+
+        $this->get('/.well-known/assetlinks.json')->assertOk()
+            ->assertHeader('Content-Type', 'application/json')
+            ->assertExactJson([[
+                'relation' => ['delegate_permission/common.handle_all_urls'],
+                'target' => [
+                    'namespace' => 'android_app',
+                    'package_name' => 'org.elevateher360.app',
+                    'sha256_cert_fingerprints' => ['81:F8:63:0B:E6:E9:A5:9D:61:07:CE:FF:BE:7C:70:5D:1D:3D:92:8D:E1:6C:96:C1:DA:62:E2:EA:50:82:F6:3C'],
+                ],
+            ]]);
+    }
 }

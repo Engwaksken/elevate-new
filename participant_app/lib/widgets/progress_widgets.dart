@@ -253,6 +253,8 @@ class StatCard extends StatelessWidget {
     return Card(
       child: Semantics(
         button: onTap != null,
+        // excludeSemantics hides the InkWell's own tap, so screen readers need it here.
+        onTap: onTap,
         label: [label, value, if (caption != null) caption].join(', '),
         excludeSemantics: true,
         child: onTap == null ? content : InkWell(onTap: onTap, child: content),

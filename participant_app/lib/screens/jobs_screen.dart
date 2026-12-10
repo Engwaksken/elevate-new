@@ -16,6 +16,9 @@ import '../widgets/state_views.dart';
 class JobsScreen extends StatefulWidget {
   const JobsScreen({super.key});
 
+  /// Set to a job id to show that job's details (e.g. from a website link).
+  static final ValueNotifier<int?> openRequest = ValueNotifier<int?>(null);
+
   @override
   State<JobsScreen> createState() => _JobsScreenState();
 }
@@ -24,6 +27,38 @@ class _JobsScreenState extends State<JobsScreen>
     with CachedDataMixin<JobsScreen, List<Map<String, dynamic>>> {
   String _search = '';
   bool _savedOnly = false;
+
+  @override
+  void initState() {
+    super.initState();
+    JobsScreen.openRequest.addListener(_openRequested);
+  }
+
+  @override
+  void dispose() {
+    JobsScreen.openRequest.removeListener(_openRequested);
+    super.dispose();
+  }
+
+  @override
+  Future<void> reload() async {
+    await super.reload();
+    _openRequested();
+  }
+
+  /// Shows the job asked for by [JobsScreen.openRequest] once the list has loaded.
+  void _openRequested() {
+    final id = JobsScreen.openRequest.value;
+    final jobs = data;
+    if (id == null || jobs == null || !mounted) return;
+    JobsScreen.openRequest.value = null;
+    final job = jobs.where((j) => j['id']?.toString() == id.toString()).firstOrNull;
+    if (job != null) {
+      _showDetail(job);
+    } else {
+      showAppSnackBar(context, "That opportunity isn't open any more, or hasn't reached this phone yet.");
+    }
+  }
 
   @override
   Future<List<Map<String, dynamic>>> readCache() async {
