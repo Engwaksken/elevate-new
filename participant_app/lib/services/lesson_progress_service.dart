@@ -1,6 +1,7 @@
 import '../core/network/app_exception.dart';
 import 'api_service.dart';
 import 'local_database.dart';
+import 'review_prompt_service.dart';
 import 'sync_service.dart';
 
 enum ProgressSaveResult { synced, queued }
@@ -23,6 +24,12 @@ class LessonProgressService {
     int timeSpentSeconds = 0,
   }) async {
     final wasCompleted = (await _db.completedLessonIds()).contains(lessonId);
+
+    // A newly finished lesson (or whole course) is a good moment to ask for a rating.
+    void celebrate(double? coursePercent) {
+      if (!completed || wasCompleted) return;
+      ReviewPromptService.instance.recordWin(big: (coursePercent ?? 0) >= 100);
+    }
     await _db.setLocalLessonCompletion(lessonId, completed);
 
     Future<ProgressSaveResult> queue() async {
@@ -35,6 +42,7 @@ class LessonProgressService {
         await _db.setCourseProgress(courseId, localCoursePercent);
       }
       SyncService.instance.notifyLocalChange();
+      celebrate(localCoursePercent);
       return ProgressSaveResult.queued;
     }
 
@@ -61,6 +69,7 @@ class LessonProgressService {
         );
       }
       SyncService.instance.notifyLocalChange();
+      celebrate(percent);
       return ProgressSaveResult.synced;
     } catch (error) {
       final mapped = AppException.from(error);

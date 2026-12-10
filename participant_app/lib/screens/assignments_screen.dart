@@ -15,6 +15,7 @@ import '../widgets/cached_data.dart';
 import '../widgets/feedback.dart';
 import '../widgets/learning_file_tile.dart';
 import '../widgets/state_views.dart';
+import '../services/review_prompt_service.dart';
 
 /// Result of the submission sheet.
 enum _SubmitOutcome { submitted, queued, overdue }
@@ -85,6 +86,7 @@ class _AssignmentsScreenState extends State<AssignmentsScreen>
     switch (outcome) {
       case _SubmitOutcome.submitted:
         showAppSnackBar(context, 'Your work has been submitted. Well done!');
+        ReviewPromptService.instance.recordWin();
         await SyncService.instance.syncNow().catchError((_) {});
       case _SubmitOutcome.queued:
         showAppSnackBar(
