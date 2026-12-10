@@ -1,5 +1,10 @@
 @extends('layouts.app')
 @section('title',$event->title.' | ElevateHer360')
+@section('meta_description', \Illuminate\Support\Str::limit($event->starts_at->format('d M Y').' · '.($event->venue ?: ucfirst((string) $event->delivery_mode)).'. '.(\App\Support\Seo::plain($event->description, 200) ?: 'An ElevateHer360 event by Women in Technology Uganda.'), 158))
+@unless($event->is_published)@section('noindex', '1')@endunless
+@push('head')
+{!! \App\Support\Seo::script(\App\Support\Seo::event($event)) !!}
+@endpush
 @section('content')
 <div class="page-header">
 <div><span class="eh-kicker">{{ ucwords(str_replace('_',' ',$event->event_type)) }}</span><h1>{{ $event->title }}</h1><p>{{ $event->starts_at->format('l, d F Y · H:i') }}</p></div>

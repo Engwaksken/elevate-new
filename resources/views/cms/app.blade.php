@@ -4,13 +4,6 @@
 @endphp
 @section('title', 'Download the '.$siteName.' app for Android | Women in Technology Uganda')
 @section('meta_description', 'Get the free '.$siteName.' app on Google Play: courses, mentorship, jobs and career tools for young women in technology, built to work with limited data.')
-@push('head')
-<link rel="canonical" href="{{ route('public.app') }}">
-<meta property="og:title" content="Download the {{ $siteName }} app">
-<meta property="og:description" content="Courses, mentorship, jobs and career tools for young women in technology. Free on Google Play.">
-<meta property="og:url" content="{{ route('public.app') }}">
-<meta property="og:type" content="website">
-@endpush
 @section('content')
 <div class="app-page">
     <section class="container app-hero">

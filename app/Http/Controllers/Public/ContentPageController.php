@@ -58,7 +58,7 @@ class ContentPageController extends Controller
         return view('cms.app', ['app' => $app, 'qr' => $qr]);
     }
 
-    /** XML sitemap of the public pages, so search engines find them (including /app). */
+    /** XML sitemap of the public pages, jobs, events and courses, so search engines find them. */
     public function sitemap(CmsContentService $cms)
     {
         $urls = [route('home')];
@@ -86,9 +86,25 @@ class ContentPageController extends Controller
                 });
         }
 
-        $urls = array_values(array_unique($urls));
+        // Pages with no date of their own.
+        $entries = collect(array_values(array_unique($urls)))->map(fn ($u) => ['loc' => $u, 'lastmod' => null]);
 
-        return response()->view('cms.sitemap', ['urls' => $urls], 200, ['Content-Type' => 'application/xml; charset=UTF-8']);
+        // Every open job, published event and published course, with when it last changed.
+        $add = function (string $table, \Closure $query, string $route) use (&$entries) {
+            if (! \Illuminate\Support\Facades\Schema::hasTable($table)) return;
+            $query()->get(['id', 'updated_at'])->each(function ($row) use (&$entries, $route) {
+                $entries->push(['loc' => route($route, $row->id), 'lastmod' => $row->updated_at?->toAtomString()]);
+            });
+        };
+        $add('jobs', fn () => \App\Models\Job::query()->where('status', 'published')
+            ->where(fn ($q) => $q->whereNull('application_deadline')->orWhereDate('application_deadline', '>=', today()))
+            ->latest('updated_at')->limit(2000), 'jobs.show');
+        $add('events', fn () => \App\Models\Event::query()->where('is_published', true)
+            ->latest('starts_at')->limit(2000), 'events.show');
+        $add('courses', fn () => \App\Models\Course::query()->where('status', 'published')
+            ->latest('updated_at')->limit(2000), 'learning.course.show');
+
+        return response()->view('cms.sitemap', ['entries' => $entries->unique('loc')->values()], 200, ['Content-Type' => 'application/xml; charset=UTF-8']);
     }
 
     public function show(string $slug, CmsContentService $cms)

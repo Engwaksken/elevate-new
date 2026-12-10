@@ -3,8 +3,36 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="description" content="@yield('meta_description','ElevateHer360 - Learning, mentorship, career development, jobs and digital resources.')">
-<title>@yield('title','ElevateHer360')</title>
+@php
+    // Search engines and link previews (WhatsApp, Facebook, LinkedIn, X).
+    $seoTitle = trim($__env->yieldContent('title', 'ElevateHer360'));
+    $seoDescription = trim($__env->yieldContent('meta_description', 'ElevateHer360 - Learning, mentorship, career development, jobs and digital resources.'));
+    $seoCanonical = trim($__env->yieldContent('canonical')) ?: \App\Support\Seo::canonical();
+    $seoImage = trim($__env->yieldContent('og_image')) ?: \App\Support\Seo::defaultImage();
+    $seoNoindex = trim($__env->yieldContent('noindex')) !== '' || \App\Support\Seo::noindex();
+@endphp
+<meta name="description" content="{{ $seoDescription }}">
+<title>{{ $seoTitle }}</title>
+@if($seoNoindex)
+<meta name="robots" content="noindex, follow">
+@else
+<link rel="canonical" href="{{ $seoCanonical }}">
+<meta property="og:site_name" content="ElevateHer360">
+<meta property="og:type" content="@yield('og_type', 'website')">
+<meta property="og:title" content="{{ $seoTitle }}">
+<meta property="og:description" content="{{ $seoDescription }}">
+<meta property="og:url" content="{{ $seoCanonical }}">
+<meta property="og:image" content="{{ $seoImage }}">
+<meta property="og:locale" content="en_UG">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="{{ $seoTitle }}">
+<meta name="twitter:description" content="{{ $seoDescription }}">
+<meta name="twitter:image" content="{{ $seoImage }}">
+@endif
+@if(request()->routeIs('home'))
+{!! \App\Support\Seo::script(\App\Support\Seo::organisation()) !!}
+{!! \App\Support\Seo::script(\App\Support\Seo::website()) !!}
+@endif
 @vite(['resources/css/app.css','resources/js/app.js'])
 @stack('head')
 @include('partials.dynamic-branding')

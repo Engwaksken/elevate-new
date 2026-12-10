@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
 
     <title>@yield('title', 'ElevateHer360 Administration')</title>
+    <meta name="robots" content="noindex, nofollow">
 
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @stack('head')
