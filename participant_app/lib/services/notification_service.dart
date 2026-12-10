@@ -123,7 +123,11 @@ class NotificationService {
         },
       );
 
-      final initialMessage = await messaging.getInitialMessage();
+      // Can stall while Play services is busy; a missed launch message only
+      // means the app opens on its home screen.
+      final initialMessage = await messaging
+          .getInitialMessage()
+          .timeout(const Duration(seconds: 3), onTimeout: () => null);
 
       if (initialMessage != null) {
         _pendingDestination = _destinationFromMessage(

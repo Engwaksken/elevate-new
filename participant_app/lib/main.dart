@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'core/app_config.dart';
+import 'core/logger.dart';
 import 'core/session_events.dart';
 import 'core/theme/app_theme.dart';
 import 'screens/home_screen.dart';
@@ -27,20 +28,126 @@ Future<void> main() async {
     yield LicenseEntryWithLineBreaks(const ['Rubik font'], text);
   });
 
-  await NotificationService.instance.initialise();
+  // Draw a frame straight away. Startup work runs behind a loading screen:
+  // awaiting it before runApp left a blank white screen whenever a platform
+  // call (Firebase via Play services, the keystore) was slow to answer.
+  runApp(const AppStartup());
+}
 
-  final signedIn = await ApiService.instance.hasToken();
+/// What the app needs to know before choosing its first screen.
+class StartupState {
+  const StartupState({required this.signedIn, this.emailVerified = true});
 
-  var emailVerified = true;
+  final bool signedIn;
+  final bool emailVerified;
+}
 
-  if (signedIn) {
-    // Only an explicit false from the server gates the app, so an existing
-    // session whose cache predates the flag is never locked out.
-    emailVerified = await ApiService.instance.emailVerified();
-    unawaited(NotificationService.instance.registerCurrentDevice());
+/// Prepares notifications and reads the saved session. Every step has a
+/// time limit, so a platform call that never answers can't keep the app on
+/// the loading screen: notifications set up late (or not at all), and an
+/// unreadable session falls back to the sign-in screen.
+Future<StartupState> bootstrap() async {
+  try {
+    await NotificationService.instance
+        .initialise()
+        .timeout(const Duration(seconds: 6));
+  } catch (error, stackTrace) {
+    // A timeout leaves initialise() finishing in the background.
+    appLog('Notification setup slow or failed; continuing', error, stackTrace);
   }
 
-  runApp(ElevateHer360App(signedIn: signedIn, emailVerified: emailVerified));
+  var signedIn = false;
+  var emailVerified = true;
+  try {
+    signedIn = await ApiService.instance
+        .hasToken()
+        .timeout(const Duration(seconds: 5));
+    if (signedIn) {
+      // Only an explicit false from the server gates the app, so an existing
+      // session whose cache predates the flag is never locked out.
+      emailVerified = await ApiService.instance
+          .emailVerified()
+          .timeout(const Duration(seconds: 5), onTimeout: () => true);
+    }
+  } catch (error, stackTrace) {
+    appLog('Saved session unreadable; showing sign-in', error, stackTrace);
+    signedIn = false;
+  }
+
+  if (signedIn) {
+    unawaited(NotificationService.instance.registerCurrentDevice());
+  }
+  return StartupState(signedIn: signedIn, emailVerified: emailVerified);
+}
+
+/// Shows a loading screen while [bootstrap] runs, then the app.
+class AppStartup extends StatefulWidget {
+  const AppStartup({super.key, this.start = bootstrap});
+
+  final Future<StartupState> Function() start;
+
+  @override
+  State<AppStartup> createState() => _AppStartupState();
+}
+
+class _AppStartupState extends State<AppStartup> {
+  late final Future<StartupState> _state = widget.start();
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<StartupState>(
+      future: _state,
+      builder: (context, snapshot) {
+        final state = snapshot.data;
+        if (state != null) {
+          return ElevateHer360App(
+            signedIn: state.signedIn,
+            emailVerified: state.emailVerified,
+          );
+        }
+        if (snapshot.hasError) {
+          // bootstrap() catches its own failures; this is a last resort.
+          return const ElevateHer360App(signedIn: false);
+        }
+        return MaterialApp(
+          debugShowCheckedModeBanner: false,
+          title: AppConfig.appName,
+          theme: AppTheme.light(),
+          darkTheme: AppTheme.dark(),
+          themeMode: ThemeMode.system,
+          home: const _LoadingScreen(),
+        );
+      },
+    );
+  }
+}
+
+class _LoadingScreen extends StatelessWidget {
+  const _LoadingScreen();
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: Center(
+        child: Semantics(
+          liveRegion: true,
+          label: 'Opening ${AppConfig.appName}',
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Image.asset('assets/logo.png', width: 96, height: 96),
+              const SizedBox(height: AppSpacing.lg),
+              const SizedBox(
+                width: 28,
+                height: 28,
+                child: CircularProgressIndicator(strokeWidth: 3),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class ElevateHer360App extends StatefulWidget {
