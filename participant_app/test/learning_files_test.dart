@@ -338,6 +338,7 @@ void main() {
       }, now: DateTime(2026, 9, 30));
       await tester.pumpWidget(_app(
         AssignmentCard(
+            initiallyExpanded: true,
             assignment: a, onSubmit: () {}, onRequestExtension: () {}),
       ));
       await tester.pump();

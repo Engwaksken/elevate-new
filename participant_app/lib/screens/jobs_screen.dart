@@ -9,6 +9,7 @@ import '../services/api_service.dart';
 import '../services/local_database.dart';
 import '../services/sync_service.dart';
 import '../widgets/cached_data.dart';
+import '../widgets/collapsible_card.dart';
 import '../widgets/feedback.dart';
 import '../widgets/search_field.dart';
 import '../widgets/state_views.dart';
@@ -242,24 +243,130 @@ class _JobsScreenState extends State<JobsScreen>
                       final saved = _isSaved(job);
                       final title = tidyTitle(job['title']?.toString(), fallback: 'Job');
                       final meta = _meta(job);
-                      return Card(
-                        child: ListTile(
-                          onTap: () => _showDetail(job),
-                          leading: const CircleAvatar(child: Icon(Icons.work_outline)),
-                          title: Text(title),
-                          subtitle: meta.isEmpty ? null : Text(meta),
-                          trailing: IconButton(
-                            tooltip: saved ? 'Remove $title from saved jobs' : 'Save $title',
-                            isSelected: saved,
-                            onPressed: () => _toggle(job),
-                            icon: const Icon(Icons.bookmark_border),
-                            selectedIcon: const Icon(Icons.bookmark),
-                          ),
-                        ),
+                      return JobCard(
+                        job: job,
+                        title: title,
+                        meta: meta,
+                        saved: saved,
+                        onToggleSaved: () => _toggle(job),
+                        onDetails: () => _showDetail(job),
                       );
                     },
                   ),
           ),
+        ),
+      ],
+    );
+  }
+}
+
+/// A job in the list: title, company and place until tapped, then the
+/// deadline, a short summary and the actions.
+class JobCard extends StatelessWidget {
+  const JobCard({
+    super.key,
+    required this.job,
+    required this.title,
+    required this.meta,
+    required this.saved,
+    required this.onToggleSaved,
+    required this.onDetails,
+  });
+
+  final Map<String, dynamic> job;
+  final String title;
+  final String meta;
+  final bool saved;
+  final VoidCallback onToggleSaved;
+  final VoidCallback onDetails;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final deadline = formatDateTime(job['application_deadline'], withTime: false);
+    final summary = plainParagraphs(job['description']?.toString()).join(' ');
+    final category = humanise(job['category']);
+
+    return CollapsibleCard(
+      storageKey: 'job-${job['id']}',
+      semanticLabel: title,
+      padding: const EdgeInsets.fromLTRB(
+          AppSpacing.md, AppSpacing.sm, AppSpacing.sm, AppSpacing.sm),
+      header: Row(
+        children: [
+          const CircleAvatar(child: Icon(Icons.work_outline)),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: theme.textTheme.titleMedium),
+                  if (meta.isNotEmpty)
+                    Text(
+                      meta,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall
+                          ?.copyWith(color: scheme.onSurfaceVariant),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+      trailing: IconButton(
+        tooltip: saved ? 'Remove $title from saved jobs' : 'Save $title',
+        isSelected: saved,
+        onPressed: onToggleSaved,
+        icon: const Icon(Icons.bookmark_border),
+        selectedIcon: const Icon(Icons.bookmark),
+      ),
+      children: [
+        if (deadline != null || category.isNotEmpty) ...[
+          const SizedBox(height: AppSpacing.sm),
+          Wrap(
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.xs,
+            children: [
+              if (deadline != null)
+                InfoChip(label: 'Apply by $deadline', icon: Icons.event_outlined),
+              if (category.isNotEmpty)
+                InfoChip(label: category, icon: Icons.category_outlined),
+            ],
+          ),
+        ],
+        if (summary.isNotEmpty) ...[
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            summary,
+            maxLines: 4,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodyMedium,
+          ),
+        ],
+        const SizedBox(height: AppSpacing.sm),
+        Wrap(
+          spacing: AppSpacing.sm,
+          runSpacing: AppSpacing.xs,
+          children: [
+            FilledButton.tonalIcon(
+              onPressed: onDetails,
+              icon: const Icon(Icons.article_outlined),
+              label: const Text('Full details'),
+            ),
+            TextButton.icon(
+              onPressed: () => launchUrl(
+                Uri.parse('${AppConfig.siteUrl}/jobs/${job['id']}'),
+                mode: LaunchMode.externalApplication,
+              ),
+              icon: const Icon(Icons.open_in_new),
+              label: const Text('Apply'),
+            ),
+          ],
         ),
       ],
     );

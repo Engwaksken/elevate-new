@@ -100,7 +100,7 @@ void main() {
   testWidgets('creates a resume with a skill and refreshes the list',
       (tester) async {
     await open(tester);
-    await tester.tap(find.text('Create resume'));
+    await tester.tap(find.text('Create').first);
     await tester.pumpAndSettle();
     await tester.enterText(
         find.byType(TextFormField).first, 'My mobile resume');
@@ -141,6 +141,8 @@ void main() {
       (tester) async {
     await open(tester);
     await tester.tap(find.text('Cover letters'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Existing letter'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Edit').last);
     await tester.pumpAndSettle();
@@ -185,7 +187,9 @@ void main() {
       },
     });
     await open(tester);
-    expect(find.text('Upload existing resume'), findsOneWidget);
+    expect(find.text('Upload'), findsOneWidget);
+    // Cards are collapsed until tapped.
+    await tapVisible(tester, 'existing.pdf');
     await tapVisible(tester, 'Review upload');
     expect(find.text('Existing career facts'), findsOneWidget);
     await tapVisible(tester, 'Review & import editable draft');
@@ -212,6 +216,8 @@ void main() {
       (tester) async {
     await open(tester);
     await tester.tap(find.text('Cover letters'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Existing letter'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Edit'));
     await tester.pumpAndSettle();
@@ -247,6 +253,8 @@ void main() {
     await open(tester);
     await tester.tap(find.text('Cover letters'));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Existing letter'));
+    await tester.pumpAndSettle();
     await tapVisible(tester, 'AI Assistant');
     await tapVisible(tester, 'Generate draft');
     expect(find.text('Apply draft'), findsNothing);
@@ -262,7 +270,7 @@ void main() {
   testWidgets('resume editor saves project links and referee details',
       (tester) async {
     await open(tester);
-    await tester.tap(find.text('Create resume'));
+    await tester.tap(find.text('Create').first);
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextFormField).first, 'Complete CV');
 

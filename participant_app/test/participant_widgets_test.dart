@@ -170,6 +170,7 @@ void main() {
       await tester.pumpWidget(_app(Scaffold(
         body: ListView(children: [
           AssignmentCard(
+            initiallyExpanded: true,
             assignment: a,
             onSubmit: () => submitted = true,
             onRequestExtension: () => requested = true,
@@ -202,7 +203,7 @@ void main() {
       }, now: DateTime(2026, 9, 30, 10));
       await tester.pumpWidget(_app(Scaffold(
         body: ListView(children: [
-          AssignmentCard(assignment: a, onSubmit: () {}, onRequestExtension: () {}),
+          AssignmentCard(initiallyExpanded: true, assignment: a, onSubmit: () {}, onRequestExtension: () {}),
         ]),
       )));
       expect(find.text('Extension pending'), findsOneWidget);
@@ -227,7 +228,7 @@ void main() {
       }, now: DateTime(2026, 9, 30, 10));
       await tester.pumpWidget(_app(Scaffold(
         body: ListView(children: [
-          AssignmentCard(assignment: a, onSubmit: () {}, onRequestExtension: () {}),
+          AssignmentCard(initiallyExpanded: true, assignment: a, onSubmit: () {}, onRequestExtension: () {}),
         ]),
       )));
       await tester.pump();

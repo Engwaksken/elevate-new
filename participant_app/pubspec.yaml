@@ -1,7 +1,7 @@
 name: elevateher360_participant
 description: Offline-first participant mobile app for ElevateHer360.
 publish_to: "none"
-version: 1.4.0+14
+version: 1.4.1+15
 
 environment:
   sdk: ">=3.3.0 <4.0.0"

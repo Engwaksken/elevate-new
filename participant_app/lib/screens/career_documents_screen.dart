@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:printing/printing.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../widgets/collapsible_card.dart';
 import '../services/api_service.dart';
 import '../services/download_service.dart';
 import '../services/local_database.dart';
@@ -219,102 +220,126 @@ class _CareerDocumentsScreenState extends State<CareerDocumentsScreen> {
                 'Saved resumes and cover letters stay available offline. Edits and AI tools need an internet connection.',
                 style: Theme.of(context).textTheme.bodySmall),
             const SizedBox(height: 12),
-            FilledButton.icon(
-                onPressed: _busy ? null : () => _edit(resume),
-                icon: const Icon(Icons.add),
-                label: Text(resume ? 'Create resume' : 'Create cover letter')),
+            Row(children: [
+              Expanded(
+                  child: FilledButton.icon(
+                      onPressed: _busy ? null : () => _edit(resume),
+                      icon: const Icon(Icons.add),
+                      label: const Text('Create'))),
+              const SizedBox(width: 8),
+              Expanded(
+                  child: OutlinedButton.icon(
+                      onPressed: _busy ? null : () => _upload(resume),
+                      icon: const Icon(Icons.upload_file_outlined),
+                      label: const Text('Upload'))),
+            ]),
+            const SizedBox(height: 4),
+            Text(
+                'Upload a PDF, DOC or DOCX of up to 10 MB. Review extracted content before importing and using AI Assistant.',
+                style: Theme.of(context).textTheme.bodySmall),
             const SizedBox(height: 8),
-            OutlinedButton.icon(
-                onPressed: _busy ? null : () => _upload(resume),
-                icon: const Icon(Icons.upload_file_outlined),
-                label: Text(resume
-                    ? 'Upload existing resume'
-                    : 'Upload existing cover letter')),
-            const Text(
-                'PDF, DOC or DOCX · Maximum 10 MB. Review extracted content before importing and using AI Assistant.'),
             if (items.isEmpty)
               const Padding(
                   padding: EdgeInsets.all(32),
                   child: Text('No documents yet. Create your first one.')),
-            for (final item in items)
-              Card(
-                  child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(item['title'].toString(),
-                                style: Theme.of(context).textTheme.titleMedium),
-                            Text((resume
-                                        ? item['template']
-                                        : item['employer_name'])
-                                    ?.toString() ??
-                                'General'),
-                            Wrap(spacing: 4, children: [
-                              TextButton.icon(
-                                  onPressed:
-                                      _busy ? null : () => _edit(resume, item),
-                                  icon: const Icon(Icons.edit_outlined),
-                                  label: const Text('Edit')),
-                              TextButton.icon(
-                                  onPressed: _busy
-                                      ? null
-                                      : () => _edit(resume, item, null, true),
-                                  icon: const Icon(Icons.auto_awesome_outlined),
-                                  label: const Text('AI Assistant')),
-                              TextButton.icon(
-                                  onPressed: _busy
-                                      ? null
-                                      : () => _action(resume, item, 'download'),
-                                  icon:
-                                      const Icon(Icons.picture_as_pdf_outlined),
-                                   label: const Text('View PDF')),
-                              TextButton.icon(
-                                  onPressed: _busy
-                                      ? null
-                                      : () => _action(resume, item, 'share'),
-                                  icon: const Icon(Icons.share_outlined),
-                                  label: const Text('Share')),
-                              IconButton(
-                                  tooltip: 'Delete',
-                                  onPressed: _busy
-                                      ? null
-                                      : () => _action(resume, item, 'delete'),
-                                  icon: const Icon(Icons.delete_outline)),
-                            ]),
-                          ]))),
+            for (final item in items) ...[
+              CollapsibleCard(
+                  storageKey:
+                      '${resume ? 'resume' : 'cover-letter'}-${item['id']}',
+                  semanticLabel: item['title'].toString(),
+                  header: Row(children: [
+                    CircleAvatar(
+                        child: Icon(resume
+                            ? Icons.description_outlined
+                            : Icons.mail_outline)),
+                    const SizedBox(width: 12),
+                    Expanded(
+                        child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                          Text(item['title'].toString(),
+                              style: Theme.of(context).textTheme.titleMedium),
+                          Text(
+                              (resume
+                                          ? item['template']
+                                          : item['employer_name'])
+                                      ?.toString() ??
+                                  'General',
+                              style: Theme.of(context).textTheme.bodySmall),
+                        ])),
+                  ]),
+                  children: [
+                    const SizedBox(height: 8),
+                    Wrap(spacing: 4, children: [
+                      TextButton.icon(
+                          onPressed: _busy ? null : () => _edit(resume, item),
+                          icon: const Icon(Icons.edit_outlined),
+                          label: const Text('Edit')),
+                      TextButton.icon(
+                          onPressed: _busy
+                              ? null
+                              : () => _edit(resume, item, null, true),
+                          icon: const Icon(Icons.auto_awesome_outlined),
+                          label: const Text('AI Assistant')),
+                      TextButton.icon(
+                          onPressed: _busy
+                              ? null
+                              : () => _action(resume, item, 'download'),
+                          icon: const Icon(Icons.picture_as_pdf_outlined),
+                          label: const Text('View PDF')),
+                      TextButton.icon(
+                          onPressed:
+                              _busy ? null : () => _action(resume, item, 'share'),
+                          icon: const Icon(Icons.share_outlined),
+                          label: const Text('Share')),
+                      IconButton(
+                          tooltip: 'Delete',
+                          onPressed: _busy
+                              ? null
+                              : () => _action(resume, item, 'delete'),
+                          icon: const Icon(Icons.delete_outline)),
+                    ]),
+                  ]),
+              const SizedBox(height: 8),
+            ],
             if (uploads.isNotEmpty) ...[
               const SizedBox(height: 16),
               Text('Uploaded files',
                   style: Theme.of(context).textTheme.titleMedium),
-              for (final upload in uploads)
-                Card(
-                    child: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(upload['original_name']?.toString() ??
-                                  'Uploaded document'),
-                              Text(
-                                  'Analysis: ${upload['status']}${upload['document_id'] != null ? ' · Imported' : ''}'),
-                              Wrap(children: [
-                                TextButton.icon(
-                                    onPressed: _busy
-                                        ? null
-                                        : () => _review(resume, upload),
-                                    icon: const Icon(Icons.fact_check_outlined),
-                                    label: const Text('Review upload')),
-                                if (!['uploaded', 'processing']
-                                    .contains(upload['status']))
-                                  IconButton(
-                                      tooltip: 'Delete uploaded file',
-                                      onPressed: _busy
-                                          ? null
-                                          : () => _deleteUpload(resume, upload),
-                                      icon: const Icon(Icons.delete_outline)),
-                              ]),
-                            ]))),
+              const SizedBox(height: 8),
+              for (final upload in uploads) ...[
+                CollapsibleCard(
+                    storageKey:
+                        '${resume ? 'resume' : 'cover-letter'}-upload-${upload['id']}',
+                    semanticLabel: upload['original_name']?.toString(),
+                    header: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(upload['original_name']?.toString() ??
+                              'Uploaded document'),
+                          Text(
+                              'Analysis: ${upload['status']}${upload['document_id'] != null ? ' · Imported' : ''}',
+                              style: Theme.of(context).textTheme.bodySmall),
+                        ]),
+                    children: [
+                      Wrap(children: [
+                        TextButton.icon(
+                            onPressed:
+                                _busy ? null : () => _review(resume, upload),
+                            icon: const Icon(Icons.fact_check_outlined),
+                            label: const Text('Review upload')),
+                        if (!['uploaded', 'processing']
+                            .contains(upload['status']))
+                          IconButton(
+                              tooltip: 'Delete uploaded file',
+                              onPressed: _busy
+                                  ? null
+                                  : () => _deleteUpload(resume, upload),
+                              icon: const Icon(Icons.delete_outline)),
+                      ]),
+                    ]),
+                const SizedBox(height: 8),
+              ],
             ],
           ]),
     );

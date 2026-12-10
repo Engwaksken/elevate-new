@@ -11,6 +11,7 @@ import '../services/api_service.dart';
 import '../services/download_service.dart';
 import '../services/local_database.dart';
 import '../services/sync_service.dart';
+import '../widgets/collapsible_card.dart';
 import '../widgets/cached_data.dart';
 import '../widgets/feedback.dart';
 import '../widgets/learning_file_tile.dart';
@@ -210,9 +211,13 @@ class AssignmentCard extends StatelessWidget {
     required this.assignment,
     required this.onSubmit,
     required this.onRequestExtension,
+    this.initiallyExpanded = false,
   });
 
   final AssignmentInfo assignment;
+
+  /// Cards start collapsed to the status, title and due date.
+  final bool initiallyExpanded;
   final VoidCallback onSubmit;
   final VoidCallback onRequestExtension;
 
@@ -243,10 +248,11 @@ class AssignmentCard extends StatelessWidget {
     final attachments = a.attachments;
     final submitted = a.submittedFiles;
 
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        child: Column(
+    return CollapsibleCard(
+      storageKey: 'assignment-${a.id ?? a.title}',
+      initiallyExpanded: initiallyExpanded,
+      semanticLabel: '${a.title}, ${a.statusLabel}',
+      header: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Wrap(
@@ -305,6 +311,9 @@ class AssignmentCard extends StatelessWidget {
                 ],
               ),
             ],
+          ],
+        ),
+      children: [
             if (a.submissionsCount > 0 || attemptsLeft != null) ...[
               const SizedBox(height: AppSpacing.xs),
               Text(
@@ -411,9 +420,7 @@ class AssignmentCard extends StatelessWidget {
                   message: "You've used all your attempts for this assignment. Great effort!",
                 ),
             ],
-          ],
-        ),
-      ),
+      ],
     );
   }
 
