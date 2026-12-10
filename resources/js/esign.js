@@ -325,7 +325,7 @@ if (viewer) {
             setPlacing(!placing);
         });
 
-        const captionLines = () => [`${viewer.dataset.signerName} · ${viewer.dataset.roleAction}`, `${formatNow()} · ${viewer.dataset.reference}`];
+        const captionLines = () => [`${viewer.dataset.signerName} · ${viewer.dataset.roleAction}`, formatNow()];
 
         // `auto` places it at the bottom right of the page instead of where it was tapped.
         const addStamp = (pageEl, clientX, clientY, auto = false) => {
@@ -548,7 +548,7 @@ if (viewer) {
                 const [ix, iy] = vp.convertToPdfPoint(x0 + offset, y0 + imageH);
                 page.drawImage(image, { x: ix, y: iy, width: drawW, height: drawH, rotate: degrees(angle) });
 
-                // Two lines under the signature: who and what, then when and the reference.
+                // Two lines under the signature: who and what, then when.
                 const size = Math.max(4.5, Math.min(8, h * 0.12));
                 lines.forEach((line, i) => {
                     const text = fitText(line, font, size, w);
