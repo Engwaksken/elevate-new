@@ -260,5 +260,15 @@ a.cms-gallery__frame:hover img, a.cms-gallery__frame:focus-visible img { transfo
 .footer-social { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
 .footer-social a { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; border: 1px solid rgba(255, 255, 255, .3); border-radius: 50%; color: inherit; transition: background .15s; }
 .footer-social a:hover, .footer-social a:focus-visible { background: rgba(255, 255, 255, .15); }
+/* Mobile app download (footer and /app page). Black badge, as Google Play's own badge. */
+.footer-app { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin: 14px 0 12px; }
+.footer-app-heading { font-size: .9rem; }
+.footer-app-more { color: inherit; font-size: .8rem; opacity: .85; text-decoration: underline; }
+.play-badge { display: inline-flex; align-items: center; gap: 10px; min-height: 48px; padding: 6px 16px 6px 12px; border: 1px solid #a6a6a6; border-radius: 8px; background: #000; color: #fff !important; text-decoration: none; line-height: 1.1; transition: transform .15s, box-shadow .15s; }
+.play-badge i { font-size: 1.6rem; }
+.play-badge span { display: flex; flex-direction: column; font-size: 1.15rem; font-weight: 600; letter-spacing: .01em; }
+.play-badge small { font-size: .62rem; font-weight: 500; letter-spacing: .06em; }
+.play-badge:hover, .play-badge:focus-visible { transform: translateY(-1px); box-shadow: 0 4px 14px rgba(0, 0, 0, .3); }
+.play-badge:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 
 .cms-legal-textarea { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .82rem; line-height: 1.6; }

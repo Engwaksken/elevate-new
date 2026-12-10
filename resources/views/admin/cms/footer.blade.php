@@ -70,6 +70,19 @@
         </div>
     </div>
 
+    <div class="admin-panel">
+        <h2 class="cms-panel-title"><i class="fab fa-google-play"></i> Mobile app</h2>
+        <div class="form-group">
+            <label for="cms-app-play">Google Play link</label>
+            <input id="cms-app-play" type="url" name="footer[app][play_url]" value="{{ data_get($f, 'app.play_url', '') }}" placeholder="https://play.google.com/store/apps/details?id=org.elevateher360.app">
+        </div>
+        <div class="form-group">
+            <label for="cms-app-heading">Heading above the button</label>
+            <input id="cms-app-heading" name="footer[app][heading]" value="{{ data_get($f, 'app.heading', '') }}" maxlength="80" placeholder="Get the ElevateHer360 app">
+        </div>
+        <small class="cms-hint">When set and published, every public page shows a “Get it on Google Play” button in the footer, and the site gets a download page at {{ url('/app') }} that helps the app show up in Google search. Leave blank to hide it.</small>
+    </div>
+
 </div>
 </div>
     <div class="admin-panel" style="margin-top:18px">

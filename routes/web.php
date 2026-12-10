@@ -179,6 +179,9 @@ Route::get('/account-deletion', [\App\Http\Controllers\Public\AccountDeletionCon
 Route::post('/account-deletion', [\App\Http\Controllers\Public\AccountDeletionController::class, 'store'])
     ->middleware(['auth', 'throttle:5,1'])->name('account-deletion.store');
 Route::get('/faqs', [\App\Http\Controllers\Public\ContentPageController::class, 'faqs'])->name('public.faqs');
+// Participant app download page (Google Play link and QR code) and the sitemap that points search engines at it.
+Route::get('/app', [\App\Http\Controllers\Public\ContentPageController::class, 'app'])->name('public.app');
+Route::get('/sitemap.xml', [\App\Http\Controllers\Public\ContentPageController::class, 'sitemap'])->name('public.sitemap');
 Route::get('/pages/{slug}', [\App\Http\Controllers\Public\ContentPageController::class, 'show'])->where('slug', '[a-z][a-z0-9-]*')->name('public.pages.show');
 
 // Email open-tracking pixel (marks a notification as opened).

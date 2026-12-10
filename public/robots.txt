@@ -1,2 +1,4 @@
 User-agent: *
 Disallow:
+
+Sitemap: https://site.elevateher360.org/sitemap.xml

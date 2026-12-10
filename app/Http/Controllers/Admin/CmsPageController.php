@@ -323,6 +323,10 @@ class CmsPageController extends Controller
         if ($email !== '' && ! filter_var($email, FILTER_VALIDATE_EMAIL)) {
             throw ValidationException::withMessages(['footer.email' => 'Enter a valid contact email address.']);
         }
+        $playUrl = trim((string) data_get($raw, 'app.play_url', ''));
+        if ($playUrl !== '' && CmsContentService::playStorePackage($playUrl) === null) {
+            throw ValidationException::withMessages(['footer.app.play_url' => 'Paste the app\'s Google Play link, like https://play.google.com/store/apps/details?id=org.elevateher360.app']);
+        }
         $titles = [];
         foreach ([0, 1, 2] as $i) {
             $titles[$i] = mb_substr(strip_tags((string) data_get($raw, 'column_titles.'.$i, '')), 0, 60);
@@ -337,6 +341,10 @@ class CmsPageController extends Controller
             'phone' => mb_substr(strip_tags((string) ($raw['phone'] ?? '')), 0, 60),
             'address' => mb_substr(strip_tags((string) ($raw['address'] ?? '')), 0, 300),
             'social' => $social,
+            'app' => [
+                'play_url' => $playUrl,
+                'heading' => mb_substr(strip_tags((string) data_get($raw, 'app.heading', '')), 0, 80),
+            ],
             'copyright' => mb_substr(strip_tags((string) ($raw['copyright'] ?? '')), 0, 190),
         ];
     }

@@ -10,6 +10,28 @@
 @include('partials.dynamic-branding')
 <meta name="theme-color" content="#800000">
 <link rel="manifest" href="{{ route('manifest') }}">
+@php
+    $headApp = app(\App\Services\CmsContentService::class)->mobileApp();
+@endphp
+@if($headApp)
+{{-- Tells browsers and search engines about the participant app on Google Play. --}}
+<meta name="google-play-app" content="app-id={{ $headApp['package'] }}">
+@if(request()->routeIs('home', 'public.app'))
+<script type="application/ld+json">{!! json_encode([
+    '@context' => 'https://schema.org',
+    '@type' => 'MobileApplication',
+    'name' => 'ElevateHer360',
+    'operatingSystem' => 'ANDROID',
+    'applicationCategory' => 'EducationalApplication',
+    'description' => 'Courses, mentorship, jobs and career tools for young women in technology, from Women in Technology Uganda. Works with limited data.',
+    'url' => route('public.app'),
+    'downloadUrl' => $headApp['play_url'],
+    'installUrl' => $headApp['play_url'],
+    'offers' => ['@type' => 'Offer', 'price' => '0', 'priceCurrency' => 'UGX'],
+    'publisher' => ['@type' => 'Organization', 'name' => 'Women in Technology Uganda', 'url' => url('/')],
+], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) !!}</script>
+@endif
+@endif
 </head>
 @php
 // Participants, mentors and employers share one role-aware app shell
@@ -156,6 +178,13 @@ $brandLogoUrl = $brandLogoPath && \Illuminate\Support\Facades\Route::has('brandi
 @endif
 @if(!empty($ftr['social']))
 <div class="footer-social">@foreach(\App\Services\CmsContentService::SOCIAL_NETWORKS as $net => [$netLabel, $netIcon])@if(!empty($ftr['social'][$net]))<a href="{{ $ftr['social'][$net] }}" target="_blank" rel="noopener" aria-label="{{ $netLabel }}"><i class="fab {{ $netIcon }}" aria-hidden="true"></i></a>@endif @endforeach</div>
+@endif
+@if($chrome['app'] ?? null)
+<div class="footer-app">
+<strong class="footer-app-heading">{{ $chrome['app']['heading'] }}</strong>
+<a class="play-badge" href="{{ $chrome['app']['play_url'] }}" target="_blank" rel="noopener" aria-label="Get it on Google Play"><i class="fab fa-google-play" aria-hidden="true"></i><span><small>GET IT ON</small>Google Play</span></a>
+<a class="footer-app-more" href="{{ route('public.app') }}">More about the app</a>
+</div>
 @endif
 <div class="footer-copy"><i class="fas fa-copyright"></i> {{ date('Y') }} {{ !empty($ftr['copyright']) ? $ftr['copyright'] : ($cmsFooter['summary'] ?? 'Women in Technology Uganda') }}</div></div>
 @if($cmsFooter)

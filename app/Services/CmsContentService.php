@@ -517,6 +517,42 @@ class CmsContentService
         ];
     }
 
+    /**
+     * The participant app's Google Play listing, from the published footer.
+     * Null until an admin adds the link and publishes the footer.
+     *
+     * @return array{play_url:string,package:string,heading:string}|null
+     */
+    public function mobileApp(): ?array
+    {
+        $app = (array) data_get($this->published('site-footer'), 'settings.footer.app', []);
+        $url = trim((string) ($app['play_url'] ?? ''));
+        $package = $url !== '' ? self::playStorePackage($url) : null;
+        if ($package === null) return null;
+
+        return [
+            'play_url' => 'https://play.google.com/store/apps/details?id='.$package,
+            'package' => $package,
+            'heading' => trim((string) ($app['heading'] ?? '')) ?: 'Get the ElevateHer360 app',
+        ];
+    }
+
+    /** The package name in a Google Play listing link, or null if it isn't one. */
+    public static function playStorePackage(string $url): ?string
+    {
+        $parts = parse_url($url);
+        if (! is_array($parts)
+            || strtolower((string) ($parts['scheme'] ?? '')) !== 'https'
+            || strtolower((string) ($parts['host'] ?? '')) !== 'play.google.com'
+            || ! str_starts_with((string) ($parts['path'] ?? ''), '/store/apps/details')) {
+            return null;
+        }
+        parse_str((string) ($parts['query'] ?? ''), $query);
+        $id = (string) ($query['id'] ?? '');
+
+        return preg_match('/^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+$/', $id) ? $id : null;
+    }
+
     /** Published header/footer settings merged over defaults, for the public layout. */
     public function siteChrome(): array
     {
@@ -536,6 +572,7 @@ class CmsContentService
             'h' => $h + ['logo_height' => 48, 'show_name' => true, 'show_tagline' => true, 'sticky' => true, 'show_partners' => true, 'show_auth' => true],
             'announcement' => $a,
             'f' => $f + ['show_logo' => true],
+            'app' => $this->mobileApp(),
         ];
     }
 
