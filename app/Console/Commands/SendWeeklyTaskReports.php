@@ -1,0 +1,110 @@
+<?php
+
+namespace App\Console\Commands;
+
+use App\Mail\SystemMail;
+use App\Models\User;
+use App\Models\UserNotification;
+use App\Services\NotificationDispatcher;
+use App\Services\WeeklyTaskReportService;
+use Illuminate\Console\Command;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Mail;
+
+/**
+ * Every Friday: email each staff member's weekly task report (PDF) to their supervisor.
+ * Each report is sent once per person per week, so a rerun only fills in failures.
+ */
+class SendWeeklyTaskReports extends Command
+{
+    protected $signature = 'tasks:send-weekly-reports
+        {--week= : Any date in the week to report on (default: this week)}
+        {--user= : Only this staff member (user id)}
+        {--force : Send again even if this week\'s report was already sent}';
+
+    protected $description = 'Email each staff member\'s weekly task report PDF to their supervisor';
+
+    public function handle(WeeklyTaskReportService $reports, NotificationDispatcher $notifications): int
+    {
+        $weekStart = Carbon::parse($this->option('week') ?: today())->startOfWeek(Carbon::MONDAY);
+        $weekKey = $weekStart->toDateString();
+        $sent = $skipped = $failed = 0;
+
+        $staff = User::query()
+            ->where('user_type', 'staff')->where('status', 'active')
+            ->whereIn('id', fn ($q) => $q->select('user_id')->from('employees')->where('status', '!=', 'exited'))
+            ->when($this->option('user'), fn ($q, $id) => $q->whereKey($id))
+            ->orderBy('name')->get();
+
+        foreach ($staff as $person) {
+            $supervisor = $reports->supervisorFor($person);
+            if (! $supervisor) {
+                $skipped++;
+                continue;
+            }
+
+            $alreadySent = UserNotification::where('user_id', $supervisor->id)
+                ->where('type', 'weekly_task_report')
+                ->where('data->staff_user_id', $person->id)
+                ->where('data->week', $weekKey)
+                ->exists();
+            if ($alreadySent && ! $this->option('force')) {
+                $skipped++;
+                continue;
+            }
+
+            $data = $reports->data($person, $weekStart);
+            $summary = $data['summary'];
+
+            // Nothing planned, done or outstanding: no report to send.
+            if ($summary['planned'] === 0 && $data['carriedOver']->isEmpty()) {
+                $skipped++;
+                continue;
+            }
+
+            $range = $weekStart->format('d M').' – '.$weekStart->copy()->endOfWeek()->format('d M Y');
+            $teamUrl = route('staff.tasks.index', ['view' => 'team', 'member' => $person->id, 'week' => $weekKey]);
+
+            try {
+                Mail::to($supervisor->email)->send(new SystemMail(
+                    subjectLine: "Weekly task report: {$person->name} ({$range})",
+                    heading: "{$person->name}'s week",
+                    lines: [
+                        "Here is {$person->name}'s task report for the week of {$range}. The full report is attached as a PDF.",
+                        "Tasks this week: {$summary['planned']} · Completed: {$summary['completed']} ({$summary['completion_rate']}%) · Done on time: {$summary['on_time']}",
+                        "Still open: {$summary['open']} · Overdue: {$summary['overdue']}",
+                    ],
+                    actionUrl: $teamUrl,
+                    actionLabel: 'Open team tasks',
+                    greeting: 'Hello '.strtok((string) $supervisor->name, ' '),
+                    files: [[
+                        'data' => $reports->pdf($person, $weekStart, $data),
+                        'name' => $reports->filename($person, $weekStart),
+                        'mime' => 'application/pdf',
+                    ]],
+                ));
+            } catch (\Throwable $e) {
+                report($e);
+                $failed++;
+                $this->warn("Could not email {$person->name}'s report to {$supervisor->email}: ".$e->getMessage());
+                continue;
+            }
+
+            // In-app record (also stops a second email for the same week).
+            $notifications->notify(
+                $supervisor,
+                'weekly_task_report',
+                "Weekly task report: {$person->name}",
+                "{$summary['completed']} of {$summary['planned']} tasks completed ({$summary['completion_rate']}%), {$summary['overdue']} overdue. The PDF was emailed to you.",
+                $teamUrl,
+                ['staff_user_id' => $person->id, 'week' => $weekKey],
+                false
+            );
+            $sent++;
+        }
+
+        $this->info("Weekly task reports for {$weekKey}: {$sent} sent, {$skipped} skipped, {$failed} failed.");
+
+        return $failed > 0 ? self::FAILURE : self::SUCCESS;
+    }
+}

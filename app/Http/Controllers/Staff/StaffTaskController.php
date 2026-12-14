@@ -149,26 +149,19 @@ class StaffTaskController extends Controller
     }
 
     /** Weekly report PDF for me, or for one member of my team. */
-    public function weeklyReport(Request $request)
+    public function weeklyReport(Request $request, \App\Services\WeeklyTaskReportService $reports)
     {
         $user = $request->user();
         $weekStart = $this->weekStart($request->get('week'));
         $member = $request->integer('member');
-        $teamIds = $this->tasks->teamMemberIds($user);
-        $person = $member && $member !== $user->id && $teamIds->contains($member) ? \App\Models\User::findOrFail($member) : $user;
-        $scope = collect([$person->id]);
+        $person = $member && $member !== $user->id && $this->tasks->teamMemberIds($user)->contains($member)
+            ? \App\Models\User::findOrFail($member)
+            : $user;
 
-        $report = $this->tasks->weeklyReport($scope, $weekStart);
-        $kpis = $this->tasks->linkableKpis($scope);
-
-        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('staff.tasks.weekly-report', $report + [
-            'person' => $person,
-            'weekStart' => $weekStart,
-            'weekEnd' => $weekStart->copy()->endOfWeek(),
-            'kpiSummary' => $this->tasks->kpiSummary($kpis, $weekStart),
-        ])->setPaper('a4', 'portrait');
-
-        return $pdf->download('weekly-task-report-'.\Illuminate\Support\Str::slug($person->name).'-'.$weekStart->toDateString().'.pdf');
+        return response($reports->pdf($person, $weekStart), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename='.$reports->filename($person, $weekStart),
+        ]);
     }
 
     public function update(Request $request, Task $task): RedirectResponse
