@@ -213,6 +213,12 @@ Route::middleware('guest')->group(function () {
 });
 
 // Mentors and employers sign out back to the public landing page.
+// Users given a temporary password by an administrator must choose their own first.
+Route::middleware('auth')->group(function () {
+    Route::get('/password/change', [\App\Http\Controllers\Auth\ForcedPasswordChangeController::class, 'show'])->name('password.change');
+    Route::post('/password/change', [\App\Http\Controllers\Auth\ForcedPasswordChangeController::class, 'update'])->middleware('throttle:10,1')->name('password.change.update');
+});
+
 Route::post('/partners/logout', [\App\Http\Controllers\Auth\PartnerAuthController::class, 'logout'])
     ->middleware('auth')->name('partners.logout');
 

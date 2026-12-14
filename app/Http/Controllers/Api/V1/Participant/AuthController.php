@@ -49,6 +49,7 @@ class AuthController extends Controller
                 'participant_code' => $user->participant_code,
                 'phone' => $user->phone,
                 'email_verified' => $user->hasVerifiedEmail(),
+                'must_change_password' => (bool) $user->must_change_password,
             ],
         ]);
     }

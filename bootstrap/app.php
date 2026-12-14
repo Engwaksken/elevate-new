@@ -36,6 +36,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->web(
             append: [
                 \App\Http\Middleware\DynamicMaintenanceMode::class,
+                \App\Http\Middleware\EnsurePasswordChanged::class,
             ]
         );
 

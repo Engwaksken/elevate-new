@@ -491,6 +491,7 @@ class UserController extends Controller
             'status' => $data['status'],
             'password' => Hash::make($password),
             'email_verified_at' => $data['user_type'] === 'staff' ? null : now(),
+            'must_change_password' => true,
         ]);
 
         $user->roles()->sync($roleIds);
@@ -547,7 +548,7 @@ class UserController extends Controller
         };
         $actionUrl = $loginUrl;
         $actionLabel = 'Sign in';
-        $steps = 'Sign in at '.$loginUrl.' and change this temporary password straight away from your profile, or use "Forgot password" on the sign-in page to choose your own.';
+        $steps = 'Sign in at '.$loginUrl.'. You will be asked to choose your own password straight away.';
 
         if ($user->isStaff()) {
             $actionUrl = URL::temporarySignedRoute(
@@ -657,9 +658,11 @@ class UserController extends Controller
         ]);
 
         if (! empty($data['password'])) {
-            $user->update([
+            // A password set by an administrator is temporary: the user must replace it.
+            $user->forceFill([
                 'password' => Hash::make($data['password']),
-            ]);
+                'must_change_password' => true,
+            ])->save();
         }
 
         $oldRoleIds = collect($old['roles'] ?? [])->pluck('id')->map(fn ($id) => (int) $id)->sort()->values()->all();

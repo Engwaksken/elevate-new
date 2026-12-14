@@ -20,7 +20,7 @@ class User extends Authenticatable implements MustVerifyEmail
 
     protected $fillable = [
         'name','email','phone','password','user_type','status','last_login_at','email_verified_at',
-        'notification_preferences',
+        'notification_preferences','must_change_password',
     ];
 
     protected $hidden = ['password','remember_token'];
@@ -32,11 +32,20 @@ class User extends Authenticatable implements MustVerifyEmail
             'last_login_at' => 'datetime',
             'password' => 'hashed',
             'notification_preferences' => 'array',
+            'must_change_password' => 'boolean',
         ];
     }
 
     protected static function booted(): void
     {
+        // Any password change made without explicitly setting the flag (profile,
+        // password reset, mobile app) means the user chose their own password.
+        static::updating(function (User $user) {
+            if ($user->isDirty('password') && ! $user->isDirty('must_change_password') && $user->must_change_password) {
+                $user->must_change_password = false;
+            }
+        });
+
         // Every participant gets a permanent, human-readable ID, e.g. EH26-000123.
         static::saved(function (User $user) {
             if ($user->user_type === 'participant' && ! $user->participant_code) {

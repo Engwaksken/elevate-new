@@ -453,7 +453,7 @@
 
 <x-form-tab name="security">
 <div class="modal-grid">
-    <div class="form-group"><label>New Password</label><input type="password" name="password" autocomplete="new-password"><small class="form-hint">Leave blank to keep the current password.</small></div>
+    <div class="form-group"><label>New Password</label><input type="password" name="password" autocomplete="new-password"><small class="form-hint">Leave blank to keep the current password. A password set here is temporary: the user must change it at their next sign-in.</small></div>
     <div class="form-group"><label>Confirm New Password</label><input type="password" name="password_confirmation" autocomplete="new-password"></div>
 </div>
 </x-form-tab>

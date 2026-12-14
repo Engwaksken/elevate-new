@@ -55,5 +55,9 @@ class StaffOnboardingNotificationTest extends TestCase
         $this->actingAs($staff)->get($verificationUrl)
             ->assertRedirect(route('admin.dashboard'));
         $this->assertNotNull($staff->fresh()->email_verified_at);
+
+        // Once verified, the temporary password must be replaced before using the portal.
+        $this->actingAs($staff->fresh())->get(route('admin.dashboard'))
+            ->assertRedirect(route('password.change'));
     }
 }
