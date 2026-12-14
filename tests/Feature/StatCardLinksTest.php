@@ -53,4 +53,23 @@ class StatCardLinksTest extends TestCase
         $this->get(route('admin.search', ['q' => 'digital']))->assertOk()
             ->assertSee('data-href="#search-results"', false)->assertSee('id="search-results"', false);
     }
+
+    public function test_workspace_hub_cards_link_to_their_lists(): void
+    {
+        $admin = User::factory()->create(['user_type' => 'staff', 'status' => 'active', 'email_verified_at' => now()]);
+        $admin->roles()->attach(Role::firstOrCreate(['slug' => 'super-administrator'], ['name' => 'Super Administrator']));
+        $this->actingAs($admin);
+
+        $hubs = [
+            'admin.workspace.learning' => 'admin.elearning.courses.index',
+            'admin.workspace.planning-meal' => 'admin.indicators.index',
+            'admin.workspace.mentorship' => 'admin.mentorship.matches.index',
+            'admin.workspace.jobs' => 'admin.jobs.applications.index',
+            'admin.workspace.reports' => 'admin.import-centre.index',
+        ];
+        foreach ($hubs as $hub => $target) {
+            $html = $this->get(route($hub))->assertOk()->getContent();
+            $this->assertMatchesRegularExpression('/class="admin-stat"\s+href="'.preg_quote(route($target), '/').'"/', $html, $hub);
+        }
+    }
 }
