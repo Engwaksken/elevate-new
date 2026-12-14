@@ -46,7 +46,10 @@ class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        //
+        // Email settings saved in Platform Configuration override MAIL_* from .env.
+        $this->app->afterResolving('mail.manager', function () {
+            $this->app->make(\App\Services\MailSettingsService::class)->apply();
+        });
     }
 
     public function boot(): void

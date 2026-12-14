@@ -1380,6 +1380,9 @@ Route::middleware(['auth', 'staff'])->prefix('admin')->name('admin.')->group(fun
     Route::patch('/platform-settings/ai/{integration}/toggle', [PlatformSettingsController::class, 'toggleAi'])->whereNumber('integration')->middleware('permission:settings.manage')->name('platform-settings.ai-toggle');
     Route::post('/platform-settings/ai-test', [PlatformSettingsController::class, 'testAi'])->middleware('permission:settings.manage')->name('platform-settings.ai-test');
 
+    Route::put('/platform-settings/mail', [PlatformSettingsController::class, 'updateMail'])->middleware('permission:settings.manage')->name('platform-settings.mail');
+    Route::post('/platform-settings/mail-test', [PlatformSettingsController::class, 'testMail'])->middleware(['permission:settings.manage', 'throttle:10,1'])->name('platform-settings.mail-test');
+
     Route::put('/platform-settings/branding',[PlatformSettingsController::class,'updateBranding'])
         ->middleware('permission:settings.branding')
         ->name('platform-settings.branding');

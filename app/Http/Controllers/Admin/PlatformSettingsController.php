@@ -28,6 +28,7 @@ class PlatformSettingsController extends Controller
             'aiRecentIssues' => \App\Models\AiUsageLog::whereIn('status', ['failed', 'limited'])->latest()->take(5)->get(),
             'assessments' => \App\Models\Assessment::orderBy('title')->get(['id', 'title']),
             'entryAssessmentId' => (int) $settings->get('admissions.entry_assessment_id'),
+            'mail' => app(\App\Services\MailSettingsService::class)->current(),
         ]);
     }
 
@@ -67,6 +68,39 @@ class PlatformSettingsController extends Controller
     public function testAi(Request $request, \App\Services\SystemAiSettingsService $ai)
     {
         return response()->json($ai->test($request));
+    }
+
+    public function updateMail(Request $request, \App\Services\MailSettingsService $mail)
+    {
+        $mail->save($this->validateMail($request));
+
+        return back()
+            ->with('success', 'Email settings saved. Use "Send test email" to confirm delivery.')
+            ->with('platform_settings_tab', 'email');
+    }
+
+    public function testMail(Request $request, \App\Services\MailSettingsService $mail)
+    {
+        $data = $this->validateMail($request);
+        $recipient = $request->validate(['test_recipient' => ['required', 'email:rfc', 'max:190']])['test_recipient'];
+
+        return response()->json($mail->test($data, $recipient));
+    }
+
+    private function validateMail(Request $request): array
+    {
+        return $request->validate([
+            'mailer' => ['required', 'in:'.implode(',', array_keys(\App\Services\MailSettingsService::MAILERS))],
+            'host' => ['nullable', 'required_if:mailer,smtp', 'string', 'max:190'],
+            'port' => ['nullable', 'required_if:mailer,smtp', 'integer', 'min:1', 'max:65535'],
+            'encryption' => ['nullable', 'in:'.implode(',', array_keys(\App\Services\MailSettingsService::ENCRYPTIONS))],
+            'username' => ['nullable', 'string', 'max:190'],
+            'password' => ['nullable', 'string', 'max:500'],
+            'clear_password' => ['nullable', 'boolean'],
+            'from_address' => ['required', 'email:rfc', 'max:190'],
+            'from_name' => ['nullable', 'string', 'max:120'],
+            'verify_peer' => ['nullable', 'boolean'],
+        ]);
     }
 
     public function updateBranding(Request $request, SettingsService $settings)

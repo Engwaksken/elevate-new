@@ -11,14 +11,14 @@
     $faviconUrl = $faviconPath && \Illuminate\Support\Facades\Route::has('branding.asset')
         ? route('branding.asset', ['type' => 'favicon', 'v' => md5((string) $faviconPath)])
         : null;
-    $activeConfigTab = session('platform_settings_tab', old('provider') || $errors->has('ai_toggle') || request()->filled('ai_provider') ? 'ai' : 'branding');
+    $activeConfigTab = session('platform_settings_tab', old('provider') || $errors->has('ai_toggle') || request()->filled('ai_provider') ? 'ai' : (old('mailer') ? 'email' : 'branding'));
 @endphp
 
 <div class="admin-page-header">
     <div>
         <span class="admin-eyebrow">System Administration</span>
         <h1>Platform Configuration</h1>
-        <p>Branding, appearance, backups, storage and maintenance.</p>
+        <p>Branding, appearance, email, backups, storage and maintenance.</p>
     </div>
 </div>
 
@@ -43,6 +43,7 @@
     <button class="appraisal-admin-kra-tab" type="button" data-config-tab="branding">Branding & Theme</button>
     <button class="appraisal-admin-kra-tab" type="button" data-config-tab="backup">Backup & Storage</button>
     <button class="appraisal-admin-kra-tab" type="button" data-config-tab="maintenance">Maintenance</button>
+    <button class="appraisal-admin-kra-tab" type="button" data-config-tab="email">Email</button>
     <button class="appraisal-admin-kra-tab" type="button" data-config-tab="ai">AI Provider</button>
     <button class="appraisal-admin-kra-tab" type="button" data-config-tab="admissions">Admissions</button>
 </div>
@@ -152,6 +153,65 @@
 <label>Expected Return</label><input type="datetime-local" name="return_at" value="{{ $settings->get('maintenance.return_at') }}">
 <button class="btn btn-primary">Save Maintenance Settings</button>
 </form>
+</div>
+</section>
+
+<section data-config-panel="email" hidden>
+<div class="admin-panel">
+<h2>Outgoing email</h2>
+<p>Every platform email (verification, password resets, notifications, recruitment) is sent with these settings. Saved settings override the MAIL_ values in the server's .env file. The password is stored encrypted and is never displayed.</p>
+@if($mail['mailer'] === 'log')
+    <div class="alert alert-danger" role="alert"><strong>Emails are not being delivered.</strong> The mailer is set to "Log only", so messages are written to the server log instead of being sent. Enter your SMTP details below and send a test email.</div>
+@elseif(str_ends_with(strtolower((string) $mail['from_address']), '@example.com'))
+    <div class="alert alert-danger" role="alert">The From address is still the placeholder <strong>{{ $mail['from_address'] }}</strong>. Mail servers reject or spam-folder these messages. Use a real address on your domain.</div>
+@endif
+<p class="admin-cell-hint">Currently using: <strong>{{ \App\Services\MailSettingsService::MAILERS[$mail['mailer']] ?? $mail['mailer'] }}</strong>{{ $mail['mailer'] === 'smtp' ? ' ('.$mail['host'].':'.$mail['port'].')' : '' }}, configured in {{ $mail['source'] === 'settings' ? 'these settings' : 'the .env file' }}.
+@if($mail['last_test_at'])
+    Last test {{ \Illuminate\Support\Carbon::parse($mail['last_test_at'])->format('d M Y H:i') }}: <span class="ai-test-result {{ $mail['last_test_ok'] ? 'is-ok' : 'is-fail' }}">{{ $mail['last_test_ok'] ? 'sent' : 'failed' }}</span>@if(! $mail['last_test_ok']) <small>({{ \Illuminate\Support\Str::limit($mail['last_test_message'], 200) }})</small>@endif
+@endif
+</p>
+@if($errors->hasAny(['mailer','host','port','encryption','username','password','from_address','from_name']))<div class="alert alert-danger" role="alert">{{ $errors->first() }}</div>@endif
+<form method="POST" action="{{ route('admin.platform-settings.mail') }}" data-mail-form>
+@csrf
+@method('PUT')
+<div class="eh-form-grid">
+    <div><label>Delivery method</label>
+        <select name="mailer" data-mail-mailer>
+            @foreach(\App\Services\MailSettingsService::MAILERS as $value => $label)<option value="{{ $value }}" @selected(old('mailer', $mail['mailer']) === $value)>{{ $label }}</option>@endforeach
+        </select>
+    </div>
+    <div data-mail-smtp><label>SMTP host</label><input name="host" value="{{ old('host', $mail['host']) }}" placeholder="e.g. mail.yourdomain.org or smtp.gmail.com" maxlength="190"></div>
+    <div data-mail-smtp><label>Port</label><input type="number" name="port" min="1" max="65535" value="{{ old('port', $mail['port']) }}" data-mail-port></div>
+    <div data-mail-smtp><label>Encryption</label>
+        <select name="encryption" data-mail-encryption>
+            @foreach(\App\Services\MailSettingsService::ENCRYPTIONS as $value => $label)<option value="{{ $value }}" @selected(old('encryption', $mail['encryption']) === $value)>{{ $label }}</option>@endforeach
+        </select>
+    </div>
+    <div data-mail-smtp><label>Username</label><input name="username" value="{{ old('username', $mail['username']) }}" autocomplete="off" placeholder="Usually the full email address" maxlength="190"></div>
+    <div data-mail-smtp><label>Password <span class="admin-cell-hint">{{ $mail['has_password'] ? '(configured - leave blank to keep)' : '(not configured)' }}</span></label><input type="password" name="password" value="" autocomplete="new-password" maxlength="500"></div>
+    <div><label>From address</label><input type="email" name="from_address" value="{{ old('from_address', $mail['from_address']) }}" required maxlength="190" placeholder="noreply@yourdomain.org"></div>
+    <div><label>From name</label><input name="from_name" value="{{ old('from_name', $mail['from_name']) }}" maxlength="120" placeholder="ElevateHer360"></div>
+    <div class="full" data-mail-smtp>
+        <label><input type="hidden" name="verify_peer" value="0"><input type="checkbox" name="verify_peer" value="1" @checked(old('verify_peer', $mail['verify_peer']))> Verify the server certificate (untick only if your host uses a self-signed certificate)</label>
+        @if($mail['has_password'])<label><input type="checkbox" name="clear_password" value="1"> Remove the saved password</label>@endif
+    </div>
+</div>
+
+<div class="admin-panel" style="margin-top:16px;background:#fafafb">
+    <h3 style="margin-top:0">Send a test email</h3>
+    <p class="admin-cell-hint">Sends a real email using the values in this form, before or after saving, and shows the server's reply if it fails.</p>
+    <div class="eh-form-grid">
+        <div><label>Send test to</label><input type="email" name="test_recipient" value="{{ auth()->user()->email }}" maxlength="190" data-mail-recipient></div>
+    </div>
+    <div class="ai-actions">
+        <button type="button" class="btn btn-outline" data-mail-test><i class="fas fa-paper-plane"></i> Send test email</button>
+        <span class="ai-test-result" data-mail-test-result role="status"></span>
+    </div>
+</div>
+
+<button class="btn btn-primary"><i class="fas fa-floppy-disk"></i> Save email settings</button>
+</form>
+<p class="admin-cell-hint" style="margin-top:12px">Common settings: Gmail / Google Workspace - smtp.gmail.com, 587, STARTTLS, app password. Microsoft 365 - smtp.office365.com, 587, STARTTLS. cPanel hosting - mail.yourdomain, 465, SSL/TLS, the mailbox's full address and password.</p>
 </div>
 </section>
 
@@ -366,6 +426,36 @@ document.addEventListener('DOMContentLoaded',()=>{
                 testResult.className='ai-test-result is-fail';
             }finally{
                 testBtn.disabled=false;
+            }
+        });
+    }
+
+    const mailForm=document.querySelector('[data-mail-form]');
+    if(mailForm){
+        const mailer=mailForm.querySelector('[data-mail-mailer]');
+        const syncMailer=()=>mailForm.querySelectorAll('[data-mail-smtp]').forEach((el)=>{el.style.display=mailer.value==='smtp'?'':'none';});
+        mailer.addEventListener('change',syncMailer); syncMailer();
+        const port=mailForm.querySelector('[data-mail-port]');
+        const enc=mailForm.querySelector('[data-mail-encryption]');
+        port.addEventListener('change',()=>{ if(port.value==='465')enc.value='ssl'; else if(port.value==='587')enc.value='tls'; });
+        const mailTest=mailForm.querySelector('[data-mail-test]');
+        const mailResult=mailForm.querySelector('[data-mail-test-result]');
+        mailTest.addEventListener('click',async()=>{
+            const data=new FormData(mailForm);
+            data.delete('_method');
+            mailResult.className='ai-test-result';
+            mailResult.textContent='Sending… this can take up to 20 seconds.';
+            mailTest.disabled=true;
+            try{
+                const res=await fetch(@json(route('admin.platform-settings.mail-test')),{method:'POST',headers:{'X-CSRF-TOKEN':data.get('_token')||'','Accept':'application/json'},body:data});
+                const json=await res.json().catch(()=>({}));
+                mailResult.textContent=json.message||('The server returned an error ('+res.status+').');
+                mailResult.className='ai-test-result '+(json.ok?'is-ok':'is-fail');
+            }catch(err){
+                mailResult.textContent='Could not reach the server.';
+                mailResult.className='ai-test-result is-fail';
+            }finally{
+                mailTest.disabled=false;
             }
         });
     }
