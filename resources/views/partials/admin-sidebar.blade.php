@@ -151,6 +151,26 @@
      *   then one group per area of the organisation, and System Administration last.
      * 'keywords' feed the "Find a page" box, so people can search by the words they use.
      */
+    // Exit clearances waiting for this user (their turn) and complaints they handle.
+    $exitClearancesPending = 0;
+    $exitClearancesVisible = false;
+    $complaintRecipients = [];
+    $complaintsOpen = 0;
+    try {
+        if ($sidebarUser && \Illuminate\Support\Facades\Schema::hasColumn('exit_clearances', 'position')) {
+            $myClearances = \App\Models\ExitClearance::with('staffExit.clearances')->where('responsible_user_id', $sidebarUser->id)
+                ->whereHas('staffExit', fn ($q) => $q->where('status', '!=', 'completed'))->get();
+            $exitClearancesVisible = $myClearances->isNotEmpty() || \App\Models\ExitClearance::where('cleared_by', $sidebarUser->id)->exists();
+            $exitClearancesPending = $myClearances->filter(fn ($c) => $c->status !== 'cleared' && $c->staffExit?->currentClearance()?->id === $c->id)->count();
+        }
+        if ($sidebarUser && \Illuminate\Support\Facades\Schema::hasTable('staff_complaints')) {
+            $complaintRecipients = \App\Support\ComplaintAccess::recipientsFor($sidebarUser);
+            $complaintsOpen = $complaintRecipients ? \App\Models\StaffComplaint::whereIn('recipient', $complaintRecipients)->where('status', 'submitted')->count() : 0;
+        }
+    } catch (\Throwable $e) {
+        report($e);
+    }
+
     $myWorkItems = [
         ['route' => 'staff.tasks.index', 'label' => 'My Tasks', 'icon' => 'fa-list-check', 'permissions' => [], 'active' => ['staff.tasks.*'], 'keywords' => 'to do work assignments'],
         ['route' => 'staff.kpis.index', 'label' => 'My KPIs', 'icon' => 'fa-bullseye', 'permissions' => [], 'active' => ['staff.kpis.*'], 'keywords' => 'targets indicators contract'],
@@ -161,6 +181,9 @@
         ['route' => 'staff.signatures.index', 'label' => 'E-Signatures', 'icon' => 'fa-file-signature', 'permissions' => [], 'active' => ['staff.signatures.*'], 'badge' => $signaturePending, 'keywords' => 'sign signature approve review pdf document adobe acrobat docusign'],
         ['route' => 'staff.purchase-requests.index', 'label' => 'My Purchase Requests', 'icon' => 'fa-cart-plus', 'permissions' => [], 'active' => ['staff.purchase-requests.*'], 'keywords' => 'procurement buy requisition order'],
         ['route' => 'staff.documents.index', 'label' => 'Document Libraries', 'icon' => 'fa-folder-tree', 'permissions' => [], 'active' => ['staff.documents.*'], 'keywords' => 'files sharepoint folders department shared'],
+        ['route' => 'staff.exit-clearances.index', 'label' => 'Exit Clearances', 'icon' => 'fa-door-open', 'permissions' => [], 'active' => ['staff.exit-clearances.*'],
+            'badge' => $exitClearancesPending, 'visible' => $exitClearancesVisible, 'keywords' => 'leaving staff sign department clearance'],
+        ['route' => 'staff.complaints.index', 'label' => 'My Complaints', 'icon' => 'fa-comment-dots', 'permissions' => [], 'active' => ['staff.complaints.index'], 'keywords' => 'grievance complaint concern hr executive director report'],
         ['route' => 'staff.support.index', 'label' => 'Help & Support', 'icon' => 'fa-life-ring', 'permissions' => [], 'active' => ['staff.support.*'], 'keywords' => 'it ticket laptop problem request helpdesk'],
     ];
 
@@ -195,6 +218,8 @@
                 ['route' => 'admin.hr.leave.index', 'label' => 'Leave Approvals', 'icon' => 'fa-calendar-minus', 'permissions' => [],
                     // Supervisors (own team), HR and administrators only.
                     'visible' => \App\Support\LeaveApprovalAccess::canAccess($sidebarUser), 'keywords' => 'approve team leave requests'],
+                ['route' => 'staff.complaints.inbox', 'label' => 'Complaints Inbox', 'icon' => 'fa-inbox', 'permissions' => [], 'active' => ['staff.complaints.inbox'],
+                    'visible' => $complaintRecipients !== [], 'badge' => $complaintsOpen, 'keywords' => 'staff complaints grievances'],
                 ['route' => 'it-support.tickets.index', 'label' => 'IT Support Queue', 'icon' => 'fa-headset', 'permissions' => [],
                     'roles' => [...\App\Services\ItSupportTicketService::SUPPORT_ROLES, 'administrator', 'Administrator'], 'active' => ['it-support.tickets.*'], 'keywords' => 'tickets helpdesk'],
                 ['route' => 'certificates.recommendations.index', 'label' => 'Certificates', 'icon' => 'fa-award', 'permissions' => [],

@@ -344,6 +344,8 @@ class SignatureRequestService
     {
         $reviewers = array_values(array_unique(array_map('intval', array_filter($data['reviewers'] ?? []))));
         $approvers = array_values(array_unique(array_map('intval', array_filter($data['approvers'] ?? []))));
+        // Other people who simply sign (used by HR workflows such as exit forms; not offered on the e-sign form).
+        $signers = array_values(array_diff(array_unique(array_map('intval', array_filter($data['signers'] ?? []))), [$sender->id], $reviewers, $approvers));
 
         if (in_array($sender->id, [...$reviewers, ...$approvers], true)) {
             throw ValidationException::withMessages(['reviewers' => 'Add yourself with "I need to sign this too", not as a reviewer or approver.']);
@@ -351,19 +353,22 @@ class SignatureRequestService
         if (array_intersect($reviewers, $approvers)) {
             throw ValidationException::withMessages(['approvers' => 'The same person cannot be both a reviewer and an approver.']);
         }
-        if (! $reviewers && ! $approvers) {
+        if (! $reviewers && ! $approvers && ! $signers) {
             throw ValidationException::withMessages(['approvers' => 'Add at least one reviewer or approver.']);
         }
 
-        $eligible = User::query()->whereIn('id', [...$reviewers, ...$approvers])
+        $eligible = User::query()->whereIn('id', [...$signers, ...$reviewers, ...$approvers])
             ->where('user_type', 'staff')->where('status', 'active')->pluck('id')->map(fn ($id) => (int) $id)->all();
-        if (count($eligible) !== count($reviewers) + count($approvers)) {
+        if (count($eligible) !== count($signers) + count($reviewers) + count($approvers)) {
             throw ValidationException::withMessages(['approvers' => 'Reviewers and approvers must be active staff members.']);
         }
 
         $steps = [];
         if (! empty($data['sign_myself'])) {
             $steps[] = [$sender->id, 'signer'];
+        }
+        foreach ($signers as $id) {
+            $steps[] = [$id, 'signer'];
         }
         foreach ($reviewers as $id) {
             $steps[] = [$id, 'reviewer'];

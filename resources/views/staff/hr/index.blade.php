@@ -43,6 +43,19 @@
         @if($exitHandover) · Hand over your work to <strong>{{ $exitHandover->name }}</strong>@endif
         · Clearances: <strong>{{ $exitDone }} of {{ $exitTotal }}</strong> done
     </p>
+    @if($staffExit->exitForm)
+        @php $myStep = $staffExit->exitForm->recipients->firstWhere('user_id', auth()->id()); @endphp
+        <p style="margin:0 0 10px">
+            <i class="fas fa-file-signature" aria-hidden="true"></i>
+            @if($staffExit->exitForm->status === 'completed')
+                Exit form signed and returned to HR. <a href="{{ route('staff.signatures.show', $staffExit->exitForm) }}">View it</a>
+            @elseif($myStep && $myStep->status === 'pending')
+                <strong>Your exit form is waiting for your signature.</strong> <a class="btn btn-primary btn-sm" href="{{ route('staff.signatures.show', $staffExit->exitForm) }}" style="margin-left:6px">Complete and sign</a>
+            @else
+                Exit form: {{ \App\Models\SignatureRequest::STATUSES[$staffExit->exitForm->status] ?? $staffExit->exitForm->status }}. <a href="{{ route('staff.signatures.show', $staffExit->exitForm) }}">Open</a>
+            @endif
+        </p>
+    @endif
     <ul style="display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0;list-style:none">
         @foreach($staffExit->clearances as $clearance)
             <li class="status-chip {{ $clearance->status === 'cleared' ? 'approved' : 'pending' }}" title="{{ $clearance->remarks }}">

@@ -1103,6 +1103,10 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff'])->group(fun
         Route::post('/exits',[StaffExitController::class,'store'])->middleware('permission:staff_exit.manage')->name('exits.store');
         Route::post('/exits/{exit}/clear',[StaffExitController::class,'clear'])->middleware('permission:staff_exit.manage')->name('exits.clear');
         Route::post('/exits/{exit}/complete',[StaffExitController::class,'complete'])->middleware('permission:staff_exit.manage')->name('exits.complete');
+        Route::post('/exits/{exit}/exit-form',[StaffExitController::class,'sendForm'])->middleware('permission:staff_exit.manage')->name('exits.exit-form');
+        Route::post('/exits/template',[StaffExitController::class,'uploadTemplate'])->middleware('permission:staff_exit.manage')->name('exits.template.store');
+        Route::get('/exits/template',[StaffExitController::class,'template'])->middleware('permission:staff_exit.manage')->name('exits.template');
+        Route::delete('/exits/template',[StaffExitController::class,'removeTemplate'])->middleware('permission:staff_exit.manage')->name('exits.template.destroy');
     });
 });
 

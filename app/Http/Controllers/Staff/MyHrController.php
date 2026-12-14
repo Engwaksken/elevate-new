@@ -27,7 +27,7 @@ class MyHrController extends Controller
             'requirements' => HrDocumentRequirement::where('is_active', true)->orderBy('position')->orderBy('name')->get(),
             'documents' => StaffDocument::where('user_id', $user->id)->latest()->get(),
             // An exit in progress: last day, handover and clearance progress.
-            'staffExit' => \App\Models\StaffExit::with('clearances')
+            'staffExit' => \App\Models\StaffExit::with(['clearances', 'exitForm.recipients'])
                 ->whereHas('employee', fn ($q) => $q->where('user_id', $user->id))
                 ->where('status', '!=', 'completed')->latest()->first(),
         ]);

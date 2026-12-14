@@ -79,8 +79,18 @@ final class StaffWorkspaceService
         return $this->clean(['items' => [
             $this->item('My leave awaiting approval', $employeeId ? $this->safe(fn () => DB::table('leave_requests')->where('employee_id', $employeeId)->whereIn('status', ['pending', 'submitted', 'supervisor_approved'])->count()) : 0, 'fa-calendar-minus', 'staff.hr.index'),
             $this->item('My team\'s leave to approve', $this->safe(fn () => DB::table('leave_requests')->join('employees', 'employees.id', '=', 'leave_requests.employee_id')->where('employees.supervisor_user_id', $user->id)->whereIn('leave_requests.status', ['pending', 'submitted'])->count()), 'fa-user-clock', 'admin.hr.leave.index', 'warning'),
+            $this->item('Documents to sign', $this->safe(fn () => DB::table('signature_request_recipients')->join('signature_requests', 'signature_requests.id', '=', 'signature_request_recipients.signature_request_id')->where('signature_request_recipients.user_id', $user->id)->where('signature_request_recipients.status', 'pending')->where('signature_requests.status', 'in_progress')->count()), 'fa-file-signature', 'staff.signatures.index', 'warning'),
+            $this->item('Exit clearances to sign', $this->safe(fn () => $this->exitClearancesFor($user)), 'fa-door-open', 'staff.exit-clearances.index', 'warning'),
+            $this->item('Complaints to respond to', $this->safe(fn () => ($r = \App\Support\ComplaintAccess::recipientsFor($user)) ? DB::table('staff_complaints')->whereIn('recipient', $r)->where('status', 'submitted')->count() : 0), 'fa-inbox', 'staff.complaints.inbox', 'warning'),
             $this->item('Appraisals to review', $this->safe(fn () => DB::table('appraisals')->where('manager_user_id', $user->id)->whereNull('manager_submitted_at')->whereNotNull('employee_submitted_at')->count()), 'fa-clipboard-check', 'staff.appraisals.team', 'warning'),
         ]])['items'];
+    }
+
+    private function exitClearancesFor(User $user): int
+    {
+        return \App\Models\ExitClearance::with('staffExit.clearances')->where('responsible_user_id', $user->id)->where('status', '!=', 'cleared')
+            ->whereHas('staffExit', fn ($q) => $q->where('status', '!=', 'completed'))->get()
+            ->filter(fn ($c) => $c->staffExit?->currentClearance()?->id === $c->id)->count();
     }
 
     private function hr(User $user): array

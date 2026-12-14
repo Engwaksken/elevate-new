@@ -141,6 +141,30 @@ Route::middleware(['auth', 'staff'])
         Route::delete('/shares/{share}', 'removeShare')->name('shares.destroy');
     });
 
+// Exit clearances: department heads and the Programs Lead sign, in turn, for staff who are leaving.
+Route::middleware(['auth', 'staff'])
+    ->prefix('staff/exit-clearances')
+    ->name('staff.exit-clearances.')
+    ->controller(\App\Http\Controllers\Staff\ExitClearanceController::class)
+    ->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::post('/{clearance}/sign', 'sign')->name('sign');
+        Route::post('/{clearance}/flag', 'flag')->name('flag');
+    });
+
+// Staff complaints to HR or the Executive Director (access checked in the controller).
+Route::middleware(['auth', 'staff'])
+    ->prefix('staff/complaints')
+    ->name('staff.complaints.')
+    ->controller(\App\Http\Controllers\Staff\StaffComplaintController::class)
+    ->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::post('/', 'store')->middleware('throttle:10,1')->name('store');
+        Route::get('/inbox', 'inbox')->name('inbox');
+        Route::put('/{complaint}', 'respond')->name('respond');
+        Route::get('/{complaint}/attachment', 'attachment')->name('attachment');
+    });
+
 // Staff Help & Support: every staff member raises IT / general help requests and tracks their own.
 Route::middleware(['auth', 'staff'])
     ->prefix('staff/support')

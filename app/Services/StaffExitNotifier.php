@@ -11,8 +11,11 @@ use Illuminate\Support\Facades\Route;
  * Keeps the person leaving (and the people helping them leave) informed
  * through the exit process, in-app and by email:
  *  - exit started: the employee, their handover contact and their supervisor;
- *  - each clearance signed off: the employee (in-app only, to avoid a flood of emails);
- *  - everything cleared: the employee;
+ *  - exit form: sent for e-signature by SignatureRequestService (its own notices);
+ *  - each department's turn: its head (or HR when the department has no head);
+ *  - each clearance signed off: the employee;
+ *  - a department flags a problem: HR;
+ *  - everything cleared: the employee and HR;
  *  - exit completed: the employee, by email before their account is switched off.
  * Never throws: a notification problem must not stop the exit workflow.
  */
@@ -74,9 +77,11 @@ class StaffExitNotifier
             $remarks = filled($clearance->remarks) ? ' Remarks: '.\Illuminate\Support\Str::limit((string) $clearance->remarks, 160) : '';
 
             if ($done < $total) {
+                $next = $exit->clearances()->where('status', '!=', 'cleared')->first();
                 $this->send($person, "{$clearance->clearance_area} clearance done",
-                    "Your {$clearance->clearance_area} clearance has been signed off ({$done} of {$total} done).{$remarks}",
-                    $this->url('staff.hr.index'), $data, false);
+                    "Your {$clearance->clearance_area} clearance has been signed off ({$done} of {$total} done).{$remarks}"
+                    .($next ? " Next: {$next->clearance_area}." : ''),
+                    $this->url('staff.hr.index'), $data);
 
                 return;
             }
@@ -84,7 +89,73 @@ class StaffExitNotifier
             $this->send($person, 'All your exit clearances are done',
                 "Your {$clearance->clearance_area} clearance has been signed off, so all {$total} of your exit clearances are now complete.{$remarks} HR will finalise your exit.",
                 $this->url('staff.hr.index'), $data);
+
+            foreach ($this->hrUsers([$person->id]) as $hr) {
+                $this->send($hr, "{$person->name}'s exit clearance is complete",
+                    "Every department and the Programs Lead have signed off {$person->name}'s exit. You can now complete the exit.",
+                    $this->url('admin.hr.exits.index'), $data);
+            }
         });
+    }
+
+    /** It is a department's (or the Programs Lead's) turn to sign. */
+    public function clearanceTurn(StaffExit $exit, ExitClearance $clearance): void
+    {
+        $this->safely(function () use ($exit, $clearance) {
+            $exit->loadMissing('employee.user');
+            $name = $exit->employee?->user?->name ?? 'A staff member';
+            $lastDay = $exit->last_working_date?->format('j F Y') ?? 'to be confirmed';
+            $data = ['staff_exit_id' => $exit->id, 'clearance_id' => $clearance->id];
+            $responsible = $clearance->responsible_user_id ? User::find($clearance->responsible_user_id) : null;
+
+            if ($responsible && $responsible->status === 'active') {
+                $this->send($responsible, "Exit clearance to sign: {$name}",
+                    "{$name} is leaving (last working day {$lastDay}). It is now {$clearance->clearance_area}'s turn to clear them: check nothing is outstanding, then sign and pass it on.",
+                    $this->url('staff.exit-clearances.index'), $data);
+
+                return;
+            }
+
+            foreach ($this->hrUsers([$exit->employee?->user_id]) as $hr) {
+                $this->send($hr, "Exit clearance needs a signatory: {$name}",
+                    "{$name}'s exit has reached {$clearance->clearance_area}, which has no head or lead set. Please sign it on their behalf or set one up.",
+                    $this->url('admin.hr.exits.index'), $data);
+            }
+        });
+    }
+
+    /** A department head reports something outstanding. */
+    public function flagged(StaffExit $exit, ExitClearance $clearance, User $by, string $issue): void
+    {
+        $this->safely(function () use ($exit, $clearance, $by, $issue) {
+            $exit->loadMissing('employee.user');
+            $name = $exit->employee?->user?->name ?? 'A staff member';
+            $data = ['staff_exit_id' => $exit->id, 'clearance_id' => $clearance->id];
+
+            foreach ($this->hrUsers([$by->id, $exit->employee?->user_id]) as $hr) {
+                $this->send($hr, "Exit clearance on hold: {$name}",
+                    "{$by->name} ({$clearance->clearance_area}) put {$name}'s exit clearance on hold: ".\Illuminate\Support\Str::limit($issue, 300),
+                    $this->url('admin.hr.exits.index'), $data);
+            }
+            if ($person = $exit->employee?->user) {
+                $this->send($person, "{$clearance->clearance_area} clearance on hold",
+                    "{$clearance->clearance_area} cannot clear you yet: ".\Illuminate\Support\Str::limit($issue, 300).' Please sort this out with them.',
+                    $this->url('staff.hr.index'), $data);
+            }
+        });
+    }
+
+    /** People with the HR role; administrators when nobody has it. */
+    private function hrUsers(array $except = []): \Illuminate\Support\Collection
+    {
+        $hr = User::query()->where('status', 'active')
+            ->whereHas('roles', fn ($r) => $r->whereIn('slug', ['hr', 'HR']))->get();
+        if ($hr->isEmpty()) {
+            $hr = \App\Support\LeaveApprovalAccess::hrUsers();
+        }
+        $except = array_map('intval', array_filter($except));
+
+        return $hr->reject(fn (User $u) => in_array((int) $u->id, $except, true))->values();
     }
 
     public function completed(StaffExit $exit): void
