@@ -49,7 +49,7 @@ class StaffExitController extends Controller
         ]);
     }
 
-    public function store(Request $request, ExitClearanceService $service)
+    public function store(Request $request, ExitClearanceService $service, \App\Services\StaffExitNotifier $notifier)
     {
         $data=$request->validate([
             'employee_id'=>['required','exists:employees,id'],
@@ -66,11 +66,12 @@ class StaffExitController extends Controller
         $exit=StaffExit::create($data+['status'=>'initiated']);
         $service->createDefaultClearances($exit);
         $exit->employee()->update(['status'=>'exiting']);
+        $notifier->started($exit);
 
         return back()->with('success','Staff exit process started.');
     }
 
-    public function clear(Request $request, StaffExit $exit)
+    public function clear(Request $request, StaffExit $exit, \App\Services\StaffExitNotifier $notifier)
     {
         $clearance=$exit->clearances()->findOrFail($request->integer('clearance_id'));
 
@@ -80,11 +81,12 @@ class StaffExitController extends Controller
             'cleared_at'=>now(),
             'cleared_by'=>auth()->id(),
         ]);
+        $notifier->cleared($exit, $clearance);
 
         return back()->with('success','Clearance completed.');
     }
 
-    public function complete(StaffExit $exit, ExitClearanceService $service)
+    public function complete(StaffExit $exit, ExitClearanceService $service, \App\Services\StaffExitNotifier $notifier)
     {
         abort_unless(
             $service->canComplete($exit),
@@ -93,6 +95,8 @@ class StaffExitController extends Controller
         );
 
         $exit->update(['status'=>'completed']);
+        // Tell them before the account is switched off (email still reaches them).
+        $notifier->completed($exit);
         $exit->employee()->update(['status'=>'exited']);
         $exit->employee->user()->update(['status'=>'inactive']);
 

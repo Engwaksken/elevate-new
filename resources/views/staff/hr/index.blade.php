@@ -30,6 +30,30 @@
     <div class="admin-stat"><span class="admin-stat-icon"><i class="fas fa-file-circle-check" aria-hidden="true"></i></span><div><small>Documents approved</small><strong>{{ $documents->where('status', 'approved')->count() }}</strong></div></div>
 </div>
 
+@if($staffExit)
+@php
+    $exitTotal = $staffExit->clearances->count();
+    $exitDone = $staffExit->clearances->where('status', 'cleared')->count();
+    $exitHandover = $staffExit->handover_user_id ? \App\Models\User::find($staffExit->handover_user_id) : null;
+@endphp
+<div class="admin-panel" style="border-left:4px solid #b54708">
+    <h2 style="margin:0 0 6px;font-size:1.05rem"><i class="fas fa-door-open" aria-hidden="true"></i> Your exit</h2>
+    <p style="margin:0 0 10px;color:#475467">
+        Last working day: <strong>{{ $staffExit->last_working_date?->format('l j F Y') ?? 'to be confirmed' }}</strong>
+        @if($exitHandover) · Hand over your work to <strong>{{ $exitHandover->name }}</strong>@endif
+        · Clearances: <strong>{{ $exitDone }} of {{ $exitTotal }}</strong> done
+    </p>
+    <ul style="display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0;list-style:none">
+        @foreach($staffExit->clearances as $clearance)
+            <li class="status-chip {{ $clearance->status === 'cleared' ? 'approved' : 'pending' }}" title="{{ $clearance->remarks }}">
+                <i class="fas {{ $clearance->status === 'cleared' ? 'fa-circle-check' : 'fa-clock' }}" aria-hidden="true"></i>
+                {{ $clearance->clearance_area }}{{ $clearance->status === 'cleared' ? '' : ' · pending' }}
+            </li>
+        @endforeach
+    </ul>
+</div>
+@endif
+
 <div class="admin-panel" data-hr-tabs>
     <div class="admin-tab-nav" role="tablist" aria-label="My HR sections">
         @foreach($tabs as $key => [$label, $icon, $count])

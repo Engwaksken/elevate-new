@@ -32,11 +32,31 @@ class HrNotificationObserver implements ShouldHandleEventsAfterCommit
 
     public function updated(Model $model): void
     {
+        // A supporting document added or replaced on a pending leave request.
+        if ($model instanceof LeaveRequest && $model->wasChanged('attachment_path') && $model->attachment_path && ! $model->wasChanged('status')) {
+            $this->guard(fn () => $this->leaveDocument($model, true));
+
+            return;
+        }
+
         if (! $model->wasChanged('status')) {
             return;
         }
 
         $this->handle($model, 'updated');
+    }
+
+    private function guard(callable $callback): void
+    {
+        if (! Schema::hasTable('user_notifications')) {
+            return;
+        }
+
+        try {
+            $callback();
+        } catch (\Throwable $e) {
+            report($e);
+        }
     }
 
     private function handle(Model $model, string $event): void
@@ -80,6 +100,10 @@ class HrNotificationObserver implements ShouldHandleEventsAfterCommit
             $this->notifications->sendToMany($approvers, 'leave', 'Leave request to review',
                 "{$name} requested {$type}{$days} for {$period}.", $approvalUrl, $data);
 
+            if ($leave->attachment_path) {
+                $this->leaveDocument($leave, false);
+            }
+
             if ($leave->handover_user_id) {
                 $this->notifications->sendToMany([$leave->handover_user_id], 'leave', 'Handover during leave',
                     "{$name} named you as handover contact for {$type} from {$period}.", $ownUrl, $data);
@@ -112,6 +136,42 @@ class HrNotificationObserver implements ShouldHandleEventsAfterCommit
                 $this->notifications->sendToMany([$employeeUserId], 'leave', 'Leave request updated',
                     "Your {$type} request for {$period} is now ".str_replace('_', ' ', (string) $leave->status).'.', $ownUrl, $data);
         }
+    }
+
+    /**
+     * Tell HR (in-app and by email) that a leave request carries a supporting
+     * document to check, e.g. a medical certificate. Users with the HR role
+     * are told; when nobody has it, HR administrators are.
+     */
+    private function leaveDocument(LeaveRequest $leave, bool $replaced): void
+    {
+        $employee = Employee::query()->with('user')->find($leave->employee_id);
+        $name = $employee?->user?->name ?? 'An employee';
+        $type = $leave->leaveType()->value('name') ?? 'Leave';
+        $period = $leave->start_date && $leave->end_date
+            ? $leave->start_date->format('d M Y').' to '.$leave->end_date->format('d M Y')
+            : 'the requested dates';
+
+        $hr = User::query()->where('status', 'active')
+            ->whereHas('roles', fn ($r) => $r->whereIn('slug', ['hr', 'HR'])->orWhereIn('name', ['hr', 'HR']))
+            ->get();
+        if ($hr->isEmpty()) {
+            $hr = \App\Support\LeaveApprovalAccess::hrUsers();
+        }
+
+        $skip = array_filter([(int) $employee?->user_id, (int) auth()->id()]);
+        $recipients = $hr->reject(fn (User $u) => in_array((int) $u->id, $skip, true));
+
+        app(\App\Services\NotificationDispatcher::class)->notifyMany(
+            $recipients,
+            'leave_document',
+            $replaced ? 'Leave document updated' : 'Leave request with supporting document',
+            $replaced
+                ? "{$name} attached a new supporting document to their {$type} request for {$period}."
+                : "{$name} requested {$type} for {$period} and attached a supporting document. Please check it.",
+            $this->route('hr.leave.attachment', $leave),
+            ['leave_request_id' => $leave->id, 'employee_id' => $leave->employee_id],
+        );
     }
 
     /** Active users whose role grants leave approval (super admins are not included). */

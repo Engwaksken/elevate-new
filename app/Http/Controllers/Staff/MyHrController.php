@@ -26,6 +26,10 @@ class MyHrController extends Controller
                 ->get()->sortBy(fn ($a) => [$a->acknowledged_at ? 1 : 0, $a->due_date?->timestamp ?? PHP_INT_MAX])->values(),
             'requirements' => HrDocumentRequirement::where('is_active', true)->orderBy('position')->orderBy('name')->get(),
             'documents' => StaffDocument::where('user_id', $user->id)->latest()->get(),
+            // An exit in progress: last day, handover and clearance progress.
+            'staffExit' => \App\Models\StaffExit::with('clearances')
+                ->whereHas('employee', fn ($q) => $q->where('user_id', $user->id))
+                ->where('status', '!=', 'completed')->latest()->first(),
         ]);
     }
 
