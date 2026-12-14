@@ -2,6 +2,7 @@
 @section('title','MEAL Dashboard | ElevateHer360 Administration')
 @section('content')
 @php
+    $statLink = fn (string $name) => \Illuminate\Support\Facades\Route::has($name) ? route($name) : '';
     $pct = fn ($v) => $v === null ? '—' : rtrim(rtrim(number_format($v, 1), '0'), '.').'%';
     $num = fn ($v) => $v === null ? '—' : rtrim(rtrim(number_format((float) $v, 2), '0'), '.');
     $tone = fn ($v) => $v === null ? 'none' : ($v >= 75 ? 'good' : ($v >= 40 ? 'mid' : 'low'));
@@ -51,14 +52,14 @@
 {{-- ============================================================ Overall impact --}}
 <x-form-tab name="impact">
     <div class="admin-stats-grid">
-        <div class="admin-stat"><div><small>Participants reached</small><strong>{{ number_format($overview['participants']) }}</strong><span class="admin-stat-hint">Registered participants</span></div></div>
-        <div class="admin-stat"><div><small>Enrolments</small><strong>{{ number_format($overview['enrolments']) }}</strong><span class="admin-stat-hint">{{ number_format($overview['completed']) }} completed</span></div></div>
-        <div class="admin-stat"><div><small>Completion rate</small><strong>{{ $pct($overview['completion_rate']) }}</strong><span class="admin-stat-hint">Of all enrolments</span></div></div>
-        <div class="admin-stat"><div><small>Dropout rate</small><strong>{{ $pct($overview['dropout_rate']) }}</strong><span class="admin-stat-hint">Withdrawn or cancelled</span></div></div>
-        <div class="admin-stat"><div><small>Certificates</small><strong>{{ number_format($overview['certificates']) }}</strong><span class="admin-stat-hint">Issued</span></div></div>
-        <div class="admin-stat"><div><small>Verified outcomes</small><strong>{{ number_format($overview['verified_outcomes']) }}</strong><span class="admin-stat-hint">Jobs, income and more</span></div></div>
-        <div class="admin-stat"><div><small>Active mentorships</small><strong>{{ number_format($overview['active_mentorships']) }}</strong><span class="admin-stat-hint">Mentor matches</span></div></div>
-        <div class="admin-stat"><div><small>Indicators on track</small><strong>{{ $overview['indicators_on_track'] }} / {{ $overview['indicators'] }}</strong><span class="admin-stat-hint">{{ $overview['indicators_behind'] }} behind · {{ $overview['indicators_no_data'] }} without data</span></div></div>
+        <div class="admin-stat" data-href="{{ $statLink('admin.participants.index') }}"><div><small>Participants reached</small><strong>{{ number_format($overview['participants']) }}</strong><span class="admin-stat-hint">Registered participants</span></div></div>
+        <div class="admin-stat" data-href="{{ $statLink('admin.elearning.enrolments.index') }}"><div><small>Enrolments</small><strong>{{ number_format($overview['enrolments']) }}</strong><span class="admin-stat-hint">{{ number_format($overview['completed']) }} completed</span></div></div>
+        <div class="admin-stat" data-href="{{ $statLink('admin.elearning.enrolments.index') }}"><div><small>Completion rate</small><strong>{{ $pct($overview['completion_rate']) }}</strong><span class="admin-stat-hint">Of all enrolments</span></div></div>
+        <div class="admin-stat" data-href="{{ $statLink('admin.elearning.enrolments.index') }}"><div><small>Dropout rate</small><strong>{{ $pct($overview['dropout_rate']) }}</strong><span class="admin-stat-hint">Withdrawn or cancelled</span></div></div>
+        <div class="admin-stat" data-href="{{ $statLink('admin.elearning.certificates.index') }}"><div><small>Certificates</small><strong>{{ number_format($overview['certificates']) }}</strong><span class="admin-stat-hint">Issued</span></div></div>
+        <div class="admin-stat" data-href="{{ $statLink('admin.jobs.outcomes.index') }}"><div><small>Verified outcomes</small><strong>{{ number_format($overview['verified_outcomes']) }}</strong><span class="admin-stat-hint">Jobs, income and more</span></div></div>
+        <div class="admin-stat" data-href="{{ $statLink('admin.mentorship.matches.index') }}"><div><small>Active mentorships</small><strong>{{ number_format($overview['active_mentorships']) }}</strong><span class="admin-stat-hint">Mentor matches</span></div></div>
+        <div class="admin-stat" data-href="{{ $statLink('admin.indicators.index') }}"><div><small>Indicators on track</small><strong>{{ $overview['indicators_on_track'] }} / {{ $overview['indicators'] }}</strong><span class="admin-stat-hint">{{ $overview['indicators_behind'] }} behind · {{ $overview['indicators_no_data'] }} without data</span></div></div>
     </div>
     <div class="meal-split">
         <div>
@@ -143,10 +144,10 @@
 {{-- =================================================================== Reports --}}
 <x-form-tab name="reports">
     <div class="admin-stats-grid">
-        <div class="admin-stat"><div><small>Results to verify</small><strong>{{ $reports['counts']['pending_results'] }}</strong><span class="admin-stat-hint">Indicator results submitted</span></div></div>
-        <div class="admin-stat"><div><small>Verified results</small><strong>{{ $reports['counts']['verified_results'] }}</strong><span class="admin-stat-hint">All periods</span></div></div>
-        <div class="admin-stat"><div><small>Outcomes to verify</small><strong>{{ $reports['pending_outcomes'] }}</strong><span class="admin-stat-hint">Participant outcomes</span></div></div>
-        <div class="admin-stat"><div><small>Attendance sessions</small><strong>{{ number_format($reports['counts']['attendance_sessions']) }}</strong><span class="admin-stat-hint">Recorded</span></div></div>
+        <div class="admin-stat" data-href="{{ $statLink('admin.indicators.index') }}"><div><small>Results to verify</small><strong>{{ $reports['counts']['pending_results'] }}</strong><span class="admin-stat-hint">Indicator results submitted</span></div></div>
+        <div class="admin-stat" data-href="{{ $statLink('admin.indicators.index') }}"><div><small>Verified results</small><strong>{{ $reports['counts']['verified_results'] }}</strong><span class="admin-stat-hint">All periods</span></div></div>
+        <div class="admin-stat" data-href="{{ $statLink('admin.jobs.outcomes.index') }}"><div><small>Outcomes to verify</small><strong>{{ $reports['pending_outcomes'] }}</strong><span class="admin-stat-hint">Participant outcomes</span></div></div>
+        <div class="admin-stat" data-href="{{ $statLink('admin.attendance-analytics.index') }}"><div><small>Attendance sessions</small><strong>{{ number_format($reports['counts']['attendance_sessions']) }}</strong><span class="admin-stat-hint">Recorded</span></div></div>
     </div>
     <div class="meal-split">
         <div>

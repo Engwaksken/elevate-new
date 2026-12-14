@@ -42,6 +42,7 @@ import './document-library';
 import './assignment-grids';
 import './collapse-long';
 import './notification-popups';
+import './stat-card-links';
 
 import './admin-universal-responsive';
 

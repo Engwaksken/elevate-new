@@ -183,41 +183,54 @@
 :root .admin-stat--warning{border-color:#fedf89}
 
 /* ---------------------------------------------------------------- link cards */
-:root a.admin-stat{cursor:pointer;padding-bottom:28px}
-:root a.admin-stat::after{
+/* <a class="admin-stat"> and cards made clickable by resources/js/stat-card-links.js (.is-clickable,
+   with the action in data-stat-action, e.g. "Show issued"). */
+:root :is(a.admin-stat,.is-clickable){cursor:pointer;padding-bottom:28px}
+:root a.admin-stat::after,
+:root .is-clickable::after{
     content:"View \2192";
     position:absolute;
     left:18px;
     bottom:9px;
+    max-width:calc(100% - 36px);
+    overflow:hidden;
+    white-space:nowrap;
+    text-overflow:ellipsis;
     color:var(--stat-accent);
     font-size:.72rem;
     font-weight:700;
-    opacity:.55;
+    opacity:.6;
     transition:opacity .18s ease,transform .18s ease;
 }
-:root a.admin-stat:hover,
-:root a.admin-stat:focus-visible{
+:root .is-clickable[data-stat-action]::after{content:attr(data-stat-action) " \2192"}
+:root :is(a.admin-stat,.is-clickable):hover,
+:root :is(a.admin-stat,.is-clickable):focus-visible{
     border-color:var(--stat-accent);
     box-shadow:0 12px 24px -12px rgba(16,24,40,.22);
     transform:translateY(-2px);
 }
-:root a.admin-stat:hover::after,
-:root a.admin-stat:focus-visible::after{opacity:1;transform:translateX(3px)}
-:root a.admin-stat:focus-visible{outline:2px solid var(--stat-accent);outline-offset:2px}
-:root .admin-stat.is-active{
+:root :is(a.admin-stat,.is-clickable):hover::after,
+:root :is(a.admin-stat,.is-clickable):focus-visible::after{opacity:1;transform:translateX(3px)}
+:root :is(a.admin-stat,.is-clickable):focus-visible{outline:2px solid var(--stat-accent);outline-offset:2px}
+:root :is(.admin-stat,.admin-auto-stat,.eh-stat,.eh-track-card,.appt-stat,.ml-stat).is-active{
     border-color:var(--stat-accent);
     box-shadow:0 0 0 3px var(--stat-tint),0 6px 16px -8px rgba(16,24,40,.14);
 }
+:root .eh-stat.is-clickable{padding-bottom:30px}
+
+/* The list a card scrolls to blinks once. */
+@keyframes eh-stat-flash{0%{box-shadow:0 0 0 0 rgba(128,0,0,.35)}100%{box-shadow:0 0 0 14px rgba(128,0,0,0)}}
+:root .eh-stat-flash{animation:eh-stat-flash .9s ease-out 1;scroll-margin-top:90px}
 
 /* Smaller "compact" row (key figures under priorities). */
 :root .admin-stats-grid.compact .admin-stat{min-height:96px;padding:14px 16px 13px}
-:root .admin-stats-grid.compact a.admin-stat{padding-bottom:26px}
+:root .admin-stats-grid.compact :is(a.admin-stat,.is-clickable){padding-bottom:26px}
 :root .admin-stats-grid.compact .admin-stat strong{font-size:1.5rem}
 :root .admin-stats-grid.compact .admin-stat-icon{flex-basis:38px;width:38px;height:38px;border-radius:11px;font-size:.92rem}
 
 @media (prefers-reduced-motion:reduce){
-:root .admin-stat,:root a.admin-stat::after{transition:none}
-:root a.admin-stat:hover,:root a.admin-stat:focus-visible{transform:none}
+:root .admin-stat,:root a.admin-stat::after,:root .is-clickable::after{transition:none}
+:root :is(a.admin-stat,.is-clickable):hover,:root :is(a.admin-stat,.is-clickable):focus-visible{transform:none}
 }
 
 /* Phones: two cards a row, a little tighter. */
@@ -235,8 +248,8 @@
 :root .eh-track-card,
 :root .appt-stat,
 :root .ml-stat{gap:8px;min-height:96px;padding:14px 12px 12px;border-radius:14px}
-:root a.admin-stat{padding-bottom:26px}
-:root a.admin-stat::after{left:12px}
+:root :is(a.admin-stat,.is-clickable){padding-bottom:26px}
+:root :is(a.admin-stat,.is-clickable)::after{left:12px}
 :root .admin-stat-icon,
 :root .admin-auto-stat > i,
 :root .eh-track-card > i,
@@ -266,5 +279,5 @@
 :root .eh-track-card,
 :root .appt-stat,
 :root .ml-stat{box-shadow:none;break-inside:avoid;background:#fff}
-:root a.admin-stat::after{display:none}
+:root a.admin-stat::after,:root .is-clickable::after{display:none}
 }
