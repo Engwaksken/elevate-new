@@ -73,6 +73,23 @@ a.ws-row:hover{background:#fafafa}
 .ws-empty{color:#667085;font-size:.88rem;padding:6px 0}
 .ws-empty .fa-circle-check{color:#067647}
 .ws-more{display:inline-block;margin-top:8px;font-size:.82rem}
+.tt-group{display:flex;align-items:center;gap:8px;margin:14px 0 4px;font-size:.8rem;text-transform:uppercase;letter-spacing:.04em;color:#475467}
+.tt-group span{padding:1px 8px;border-radius:999px;background:#f2f4f7;color:#101828;font-size:.75rem}
+.tt-tone-danger{color:#b42318}.tt-tone-danger span{background:#fef3f2;color:#b42318}
+.tt-tone-warning{color:#b54708}.tt-tone-warning span{background:#fffaeb;color:#b54708}
+.tt-row{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid #f2f4f7}
+.tt-main{flex:1;min-width:0}
+.tt-main strong{display:block;color:#101828}
+.tt-main small{display:block;color:#667085;font-size:.78rem;margin-top:2px}
+.tt-progress{display:block;height:4px;max-width:220px;margin-top:6px;border-radius:4px;background:#f2f4f7;overflow:hidden}
+.tt-progress span{display:block;height:100%;background:#800000}
+.tt-actions{display:flex;gap:6px;flex-shrink:0}
+.tt-actions form{margin:0}
+.tt-done{margin-top:12px}
+.tt-done summary{cursor:pointer;color:#475467;font-size:.85rem}
+.tt-row--done{color:#667085;gap:8px}
+.tt-row--done .fa-circle-check{color:#067647}
+@media(max-width:640px){.tt-row{flex-direction:column;align-items:stretch}.tt-actions{justify-content:flex-end}}
 .ws-card .executive-links{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
 .ws-card .executive-links a{width:auto;min-width:0;margin:0}
 .ws-card .executive-links a span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -111,6 +128,10 @@ a.ws-row:hover{background:#fafafa}
             </a>
         @endforeach
     </nav>
+@endif
+
+@if(isset($todayTasks))
+    @include('admin.dashboard._today-tasks')
 @endif
 
 @if($hasWorkspaces)

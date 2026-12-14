@@ -78,13 +78,37 @@ class RoleWorkspaceDashboardTest extends TestCase
             ->assertDontSee('Needs attention');
     }
 
-    public function test_every_staff_member_sees_their_own_work(): void
+    public function test_dashboard_shows_my_tasks_for_today_with_actions(): void
     {
         $user = $this->staffWith('hr');
-        DB::table('tasks')->insert(['title' => 'Late task', 'assigned_to' => $user->id, 'status' => 'in_progress', 'due_date' => today()->subDay(), 'created_at' => now(), 'updated_at' => now()]);
+        $other = User::factory()->create(['user_type' => 'staff']);
+        $row = fn (array $a) => DB::table('tasks')->insertGetId($a + ['assigned_to' => $user->id, 'status' => 'in_progress', 'created_at' => now(), 'updated_at' => now()]);
+        $late = $row(['title' => 'Send the payroll report', 'due_date' => today()->subDay()]);
+        $row(['title' => 'Call the new hire', 'due_date' => today()]);
+        $row(['title' => 'Next week thing', 'due_date' => today()->addWeek()]);
+        $row(['title' => 'Already finished', 'due_date' => today(), 'status' => 'completed', 'completed_at' => now()]);
+        $row(['title' => 'Someone else task', 'due_date' => today(), 'assigned_to' => $other->id]);
 
         $this->actingAs($user)->get(route('admin.dashboard'))->assertOk()
-            ->assertSee('aria-label="My work"', false)
-            ->assertSeeInOrder(['Open tasks', '1', 'Overdue tasks', '1']);
+            ->assertSee('My tasks today')
+            ->assertSeeInOrder(['Overdue', 'Send the payroll report', 'Due today', 'Call the new hire'])
+            ->assertSee('Done today (1)')
+            ->assertSee(route('staff.tasks.complete', $late), false)
+            ->assertSee(route('staff.tasks.move', $late), false)
+            ->assertDontSee('Next week thing')
+            ->assertDontSee('Someone else task');
+
+        // Marking a task done from the dashboard returns to the dashboard.
+        $this->from(route('admin.dashboard'))->patch(route('staff.tasks.complete', $late))->assertRedirect(route('admin.dashboard'));
+        $this->assertSame('completed', DB::table('tasks')->where('id', $late)->value('status'));
+    }
+
+    public function test_administrators_see_their_tasks_too(): void
+    {
+        $admin = $this->staffWith('administrator');
+        DB::table('tasks')->insert(['title' => 'Approve budget', 'assigned_to' => $admin->id, 'status' => 'not_started', 'due_date' => today(), 'created_at' => now(), 'updated_at' => now()]);
+
+        $this->actingAs($admin)->get(route('admin.dashboard'))->assertOk()
+            ->assertSee('My tasks today')->assertSee('Approve budget');
     }
 }

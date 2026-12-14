@@ -74,13 +74,9 @@ final class StaffWorkspaceService
     /** The signed-in member's own work, shown to every staff member. */
     public function myWork(User $user): array
     {
-        $today = today()->toDateString();
-        $openTasks = ['not_started', 'in_progress', 'returned_for_revision', 'overdue'];
         $employeeId = $this->safe(fn () => (int) DB::table('employees')->where('user_id', $user->id)->value('id'));
 
         return $this->clean(['items' => [
-            $this->item('Open tasks', $this->safe(fn () => DB::table('tasks')->where('assigned_to', $user->id)->whereIn('status', $openTasks)->count()), 'fa-list-check', 'staff.tasks.index'),
-            $this->item('Overdue tasks', $this->safe(fn () => DB::table('tasks')->where('assigned_to', $user->id)->whereIn('status', $openTasks)->whereDate('due_date', '<', $today)->count()), 'fa-triangle-exclamation', 'staff.tasks.index', 'danger'),
             $this->item('My leave awaiting approval', $employeeId ? $this->safe(fn () => DB::table('leave_requests')->where('employee_id', $employeeId)->whereIn('status', ['pending', 'submitted', 'supervisor_approved'])->count()) : 0, 'fa-calendar-minus', 'staff.hr.index'),
             $this->item('My team\'s leave to approve', $this->safe(fn () => DB::table('leave_requests')->join('employees', 'employees.id', '=', 'leave_requests.employee_id')->where('employees.supervisor_user_id', $user->id)->whereIn('leave_requests.status', ['pending', 'submitted'])->count()), 'fa-user-clock', 'admin.hr.leave.index', 'warning'),
             $this->item('Appraisals to review', $this->safe(fn () => DB::table('appraisals')->where('manager_user_id', $user->id)->whereNull('manager_submitted_at')->whereNotNull('employee_submitted_at')->count()), 'fa-clipboard-check', 'staff.appraisals.team', 'warning'),
@@ -433,7 +429,7 @@ final class StaffWorkspaceService
             $workspace['attention'] = array_values(array_filter($workspace['attention'], fn ($i) => $i['value'] > 0));
         }
         if (isset($workspace['items'])) {
-            $workspace['items'] = array_values(array_filter($workspace['items'], fn ($i) => $i['value'] > 0 || $i['label'] === 'Open tasks'));
+            $workspace['items'] = array_values(array_filter($workspace['items'], fn ($i) => $i['value'] > 0));
         }
         if (isset($workspace['links'])) {
             $workspace['links'] = array_values(array_filter(array_map(
