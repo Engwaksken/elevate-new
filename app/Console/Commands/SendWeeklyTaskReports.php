@@ -12,7 +12,8 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Mail;
 
 /**
- * Every Friday: email each staff member's weekly task report (PDF) to their supervisor.
+ * Every Friday: email each staff member's weekly task report (PDF) to their supervisor,
+ * with a copy to the staff member.
  * Each report is sent once per person per week, so a rerun only fills in failures.
  */
 class SendWeeklyTaskReports extends Command
@@ -28,7 +29,7 @@ class SendWeeklyTaskReports extends Command
     {
         $weekStart = Carbon::parse($this->option('week') ?: today())->startOfWeek(Carbon::MONDAY);
         $weekKey = $weekStart->toDateString();
-        $sent = $skipped = $failed = 0;
+        $sent = $skipped = $failed = $copies = 0;
 
         $staff = User::query()
             ->where('user_type', 'staff')->where('status', 'active')
@@ -65,29 +66,59 @@ class SendWeeklyTaskReports extends Command
             $range = $weekStart->format('d M').' – '.$weekStart->copy()->endOfWeek()->format('d M Y');
             $teamUrl = route('staff.tasks.index', ['view' => 'team', 'member' => $person->id, 'week' => $weekKey]);
 
+            $attachment = [
+                'data' => $reports->pdf($person, $weekStart, $data),
+                'name' => $reports->filename($person, $weekStart),
+                'mime' => 'application/pdf',
+            ];
+            $figures = [
+                "Tasks this week: {$summary['planned']} · Completed: {$summary['completed']} ({$summary['completion_rate']}%) · Done on time: {$summary['on_time']}",
+                "Still open: {$summary['open']} · Overdue: {$summary['overdue']}",
+            ];
+
             try {
                 Mail::to($supervisor->email)->send(new SystemMail(
                     subjectLine: "Weekly task report: {$person->name} ({$range})",
                     heading: "{$person->name}'s week",
-                    lines: [
-                        "Here is {$person->name}'s task report for the week of {$range}. The full report is attached as a PDF.",
-                        "Tasks this week: {$summary['planned']} · Completed: {$summary['completed']} ({$summary['completion_rate']}%) · Done on time: {$summary['on_time']}",
-                        "Still open: {$summary['open']} · Overdue: {$summary['overdue']}",
-                    ],
+                    lines: array_merge(
+                        ["Here is {$person->name}'s task report for the week of {$range}. The full report is attached as a PDF."],
+                        $figures,
+                        ["{$person->name} has been sent a copy."],
+                    ),
                     actionUrl: $teamUrl,
                     actionLabel: 'Open team tasks',
                     greeting: 'Hello '.strtok((string) $supervisor->name, ' '),
-                    files: [[
-                        'data' => $reports->pdf($person, $weekStart, $data),
-                        'name' => $reports->filename($person, $weekStart),
-                        'mime' => 'application/pdf',
-                    ]],
+                    files: [$attachment],
                 ));
             } catch (\Throwable $e) {
                 report($e);
                 $failed++;
                 $this->warn("Could not email {$person->name}'s report to {$supervisor->email}: ".$e->getMessage());
                 continue;
+            }
+
+            // The staff member gets their own copy, addressed to them.
+            if (filled($person->email)) {
+                try {
+                    Mail::to($person->email)->send(new SystemMail(
+                        subjectLine: "Your weekly task report ({$range})",
+                        heading: 'Your week',
+                        lines: array_merge(
+                            ["Here is your task report for the week of {$range}. A copy has been sent to your supervisor, {$supervisor->name}."],
+                            $figures,
+                            ['The full report is attached as a PDF.'],
+                        ),
+                        actionUrl: route('staff.tasks.index', ['view' => 'week', 'week' => $weekKey]),
+                        actionLabel: 'Open My Tasks',
+                        greeting: 'Hello '.strtok((string) $person->name, ' '),
+                        files: [$attachment],
+                    ));
+                    $copies++;
+                } catch (\Throwable $e) {
+                    // The supervisor already has the report; a failed copy is logged, not retried.
+                    report($e);
+                    $this->warn("Could not email {$person->name} their copy: ".$e->getMessage());
+                }
             }
 
             // In-app record (also stops a second email for the same week).
@@ -103,7 +134,7 @@ class SendWeeklyTaskReports extends Command
             $sent++;
         }
 
-        $this->info("Weekly task reports for {$weekKey}: {$sent} sent, {$skipped} skipped, {$failed} failed.");
+        $this->info("Weekly task reports for {$weekKey}: {$sent} sent to supervisors ({$copies} copies to staff), {$skipped} skipped, {$failed} failed.");
 
         return $failed > 0 ? self::FAILURE : self::SUCCESS;
     }
