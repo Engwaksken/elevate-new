@@ -33,6 +33,7 @@
 {!! \App\Support\Seo::script(\App\Support\Seo::organisation()) !!}
 {!! \App\Support\Seo::script(\App\Support\Seo::website()) !!}
 @endif
+<script>window.EH_ATTACH = @json(\App\Support\FilePickers::browserConfig(auth()->user()));</script>
 @vite(['resources/css/app.css','resources/js/app.js'])
 @stack('head')
 @include('partials.dynamic-branding')

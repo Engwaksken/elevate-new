@@ -10,11 +10,11 @@ class ContractController extends Controller
     public function store(Request $request, Employee $employee)
     {
         $data = $request->validate([
-            'contract_type'=>['nullable','string','max:100'],
+            'contract_type'=>['nullable', \Illuminate\Validation\Rule::in(\App\Support\HrOptions::CONTRACT_TYPES)],
             'start_date'=>['required','date'],
             'end_date'=>['nullable','date','after_or_equal:start_date'],
             'gross_salary'=>['nullable','numeric','min:0'],
-            'currency'=>['nullable','string','size:3'],
+            'currency'=>['nullable', \Illuminate\Validation\Rule::in(\App\Support\HrOptions::CURRENCIES)],
             'status'=>['required','in:draft,active,expired,terminated'],
             'document'=>['nullable','file','mimes:pdf,doc,docx,jpg,jpeg,png','max:10240'],
         ]);

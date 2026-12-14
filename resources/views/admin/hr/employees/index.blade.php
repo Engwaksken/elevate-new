@@ -110,7 +110,7 @@ $employeeFormTabs = [
 <div class="form-group"><label for="employee-department">Department</label><select id="employee-department" name="department_id"><option value="">None</option>@foreach($departments as $x)<option value="{{ $x->id }}" @selected((int) old('department_id') === $x->id)>{{ $x->name }}</option>@endforeach</select>@if(\App\Support\MasterListAccess::canManageDepartments(auth()->user()))<small class="form-hint">@if($departments->isEmpty())No departments yet. @endif<a href="{{ route('admin.departments.index') }}">Manage departments</a></small>@endif</div>
 <div class="form-group"><label>Position</label><select name="position_id"><option value="">None</option>@foreach($positions as $x)<option value="{{ $x->id }}">{{ $x->title }}</option>@endforeach</select></div>
 <div class="form-group"><label>Supervisor</label><select name="supervisor_user_id"><option value="">None</option>@foreach($users as $u)<option value="{{ $u->id }}">{{ $u->name }}</option>@endforeach</select></div>
-<div class="form-group"><label>Work Location</label><input name="work_location"></div>
+@include('admin.hr.partials.work-location', ['value' => old('work_location') === \App\Support\HrOptions::OTHER ? old('work_location_other') : old('work_location'), 'id' => 'employee-work-location'])
 </div></x-form-tab>
 <x-form-tab name="dates"><div class="modal-grid">
 <div class="form-group"><label>Start Date</label><input type="date" name="start_date"></div>
@@ -126,12 +126,12 @@ $employeeFormTabs = [
 <div class="eh-modal-header"><div><h2>Add Contract</h2><p>{{ data_get($employee,'user.name','Employee') }}</p></div><button type="button" class="eh-modal-close" data-modal-close><i class="fas fa-xmark"></i></button></div>
 <form method="POST" action="{{ route('admin.hr.contracts.store',$employee) }}" enctype="multipart/form-data">@csrf
 <div class="eh-modal-body"><div class="modal-grid">
-<div class="form-group"><label>Contract Type</label><input name="contract_type"></div>
+<div class="form-group"><label for="contract-type-{{ $employee->id }}">Contract Type</label><select id="contract-type-{{ $employee->id }}" name="contract_type"><option value="">Select type</option>@foreach(\App\Support\HrOptions::CONTRACT_TYPES as $type)<option value="{{ $type }}">{{ $type }}</option>@endforeach</select></div>
 <div class="form-group"><label>Status *</label><select name="status">@foreach(['draft','active','expired','terminated'] as $s)<option value="{{ $s }}">{{ ucfirst($s) }}</option>@endforeach</select></div>
 <div class="form-group"><label>Start Date *</label><input type="date" name="start_date" required></div>
 <div class="form-group"><label>End Date</label><input type="date" name="end_date"></div>
 <div class="form-group"><label>Gross Salary</label><input type="number" step=".01" min="0" name="gross_salary"></div>
-<div class="form-group"><label>Currency</label><input name="currency" value="UGX" maxlength="3"></div>
+<div class="form-group"><label for="contract-currency-{{ $employee->id }}">Currency</label><select id="contract-currency-{{ $employee->id }}" name="currency">@foreach(\App\Support\HrOptions::CURRENCIES as $currency)<option value="{{ $currency }}" @selected($currency === 'UGX')>{{ $currency }}</option>@endforeach</select></div>
 <div class="form-group full"><label>Contract file (PDF, DOC, DOCX or image, up to 10 MB)</label><input type="file" name="document" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"><small class="form-hint">Attach the signed contract document for record-keeping.</small></div>
 </div></div><div class="eh-modal-footer"><button type="button" class="btn btn-outline" data-modal-close>Cancel</button><button class="btn btn-primary">Add Contract</button></div>
 </form></div></div>

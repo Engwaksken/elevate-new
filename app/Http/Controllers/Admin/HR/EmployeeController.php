@@ -125,6 +125,12 @@ class EmployeeController extends Controller
 
     private function validated(Request $request, ?Employee $employee=null): array
     {
+        // "Other (specify)" on the work-location dropdown: the typed location is stored.
+        if ($request->input('work_location') === \App\Support\HrOptions::OTHER) {
+            $request->validate(['work_location_other' => ['required', 'string', 'max:190']], [], ['work_location_other' => 'work location']);
+            $request->merge(['work_location' => trim((string) $request->input('work_location_other'))]);
+        }
+
         return $request->validate([
             'user_id'=>['required',Rule::unique('employees','user_id')->ignore($employee?->id),'exists:users,id'],
             'employee_number'=>['required',Rule::unique('employees','employee_number')->ignore($employee?->id)],

@@ -103,6 +103,30 @@ class PlatformSettingsController extends Controller
         ]);
     }
 
+    public function updateFilePickers(Request $request, SettingsService $settings)
+    {
+        $data = $request->validate([
+            'onedrive_client_id' => ['nullable', 'string', 'max:190', 'regex:/^[A-Za-z0-9-]+$/'],
+            'google_client_id' => ['nullable', 'string', 'max:255', 'regex:/^[A-Za-z0-9._-]+$/'],
+            'google_api_key' => ['nullable', 'string', 'max:190', 'regex:/^[A-Za-z0-9_-]+$/'],
+            'google_app_id' => ['nullable', 'string', 'max:40', 'regex:/^[0-9]+$/'],
+        ], [], [
+            'onedrive_client_id' => 'OneDrive application (client) ID',
+            'google_client_id' => 'Google OAuth client ID',
+            'google_api_key' => 'Google API key',
+            'google_app_id' => 'Google project number',
+        ]);
+
+        foreach (\App\Support\FilePickers::KEYS as $key) {
+            $settings->set('file_pickers.'.$key, trim((string) ($data[$key] ?? '')), 'string', 'file_pickers');
+        }
+        \App\Support\FilePickers::forget();
+
+        return back()
+            ->with('success', 'File picker settings saved.')
+            ->with('platform_settings_tab', 'files');
+    }
+
     public function updateBranding(Request $request, SettingsService $settings)
     {
         $data = $request->validate([

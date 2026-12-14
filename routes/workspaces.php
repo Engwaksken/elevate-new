@@ -120,6 +120,7 @@ Route::middleware(['auth', 'staff'])
     ->group(function () {
         Route::get('/', 'index')->name('index');
         Route::get('/shared', 'shared')->name('shared');
+        Route::get('/picker', 'picker')->name('picker');
         Route::get('/sites/{department}', 'library')->name('library');
         Route::post('/sites/{department}/folders', 'storeFolder')->name('folders.store');
         Route::post('/sites/{department}/files', 'upload')->middleware('throttle:30,1')->name('upload');

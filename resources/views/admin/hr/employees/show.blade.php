@@ -100,7 +100,7 @@
             <div class="form-group"><label>Position</label><select name="position_id"><option value="">None</option>@foreach($positions as $p)<option value="{{ $p->id }}" @selected($employee->position_id === $p->id)>{{ $p->title }}</option>@endforeach</select></div>
             <div class="form-group"><label>Supervisor</label><select name="supervisor_user_id"><option value="">None</option>@foreach($users as $u)<option value="{{ $u->id }}" @selected($employee->supervisor_user_id === $u->id)>{{ $u->name }}</option>@endforeach</select></div>
             <div class="form-group"><label>Employment type</label><input name="employment_type" value="{{ $employee->employment_type }}"></div>
-            <div class="form-group"><label>Work location</label><input name="work_location" value="{{ $employee->work_location }}"></div>
+            @include('admin.hr.partials.work-location', ['value' => $employee->work_location, 'id' => 'employee-edit-work-location'])
             <div class="form-group"><label>Start date</label><input type="date" name="start_date" value="{{ optional($employee->start_date)->format('Y-m-d') }}"></div>
             <div class="form-group"><label>Probation end date</label><input type="date" name="probation_end_date" value="{{ optional($employee->probation_end_date)->format('Y-m-d') }}"></div>
             <div class="form-group"><label>Emergency contact name</label><input name="emergency_contact_name" value="{{ $employee->emergency_contact_name }}"></div>

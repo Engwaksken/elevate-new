@@ -495,6 +495,68 @@ class DocumentLibraryController extends Controller
         ], 'inline');
     }
 
+    /**
+     * JSON for the "attach from document libraries" picker shown next to file inputs:
+     * the user's sites, then folders and files at a location, or a name search.
+     * Only items the user may view are returned.
+     */
+    public function picker(Request $request): \Illuminate\Http\JsonResponse
+    {
+        $user = $request->user();
+        $sites = $this->access()->accessibleSites($user);
+        $search = trim((string) $request->get('q'));
+        $fileJson = fn (DocumentFile $f) => [
+            'id' => $f->id,
+            'name' => $f->name,
+            'extension' => strtolower((string) $f->extension),
+            'size' => (int) $f->size,
+            'size_label' => DocumentFile::formatBytes((int) $f->size),
+            'location' => trim(($f->department?->name ?? '').($f->folder ? ' / '.$f->folder->name : ''), ' /'),
+            'url' => route('staff.documents.download', $f),
+        ];
+
+        if (! $request->filled('site')) {
+            $siteIds = $sites->pluck('id');
+            $files = DocumentFile::with(['department', 'folder'])
+                ->whereIn('department_id', $siteIds)
+                ->when($search !== '', fn ($q) => $q->where('name', 'like', '%'.str_replace(['%', '_'], ['\%', '\_'], $search).'%'))
+                ->latest('updated_at')->limit($search !== '' ? 60 : 15)->get()
+                ->filter(fn (DocumentFile $f) => $this->access()->fileRole($user, $f))
+                ->values();
+
+            return response()->json([
+                'sites' => $sites->map(fn (Department $d) => ['id' => $d->id, 'name' => $d->name])->values(),
+                'files' => $files->map($fileJson)->values(),
+                'heading' => $search !== '' ? 'Search results' : 'Recent files',
+            ]);
+        }
+
+        $department = Department::findOrFail($request->integer('site'));
+        $folder = $request->filled('folder')
+            ? DocumentFolder::where('department_id', $department->id)->findOrFail($request->integer('folder'))
+            : null;
+        $role = $this->access()->locationRole($user, $department, $folder);
+        abort_unless($role, 403, 'You do not have access to this location.');
+
+        $folders = DocumentFolder::where('department_id', $department->id)->where('parent_id', $folder?->id)->orderBy('name')->get()
+            ->filter(fn (DocumentFolder $f) => $this->access()->childRole($user, $role, DocumentShare::FOLDER, $f->id));
+        $files = DocumentFile::with(['department', 'folder'])
+            ->where('department_id', $department->id)->where('folder_id', $folder?->id)->orderBy('name')->get()
+            ->filter(fn (DocumentFile $f) => $this->access()->childRole($user, $role, DocumentShare::FILE, $f->id));
+
+        $crumbs = [['label' => $department->name, 'site' => $department->id, 'folder' => null]];
+        foreach ($folder ? $folder->ancestry() : [] as $node) {
+            $crumbs[] = ['label' => $node->name, 'site' => $department->id, 'folder' => $node->id];
+        }
+
+        return response()->json([
+            'site' => ['id' => $department->id, 'name' => $department->name],
+            'crumbs' => $crumbs,
+            'folders' => $folders->map(fn (DocumentFolder $f) => ['id' => $f->id, 'name' => $f->name])->values(),
+            'files' => $files->map($fileJson)->values(),
+        ]);
+    }
+
     public function download(Request $request, DocumentFile $file): Response
     {
         $this->authorizeRole($this->access()->fileRole($request->user(), $file), DocumentShare::VIEW);

@@ -22,10 +22,20 @@ class SecurityHeaders
         }
         $response->headers->set('Referrer-Policy','strict-origin-when-cross-origin');
         $response->headers->set('Permissions-Policy','camera=(), microphone=(), geolocation=(self)');
-        $response->headers->set(
-            'Content-Security-Policy',
-            "default-src 'self'; img-src 'self' data: https:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; frame-ancestors ".($embeddable ? '*' : "'self'").';'
-        );
+        // OneDrive / Google Drive file pickers load their scripts and frames from those
+        // services; their sources are only allowed once an administrator enables them.
+        $pickers = \App\Support\FilePickers::cspSources();
+        $extra = fn (array $sources) => $sources ? ' '.implode(' ', $sources) : '';
+        $policy = "default-src 'self'; img-src 'self' data: https:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'".$extra($pickers['script']).';';
+        if ($pickers['connect']) {
+            $policy .= " connect-src 'self'".$extra($pickers['connect']).';';
+        }
+        if ($pickers['frame']) {
+            $policy .= " frame-src 'self'".$extra($pickers['frame']).';';
+        }
+        $policy .= ' frame-ancestors '.($embeddable ? '*' : "'self'").';';
+
+        $response->headers->set('Content-Security-Policy', $policy);
 
         return $response;
     }

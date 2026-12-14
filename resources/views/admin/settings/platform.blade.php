@@ -44,6 +44,7 @@
     <button class="appraisal-admin-kra-tab" type="button" data-config-tab="backup">Backup & Storage</button>
     <button class="appraisal-admin-kra-tab" type="button" data-config-tab="maintenance">Maintenance</button>
     <button class="appraisal-admin-kra-tab" type="button" data-config-tab="email">Email</button>
+    <button class="appraisal-admin-kra-tab" type="button" data-config-tab="files">File Attachments</button>
     <button class="appraisal-admin-kra-tab" type="button" data-config-tab="ai">AI Provider</button>
     <button class="appraisal-admin-kra-tab" type="button" data-config-tab="admissions">Admissions</button>
 </div>
@@ -212,6 +213,34 @@
 <button class="btn btn-primary"><i class="fas fa-floppy-disk"></i> Save email settings</button>
 </form>
 <p class="admin-cell-hint" style="margin-top:12px">Common settings: Gmail / Google Workspace - smtp.gmail.com, 587, STARTTLS, app password. Microsoft 365 - smtp.office365.com, 587, STARTTLS. cPanel hosting - mail.yourdomain, 465, SSL/TLS, the mailbox's full address and password.</p>
+</div>
+</section>
+
+<section data-config-panel="files" hidden>
+@php($fp = \App\Support\FilePickers::settings())
+<div class="admin-panel">
+<h2>Attach files from</h2>
+<p>Every file upload in the platform offers <strong>This device</strong>, and staff also get <strong>Document libraries</strong>. Add the IDs below to also offer <strong>OneDrive</strong> and <strong>Google Drive</strong>. Leave a section empty to hide that option.</p>
+@if($errors->hasAny(['onedrive_client_id','google_client_id','google_api_key','google_app_id']))<div class="alert alert-danger" role="alert">{{ $errors->first() }}</div>@endif
+<form method="POST" action="{{ route('admin.platform-settings.file-pickers') }}">
+@csrf
+@method('PUT')
+<h3 style="margin:18px 0 6px">OneDrive / SharePoint <span class="status-chip {{ \App\Support\FilePickers::oneDriveEnabled() ? 'active' : 'inactive' }}">{{ \App\Support\FilePickers::oneDriveEnabled() ? 'On' : 'Off' }}</span></h3>
+<div class="eh-form-grid">
+    <div class="full"><label for="fp-onedrive">Application (client) ID</label><input id="fp-onedrive" name="onedrive_client_id" value="{{ old('onedrive_client_id', $fp['onedrive_client_id']) }}" placeholder="e.g. 3f2504e0-4f89-11d3-9a0c-0305e82c3301" maxlength="190"></div>
+</div>
+<p class="admin-cell-hint">In the Microsoft Entra admin centre, register an app (any organisational directory and personal Microsoft accounts), add a <em>Single-page application</em> platform with redirect URI <code>{{ route('file-pickers.onedrive-callback') }}</code>, and grant the delegated Microsoft Graph permission <code>Files.Read.All</code>. Paste the Application (client) ID here.</p>
+
+<h3 style="margin:18px 0 6px">Google Drive <span class="status-chip {{ \App\Support\FilePickers::googleEnabled() ? 'active' : 'inactive' }}">{{ \App\Support\FilePickers::googleEnabled() ? 'On' : 'Off' }}</span></h3>
+<div class="eh-form-grid">
+    <div class="full"><label for="fp-gclient">OAuth client ID</label><input id="fp-gclient" name="google_client_id" value="{{ old('google_client_id', $fp['google_client_id']) }}" placeholder="1234567890-abc.apps.googleusercontent.com" maxlength="255"></div>
+    <div><label for="fp-gkey">API key</label><input id="fp-gkey" name="google_api_key" value="{{ old('google_api_key', $fp['google_api_key']) }}" maxlength="190"></div>
+    <div><label for="fp-gapp">Project number (App ID)</label><input id="fp-gapp" name="google_app_id" value="{{ old('google_app_id', $fp['google_app_id']) }}" inputmode="numeric" maxlength="40"></div>
+</div>
+<p class="admin-cell-hint">In Google Cloud Console, enable the <em>Google Picker API</em> and <em>Google Drive API</em>, create an OAuth client ID (Web application, authorised JavaScript origin <code>{{ rtrim(url('/'), '/') }}</code>) and an API key restricted to the Picker API and this site. The project number is on the project dashboard. The scope used is <code>drive.file</code>, so the platform only sees files the user picks.</p>
+
+<button class="btn btn-primary"><i class="fas fa-floppy-disk"></i> Save file attachment settings</button>
+</form>
 </div>
 </section>
 

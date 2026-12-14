@@ -3184,3 +3184,43 @@ tbody tr:hover {
 /* Auto-added show/hide password buttons (resources/js/password-toggle.js). */
 .password-wrap input.pw-has-toggle { padding-right: 46px !important; }
 .password-wrap > .password-toggle[data-pw-auto] { right: 6px; }
+
+/* ---- Attach-from picker (resources/js/file-attach.js) ---- */
+.fa-field{position:relative;display:flex;flex-direction:column;gap:6px;min-width:0}
+.fa-field input.fa-native{position:absolute!important;width:1px!important;height:1px!important;opacity:0!important;pointer-events:none!important;overflow:hidden;clip:rect(0 0 0 0)}
+.fa-bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.fa-bar-label{font-size:.8rem;color:var(--ad-muted,#667085);margin-right:2px}
+.fa-source{display:inline-flex!important;align-items:center;gap:6px;width:auto!important;padding:6px 11px!important;border:1px solid var(--ad-border,#d0d5dd)!important;border-radius:8px!important;background:#fff!important;color:var(--ad-text,#344054)!important;font-size:.82rem!important;font-weight:600;line-height:1.2;cursor:pointer;box-shadow:none!important;min-height:0!important}
+.fa-source:hover,.fa-source:focus-visible{border-color:var(--primary,#7a1e5a)!important;color:var(--primary,#7a1e5a)!important;outline:none}
+.fa-source i{font-size:.9rem}
+.fa-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+.fa-list li{display:flex;align-items:center;gap:8px;padding:6px 8px 6px 10px;border:1px solid var(--ad-border,#e4e7ec);border-radius:8px;background:var(--ad-surface-2,#f9fafb);font-size:.85rem;min-width:0}
+.fa-list .fa-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.fa-list small{color:var(--ad-muted,#667085);white-space:nowrap}
+.fa-remove{display:inline-flex!important;align-items:center;gap:4px;width:auto!important;border:0!important;background:transparent!important;color:#b42318!important;font-size:.8rem!important;font-weight:600;padding:3px 6px!important;cursor:pointer;border-radius:6px!important;box-shadow:none!important;min-height:0!important}
+.fa-remove:hover,.fa-remove:focus-visible{background:#fef3f2!important;outline:none}
+.fa-status{font-size:.8rem;color:var(--ad-muted,#667085)}
+.fa-status:empty{display:none}
+.fa-status.is-error,.fa-error{color:#b42318}
+.fa-dialog-backdrop{position:fixed;inset:0;z-index:10050;background:rgba(16,24,40,.45);display:flex;align-items:center;justify-content:center;padding:16px}
+.fa-dialog{background:#fff;color:#101828;border-radius:14px;width:min(620px,100%);max-height:min(640px,92vh);display:flex;flex-direction:column;box-shadow:0 20px 50px rgba(16,24,40,.25);overflow:hidden}
+.fa-dialog-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:14px 16px;border-bottom:1px solid #eaecf0}
+.fa-dialog-close{border:0;background:transparent;font-size:1.1rem;cursor:pointer;color:#667085;padding:4px 8px;width:auto}
+.fa-dialog-search{display:flex;gap:8px;padding:12px 16px 4px}
+.fa-dialog-search input{flex:1;min-width:0}
+.fa-crumbs{display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding:6px 16px;font-size:.82rem;color:#667085}
+.fa-crumbs button{border:0;background:transparent;color:var(--primary,#7a1e5a);cursor:pointer;padding:2px 4px;font-weight:600;width:auto;font-size:.82rem}
+.fa-dialog-body{flex:1;overflow:auto;padding:4px 16px 12px}
+.fa-dialog-body h4{margin:10px 0 4px;font-size:.78rem;text-transform:uppercase;letter-spacing:.04em;color:#667085}
+.fa-browse{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.fa-browse-item{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:0;border-bottom:1px solid #f2f4f7;background:transparent;padding:9px 6px;cursor:pointer;font-size:.9rem;color:#101828;border-radius:0}
+.fa-browse-item:hover{background:#f9fafb}
+.fa-browse-item input{width:auto;margin:0}
+.fa-browse-item i{color:var(--primary,#7a1e5a);width:18px;text-align:center}
+.fa-browse-item span{display:flex;flex-direction:column;min-width:0}
+.fa-browse-item small{color:#667085;font-size:.76rem}
+.fa-browse label.fa-browse-item{display:flex!important;width:100%!important;margin:0!important;font-weight:400}
+.fa-browse li.is-disabled{opacity:.5}
+.fa-muted{color:#667085;font-size:.88rem;padding:10px 0}
+.fa-dialog-foot{display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:12px 16px;border-top:1px solid #eaecf0}
+.fa-picked{margin-right:auto;font-size:.82rem;color:#667085}

@@ -7,6 +7,7 @@
     <title>@yield('title', 'ElevateHer360 Administration')</title>
     <meta name="robots" content="noindex, nofollow">
 
+    <script>window.EH_ATTACH = @json(\App\Support\FilePickers::browserConfig(auth()->user()));</script>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @stack('head')
 @include('partials.dynamic-branding')
