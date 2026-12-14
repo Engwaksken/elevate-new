@@ -21,7 +21,7 @@ class CourseAssessmentListTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_exhausted_assessment_is_shown_completed_not_linked(): void
+    public function test_exhausted_assessment_is_shown_completed_and_stays_viewable(): void
     {
         $user = User::factory()->create(['user_type' => 'participant', 'status' => 'active', 'email_verified_at' => now()]);
         $course = Course::create(['title' => 'Web Development', 'status' => 'published', 'pass_mark' => 60]);
@@ -42,13 +42,50 @@ class CourseAssessmentListTest extends TestCase
             ->assertSee('participant-lesson-group', false)
             ->assertSee('Welcome lesson');
 
-        $page->assertDontSee(route('learning.assessment.show', $quiz), false)
+        $page->assertSee(route('learning.assessment.show', $quiz), false)
+            ->assertSee('View details')
             ->assertSee('All 2 attempts used')
             ->assertSee('Best score 70%')
             ->assertSee(route('learning.assessment.show', $exam), false)
             ->assertSee('2 of 2 attempts left');
 
-        // Every link the page still offers opens.
-        $this->actingAs($user)->get(route('learning.assessment.show', $exam))->assertOk();
+        // Every link the page offers opens.
+        $this->actingAs($user)->get(route('learning.assessment.show', $exam))->assertOk()
+            ->assertSee('Submit Assessment');
+
+        // A completed assessment still shows its instructions and files, without the submit form.
+        \Illuminate\Support\Facades\Storage::fake('local');
+        \Illuminate\Support\Facades\Storage::disk('local')->put('learning/brief.pdf', '%PDF-1.4');
+        $brief = \App\Models\LearningFile::create([
+            'assessment_id' => $quiz->id, 'disk' => 'local', 'path' => 'learning/brief.pdf',
+            'original_name' => 'Quiz brief.pdf', 'stored_name' => 'brief.pdf', 'mime_type' => 'application/pdf', 'size_bytes' => 10,
+        ]);
+        $quiz->update(['instructions' => 'Answer every question.']);
+        $this->actingAs($user)->get(route('learning.assessment.show', $quiz))->assertOk()
+            ->assertSee('Answer every question.')
+            ->assertSee('Quiz brief.pdf')
+            ->assertSee('You have used all 2 attempts')
+            ->assertSee('Attempt 2')
+            ->assertDontSee('Submit Quiz');
+
+        // Submitting is still refused.
+        $this->actingAs($user)->post(route('learning.assessment.submit', $quiz), [])->assertForbidden();
+    }
+
+    public function test_overdue_assignment_stays_viewable_but_cannot_be_submitted(): void
+    {
+        $user = User::factory()->create(['user_type' => 'participant', 'status' => 'active', 'email_verified_at' => now()]);
+        $course = Course::create(['title' => 'Data Basics', 'status' => 'published', 'pass_mark' => 60]);
+        Enrolment::create(['user_id' => $user->id, 'course_id' => $course->id, 'status' => 'enrolled']);
+        $assignment = Assessment::create(['course_id' => $course->id, 'title' => 'Budget sheet', 'type' => 'assignment', 'instructions' => 'Fill in the budget template.',
+            'max_attempts' => 1, 'is_published' => true, 'pass_mark' => 60, 'due_at' => now()->subDays(3)]);
+
+        $this->actingAs($user)->get(route('learning.course.dashboard', $course))->assertOk()
+            ->assertSee(route('learning.assessment.show', $assignment), false);
+
+        $this->actingAs($user)->get(route('learning.assessment.show', $assignment))->assertOk()
+            ->assertSee('Fill in the budget template.')
+            ->assertSee('past its due date')
+            ->assertDontSee('Submit Assignment');
     }
 }

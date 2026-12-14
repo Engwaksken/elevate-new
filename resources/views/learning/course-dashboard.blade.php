@@ -131,14 +131,15 @@
                         </span>
                         @if($card->best)<span><i class="fas fa-star"></i>Best score {{ $card->best }}</span>@endif
                     </div>
-                    @unless($card->exhausted)
+                    {{-- Always open: completed and overdue work keeps its instructions, files and submissions. --}}
                     <div class="ag-card-actions">
                         <a class="btn btn-outline btn-sm" href="{{ route('learning.assessment.show',$assessment) }}">
-                            <i class="fas {{ $card->overdue ? 'fa-clock' : 'fa-arrow-right' }}"></i>
-                            {{ $card->overdue ? ($card->ext && $card->ext->isPending() ? 'View request' : 'Request extension') : 'Open' }}
+                            <i class="fas {{ $card->exhausted ? 'fa-eye' : ($card->overdue ? 'fa-clock' : 'fa-arrow-right') }}"></i>
+                            @if($card->exhausted)View details
+                            @elseif($card->overdue){{ $card->ext && $card->ext->isPending() ? 'View request' : 'Request extension' }}
+                            @else Open @endif
                         </a>
                     </div>
-                    @endunless
                 </article>
             @endforeach
             </div>

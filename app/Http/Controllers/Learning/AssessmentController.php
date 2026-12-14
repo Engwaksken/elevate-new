@@ -37,7 +37,9 @@ class AssessmentController extends Controller
             ->where('user_id', auth()->id())
             ->count();
 
-        abort_if($attempts >= $assessment->max_attempts, 403, 'Maximum attempts reached.');
+        // Participants can always come back to read the brief, open its files and see
+        // their submissions; only submitting is closed once attempts run out or it is overdue.
+        $attemptsUsedUp = $assessment->max_attempts > 0 && $attempts >= $assessment->max_attempts;
 
         $files = app(LearningFileService::class);
         $briefFiles = $files->assessmentFiles($assessment);
@@ -56,9 +58,10 @@ class AssessmentController extends Controller
         $dueState['effective_due'] = $assignments->effectiveDueAt($assessment, $context);
         $dueState['base_due'] = $assignments->baseDueAt($assessment, $context);
         $dueState['extension'] = $context['latest'][$assessment->id] ?? null;
-        $dueState['can_request_extension'] = $dueState['can_request_extension'] && $enrolled;
+        $dueState['can_request_extension'] = $dueState['can_request_extension'] && $enrolled && ! $attemptsUsedUp;
+        $canSubmit = ! $attemptsUsedUp && ! ($dueState['is_overdue'] ?? false);
 
-        return view('learning.assessments.show', compact('assessment','attempts','briefFiles','previousAttempts','dueState'));
+        return view('learning.assessments.show', compact('assessment','attempts','briefFiles','previousAttempts','dueState','attemptsUsedUp','canSubmit'));
     }
 
     /**

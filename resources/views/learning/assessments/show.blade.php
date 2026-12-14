@@ -31,6 +31,13 @@
 <div class="alert alert-danger" role="alert">{{ $errors->first() }}</div>
 @endif
 
+@if($attemptsUsedUp)
+<div class="alert alert-info" role="status" style="margin-top:12px">
+    <i class="fas fa-circle-check"></i>
+    You have used all {{ $assessment->max_attempts }} {{ \Illuminate\Support\Str::plural('attempt', $assessment->max_attempts) }} for this {{ $assessment->type }}, so it can no longer be submitted. You can still read the instructions, open the files and see your submissions.
+</div>
+@endif
+
 @php($effectiveDue = $dueState['effective_due'] ?? null)
 @php($extension = $dueState['extension'] ?? null)
 @php($isOverdue = (bool) ($dueState['is_overdue'] ?? false))
@@ -66,8 +73,8 @@
     </div>
     @endif
 
-    @if($isOverdue)
-        <p style="margin:10px 0 0">This assignment is past its due date, so it can no longer be submitted. @if($dueState['can_request_extension'] ?? false)You can ask your instructor for more time below.@endif</p>
+    @if($isOverdue && ! $attemptsUsedUp)
+        <p style="margin:10px 0 0">This assignment is past its due date, so it can no longer be submitted. You can still read the instructions and open the files. @if($dueState['can_request_extension'] ?? false)You can ask your instructor for more time below.@endif</p>
     @endif
 
     @if($dueState['can_request_extension'] ?? false)
@@ -87,7 +94,7 @@
 </section>
 @endif
 
-@unless($isOverdue)
+@if($canSubmit)
 <form method="POST" enctype="multipart/form-data" action="{{ route('learning.assessment.submit',$assessment) }}">
 @csrf
 @foreach($assessment->questions as $question)
@@ -120,6 +127,6 @@
 
 <button>Submit {{ $assessment->type === 'assignment' ? 'Assignment' : 'Assessment' }}</button>
 </form>
-@endunless
+@endif
 </div>
 @endsection
