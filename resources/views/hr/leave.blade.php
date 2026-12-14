@@ -41,6 +41,7 @@
             </div>
             <div class="lv-dates"><i class="fas fa-calendar-days"></i> {{ $leave->start_date->format('D d M Y') }} @if(! $leave->start_date->isSameDay($leave->end_date)) – {{ $leave->end_date->format('D d M Y') }} @endif <span>· {{ rtrim(rtrim(number_format((float) $leave->days_requested, 1), '0'), '.') }} {{ \Illuminate\Support\Str::plural('day', (float) $leave->days_requested) }}</span></div>
             @if($leave->reason)<p class="lv-reason">{{ $leave->reason }}</p>@endif
+            @if($leave->attachment_path)<a class="lv-doc" href="{{ route('hr.leave.attachment', $leave) }}" target="_blank" rel="noopener"><i class="fas fa-paperclip"></i> Supporting document</a>@endif
             @if($leave->decision_notes)<p class="lv-note"><i class="fas fa-comment-dots"></i> {{ $leave->decision_notes }}</p>@endif
             <ol class="lv-steps" aria-label="Approval progress">
                 @php $step = ['pending' => 1, 'submitted' => 1, 'supervisor_approved' => 2, 'hr_approved' => 3][$leave->status] ?? 0; @endphp
@@ -85,7 +86,7 @@
 {{-- Request leave --}}
 <div class="eh-modal" id="leave-new" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="leave-new-title" @if($errors->any() && ! old('leave_id')) data-modal-autoopen @endif>
 <div class="eh-modal-dialog">
-<form method="POST" action="{{ route('hr.leave.store') }}">
+<form method="POST" action="{{ route('hr.leave.store') }}" enctype="multipart/form-data" data-leave-form>
     @csrf
     <div class="eh-modal-header">
         <div><h2 id="leave-new-title">Request leave</h2><p>Your supervisor reviews it first, then HR gives final approval.</p></div>
@@ -96,15 +97,20 @@
         @if($leaveTypes->isEmpty())<div class="icm-notice" role="alert"><span><i class="fas fa-circle-info"></i> No leave types have been set up yet, so leave can't be requested. Please ask HR to add them.</span></div>@endif
         <div class="modal-grid">
             <div class="form-group full"><label for="leave-type">Leave type *</label>
-                <select id="leave-type" name="leave_type_id" required>
-                    @foreach($leaveTypes as $type)<option value="{{ $type->id }}" @selected((int) old('leave_type_id') === $type->id)>{{ $type->name }} ({{ ($balances[$type->id] ?? null) === null ? 'no set limit' : rtrim(rtrim(number_format($balances[$type->id], 1), '0'), '.').' days left' }})</option>@endforeach
+                <select id="leave-type" name="leave_type_id" required data-leave-type>
+                    @foreach($leaveTypes as $type)<option value="{{ $type->id }}" data-needs-doc="{{ $type->requires_attachment ? 1 : 0 }}" @selected((int) old('leave_type_id') === $type->id)>{{ $type->name }} ({{ ($balances[$type->id] ?? null) === null ? 'no set limit' : rtrim(rtrim(number_format($balances[$type->id], 1), '0'), '.').' days left' }})</option>@endforeach
                 </select>
             </div>
             <div class="form-group"><label for="leave-start">First day *</label><input id="leave-start" type="date" name="start_date" value="{{ old('start_date') }}" min="{{ today()->toDateString() }}" required></div>
             <div class="form-group"><label for="leave-end">Last day *</label><input id="leave-end" type="date" name="end_date" value="{{ old('end_date') }}" min="{{ today()->toDateString() }}" required></div>
             <div class="form-group full"><label for="leave-reason">Reason</label><textarea id="leave-reason" name="reason" rows="3" maxlength="2000">{{ old('reason') }}</textarea></div>
+            <div class="form-group full" data-leave-doc style="display:none">
+                <label for="leave-doc">Supporting document *</label>
+                <input id="leave-doc" type="file" name="attachment" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx">
+                <small class="form-hint">This leave type needs a supporting document, such as a medical certificate or letter. PDF, Word or image, up to 10 MB.</small>
+            </div>
         </div>
-        <p class="lv-muted">Weekends aren’t counted as leave days.</p>
+        <p class="lv-muted">Non-working days and public holidays aren’t counted as leave days.</p>
     </div>
     <div class="eh-modal-footer">
         <button type="button" class="btn btn-outline" data-modal-close>Cancel</button>
@@ -119,7 +125,7 @@
 @php($editing = $errors->any() && (int) old('leave_id') === $leave->id)
 <div class="eh-modal" id="leave-edit-{{ $leave->id }}" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="leave-edit-title-{{ $leave->id }}" @if($editing) data-modal-autoopen @endif>
 <div class="eh-modal-dialog">
-<form method="POST" action="{{ route('hr.leave.update', $leave) }}">
+<form method="POST" action="{{ route('hr.leave.update', $leave) }}" enctype="multipart/form-data" data-leave-form @if($leave->attachment_path) data-has-doc @endif>
     @csrf @method('PUT')
     <input type="hidden" name="leave_id" value="{{ $leave->id }}">
     <div class="eh-modal-header">
@@ -130,15 +136,24 @@
         @if($editing)<div class="icm-notice" role="alert"><span><i class="fas fa-triangle-exclamation"></i> {{ $errors->first() }}</span></div>@endif
         <div class="modal-grid">
             <div class="form-group full"><label for="le-type-{{ $leave->id }}">Leave type *</label>
-                <select id="le-type-{{ $leave->id }}" name="leave_type_id" required>
-                    @foreach($leaveTypes as $type)<option value="{{ $type->id }}" @selected((int) ($editing ? old('leave_type_id') : $leave->leave_type_id) === $type->id)>{{ $type->name }}</option>@endforeach
+                <select id="le-type-{{ $leave->id }}" name="leave_type_id" required data-leave-type>
+                    @foreach($leaveTypes as $type)<option value="{{ $type->id }}" data-needs-doc="{{ $type->requires_attachment ? 1 : 0 }}" @selected((int) ($editing ? old('leave_type_id') : $leave->leave_type_id) === $type->id)>{{ $type->name }}</option>@endforeach
                 </select>
             </div>
             <div class="form-group"><label for="le-start-{{ $leave->id }}">First day *</label><input id="le-start-{{ $leave->id }}" type="date" name="start_date" value="{{ $editing ? old('start_date') : $leave->start_date->toDateString() }}" min="{{ today()->toDateString() }}" required></div>
             <div class="form-group"><label for="le-end-{{ $leave->id }}">Last day *</label><input id="le-end-{{ $leave->id }}" type="date" name="end_date" value="{{ $editing ? old('end_date') : $leave->end_date->toDateString() }}" min="{{ today()->toDateString() }}" required></div>
             <div class="form-group full"><label for="le-reason-{{ $leave->id }}">Reason</label><textarea id="le-reason-{{ $leave->id }}" name="reason" rows="3" maxlength="2000">{{ $editing ? old('reason') : $leave->reason }}</textarea></div>
+            <div class="form-group full" data-leave-doc @if(! $leave->attachment_path) style="display:none" @endif>
+                <label for="le-doc-{{ $leave->id }}">Supporting document <span data-doc-star>*</span></label>
+                @if($leave->attachment_path)
+                    <p class="lv-doc-current"><a href="{{ route('hr.leave.attachment', $leave) }}" target="_blank" rel="noopener"><i class="fas fa-paperclip"></i> View current document</a>
+                    <label class="lv-doc-remove" data-doc-remove><input type="checkbox" name="remove_attachment" value="1"> Remove it</label></p>
+                @endif
+                <input id="le-doc-{{ $leave->id }}" type="file" name="attachment" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx">
+                <small class="form-hint">{{ $leave->attachment_path ? 'Attach a file to replace the current one.' : 'PDF, Word or image, up to 10 MB.' }}</small>
+            </div>
         </div>
-        <p class="lv-muted">Weekends aren’t counted as leave days.</p>
+        <p class="lv-muted">Non-working days and public holidays aren’t counted as leave days.</p>
     </div>
     <div class="eh-modal-footer">
         <button type="button" class="btn btn-outline" data-modal-close>Close</button>
@@ -201,7 +216,36 @@
 .lv-note-info{background:#eff8ff;color:#175cd3}
 .lv-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
 .lv-actions .lv-danger{color:#b42318;border-color:#fda29b}
+.lv-doc{align-self:flex-start;font-size:.76rem;font-weight:600;color:#800000;text-decoration:none}
+.lv-doc:hover{text-decoration:underline}
+.lv-doc-current{display:flex;flex-wrap:wrap;align-items:center;gap:14px;margin:0 0 8px;font-size:.84rem}
+.lv-doc-current a{color:#800000;font-weight:600}
+.lv-doc-remove{display:inline-flex;align-items:center;gap:6px;margin:0!important;font-weight:500!important;color:#b42318}
+.lv-doc-remove input{width:auto!important;margin:0}
 @media(max-width:1100px){.lv-list{grid-template-columns:1fr}}
 @media(max-width:900px){.lv-layout{grid-template-columns:1fr}}
 </style>
+<script>
+// Show the supporting-document field only for leave types that need one.
+(() => {
+    const sync = (form) => {
+        const select = form.querySelector('[data-leave-type]');
+        const box = form.querySelector('[data-leave-doc]');
+        if (!select || !box) return;
+        const needs = select.selectedOptions[0]?.dataset.needsDoc === '1';
+        const hasDoc = form.hasAttribute('data-has-doc');
+        box.style.display = needs || hasDoc ? '' : 'none';
+        const input = box.querySelector('input[type=file]');
+        const remove = box.querySelector('[data-doc-remove]');
+        const star = box.querySelector('[data-doc-star]');
+        if (input) input.required = needs && !hasDoc;
+        if (remove) remove.style.display = needs ? 'none' : '';
+        if (star) star.style.display = needs ? '' : 'none';
+    };
+    document.querySelectorAll('[data-leave-form]').forEach((form) => {
+        sync(form);
+        form.querySelector('[data-leave-type]')?.addEventListener('change', () => sync(form));
+    });
+})();
+</script>
 @endsection

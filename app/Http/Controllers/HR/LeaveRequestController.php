@@ -12,10 +12,14 @@ use App\Services\LeaveService;
 use App\Services\NotificationDispatcher;
 use App\Support\LeaveApprovalAccess;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 
 class LeaveRequestController extends Controller
 {
+    private const ATTACHMENT_DISK = 'local';
+    private const ATTACHMENT_DIR = 'leave-attachments';
+
     use ExportsTables;
     public function index(Request $request)
     {
@@ -72,6 +76,12 @@ class LeaveRequestController extends Controller
 
         $data['days_requested']=$service->workingDays($data['start_date'],$data['end_date']);
         $service->assertRequestAllowed($employee,$data);
+        $this->assertAttachment($request, $data);
+
+        $data = $this->withoutFileFields($data);
+        if ($request->hasFile('attachment')) {
+            $data['attachment_path'] = $request->file('attachment')->store(self::ATTACHMENT_DIR, self::ATTACHMENT_DISK);
+        }
 
         $employee->leaveRequests()->create($data+['status'=>'submitted']);
 
@@ -91,8 +101,22 @@ class LeaveRequestController extends Controller
         $data['days_requested'] = $service->workingDays($data['start_date'], $data['end_date']);
 
         $service->assertRequestAllowed($leave->employee, $data, $leave->id);
+        $removing = $request->boolean('remove_attachment') && ! $request->hasFile('attachment');
+        $this->assertAttachment($request, $data, $removing ? null : $leave->attachment_path);
+
+        $old = $leave->attachment_path;
+        $data = $this->withoutFileFields($data);
+        if ($request->hasFile('attachment')) {
+            $data['attachment_path'] = $request->file('attachment')->store(self::ATTACHMENT_DIR, self::ATTACHMENT_DISK);
+        } elseif ($removing) {
+            $data['attachment_path'] = null;
+        }
 
         $leave->update($data);
+
+        if ($old && $old !== $leave->attachment_path) {
+            Storage::disk(self::ATTACHMENT_DISK)->delete($old);
+        }
 
         return redirect()->route('hr.leave.index')->with('success', 'Leave request updated.');
     }
@@ -155,6 +179,44 @@ class LeaveRequestController extends Controller
         );
 
         return redirect()->route('hr.leave.index')->with('success', 'Cancellation request sent to HR. Your leave stays approved until HR responds.');
+    }
+
+    /** The supporting document: the employee, their supervisor, HR and administrators. */
+    public function attachment(LeaveRequest $leave)
+    {
+        $user = auth()->user();
+        $ownerId = $leave->employee?->user_id;
+        abort_unless(
+            (int) $ownerId === (int) $user->id || LeaveApprovalAccess::isHr($user) || LeaveApprovalAccess::supervises($user, $leave),
+            403,
+            'You cannot open this document.'
+        );
+        abort_unless($leave->attachment_path && Storage::disk(self::ATTACHMENT_DISK)->exists($leave->attachment_path), 404);
+
+        $extension = pathinfo($leave->attachment_path, PATHINFO_EXTENSION);
+        $name = \Illuminate\Support\Str::slug(($leave->employee?->user?->name ?? 'staff').' '.($leave->leaveType?->name ?? 'leave').' '.$leave->start_date->format('Y-m-d')).'.'.$extension;
+
+        return Storage::disk(self::ATTACHMENT_DISK)->response($leave->attachment_path, $name, [
+            'X-Content-Type-Options' => 'nosniff',
+        ], in_array(strtolower($extension), ['pdf', 'jpg', 'jpeg', 'png'], true) ? 'inline' : 'attachment');
+    }
+
+    /** Leave types marked "needs a supporting document" must have one. */
+    private function assertAttachment(Request $request, array $data, ?string $existing = null): void
+    {
+        $type = LeaveType::find($data['leave_type_id']);
+        if ($type?->requires_attachment && ! $request->hasFile('attachment') && ! $existing) {
+            throw ValidationException::withMessages([
+                'attachment' => "{$type->name} needs a supporting document, such as a medical certificate or letter. Please attach it.",
+            ]);
+        }
+    }
+
+    private function withoutFileFields(array $data): array
+    {
+        unset($data['attachment'], $data['remove_attachment']);
+
+        return $data;
     }
 
     private function authoriseOwn(LeaveRequest $leave): void

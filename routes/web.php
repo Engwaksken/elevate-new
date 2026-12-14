@@ -1010,6 +1010,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/hr/leave',[LeaveRequestController::class,'store'])->name('hr.leave.store');
     Route::put('/hr/leave/{leave}',[LeaveRequestController::class,'update'])->name('hr.leave.update');
     Route::post('/hr/leave/{leave}/cancel',[LeaveRequestController::class,'cancel'])->name('hr.leave.cancel');
+    Route::get('/hr/leave/{leave}/attachment',[LeaveRequestController::class,'attachment'])->name('hr.leave.attachment');
 
     Route::get('/staff/appraisals',[StaffAppraisalController::class,'index'])->name('staff.appraisals.index');
     Route::get('/staff/appraisals/team',[StaffAppraisalController::class,'team'])->name('staff.appraisals.team');
