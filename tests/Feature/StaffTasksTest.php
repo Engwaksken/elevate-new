@@ -131,7 +131,8 @@ class StaffTasksTest extends TestCase
 
         $this->actingAs($this->staff)->get(route('staff.tasks.index'))
             ->assertSee('Done today')
-            ->assertSee('1/1 this week · 1 done overall');
+            ->assertSee('1/1 tasks done')
+            ->assertSee('week of 28 Sep: 1/1');
 
         // Reopening clears the completion time.
         $this->actingAs($this->staff)->put(route('staff.tasks.update', $task), [

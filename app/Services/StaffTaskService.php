@@ -202,7 +202,10 @@ class StaffTaskService
     }
 
     /**
-     * Per-KPI task counts for the given people: this week and overall.
+     * Per-KPI task progress for the given people: this week and overall.
+     *
+     * "progress" is the average progress of the KPI's tasks, where a completed
+     * task counts as 100% and an open task counts at its own progress %.
      */
     public function kpiSummary(Collection $kpis, Carbon $weekStart): Collection
     {
@@ -215,20 +218,60 @@ class StaffTaskService
             ->where(fn (Builder $query) => $query
                 ->whereIn('staff_kpi_id', $kpis->where('type', 'staff')->pluck('id'))
                 ->orWhereIn('appraisal_kpi_id', $kpis->where('type', 'appraisal')->pluck('id')))
-            ->get(['id', 'staff_kpi_id', 'appraisal_kpi_id', 'status', 'due_date', 'completed_at']);
+            ->get(['id', 'staff_kpi_id', 'appraisal_kpi_id', 'status', 'progress_percent', 'start_date', 'due_date', 'completed_at']);
 
-        return $kpis->map(function (array $kpi) use ($tasks, $weekStart, $weekEnd) {
+        $progress = fn (Collection $list) => $list->isEmpty()
+            ? 0
+            : (int) round($list->avg(fn (Task $task) => $task->status === 'completed' ? 100 : min(100, (float) $task->progress_percent)));
+
+        return $kpis->map(function (array $kpi) use ($tasks, $weekStart, $weekEnd, $progress) {
             $column = $kpi['type'] === 'staff' ? 'staff_kpi_id' : 'appraisal_kpi_id';
             $linked = $tasks->where($column, $kpi['id']);
-            $thisWeek = $linked->filter(fn (Task $task) => ($task->completed_at ?? $task->due_date)?->between($weekStart, $weekEnd));
+            $thisWeek = $linked->filter(fn (Task $task) => ($task->completed_at ?? $task->due_date ?? $task->start_date)?->between($weekStart, $weekEnd));
 
             return $kpi + [
                 'total' => $linked->count(),
                 'completed' => $linked->where('status', 'completed')->count(),
+                'open' => $linked->filter->isOpen()->count(),
+                'overdue' => $linked->filter->isOverdue()->count(),
+                'progress' => $progress($linked),
                 'week_total' => $thisWeek->count(),
                 'week_completed' => $thisWeek->where('status', 'completed')->count(),
+                'week_progress' => $progress($thisWeek),
             ];
         });
+    }
+
+    /**
+     * Figures and day-by-day tasks for a weekly report.
+     */
+    public function weeklyReport(Collection $userIds, Carbon $weekStart): array
+    {
+        $weekEnd = $weekStart->copy()->endOfWeek();
+        $days = $this->week($userIds, $weekStart);
+        $tasks = $days->flatten(1)->unique('id')->values();
+        $completed = $tasks->where('status', 'completed');
+        $onTime = $completed->filter(fn (Task $task) => ! $task->due_date || $task->completed_at?->toDateString() <= $task->due_date->toDateString());
+
+        // Open work from before this week that is still not done.
+        $carriedOver = $this->base($userIds)->open()
+            ->whereDate('due_date', '<', $weekStart->toDateString())
+            ->whereNotIn('id', $tasks->pluck('id'))
+            ->orderBy('due_date')->get();
+
+        return [
+            'days' => $days,
+            'carriedOver' => $carriedOver,
+            'summary' => [
+                'planned' => $tasks->count(),
+                'completed' => $completed->count(),
+                'on_time' => $onTime->count(),
+                'open' => $tasks->filter->isOpen()->count(),
+                'overdue' => $tasks->filter->isOverdue()->count() + $carriedOver->count(),
+                'completion_rate' => $tasks->count() ? (int) round($completed->count() / $tasks->count() * 100) : 0,
+                'kpi_linked' => $tasks->filter(fn (Task $task) => $task->staff_kpi_id || $task->appraisal_kpi_id)->count(),
+            ],
+        ];
     }
 
     /**

@@ -85,18 +85,90 @@ class StaffTaskController extends Controller
         ]);
     }
 
+    /**
+     * Add one task, or several at once ("tasks" rows), each with its own KPI,
+     * priority and dates. All rows go to the same assignee.
+     */
     public function store(Request $request): RedirectResponse
     {
         $user = $request->user();
-        $data = $this->validated($request);
 
-        Task::create($data + [
+        if (! is_array($request->input('tasks'))) {
+            $data = $this->validated($request);
+            Task::create($data + ['created_by' => $user->id, 'status' => 'not_started', 'progress_percent' => 0]);
+
+            return back()->with('success', (int) $data['assigned_to'] === $user->id ? 'Task added.' : 'Task assigned.');
+        }
+
+        // Ignore rows left completely blank (e.g. an extra row the user added but did not fill).
+        $rows = collect($request->input('tasks'))
+            ->filter(fn ($row) => is_array($row) && filled($row['title'] ?? null))
+            ->values();
+
+        if ($rows->isEmpty()) {
+            throw ValidationException::withMessages(['tasks' => 'Add at least one task title.']);
+        }
+
+        $request->validate([
+            'assigned_to' => ['nullable', 'integer'],
+            'tasks' => ['array', 'max:30'],
+            'tasks.*.title' => ['nullable', 'string', 'max:190'],
+            'tasks.*.description' => ['nullable', 'string', 'max:5000'],
+            'tasks.*.kpi' => ['nullable', 'string', 'max:30'],
+            'tasks.*.priority' => ['nullable', Rule::in(Task::PRIORITIES)],
+            'tasks.*.start_date' => ['nullable', 'date'],
+            'tasks.*.due_date' => ['nullable', 'date'],
+        ], [], ['tasks.*.title' => 'task title', 'tasks.*.start_date' => 'start date', 'tasks.*.due_date' => 'due date']);
+
+        $prepared = $rows->map(function (array $row, int $i) use ($request) {
+            if (filled($row['start_date'] ?? null) && filled($row['due_date'] ?? null) && $row['due_date'] < $row['start_date']) {
+                throw ValidationException::withMessages(['tasks' => 'Task '.($i + 1).' (“'.$row['title'].'”): the due date cannot be before the start date.']);
+            }
+
+            return $this->prepare([
+                'title' => $row['title'],
+                'description' => $row['description'] ?? null,
+                'assigned_to' => $request->input('assigned_to'),
+                'kpi' => $row['kpi'] ?? null,
+                'start_date' => $row['start_date'] ?? null,
+                'due_date' => $row['due_date'] ?? null,
+                'priority' => $row['priority'] ?? 'medium',
+            ], $request->user());
+        });
+
+        \Illuminate\Support\Facades\DB::transaction(fn () => $prepared->each(fn (array $data) => Task::create($data + [
             'created_by' => $user->id,
             'status' => 'not_started',
             'progress_percent' => 0,
-        ]);
+        ])));
 
-        return back()->with('success', (int) $data['assigned_to'] === $user->id ? 'Task added.' : 'Task assigned.');
+        $count = $prepared->count();
+        $assignee = (int) $prepared->first()['assigned_to'];
+
+        return back()->with('success', $count.' task'.($count === 1 ? '' : 's').($assignee === $user->id ? ' added.' : ' assigned.'));
+    }
+
+    /** Weekly report PDF for me, or for one member of my team. */
+    public function weeklyReport(Request $request)
+    {
+        $user = $request->user();
+        $weekStart = $this->weekStart($request->get('week'));
+        $member = $request->integer('member');
+        $teamIds = $this->tasks->teamMemberIds($user);
+        $person = $member && $member !== $user->id && $teamIds->contains($member) ? \App\Models\User::findOrFail($member) : $user;
+        $scope = collect([$person->id]);
+
+        $report = $this->tasks->weeklyReport($scope, $weekStart);
+        $kpis = $this->tasks->linkableKpis($scope);
+
+        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('staff.tasks.weekly-report', $report + [
+            'person' => $person,
+            'weekStart' => $weekStart,
+            'weekEnd' => $weekStart->copy()->endOfWeek(),
+            'kpiSummary' => $this->tasks->kpiSummary($kpis, $weekStart),
+        ])->setPaper('a4', 'portrait');
+
+        return $pdf->download('weekly-task-report-'.\Illuminate\Support\Str::slug($person->name).'-'.$weekStart->toDateString().'.pdf');
     }
 
     public function update(Request $request, Task $task): RedirectResponse
@@ -164,9 +236,6 @@ class StaffTaskController extends Controller
 
     private function validated(Request $request, ?Task $task = null): array
     {
-        $user = $request->user();
-        $assignable = $this->tasks->assignableUsers($user)->pluck('id');
-
         $data = $request->validate([
             'title' => ['required', 'string', 'max:190'],
             'description' => ['nullable', 'string', 'max:5000'],
@@ -176,6 +245,14 @@ class StaffTaskController extends Controller
             'due_date' => ['nullable', 'date', 'after_or_equal:start_date'],
             'priority' => ['required', Rule::in(Task::PRIORITIES)],
         ]);
+
+        return $this->prepare($data, $request->user(), $task);
+    }
+
+    /** Resolve the assignee and KPI columns for validated task fields. */
+    private function prepare(array $data, \App\Models\User $user, ?Task $task = null): array
+    {
+        $assignable = $this->tasks->assignableUsers($user)->pluck('id');
 
         $data['assigned_to'] = (int) ($data['assigned_to'] ?? $task?->assigned_to ?? $user->id);
 

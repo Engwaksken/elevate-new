@@ -1,6 +1,7 @@
 @extends('layouts.admin')
 @section('title','My Tasks | ElevateHer360')
 @section('content')
+<style>.st-kpi-pct{float:right;color:#800000}.st-kpi-late{color:#b42318;font-weight:600}</style>
 @php
     $tabs = ['today' => ['Today', 'fa-sun'], 'week' => ['This Week', 'fa-calendar-week'], 'past' => ['Past', 'fa-clock-rotate-left']];
     if ($hasTeam) { $tabs['team'] = ['My Team', 'fa-people-group']; }
@@ -24,7 +25,8 @@
 <div class="admin-page-actions">
     <x-export-buttons />
     <a href="{{ route('staff.kpis.index') }}" class="btn btn-outline"><i class="fas fa-bullseye"></i> My KPIs</a>
-    <button type="button" class="btn btn-primary" data-modal-open="task-new"><i class="fas fa-plus"></i> New task</button>
+    <a href="{{ route('staff.tasks.weekly-report', array_filter(['week' => $weekStart->toDateString(), 'member' => $view === 'team' ? request('member') : null])) }}" class="btn btn-outline"><i class="fas fa-file-pdf"></i> Weekly report (PDF)</a>
+    <button type="button" class="btn btn-primary" data-modal-open="task-new"><i class="fas fa-plus"></i> New tasks</button>
 </div>
 </div>
 
@@ -96,6 +98,7 @@
     <div class="st-section-head">
         <h2>Week of {{ $weekStart->format('d M') }} – {{ $weekStart->copy()->endOfWeek()->format('d M Y') }}</h2>
         <div class="st-week-nav">
+            <a class="btn btn-outline btn-sm" href="{{ route('staff.tasks.weekly-report', array_filter(['week' => $weekStart->toDateString(), 'member' => $view === 'team' ? request('member') : null])) }}" title="Download this week's report as PDF"><i class="fas fa-file-pdf"></i> Report</a>
             <a class="btn btn-outline btn-sm" href="{{ route('staff.tasks.index', array_filter(['view' => $view === 'team' ? 'team' : 'week', 'member' => request('member'), 'week' => $weekStart->copy()->subWeek()->toDateString()])) }}" aria-label="Previous week"><i class="fas fa-chevron-left"></i></a>
             @unless($isCurrentWeek)<a class="btn btn-outline btn-sm" href="{{ route('staff.tasks.index', array_filter(['view' => $view === 'team' ? 'team' : 'week', 'member' => request('member')])) }}">This week</a>@endunless
             <a class="btn btn-outline btn-sm" href="{{ route('staff.tasks.index', array_filter(['view' => $view === 'team' ? 'team' : 'week', 'member' => request('member'), 'week' => $weekStart->copy()->addWeek()->toDateString()])) }}" aria-label="Next week"><i class="fas fa-chevron-right"></i></a>
@@ -161,16 +164,19 @@
 <aside class="st-side">
 <section class="admin-panel">
     <div class="st-section-head"><h2><i class="fas fa-bullseye"></i> KPI progress</h2></div>
-    <p class="st-muted">Tasks linked to {{ $view === 'team' ? 'the team’s' : 'your' }} KPIs, for the week of {{ $weekStart->format('d M') }}.</p>
+    <p class="st-muted">Progress of the tasks linked to {{ $view === 'team' ? 'the team’s' : 'your' }} KPIs. Done tasks count as 100%, open tasks at their own progress.</p>
     @forelse($kpiSummary->groupBy('kra') as $kra => $kraKpis)
         <div class="st-kra">
             <h4>{{ $kra }}</h4>
             @foreach($kraKpis as $kpi)
-                @php $pct = $kpi['week_total'] ? round($kpi['week_completed'] / $kpi['week_total'] * 100) : 0; @endphp
                 <a class="st-kpi-row" href="{{ route('staff.tasks.index', ['view' => 'past', 'kpi' => $kpi['key']]) }}">
-                    <span class="st-kpi-title">{{ $kpi['title'] }}</span>
-                    <span class="st-kpi-bar" role="img" aria-label="{{ $kpi['week_completed'] }} of {{ $kpi['week_total'] }} tasks done this week"><span style="width:{{ $pct }}%"></span></span>
-                    <span class="st-kpi-count">{{ $kpi['week_completed'] }}/{{ $kpi['week_total'] }} this week · {{ $kpi['completed'] }} done overall</span>
+                    <span class="st-kpi-title">{{ $kpi['title'] }} <b class="st-kpi-pct">{{ $kpi['progress'] }}%</b></span>
+                    <span class="st-kpi-bar" role="img" aria-label="Overall progress {{ $kpi['progress'] }}%"><span style="width:{{ $kpi['progress'] }}%"></span></span>
+                    <span class="st-kpi-count">
+                        {{ $kpi['completed'] }}/{{ $kpi['total'] }} tasks done
+                        · week of {{ $weekStart->format('d M') }}: {{ $kpi['week_completed'] }}/{{ $kpi['week_total'] }}
+                        @if($kpi['overdue']) · <span class="st-kpi-late">{{ $kpi['overdue'] }} overdue</span>@endif
+                    </span>
                 </a>
             @endforeach
         </div>
@@ -181,22 +187,23 @@
 </aside>
 </div>
 
-{{-- New task --}}
-<div class="eh-modal" id="task-new" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="task-new-title" @if($errors->any() && ! old('task_id')) data-modal-autoopen @endif>
-<div class="eh-modal-dialog">
+{{-- New tasks (one or several) --}}
+@php $newTaskErrors = $errors->any() && ! old('task_id'); @endphp
+<div class="eh-modal" id="task-new" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="task-new-title" @if($newTaskErrors) data-modal-autoopen @endif>
+<div class="eh-modal-dialog eh-modal-lg">
 <form method="POST" action="{{ route('staff.tasks.store') }}">
     @csrf
     <div class="eh-modal-header">
-        <div><h2 id="task-new-title">New task</h2><p>Plan a piece of work and link it to the KPI it moves forward.</p></div>
+        <div><h2 id="task-new-title">New tasks</h2><p>Add one or several tasks at once. Give each its own dates and the KPI it moves forward.</p></div>
         <button type="button" class="eh-modal-close" data-modal-close aria-label="Close"><i class="fas fa-xmark"></i></button>
     </div>
     <div class="eh-modal-body">
-        @if($errors->any() && ! old('task_id'))<div class="icm-notice" role="alert"><span><i class="fas fa-triangle-exclamation"></i> {{ $errors->first() }}</span></div>@endif
-        @include('staff.tasks._form', ['prefix' => 'task-new'])
+        @if($newTaskErrors)<div class="icm-notice" role="alert"><span><i class="fas fa-triangle-exclamation"></i> {{ $errors->first() }}</span></div>@endif
+        @include('staff.tasks._new-rows')
     </div>
     <div class="eh-modal-footer">
         <button type="button" class="btn btn-outline" data-modal-close>Cancel</button>
-        <button class="btn btn-primary"><i class="fas fa-plus"></i> Add task</button>
+        <button class="btn btn-primary"><i class="fas fa-plus"></i> Save tasks</button>
     </div>
 </form>
 </div>
