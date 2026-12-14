@@ -31,8 +31,8 @@
 @endphp
 
 <div class="admin-stats-grid compact">
-    @foreach([['Mentors', $stats['mentors'], 'fa-user-tie'], ['Matches', $stats['matches'], 'fa-people-arrows'], ['Sessions', $stats['sessions'], 'fa-calendar-check'], ['Goals', $stats['goals'], 'fa-bullseye']] as [$label, $value, $icon])
-        <div class="admin-stat"><span class="admin-stat-icon"><i class="fas {{ $icon }}"></i></span><div><small>{{ $label }}</small><strong>{{ number_format($value) }}</strong></div></div>
+    @foreach([['Mentors', $stats['mentors'], 'fa-user-tie', 'admin.mentorship.mentors.index'], ['Matches', $stats['matches'], 'fa-people-arrows', 'admin.mentorship.matches.index'], ['Sessions', $stats['sessions'], 'fa-calendar-check', 'admin.mentorship.matches.index'], ['Goals', $stats['goals'], 'fa-bullseye', 'admin.mentorship.matches.index']] as [$label, $value, $icon, $route])
+        <x-stat-card :label="$label" :value="(int) $value" :icon="$icon" :href="\Illuminate\Support\Facades\Route::has($route) ? route($route) : null" />
     @endforeach
 </div>
 

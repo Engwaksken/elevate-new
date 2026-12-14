@@ -44,7 +44,7 @@
         </div>
     </div>
 
-    <div class="admin-stat">
+    <div class="admin-stat" data-href="{{ route('admin.course-calls.applications', $courseCall) }}">
         <span class="admin-stat-icon"><i class="fas fa-file-lines"></i></span>
         <div>
             <small>Applications</small>
@@ -52,7 +52,7 @@
         </div>
     </div>
 
-    <div class="admin-stat">
+    <div class="admin-stat" data-href="{{ route('admin.course-calls.applications', $courseCall) }}">
         <span class="admin-stat-icon"><i class="fas fa-users"></i></span>
         <div>
             <small>Available Slots</small>
@@ -60,7 +60,7 @@
         </div>
     </div>
 
-    <div class="admin-stat">
+    <div class="admin-stat" data-href="{{ route('admin.course-calls.edit', $courseCall) }}">
         <span class="admin-stat-icon"><i class="fas fa-circle-info"></i></span>
         <div>
             <small>Status</small>

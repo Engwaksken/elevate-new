@@ -12,28 +12,28 @@
 @php
 $groups=[
     'People & Learning'=>[
-        ['participants','Participants','fa-users'],
-        ['staff','Staff','fa-user-tie'],
-        ['published_courses','Published Courses','fa-graduation-cap'],
-        ['active_enrolments','Active Enrolments','fa-user-check'],
-        ['completed_learners','Completed Learners','fa-circle-check'],
-        ['certificates','Certificates','fa-award'],
+        ['participants','Participants','fa-users','admin.participants.index'],
+        ['staff','Staff','fa-user-tie','admin.users.index'],
+        ['published_courses','Published Courses','fa-graduation-cap','admin.elearning.courses.index'],
+        ['active_enrolments','Active Enrolments','fa-user-check','admin.elearning.enrolments.index'],
+        ['completed_learners','Completed Learners','fa-circle-check','admin.elearning.enrolments.index',['status' => 'completed']],
+        ['certificates','Certificates','fa-award','admin.elearning.certificates.index'],
     ],
     'Programmes & Outcomes'=>[
-        ['active_programmes','Active Programmes','fa-diagram-project'],
-        ['active_mentorships','Active Mentorships','fa-handshake'],
-        ['job_applications','Job Applications','fa-briefcase'],
-        ['verified_outcomes','Verified Outcomes','fa-bullseye'],
-        ['approved_workplans','Approved Workplans','fa-list-check'],
-        ['pending_indicator_results','Pending Indicator Results','fa-clock'],
+        ['active_programmes','Active Programmes','fa-diagram-project','admin.programmes.index'],
+        ['active_mentorships','Active Mentorships','fa-handshake','admin.mentorship.matches.index'],
+        ['job_applications','Job Applications','fa-briefcase','admin.jobs.applications.index'],
+        ['verified_outcomes','Verified Outcomes','fa-bullseye','admin.jobs.outcomes.index'],
+        ['approved_workplans','Approved Workplans','fa-list-check','admin.workplans.index'],
+        ['pending_indicator_results','Pending Indicator Results','fa-clock','admin.indicators.index'],
     ],
     'Operations'=>[
-        ['active_employees','Active Employees','fa-id-badge'],
-        ['pending_leave','Pending Leave','fa-calendar-minus'],
-        ['active_assets','Active Assets','fa-laptop'],
-        ['open_purchase_requests','Open Purchase Requests','fa-cart-shopping'],
-        ['active_projects','Active Projects','fa-diagram-project'],
-        ['project_follow_up','Project Activities Needing Follow-up','fa-bell'],
+        ['active_employees','Active Employees','fa-id-badge','admin.hr.employees.index'],
+        ['pending_leave','Pending Leave','fa-calendar-minus','admin.hr.leave.index'],
+        ['active_assets','Active Assets','fa-laptop','admin.assets.index'],
+        ['open_purchase_requests','Open Purchase Requests','fa-cart-shopping','admin.procurement.requests.index'],
+        ['active_projects','Active Projects','fa-diagram-project','admin.projects.index'],
+        ['project_follow_up','Project Activities Needing Follow-up','fa-bell','admin.projects.index'],
     ],
 ];
 @endphp
@@ -42,11 +42,9 @@ $groups=[
 <section class="admin-panel executive-section">
 <div class="admin-panel-head"><div><h2>{{ $group }}</h2></div></div>
 <div class="admin-stats-grid compact">
-@foreach($items as [$key,$label,$icon])
-<div class="admin-stat">
-<span class="admin-stat-icon"><i class="fas {{ $icon }}"></i></span>
-<div><small>{{ $label }}</small><strong>{{ number_format((float)($stats[$key] ?? 0)) }}</strong></div>
-</div>
+@foreach($items as $item)
+<x-stat-card :label="$item[1]" :value="(int) ($stats[$item[0]] ?? 0)" :icon="$item[2]"
+    :href="isset($item[3]) && \Illuminate\Support\Facades\Route::has($item[3]) ? route($item[3], $item[4] ?? []) : null" />
 @endforeach
 </div>
 </section>

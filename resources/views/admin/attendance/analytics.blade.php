@@ -17,12 +17,12 @@
 
 <div class="admin-stats-grid compact">
 @foreach([
-['course_sessions','Course Sessions','fa-chalkboard-user'],
-['course_records','Course Attendance Records','fa-clipboard-user'],
-['event_records','Event Attendance Records','fa-calendar-check'],
-['total_present','Total Present / Late','fa-user-check'],
-] as [$key,$label,$icon])
-<div class="admin-stat"><span class="admin-stat-icon"><i class="fas {{ $icon }}"></i></span><div><small>{{ $label }}</small><strong>{{ number_format($stats[$key]??0) }}</strong></div></div>
+['course_sessions','Course Sessions','fa-chalkboard-user','admin.course-attendance-report.index'],
+['course_records','Course Attendance Records','fa-clipboard-user','admin.course-attendance-report.index'],
+['event_records','Event Attendance Records','fa-calendar-check','admin.events.index'],
+['total_present','Total Present / Late','fa-user-check','admin.participant-attendance-summary.index'],
+] as [$key,$label,$icon,$route])
+<x-stat-card :label="$label" :value="(int) ($stats[$key] ?? 0)" :icon="$icon" :href="\Illuminate\Support\Facades\Route::has($route) ? route($route) : null" />
 @endforeach
 </div>
 

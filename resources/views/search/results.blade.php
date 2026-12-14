@@ -26,10 +26,11 @@
 @else
 @php($total=collect($results)->sum(fn($collection)=>$collection->count()))
 <div class="admin-stats-grid compact">
-<div class="admin-stat"><span class="admin-stat-icon"><i class="fas fa-search"></i></span><div><small>Total Matches</small><strong>{{ number_format($total) }}</strong></div></div>
-<div class="admin-stat"><span class="admin-stat-icon"><i class="fas fa-layer-group"></i></span><div><small>Areas Matched</small><strong>{{ collect($results)->filter(fn($v)=>$v->isNotEmpty())->count() }}</strong></div></div>
+<div class="admin-stat" data-href="#search-results"><span class="admin-stat-icon"><i class="fas fa-search"></i></span><div><small>Total Matches</small><strong>{{ number_format($total) }}</strong></div></div>
+<div class="admin-stat" data-href="#search-results"><span class="admin-stat-icon"><i class="fas fa-layer-group"></i></span><div><small>Areas Matched</small><strong>{{ collect($results)->filter(fn($v)=>$v->isNotEmpty())->count() }}</strong></div></div>
 </div>
 
+<div id="search-results"></div>
 @forelse($results as $type=>$items)
 @if($items->isNotEmpty())
 <section class="admin-panel">

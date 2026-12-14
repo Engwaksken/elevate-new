@@ -21,10 +21,10 @@ class WorkspaceController extends Controller
             'title' => 'Learning',
             'description' => 'Courses, enrolments, assignments, files and certificates in one place.',
             'stats' => [
-                ['Courses', 'fa-book-open', 'courses'],
-                ['Enrolments', 'fa-user-graduate', 'enrolments'],
-                ['Assignments', 'fa-list-check', 'assessments'],
-                ['Certificates', 'fa-award', 'certificates'],
+                ['Courses', 'fa-book-open', 'courses', 'admin.elearning.courses.index'],
+                ['Enrolments', 'fa-user-graduate', 'enrolments', 'admin.elearning.enrolments.index'],
+                ['Assignments', 'fa-list-check', 'assessments', 'admin.elearning.assignments.index'],
+                ['Certificates', 'fa-award', 'certificates', 'admin.elearning.certificates.index'],
             ],
             'links' => [
                 ['admin.learning.dashboard', 'Learning Dashboard', 'fa-chart-pie', 'Attendance, dropouts and completion against enrolment.'],
@@ -46,10 +46,10 @@ class WorkspaceController extends Controller
             'title' => 'Workplans & Indicators',
             'description' => 'Workplans, delivery tracking and monitoring, evaluation, accountability and learning.',
             'stats' => [
-                ['Workplans', 'fa-diagram-project', 'workplans'],
-                ['Tasks', 'fa-list-check', 'tasks'],
-                ['Indicators', 'fa-chart-line', 'indicators'],
-                ['Surveys', 'fa-square-poll-vertical', 'surveys'],
+                ['Workplans', 'fa-diagram-project', 'workplans', 'admin.workplans.index'],
+                ['Tasks', 'fa-list-check', 'tasks', 'admin.tasks.index'],
+                ['Indicators', 'fa-chart-line', 'indicators', 'admin.indicators.index'],
+                ['Surveys', 'fa-square-poll-vertical', 'surveys', 'admin.surveys.index'],
             ],
             'links' => [
                 ['admin.meal.reports.index', 'MEAL Reports', 'fa-file-lines', 'Monthly, quarterly, annual, course call and other reports.'],
@@ -72,10 +72,10 @@ class WorkspaceController extends Controller
             'title' => 'Mentorship',
             'description' => 'Mentors, mentee matches, sessions and follow-up.',
             'stats' => [
-                ['Mentors', 'fa-user-tie', 'mentor_profiles'],
-                ['Matches', 'fa-people-arrows', 'mentor_matches'],
-                ['Sessions', 'fa-calendar-check', 'mentorship_sessions'],
-                ['Goals', 'fa-bullseye', 'mentorship_goals'],
+                ['Mentors', 'fa-user-tie', 'mentor_profiles', 'admin.mentorship.mentors.index'],
+                ['Matches', 'fa-people-arrows', 'mentor_matches', 'admin.mentorship.matches.index'],
+                ['Sessions', 'fa-calendar-check', 'mentorship_sessions', 'admin.reports.mentorship-tracking'],
+                ['Goals', 'fa-bullseye', 'mentorship_goals', 'admin.reports.mentorship-tracking'],
             ],
             'links' => [
                 ['admin.mentorship.mentors.index', 'Mentors', 'fa-user-tie', 'Mentor profiles and availability.'],
@@ -92,10 +92,10 @@ class WorkspaceController extends Controller
             'title' => 'Jobs & Opportunities',
             'description' => 'Job postings, applications and placement tracking.',
             'stats' => [
-                ['Jobs', 'fa-briefcase', 'jobs'],
-                ['Applications', 'fa-file-signature', 'job_applications'],
-                ['Interviews', 'fa-comments', 'job_interviews'],
-                ['Offers', 'fa-handshake', 'job_offers'],
+                ['Jobs', 'fa-briefcase', 'jobs', 'admin.jobs.index'],
+                ['Applications', 'fa-file-signature', 'job_applications', 'admin.jobs.applications.index'],
+                ['Interviews', 'fa-comments', 'job_interviews', 'admin.reports.jobs-tracking'],
+                ['Offers', 'fa-handshake', 'job_offers', 'admin.reports.jobs-tracking'],
             ],
             'links' => [
                 ['admin.jobs.index', 'Jobs', 'fa-briefcase', 'Post, review and publish opportunities.'],
@@ -113,10 +113,10 @@ class WorkspaceController extends Controller
             'title' => 'Analytics & Exports',
             'description' => 'Tracking reports and data imports.',
             'stats' => [
-                ['Mentorship Sessions', 'fa-calendar-check', 'mentorship_sessions'],
-                ['Job Applications', 'fa-file-signature', 'job_applications'],
-                ['Tracking Events', 'fa-route', 'job_tracking_events'],
-                ['Data Imports', 'fa-file-import', 'data_imports'],
+                ['Mentorship Sessions', 'fa-calendar-check', 'mentorship_sessions', 'admin.reports.mentorship-tracking'],
+                ['Job Applications', 'fa-file-signature', 'job_applications', 'admin.reports.jobs-tracking'],
+                ['Tracking Events', 'fa-route', 'job_tracking_events', 'admin.reports.jobs-tracking'],
+                ['Data Imports', 'fa-file-import', 'data_imports', 'admin.import-centre.index'],
             ],
             'links' => [
                 ['admin.reports.mentorship-tracking', 'Mentorship Tracking', 'fa-people-arrows', 'Sessions, attendance and confirmations.'],
@@ -132,6 +132,7 @@ class WorkspaceController extends Controller
             'label' => $stat[0],
             'icon' => $stat[1],
             'value' => $this->count($stat[2]),
+            'url' => isset($stat[3]) && Route::has($stat[3]) ? route($stat[3]) : null,
         ], $workspace['stats']);
 
         $workspace['links'] = array_values(array_filter(array_map(

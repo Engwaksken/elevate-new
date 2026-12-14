@@ -107,7 +107,7 @@ function tabTarget(label) {
     const labelWords = words(label);
     if (!labelWords.length) return null;
     let best = null;
-    document.querySelectorAll('[role="tab"], [data-eh-tab]').forEach((tab) => {
+    document.querySelectorAll('[role="tab"], [data-eh-tab], [data-tab-target]').forEach((tab) => {
         if (tab.closest('.modal, dialog, [role="dialog"]')) return;
         const s = score(labelWords, words(tab.textContent));
         if (s >= 3 && (!best || s > best.score)) best = { score: s, tab };
