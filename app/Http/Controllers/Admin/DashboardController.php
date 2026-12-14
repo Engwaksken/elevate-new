@@ -3,18 +3,24 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Services\Dashboard\StaffWorkspaceService;
 use App\Services\StaffDashboardService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
 
 final class DashboardController extends Controller
 {
-    public function index(Request $request, StaffDashboardService $dashboard): View
+    public function index(Request $request, StaffDashboardService $dashboard, StaffWorkspaceService $workspaces): View
     {
         $user = $request->user();
 
         abort_unless($user, 401);
 
-        return view('admin.dashboard', $dashboard->for($user));
+        // Role workspaces (HR, programmes, MEAL, ...) replace the generic organisation
+        // overview; administrators and staff without a specialised role keep the overview.
+        return view('admin.dashboard', $dashboard->for($user) + [
+            'workspaces' => $workspaces->for($user),
+            'myWork' => $workspaces->myWork($user),
+        ]);
     }
 }
