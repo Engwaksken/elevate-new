@@ -27,6 +27,7 @@ class WorkspaceController extends Controller
                 ['Certificates', 'fa-award', 'certificates'],
             ],
             'links' => [
+                ['admin.learning.dashboard', 'Learning Dashboard', 'fa-chart-pie', 'Attendance, dropouts and completion against enrolment.'],
                 ['admin.course-calls.index', 'Course Calls', 'fa-bullhorn', 'Publish opportunity calls and review applications.'],
                 ['admin.elearning.courses.index', 'Courses', 'fa-book-open', 'Create and manage courses, modules and lessons.'],
                 ['admin.elearning.timetable.index', 'Course Timetables', 'fa-calendar-days', 'See instructor and trainer sessions; manage course schedules.'],
@@ -51,6 +52,7 @@ class WorkspaceController extends Controller
                 ['Surveys', 'fa-square-poll-vertical', 'surveys'],
             ],
             'links' => [
+                ['admin.meal.dashboard', 'MEAL Dashboard', 'fa-bullseye', 'Overall impact, programmes, projects, surveys and the results framework.'],
                 ['admin.workplans.index', 'Workplans', 'fa-diagram-project', 'Annual and quarterly plans with approvals.'],
                 ['admin.tasks.index', 'Tasks', 'fa-list-check', 'Activity tasks and assignments.'],
                 ['admin.deliverables.index', 'Deliverables', 'fa-box-open', 'Outputs and due deliverables.'],

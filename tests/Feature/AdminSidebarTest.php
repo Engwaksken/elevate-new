@@ -23,7 +23,7 @@ class AdminSidebarTest extends TestCase
 
         $html = $this->actingAs($admin)->get(route('admin.dashboard'))->assertOk()
             ->assertSee('data-admin-sidebar-search', false)
-            ->assertSeeInOrder(['Home', 'My Work', 'Approvals &amp; Queues', 'Programmes &amp; Learning', 'Participants', 'Planning &amp; Reports', 'HR &amp; People', 'Finance &amp; Operations', 'System Administration', 'Account'], false)
+            ->assertSeeInOrder(['Home', 'My Work', 'Approvals &amp; Queues', 'Programmes', 'Learning', 'Participants', 'Planning &amp; Reports', 'HR &amp; People', 'Finance &amp; Operations', 'System Administration', 'Account'], false)
             ->getContent();
 
         // HR items sit together; user management moved to System Administration.

@@ -43,6 +43,7 @@ Route::prefix('admin')
     ->middleware(['auth', 'staff'])
     ->group(function () {
         Route::get('/workspace/learning', [WorkspaceController::class, 'learning'])->name('workspace.learning');
+        Route::get('/learning/dashboard', [\App\Http\Controllers\Admin\LearningDashboardController::class, 'index'])->name('learning.dashboard');
         Route::get('/workspace/planning-meal', [WorkspaceController::class, 'planningMeal'])->name('workspace.planning-meal');
         Route::get('/workspace/mentorship', [WorkspaceController::class, 'mentorship'])->name('workspace.mentorship');
         Route::get('/workspace/jobs', [WorkspaceController::class, 'jobs'])->name('workspace.jobs');
