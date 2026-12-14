@@ -375,8 +375,9 @@
 
 <x-form-tab name="security">
 <div class="modal-grid">
-    <div class="form-group"><label>Password *</label><input type="password" name="password" required autocomplete="new-password"><small class="form-hint">Minimum 8 characters, mixed case and a number.</small></div>
-    <div class="form-group"><label>Confirm Password *</label><input type="password" name="password_confirmation" required autocomplete="new-password"></div>
+    <div class="form-group full"><p class="form-hint" style="margin:0">The user is emailed their login details with a <strong>temporary password</strong> and asked to change it after signing in. Leave the fields blank to generate one automatically, or set it yourself.</p></div>
+    <div class="form-group"><label>Temporary password</label><input type="password" name="password" autocomplete="new-password" placeholder="Leave blank to generate"><small class="form-hint">If set: minimum 8 characters, mixed case and a number.</small></div>
+    <div class="form-group"><label>Confirm password</label><input type="password" name="password_confirmation" autocomplete="new-password" placeholder="Only if you set a password"></div>
 </div>
 </x-form-tab>
 </x-form-tabs>

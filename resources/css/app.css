@@ -3180,3 +3180,7 @@ tbody tr:hover {
     }
 
 }
+
+/* Auto-added show/hide password buttons (resources/js/password-toggle.js). */
+.password-wrap input.pw-has-toggle { padding-right: 46px !important; }
+.password-wrap > .password-toggle[data-pw-auto] { right: 6px; }

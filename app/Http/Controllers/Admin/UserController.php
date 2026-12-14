@@ -478,65 +478,25 @@ class UserController extends Controller
         $data = $this->limitToOwnBranches($data);
         $roleIds = $this->validatedRoleIds($data['user_type'], $data['roles'] ?? []);
 
+        // A blank password means "generate one": the user receives it by email as a
+        // temporary password and is told to change it after signing in.
+        $generated = blank($data['password'] ?? null);
+        $password = $generated ? $this->temporaryPassword() : (string) $data['password'];
+
         $user = User::create([
             'name' => $data['name'],
             'email' => strtolower($data['email']),
             'phone' => $data['phone'] ?? null,
             'user_type' => $data['user_type'],
             'status' => $data['status'],
-            'password' => Hash::make($data['password']),
+            'password' => Hash::make($password),
             'email_verified_at' => $data['user_type'] === 'staff' ? null : now(),
         ]);
 
         $user->roles()->sync($roleIds);
         $this->syncAssignments($user, $data, $request->boolean('sync_assignments'), $enrolments);
 
-        if ($user->isStaff()) {
-            $verificationUrl = URL::temporarySignedRoute(
-                'verification.verify',
-                now()->addMinutes((int) config('auth.verification.expire', 60)),
-                [
-                    'id' => $user->getKey(),
-                    'hash' => sha1($user->getEmailForVerification()),
-                ]
-            );
-
-            app(\App\Services\NotificationDispatcher::class)->notify(
-                $user,
-                'account',
-                'Your staff account is ready',
-                'Your staff login email is '.$user->email.'. Verify your email before signing in to the staff portal.',
-                '/admin/login',
-                ['user_id' => $user->id],
-                false
-            );
-
-            try {
-                Mail::to($user->email)->send(new SystemMail(
-                    subjectLine: 'Your '.config('app.name', 'ElevateHer360').' staff login details',
-                    heading: 'Welcome to '.config('app.name', 'ElevateHer360'),
-                    lines: [
-                        'Your staff login email is: '.$user->email,
-                        'Your password is: '.$data['password'],
-                        'After verifying your email, sign in at '.route('admin.login').'.',
-                    ],
-                    actionUrl: $verificationUrl,
-                    actionLabel: 'Verify your email',
-                    greeting: 'Hello '.strtok((string) $user->name, ' '),
-                ));
-            } catch (\Throwable $e) {
-                report($e);
-            }
-        } else {
-            app(\App\Services\NotificationDispatcher::class)->notify(
-                $user,
-                'account',
-                'Welcome to '.config('app.name', 'ElevateHer360'),
-                'Your account has been created. Sign in with your email address and the password provided to you.',
-                '/login',
-                ['user_id' => $user->id]
-            );
-        }
+        $emailed = $this->sendLoginDetails($user, $password);
 
         $audit->log(
             'users',
@@ -546,9 +506,91 @@ class UserController extends Controller
             $user->load('roles')->toArray()
         );
 
-        return redirect()
-            ->route('admin.users.index')
-            ->with('success','User created.');
+        $redirect = redirect()->route('admin.users.index');
+
+        if ($emailed) {
+            return $redirect->with('success', "User created. Login details with a temporary password were emailed to {$user->email}.");
+        }
+
+        // Email failed: show the password once so the administrator can pass it on.
+        return $redirect
+            ->with('success', 'User created.')
+            ->with('error', "The login email to {$user->email} could not be sent (check Platform Configuration → Email). "
+                .($generated ? "Give the user this temporary password: {$password}" : 'Give the user the password you entered.'));
+    }
+
+    /** Readable temporary password that meets the mixed-case + number rule. */
+    private function temporaryPassword(): string
+    {
+        $upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+        $lower = 'abcdefghijkmnpqrstuvwxyz';
+        $digits = '23456789';
+        $all = $upper.$lower.$digits;
+
+        $chars = [$upper[random_int(0, 23)], $lower[random_int(0, 23)], $digits[random_int(0, 7)]];
+        while (count($chars) < 12) {
+            $chars[] = $all[random_int(0, strlen($all) - 1)];
+        }
+        shuffle($chars);
+
+        return implode('', $chars);
+    }
+
+    /** Email the new user their sign-in address and temporary password. Returns false when sending failed. */
+    private function sendLoginDetails(User $user, string $password): bool
+    {
+        $app = config('app.name', 'ElevateHer360');
+        $loginUrl = match ($user->user_type) {
+            'staff' => route('admin.login'),
+            'mentor', 'employer' => route('partners.'.$user->user_type.'.login'),
+            default => route('login'),
+        };
+        $actionUrl = $loginUrl;
+        $actionLabel = 'Sign in';
+        $steps = 'Sign in at '.$loginUrl.' and change this temporary password straight away from your profile, or use "Forgot password" on the sign-in page to choose your own.';
+
+        if ($user->isStaff()) {
+            $actionUrl = URL::temporarySignedRoute(
+                'verification.verify',
+                now()->addMinutes((int) config('auth.verification.expire', 60)),
+                ['id' => $user->getKey(), 'hash' => sha1($user->getEmailForVerification())]
+            );
+            $actionLabel = 'Verify your email';
+            $steps = 'First verify your email with the button below (the link expires in '.(int) config('auth.verification.expire', 60).' minutes), then '.lcfirst($steps);
+        }
+
+        app(\App\Services\NotificationDispatcher::class)->notify(
+            $user,
+            'account',
+            $user->isStaff() ? 'Your staff account is ready' : 'Welcome to '.$app,
+            'Your account has been created. Your login details, including a temporary password, were sent to '.$user->email.'.',
+            $user->isStaff() ? '/admin/login' : parse_url($loginUrl, PHP_URL_PATH),
+            ['user_id' => $user->id],
+            false
+        );
+
+        try {
+            Mail::to($user->email)->send(new SystemMail(
+                subjectLine: 'Your '.$app.' login details',
+                heading: 'Welcome to '.$app,
+                lines: [
+                    'An account has been created for you.',
+                    'Login email: '.$user->email,
+                    'Temporary password: '.$password,
+                    $steps,
+                    'Keep this password private. Our team will never ask you for it.',
+                ],
+                actionUrl: $actionUrl,
+                actionLabel: $actionLabel,
+                greeting: 'Hello '.strtok((string) $user->name, ' '),
+            ));
+
+            return true;
+        } catch (\Throwable $e) {
+            report($e);
+
+            return false;
+        }
     }
 
     public function edit(User $user)
@@ -717,7 +759,7 @@ class UserController extends Controller
             'user_type' => ['required', Rule::in(['participant', 'staff', 'mentor', 'employer'])],
             'status' => ['required','in:active,inactive,suspended,pending'],
             'password' => [
-                $user ? 'nullable' : 'required',
+                'nullable',
                 'confirmed',
                 Password::min(8)->mixedCase()->numbers(),
             ],

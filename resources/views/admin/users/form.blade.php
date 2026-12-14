@@ -80,10 +80,10 @@
             id="password"
             type="password"
             name="password"
-            placeholder="{{ $user->exists ? 'Leave blank to keep the current password' : 'Create a secure password' }}"
+            placeholder="{{ $user->exists ? 'Leave blank to keep the current password' : 'Leave blank to generate a temporary password' }}"
         >
         <small class="form-hint">
-            {{ $user->exists ? 'Enter a new password only when you want to change it.' : 'Use a strong password that the user can change later.' }}
+            {{ $user->exists ? 'Enter a new password only when you want to change it.' : 'The user is emailed a temporary password and asked to change it after signing in.' }}
         </small>
 
         <label for="password_confirmation">Confirm Password</label>
