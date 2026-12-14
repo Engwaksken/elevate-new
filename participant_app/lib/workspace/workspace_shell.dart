@@ -15,6 +15,7 @@ import '../services/workspace_api.dart';
 import '../widgets/adaptive_navigation.dart';
 import '../widgets/feedback.dart';
 import '../widgets/state_views.dart';
+import 'meal_screens.dart';
 import 'partner_screens.dart';
 import 'staff_screens.dart';
 import 'workspace_widgets.dart';
@@ -31,6 +32,10 @@ enum WorkspacePlace {
   clearances('Exit clearances', 'Clearances', Icons.door_front_door_outlined, Icons.door_front_door),
   complaints('My complaints', 'Complaints', Icons.forum_outlined, Icons.forum),
   signatures('Documents to sign', 'Sign', Icons.draw_outlined, Icons.draw),
+  meal('MEAL dashboard', 'MEAL', Icons.insights_outlined, Icons.insights),
+  learning('Learning dashboard', 'Learning', Icons.school_outlined, Icons.school),
+  reports('MEAL reports', 'Reports', Icons.description_outlined, Icons.description),
+  stories('Success stories', 'Stories', Icons.auto_awesome_outlined, Icons.auto_awesome),
   notifications('Notifications', 'Alerts', Icons.notifications_outlined, Icons.notifications);
 
   const WorkspacePlace(this.title, this.label, this.icon, this.selectedIcon);
@@ -56,6 +61,7 @@ class _WorkspaceShellState extends State<WorkspaceShell> {
   Map<String, dynamic>? _user;
   int _index = 0;
   int _unread = 0;
+  Map<String, bool> _access = const {};
   StreamSubscription<String>? _notificationSubscription;
   final _homeKey = GlobalKey<_WorkspaceHomeState>();
 
@@ -104,6 +110,8 @@ class _WorkspaceShellState extends State<WorkspaceShell> {
     final audiences = user is Map ? (user['audiences'] as List?)?.map((e) => '$e').toList() : null;
     setState(() {
       _unread = intOf(data['unread_notifications']);
+      final access = data['access'];
+      if (access is Map) _access = {for (final e in access.entries) '${e.key}': e.value == true};
       if (user is Map) _user = Map<String, dynamic>.from(user);
       if (audiences != null && audiences.isNotEmpty && audiences.join(',') != _audiences.join(',')) {
         _audiences = audiences;
@@ -124,6 +132,10 @@ class _WorkspaceShellState extends State<WorkspaceShell> {
       WorkspacePlace.complaints => const ComplaintsScreen(),
       WorkspacePlace.signatures => const DocumentsToSignScreen(),
       WorkspacePlace.notifications => const WorkspaceNotificationsScreen(),
+      WorkspacePlace.meal => const MealDashboardScreen(),
+      WorkspacePlace.learning => const LearningDashboardScreen(),
+      WorkspacePlace.reports => const MealReportsScreen(),
+      WorkspacePlace.stories => const SuccessStoriesScreen(),
       WorkspacePlace.tasks => _titled(place, const TasksScreen()),
       WorkspacePlace.leave => _titled(place, const LeaveScreen()),
       WorkspacePlace.mentoring => _titled(place, const MentoringScreen()),
@@ -186,6 +198,7 @@ class _WorkspaceShellState extends State<WorkspaceShell> {
         email: _user?['email']?.toString(),
         roleLabel: _audiences.map(humanise).join(' · '),
         staff: _staff,
+        access: _access,
         onOpen: (p) {
           Navigator.of(context).pop();
           _open(p);
@@ -245,6 +258,8 @@ class _WorkspaceShellState extends State<WorkspaceShell> {
 /// Which place a notification (type / destination) belongs to.
 WorkspacePlace placeForNotification(String destination, List<String> audiences) {
   final v = destination.toLowerCase();
+  if (v.contains('success_story') || v.contains('story')) return WorkspacePlace.stories;
+  if (v.contains('meal_report') || v.contains('meal')) return WorkspacePlace.reports;
   if (v.contains('clearance') || v.contains('exit')) return WorkspacePlace.clearances;
   if (v.contains('complaint')) return WorkspacePlace.complaints;
   if (v.contains('esign') || v.contains('signature')) return WorkspacePlace.signatures;
@@ -292,6 +307,7 @@ class _WorkspaceHomeState extends State<_WorkspaceHome> {
         final user = data['user'] is Map ? Map<String, dynamic>.from(data['user']) : <String, dynamic>{};
         final audiences = ((user['audiences'] as List?) ?? const []).map((e) => '$e').toList();
         final counts = data['counts'] is Map ? Map<String, dynamic>.from(data['counts']) : <String, dynamic>{};
+        final access = data['access'] is Map ? Map<String, dynamic>.from(data['access']) : <String, dynamic>{};
         final firstName = '${user['name'] ?? ''}'.split(' ').first;
 
         final cards = <_Attention>[
@@ -348,6 +364,31 @@ class _WorkspaceHomeState extends State<_WorkspaceHome> {
                       const Icon(Icons.open_in_new, size: 18),
                     ]),
                     onTap: () => openWebsite(context, '${item['path']}'),
+                  ),
+              ]),
+            ),
+          ],
+          if (audiences.contains('staff')) ...[
+            const SectionHeader(title: 'MEAL and learning'),
+            Card(
+              child: Column(children: [
+                for (final p in [
+                  if (access['meal'] == true) WorkspacePlace.meal,
+                  if (access['learning'] == true) WorkspacePlace.learning,
+                  if (access['meal'] == true) WorkspacePlace.reports,
+                  WorkspacePlace.stories,
+                ])
+                  ListTile(
+                    leading: Icon(p.icon),
+                    title: Text(p.title),
+                    subtitle: Text(switch (p) {
+                      WorkspacePlace.meal => 'Impact, programmes, projects, indicators',
+                      WorkspacePlace.learning => 'Attendance and dropouts against enrolment',
+                      WorkspacePlace.reports => 'Monthly, quarterly, annual and more',
+                      _ => 'Record a participant\'s story of change',
+                    }),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => widget.onOpen(p),
                   ),
               ]),
             ),
@@ -420,6 +461,7 @@ class _WorkspaceDrawer extends StatelessWidget {
     required this.email,
     required this.roleLabel,
     required this.staff,
+    this.access = const {},
     required this.onOpen,
     required this.onPassword,
     required this.onWebsite,
@@ -431,6 +473,7 @@ class _WorkspaceDrawer extends StatelessWidget {
   final String? email;
   final String roleLabel;
   final bool staff;
+  final Map<String, bool> access;
   final ValueChanged<WorkspacePlace> onOpen;
   final VoidCallback onPassword;
   final VoidCallback onWebsite;
@@ -464,6 +507,11 @@ class _WorkspaceDrawer extends StatelessWidget {
           item(WorkspacePlace.clearances),
           item(WorkspacePlace.signatures),
           item(WorkspacePlace.complaints),
+          const Divider(),
+          if (access['meal'] == true) item(WorkspacePlace.meal),
+          if (access['learning'] == true) item(WorkspacePlace.learning),
+          if (access['meal'] == true) item(WorkspacePlace.reports),
+          item(WorkspacePlace.stories),
           const Divider(),
         ],
         item(WorkspacePlace.notifications),

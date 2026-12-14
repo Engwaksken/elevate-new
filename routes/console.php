@@ -40,3 +40,5 @@ Schedule::command('hr:send-contract-expiry-reminders')->dailyAt('08:00')->timezo
 
 // Staff task tracking: every Friday afternoon, email each staff member's weekly task report (PDF) to their supervisor.
 Schedule::command('tasks:send-weekly-reports')->fridays()->at('16:00')->timezone('Africa/Kampala')->withoutOverlapping();
+// Monthly, quarterly and annual MEAL reports for the period just ended (catches up if a day is missed).
+Schedule::command('meal:generate-reports')->dailyAt('06:00')->timezone('Africa/Kampala')->withoutOverlapping();

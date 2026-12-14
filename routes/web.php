@@ -1003,6 +1003,27 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff'])->group(fun
     Route::post('/results-framework/{framework}/results',[ResultsFrameworkController::class,'addResult'])->middleware('permission:meal.manage')->name('results-framework.results.store');
 
     Route::get('/meal',[MEDashboardController::class,'index'])->middleware('permission:meal.view')->name('meal.dashboard');
+
+    // MEAL reports and success stories; access is checked in the controllers (App\Support\MealAccess).
+    Route::prefix('meal')->name('meal.')->group(function () {
+        $reports = \App\Http\Controllers\Admin\ME\MealReportController::class;
+        Route::get('/reports', [$reports, 'index'])->name('reports.index');
+        Route::post('/reports', [$reports, 'store'])->middleware('throttle:20,1')->name('reports.store');
+        Route::get('/reports/{report}', [$reports, 'show'])->name('reports.show');
+        Route::put('/reports/{report}', [$reports, 'update'])->name('reports.update');
+        Route::post('/reports/{report}/regenerate', [$reports, 'regenerate'])->middleware('throttle:20,1')->name('reports.regenerate');
+        Route::post('/reports/{report}/approve', [$reports, 'approve'])->name('reports.approve');
+        Route::post('/reports/{report}/reopen', [$reports, 'reopen'])->name('reports.reopen');
+        Route::get('/reports/{report}/pdf', [$reports, 'pdf'])->name('reports.pdf');
+        Route::delete('/reports/{report}', [$reports, 'destroy'])->name('reports.destroy');
+
+        $stories = \App\Http\Controllers\Admin\ME\SuccessStoryController::class;
+        Route::get('/success-stories', [$stories, 'index'])->name('stories.index');
+        Route::post('/success-stories', [$stories, 'store'])->middleware('throttle:20,1')->name('stories.store');
+        Route::put('/success-stories/{story}', [$stories, 'update'])->name('stories.update');
+        Route::post('/success-stories/{story}/review', [$stories, 'review'])->name('stories.review');
+        Route::delete('/success-stories/{story}', [$stories, 'destroy'])->name('stories.destroy');
+    });
 });
 
 Route::middleware(['auth', 'verified'])->group(function () {

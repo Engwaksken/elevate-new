@@ -184,6 +184,9 @@
         ['route' => 'staff.exit-clearances.index', 'label' => 'Exit Clearances', 'icon' => 'fa-door-open', 'permissions' => [], 'active' => ['staff.exit-clearances.*'],
             'badge' => $exitClearancesPending, 'visible' => $exitClearancesVisible, 'keywords' => 'leaving staff sign department clearance'],
         ['route' => 'staff.complaints.index', 'label' => 'My Complaints', 'icon' => 'fa-comment-dots', 'permissions' => [], 'active' => ['staff.complaints.index'], 'keywords' => 'grievance complaint concern hr executive director report'],
+        // MEAL staff find Success Stories under Planning & Reports; everyone else records stories from here.
+        ['route' => 'admin.meal.stories.index', 'label' => 'Success Stories', 'icon' => 'fa-star', 'permissions' => [], 'active' => ['admin.meal.stories.*'],
+            'visible' => ! \App\Support\MealAccess::canView($sidebarUser), 'keywords' => 'stories of change testimonials case studies impact participant'],
         ['route' => 'staff.support.index', 'label' => 'Help & Support', 'icon' => 'fa-life-ring', 'permissions' => [], 'active' => ['staff.support.*'], 'keywords' => 'it ticket laptop problem request helpdesk'],
     ];
 
@@ -271,6 +274,8 @@
                     'permissions' => ['workplans.view', 'workplans.edit', 'workplans.approve', 'tasks.manage', 'indicators.view', 'meal.view', 'meal.manage', 'reports.view'],
                     'keywords' => 'workplans indicators milestones activities results framework monitoring evaluation'],
                 ['route' => 'admin.meal.dashboard', 'label' => 'MEAL Dashboard', 'icon' => 'fa-bullseye', 'permissions' => ['meal.view'], 'keywords' => 'impact programmes projects surveys results framework indicators'],
+                ['route' => 'admin.meal.reports.index', 'label' => 'MEAL Reports', 'icon' => 'fa-file-lines', 'permissions' => \App\Support\MealAccess::VIEW, 'active' => ['admin.meal.reports.*'], 'keywords' => 'monthly quarterly annual course call report donor generate pdf'],
+                ['route' => 'admin.meal.stories.index', 'label' => 'Success Stories', 'icon' => 'fa-star', 'permissions' => \App\Support\MealAccess::VIEW, 'active' => ['admin.meal.stories.*'], 'keywords' => 'stories of change testimonials case studies impact'],
                 ['route' => 'admin.workspace.reports', 'label' => 'Reports', 'icon' => 'fa-chart-column', 'permissions' => ['reports.view', 'meal.view', 'meal.manage'], 'keywords' => 'analytics export statistics'],
             ],
         ],

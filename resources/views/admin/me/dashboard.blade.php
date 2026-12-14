@@ -36,6 +36,7 @@
     <div><span class="admin-eyebrow">Monitoring, Evaluation, Accountability & Learning</span><h1>MEAL Dashboard</h1>
         <p>Overall impact, programme and project performance, reports, surveys and the results framework.</p></div>
     <div class="admin-page-actions">
+        @if($u = $link('admin.meal.reports.index'))<a href="{{ $u }}" class="btn btn-outline"><i class="fas fa-file-lines"></i> Reports</a>@endif
         @if($u = $link('admin.learning.dashboard'))<a href="{{ $u }}" class="btn btn-outline"><i class="fas fa-user-graduate"></i> Learning dashboard</a>@endif
         @if($u = $link('admin.indicators.index'))<a href="{{ $u }}" class="btn btn-primary"><i class="fas fa-chart-line"></i> Indicators</a>@endif
     </div>
@@ -157,6 +158,8 @@
             <h3 class="meal-h">Reports</h3>
             <div class="admin-table-wrap"><table class="admin-table"><tbody>
                 @foreach([
+                    ['admin.meal.reports.index', 'MEAL reports: monthly, quarterly, annual, course calls and more', 'fa-file-lines'],
+                    ['admin.meal.stories.index', 'Success stories', 'fa-star'],
                     ['admin.learning.dashboard', 'Learning: attendance and dropouts', 'fa-user-graduate'],
                     ['admin.course-attendance-report.index', 'Course attendance report', 'fa-clipboard-check'],
                     ['admin.participant-attendance-summary.index', 'Participant attendance summary', 'fa-user-check'],

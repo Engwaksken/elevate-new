@@ -231,6 +231,9 @@ class LearningDashboardService
 
     private function enrolments(array $filters, bool $withDates = true)
     {
+        // Reports date sessions only: every learner enrolled counts against the period's sessions.
+        $withDates = $withDates && empty($filters['dates_for_sessions_only']);
+
         return DB::table('enrolments')
             ->when($filters['course_id'] ?? null, fn ($q, $id) => $q->where('enrolments.course_id', $id))
             ->when($filters['cohort_id'] ?? null, fn ($q, $id) => $q->where('enrolments.cohort_id', $id))

@@ -52,6 +52,8 @@ class WorkspaceController extends Controller
                 ['Surveys', 'fa-square-poll-vertical', 'surveys'],
             ],
             'links' => [
+                ['admin.meal.reports.index', 'MEAL Reports', 'fa-file-lines', 'Monthly, quarterly, annual, course call and other reports.'],
+                ['admin.meal.stories.index', 'Success Stories', 'fa-star', 'Stories of change, with consent and approval.'],
                 ['admin.meal.dashboard', 'MEAL Dashboard', 'fa-bullseye', 'Overall impact, programmes, projects, surveys and the results framework.'],
                 ['admin.workplans.index', 'Workplans', 'fa-diagram-project', 'Annual and quarterly plans with approvals.'],
                 ['admin.tasks.index', 'Tasks', 'fa-list-check', 'Activity tasks and assignments.'],

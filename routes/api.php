@@ -75,6 +75,17 @@ Route::prefix('v1')->group(function () {
                 Route::get('/complaints', [$items, 'complaints']);
                 Route::post('/complaints', [$items, 'storeComplaint'])->middleware('throttle:10,1');
                 Route::get('/signatures', [$items, 'signatures']);
+
+                $meal = \App\Http\Controllers\Api\V1\Workspace\MealController::class;
+                Route::get('/meal', [$meal, 'dashboard']);
+                Route::get('/learning', [$meal, 'learning']);
+                Route::get('/meal/reports', [$meal, 'reports']);
+                Route::post('/meal/reports', [$meal, 'generate'])->middleware('throttle:20,1');
+                Route::get('/meal/reports/{report}', [$meal, 'report'])->whereNumber('report');
+                Route::post('/meal/reports/{report}/approve', [$meal, 'approve'])->whereNumber('report');
+                Route::get('/meal/stories', [$meal, 'stories']);
+                Route::post('/meal/stories', [$meal, 'storeStory'])->middleware('throttle:20,1');
+                Route::post('/meal/stories/{story}/review', [$meal, 'reviewStory'])->whereNumber('story');
             });
 
             Route::middleware(\App\Http\Middleware\EnsureWorkspaceApi::class.':mentor')->group(function () {

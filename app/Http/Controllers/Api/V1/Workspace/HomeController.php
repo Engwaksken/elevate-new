@@ -15,6 +15,7 @@ use App\Models\StaffComplaint;
 use App\Models\Task;
 use App\Services\Dashboard\StaffWorkspaceService;
 use App\Support\AppAudience;
+use App\Support\MealAccess;
 use App\Support\ComplaintAccess;
 use App\Support\LeaveApprovalAccess;
 use Illuminate\Http\Request;
@@ -91,6 +92,11 @@ class HomeController extends Controller
             'my_work' => $myWork,
             'unread_notifications' => DB::table('user_notifications')->where('user_id', $user->id)->whereNull('read_at')->count(),
             'web_home' => self::pathOf(\App\Support\RoleShell::homeUrl($user)),
+            'access' => [
+                'meal' => $staff && MealAccess::canView($user),
+                'meal_manage' => $staff && MealAccess::canManage($user),
+                'learning' => $staff && MealAccess::canViewLearning($user),
+            ],
             'employer_profile_ready' => $employer ? (bool) $this->safe(fn () => Employer::where('owner_user_id', $user->id)->exists(), false) : null,
         ]);
     }

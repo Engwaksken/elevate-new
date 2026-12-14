@@ -195,6 +195,34 @@ class WorkspaceApi {
         'status': status,
         if (notes != null && notes.trim().isNotEmpty) 'notes': notes.trim(),
       });
+
+  // ------------------------------------------------------------------ MEAL
+
+  Future<Map<String, dynamic>> mealDashboard() => _get('meal');
+
+  Future<Map<String, dynamic>> learningDashboard({int? courseId, int? cohortId}) => _get('learning', {
+        if (courseId != null) 'course_id': courseId,
+        if (cohortId != null) 'cohort_id': cohortId,
+      });
+
+  Future<Map<String, dynamic>> mealReports({String? type}) =>
+      _get('meal/reports', {if (type != null) 'type': type});
+
+  Future<Map<String, dynamic>> mealReport(int id) => _get('meal/reports/$id');
+
+  Future<Map<String, dynamic>> generateReport(Map<String, dynamic> fields) => _send('POST', 'meal/reports', fields);
+
+  Future<Map<String, dynamic>> approveReport(int id) => _send('POST', 'meal/reports/$id/approve');
+
+  Future<Map<String, dynamic>> successStories() => _get('meal/stories');
+
+  Future<Map<String, dynamic>> submitStory(Map<String, dynamic> fields) => _send('POST', 'meal/stories', fields);
+
+  Future<Map<String, dynamic>> reviewStory(int id, String decision, {String? note}) =>
+      _send('POST', 'meal/stories/$id/review', {
+        'decision': decision,
+        if (note != null && note.trim().isNotEmpty) 'review_note': note.trim(),
+      });
 }
 
 /// Small helpers for the loosely typed JSON the workspace returns.
@@ -203,3 +231,6 @@ List<Map<String, dynamic>> listOf(dynamic value) => value is List
     : <Map<String, dynamic>>[];
 
 int intOf(dynamic value) => value is num ? value.toInt() : int.tryParse('$value') ?? 0;
+
+/// A number or null (for rates the server leaves empty when there is no data).
+double? doubleOf(dynamic value) => value is num ? value.toDouble() : double.tryParse('${value ?? ''}');
