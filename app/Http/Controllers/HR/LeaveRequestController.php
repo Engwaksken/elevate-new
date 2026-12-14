@@ -41,15 +41,8 @@ class LeaveRequestController extends Controller
         // otherwise the type's default allowance minus approved/pending days.
         $balances=collect();
         if($employee){
-            $recorded=LeaveBalance::where('employee_id',$employee->id)->where('year',$year)->get()->keyBy('leave_type_id');
-            $taken=$employee->leaveRequests()
-                ->whereYear('start_date',$year)
-                ->whereNotIn('status',['rejected','cancelled'])
-                ->selectRaw('leave_type_id, sum(days_requested) as days')
-                ->groupBy('leave_type_id')->pluck('days','leave_type_id');
-            $balances=$leaveTypes->mapWithKeys(fn($type)=>[$type->id=>$recorded->has($type->id)
-                ? (float)$recorded[$type->id]->remaining
-                : ($type->default_days === null ? null : max(0,(float)$type->default_days-(float)($taken[$type->id] ?? 0)))]);
+            $service=app(LeaveService::class);
+            $balances=$leaveTypes->mapWithKeys(fn($type)=>[$type->id=>$service->remaining($employee,$type,$year)]);
         }
 
         return view('hr.leave',[
@@ -78,6 +71,7 @@ class LeaveRequestController extends Controller
         $data=$request->validated();
 
         $data['days_requested']=$service->workingDays($data['start_date'],$data['end_date']);
+        $service->assertRequestAllowed($employee,$data);
 
         $employee->leaveRequests()->create($data+['status'=>'submitted']);
 
@@ -96,9 +90,7 @@ class LeaveRequestController extends Controller
         $data = $request->validated();
         $data['days_requested'] = $service->workingDays($data['start_date'], $data['end_date']);
 
-        if ($data['days_requested'] <= 0) {
-            throw ValidationException::withMessages(['end_date' => 'The leave must include at least one working day.']);
-        }
+        $service->assertRequestAllowed($leave->employee, $data, $leave->id);
 
         $leave->update($data);
 

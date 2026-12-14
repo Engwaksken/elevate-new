@@ -5,7 +5,7 @@
 @use('App\Http\Controllers\Admin\HR\LeaveApprovalController', 'Leave')
 @php($me = auth()->user())
 @php($chip = ['pending' => 'pending', 'submitted' => 'pending', 'supervisor_approved' => 'in_progress', 'hr_approved' => 'approved', 'rejected' => 'rejected', 'cancelled' => 'cancelled'])
-<div class="admin-page-header"><div><span class="admin-eyebrow">Human Resources</span><h1>Leave Approvals</h1><p>{{ $isHr ? 'Review every staff leave request: supervisors approve first, then HR gives the final approval.' : 'Review leave requests from the staff you supervise. HR gives the final approval.' }}</p></div><div class="admin-page-actions"><x-export-buttons /></div></div>
+<div class="admin-page-header"><div><span class="admin-eyebrow">Human Resources</span><h1>Leave Approvals</h1><p>{{ $isHr ? 'Review every staff leave request: supervisors approve first, then HR gives the final approval.' : 'Review leave requests from the staff you supervise. HR gives the final approval.' }}</p></div><div class="admin-page-actions">@if($isHr)<a href="{{ route('admin.hr.leave-settings.index') }}" class="btn btn-outline"><i class="fas fa-sliders"></i> Leave settings</a>@endif<x-export-buttons /></div></div>
 <div class="admin-stats-grid compact">@foreach([['total','Total requests','fa-calendar-days'],['awaiting_supervisor','Awaiting supervisor','fa-clock'],['awaiting_hr','Awaiting HR','fa-user-check'],['approved','Approved','fa-circle-check'],['cancellation_requested','Cancellation requests','fa-rotate-left']] as [$key,$label,$icon])<div class="admin-stat"><span class="admin-stat-icon"><i class="fas {{ $icon }}"></i></span><div><small>{{ $label }}</small><strong>{{ number_format($stats[$key] ?? 0) }}</strong></div></div>@endforeach</div>
 
 <div class="admin-panel">

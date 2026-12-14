@@ -213,6 +213,10 @@ Route::middleware('guest')->group(function () {
 });
 
 // Mentors and employers sign out back to the public landing page.
+// OneDrive file picker: the sign-in popup returns here; the opening page reads the result.
+Route::get('/file-pickers/onedrive-callback', fn () => response('<!DOCTYPE html><html><head><meta charset="utf-8"><title>OneDrive</title></head><body></body></html>'))
+    ->name('file-pickers.onedrive-callback');
+
 // Users given a temporary password by an administrator must choose their own first.
 Route::middleware('auth')->group(function () {
     Route::get('/password/change', [\App\Http\Controllers\Auth\ForcedPasswordChangeController::class, 'show'])->name('password.change');
@@ -1051,6 +1055,22 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff'])->group(fun
 
         // Supervisors (own team), HR and administrators; each action checks
         // App\Support\LeaveApprovalAccess in the controller.
+        // Leave settings: types, working week, public holidays, rules and balances (HR and administrators;
+        // checked again in the controller with LeaveApprovalAccess::isHr).
+        Route::controller(\App\Http\Controllers\Admin\HR\LeaveSettingsController::class)->prefix('leave-settings')->name('leave-settings.')->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::post('/types', 'storeType')->name('types.store');
+            Route::put('/types/{type}', 'updateType')->name('types.update');
+            Route::delete('/types/{type}', 'destroyType')->name('types.destroy');
+            Route::put('/rules', 'updateRules')->name('rules.update');
+            Route::post('/holidays', 'storeHoliday')->name('holidays.store');
+            Route::post('/holidays/copy', 'copyHolidays')->name('holidays.copy');
+            Route::delete('/holidays/{date}', 'destroyHoliday')->where('date', '\d{4}-\d{2}-\d{2}')->name('holidays.destroy');
+            Route::post('/balances/set-up', 'setUpBalances')->name('balances.set-up');
+            Route::put('/balances/{balance}', 'updateBalance')->name('balances.update');
+            Route::delete('/balances/{balance}', 'destroyBalance')->name('balances.destroy');
+        });
+
         Route::get('/leave',[LeaveApprovalController::class,'index'])->name('leave.index');
         Route::delete('/leave/bulk-delete',[LeaveApprovalController::class,'bulkDestroy'])->middleware('role:hr,administrator,super-administrator,super-admin')->name('leave.bulk-destroy');
         Route::post('/leave/{leave}/supervisor-approve',[LeaveApprovalController::class,'supervisorApprove'])->name('leave.supervisor-approve');
@@ -1386,6 +1406,7 @@ Route::middleware(['auth', 'staff'])->prefix('admin')->name('admin.')->group(fun
     Route::patch('/platform-settings/ai/{integration}/toggle', [PlatformSettingsController::class, 'toggleAi'])->whereNumber('integration')->middleware('permission:settings.manage')->name('platform-settings.ai-toggle');
     Route::post('/platform-settings/ai-test', [PlatformSettingsController::class, 'testAi'])->middleware('permission:settings.manage')->name('platform-settings.ai-test');
 
+    Route::put('/platform-settings/file-pickers', [PlatformSettingsController::class, 'updateFilePickers'])->middleware('permission:settings.manage')->name('platform-settings.file-pickers');
     Route::put('/platform-settings/mail', [PlatformSettingsController::class, 'updateMail'])->middleware('permission:settings.manage')->name('platform-settings.mail');
     Route::post('/platform-settings/mail-test', [PlatformSettingsController::class, 'testMail'])->middleware(['permission:settings.manage', 'throttle:10,1'])->name('platform-settings.mail-test');
 

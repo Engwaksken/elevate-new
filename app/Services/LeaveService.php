@@ -1,21 +1,146 @@
 <?php
 namespace App\Services;
 
+use App\Models\Employee;
 use App\Models\LeaveBalance;
 use App\Models\LeaveRequest;
+use App\Models\LeaveType;
 use Carbon\CarbonPeriod;
+use Illuminate\Support\Facades\DB;
 
 class LeaveService
 {
+    /** Days in the range that count against leave: the working week HR set, minus public holidays. */
     public function workingDays(string $start, string $end): float
     {
+        $settings = app(LeaveSettings::class);
+        $weekdays = array_flip($settings->workingWeekdays());
+        $holidays = $settings->holidayMap();
+
         $count = 0;
         foreach (CarbonPeriod::create($start,$end) as $date) {
-            if (! $date->isWeekend()) {
+            if (isset($weekdays[$date->isoWeekday()]) && ! isset($holidays[$date->toDateString()])) {
                 $count++;
             }
         }
         return (float)$count;
+    }
+
+    /**
+     * Days left for one type this year: the HR balance when one is set up,
+     * otherwise the type's default allowance minus approved and pending days.
+     * Null means the type has no limit.
+     */
+    public function remaining(Employee $employee, LeaveType $type, int $year, ?int $ignoreRequestId = null): ?float
+    {
+        $balance = LeaveBalance::where('employee_id', $employee->id)->where('leave_type_id', $type->id)->where('year', (string) $year)->first();
+        if ($balance) {
+            return (float) $balance->remaining;
+        }
+        if ($type->default_days === null) {
+            return null;
+        }
+        $taken = (float) $employee->leaveRequests()
+            ->where('leave_type_id', $type->id)
+            ->whereYear('start_date', $year)
+            ->whereNotIn('status', ['rejected', 'cancelled'])
+            ->when($ignoreRequestId, fn ($q) => $q->where('id', '!=', $ignoreRequestId))
+            ->sum('days_requested');
+
+        return max(0, (float) $type->default_days - $taken);
+    }
+
+    /**
+     * The rules from Leave Settings that apply when staff request leave:
+     * at least one working day, the notice period, and (when switched on)
+     * no more days than they have left.
+     *
+     * @throws \Illuminate\Validation\ValidationException
+     */
+    public function assertRequestAllowed(Employee $employee, array $data, ?int $ignoreRequestId = null): void
+    {
+        $settings = app(LeaveSettings::class);
+        $type = LeaveType::findOrFail($data['leave_type_id']);
+        $days = (float) $data['days_requested'];
+
+        if ($days <= 0) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['end_date' => 'The leave must include at least one working day (weekends and public holidays are not counted).']);
+        }
+
+        $notice = $settings->minNoticeDays();
+        if ($notice > 0 && ! in_array($type->id, $settings->noticeExemptTypeIds(), true)
+            && \Carbon\Carbon::parse($data['start_date'])->startOfDay()->lt(now()->startOfDay()->addDays($notice))) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['start_date' => "{$type->name} must be requested at least {$notice} day".($notice === 1 ? '' : 's').' in advance.']);
+        }
+
+        if ($settings->blockOverBalance()) {
+            $left = $this->remaining($employee, $type, (int) \Carbon\Carbon::parse($data['start_date'])->year, $ignoreRequestId);
+            if ($left !== null && $days > $left) {
+                $fmt = fn ($n) => rtrim(rtrim(number_format($n, 1), '0'), '.');
+                throw \Illuminate\Validation\ValidationException::withMessages(['end_date' => "This request is {$fmt($days)} working day".($days == 1 ? '' : 's')." but you have {$fmt($left)} day".($left == 1 ? '' : 's')." of {$type->name} left."]);
+            }
+        }
+    }
+
+    /** Keep a balance's remaining days in step with its parts. */
+    public function recalculate(LeaveBalance $balance): LeaveBalance
+    {
+        $balance->remaining = (float) $balance->opening_balance + (float) $balance->accrued + (float) $balance->adjustments - (float) $balance->used;
+        $balance->save();
+
+        return $balance;
+    }
+
+    /**
+     * Create the year's balances for every current employee and every active
+     * leave type with an allowance. Existing balances are left alone. Days
+     * already approved that year count as used; unused Annual Leave from the
+     * year before carries over up to the limit in Leave Settings.
+     *
+     * @return array{created:int, skipped:int}
+     */
+    public function setUpBalances(int $year): array
+    {
+        $types = LeaveType::where('is_active', true)->whereNotNull('default_days')->get();
+        $employees = Employee::where(fn ($q) => $q->whereNull('status')->orWhere('status', '!=', 'exited'))->get(['id']);
+        $carryMax = app(LeaveSettings::class)->carryOverMax();
+        $created = $skipped = 0;
+
+        $existing = LeaveBalance::where('year', (string) $year)->get(['employee_id', 'leave_type_id'])
+            ->map(fn ($b) => $b->employee_id.':'.$b->leave_type_id)->flip();
+        $used = LeaveRequest::where('status', LeaveRequest::STATUS_HR_APPROVED)
+            ->whereYear('start_date', $year)
+            ->selectRaw('employee_id, leave_type_id, sum(days_requested) as days')
+            ->groupBy('employee_id', 'leave_type_id')->get()
+            ->mapWithKeys(fn ($r) => [$r->employee_id.':'.$r->leave_type_id => (float) $r->days]);
+        $previous = $carryMax > 0
+            ? LeaveBalance::where('year', (string) ($year - 1))->get()->mapWithKeys(fn ($b) => [$b->employee_id.':'.$b->leave_type_id => (float) $b->remaining])
+            : collect();
+
+        DB::transaction(function () use ($types, $employees, $year, $existing, $used, $previous, $carryMax, &$created, &$skipped) {
+            foreach ($employees as $employee) {
+                foreach ($types as $type) {
+                    $key = $employee->id.':'.$type->id;
+                    if ($existing->has($key)) {
+                        $skipped++;
+                        continue;
+                    }
+                    $carry = strtoupper((string) $type->code) === 'ANNUAL' ? min($carryMax, max(0, (float) ($previous[$key] ?? 0))) : 0;
+                    $this->recalculate(new LeaveBalance([
+                        'employee_id' => $employee->id,
+                        'leave_type_id' => $type->id,
+                        'year' => (string) $year,
+                        'opening_balance' => (float) $type->default_days,
+                        'accrued' => 0,
+                        'adjustments' => $carry,
+                        'used' => (float) ($used[$key] ?? 0),
+                    ]));
+                    $created++;
+                }
+            }
+        });
+
+        return ['created' => $created, 'skipped' => $skipped];
     }
 
     public function approveFinal(LeaveRequest $request): LeaveRequest
