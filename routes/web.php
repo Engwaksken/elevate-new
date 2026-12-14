@@ -1769,3 +1769,8 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/{type}/{id}/share', [\App\Http\Controllers\Learning\ParticipantCertificateController::class, 'share'])->name('certificates.file.share');
     });
 });
+
+// Opens the website from the mobile app, already signed in (one-time, two-minute signed link).
+Route::get('/mobile/handoff', \App\Http\Controllers\Auth\MobileHandoffController::class)
+    ->middleware('throttle:30,1')
+    ->name('mobile.handoff');

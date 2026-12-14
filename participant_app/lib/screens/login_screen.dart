@@ -7,11 +7,9 @@ import '../core/session_events.dart';
 import '../core/theme/app_theme.dart';
 import '../services/api_service.dart';
 import '../services/auth_flow.dart';
+import '../app_home.dart';
 import '../widgets/decorations.dart';
-import '../widgets/biometric_gate.dart';
 import 'about_screen.dart';
-import 'home_screen.dart';
-import 'verify_email_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key, this.notice});
@@ -66,8 +64,10 @@ class _LoginScreenState extends State<LoginScreen> {
 
       final user = data['user'];
       final verified = user is Map && user['email_verified'] != false;
+      // Staff, mentors and employers get the workspace.
+      final workspace = (data['audience'] ?? 'participant') != 'participant';
 
-      if (verified) {
+      if (verified || workspace) {
         await AuthFlow.afterSignIn();
       }
 
@@ -75,13 +75,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
       Navigator.of(context).pushReplacement(
         MaterialPageRoute(
-          builder: (_) =>
-              verified
-                  ? BiometricGate(
-                      child: const HomeScreen(),
-                      loginBuilder: (_) => const LoginScreen(),
-                    )
-                  : const VerifyEmailScreen(),
+          builder: (_) => signedInHome(workspace: workspace, emailVerified: verified),
         ),
       );
     } catch (error) {
@@ -214,7 +208,7 @@ class _LoginScreenState extends State<LoginScreen> {
           children: [
             Semantics(
               header: true,
-              child: Text('Participant sign in',
+              child: Text('Sign in to your account',
                   style: theme.textTheme.headlineSmall),
             ),
             const SizedBox(height: AppSpacing.xs),

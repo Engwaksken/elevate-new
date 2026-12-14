@@ -7,7 +7,6 @@ use App\Models\StaffComplaint;
 use App\Services\NotificationDispatcher;
 use App\Support\ComplaintAccess;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -32,41 +31,10 @@ class StaffComplaintController extends Controller
         ]);
     }
 
-    public function store(Request $request)
+    public function store(Request $request, \App\Services\StaffComplaintService $complaints)
     {
-        $data = $request->validate([
-            'recipient' => ['required', Rule::in(array_keys(StaffComplaint::RECIPIENTS))],
-            'category' => ['required', Rule::in(StaffComplaint::CATEGORIES)],
-            'subject' => ['required', 'string', 'max:190'],
-            'details' => ['required', 'string', 'max:10000'],
-            'attachment' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png,doc,docx', 'max:10240'],
-        ], [], ['recipient' => 'who it is for', 'attachment' => 'supporting document']);
-
-        $user = $request->user();
-        $complaint = DB::transaction(function () use ($data, $user, $request) {
-            $complaint = StaffComplaint::create([
-                'reference' => 'TMP-'.Str::random(12),
-                'user_id' => $user->id,
-                'recipient' => $data['recipient'],
-                'category' => $data['category'],
-                'subject' => trim($data['subject']),
-                'details' => trim($data['details']),
-                'attachment_path' => $request->hasFile('attachment') ? $request->file('attachment')->store('staff-complaints', self::DISK) : null,
-                'status' => 'submitted',
-            ]);
-            $complaint->forceFill(['reference' => sprintf('CMP-%s-%05d', now()->format('Y'), $complaint->id)])->save();
-
-            return $complaint;
-        });
-
-        $this->notifier->notifyMany(
-            ComplaintAccess::handlers($complaint->recipient)->reject(fn ($u) => $u->id === $user->id),
-            'staff_complaint',
-            'New staff complaint: '.Str::limit($complaint->subject, 120),
-            "{$user->name} raised a complaint ({$complaint->category}) addressed to the {$complaint->recipientLabel()}. Reference {$complaint->reference}. Please treat it in confidence.",
-            route('staff.complaints.inbox'),
-            ['staff_complaint_id' => $complaint->id],
-        );
+        $data = $request->validate(\App\Services\StaffComplaintService::rules(), [], ['recipient' => 'who it is for', 'attachment' => 'supporting document']);
+        $complaint = $complaints->create($request->user(), $data, $request->file('attachment'));
 
         return redirect()->route('staff.complaints.index')->with('success', "Complaint sent to the {$complaint->recipientLabel()} (reference {$complaint->reference}). You'll be notified when they respond.");
     }

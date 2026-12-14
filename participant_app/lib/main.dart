@@ -7,14 +7,12 @@ import 'package:flutter/services.dart';
 import 'core/app_config.dart';
 import 'core/logger.dart';
 import 'core/session_events.dart';
+import 'app_home.dart';
 import 'core/theme/app_theme.dart';
-import 'screens/home_screen.dart';
 import 'screens/login_screen.dart';
-import 'screens/verify_email_screen.dart';
 import 'services/api_service.dart';
 import 'services/auth_flow.dart';
 import 'services/notification_service.dart';
-import 'widgets/biometric_gate.dart';
 
 final GlobalKey<NavigatorState> appNavigatorKey = GlobalKey<NavigatorState>();
 
@@ -36,10 +34,13 @@ Future<void> main() async {
 
 /// What the app needs to know before choosing its first screen.
 class StartupState {
-  const StartupState({required this.signedIn, this.emailVerified = true});
+  const StartupState({required this.signedIn, this.emailVerified = true, this.workspace = false});
 
   final bool signedIn;
   final bool emailVerified;
+
+  /// Staff, mentor or employer account (the workspace, not the learning app).
+  final bool workspace;
 }
 
 /// Prepares notifications and reads the saved session. Every step has a
@@ -58,11 +59,15 @@ Future<StartupState> bootstrap() async {
 
   var signedIn = false;
   var emailVerified = true;
+  var workspace = false;
   try {
     signedIn = await ApiService.instance
         .hasToken()
         .timeout(const Duration(seconds: 5));
     if (signedIn) {
+      workspace = await ApiService.instance
+          .isWorkspace()
+          .timeout(const Duration(seconds: 5), onTimeout: () => false);
       // Only an explicit false from the server gates the app, so an existing
       // session whose cache predates the flag is never locked out.
       emailVerified = await ApiService.instance
@@ -77,7 +82,7 @@ Future<StartupState> bootstrap() async {
   if (signedIn) {
     unawaited(NotificationService.instance.registerCurrentDevice());
   }
-  return StartupState(signedIn: signedIn, emailVerified: emailVerified);
+  return StartupState(signedIn: signedIn, emailVerified: emailVerified, workspace: workspace);
 }
 
 /// Shows a loading screen while [bootstrap] runs, then the app.
@@ -103,6 +108,7 @@ class _AppStartupState extends State<AppStartup> {
           return ElevateHer360App(
             signedIn: state.signedIn,
             emailVerified: state.emailVerified,
+            workspace: state.workspace,
           );
         }
         if (snapshot.hasError) {
@@ -155,10 +161,12 @@ class ElevateHer360App extends StatefulWidget {
     super.key,
     required this.signedIn,
     this.emailVerified = true,
+    this.workspace = false,
   });
 
   final bool signedIn;
   final bool emailVerified;
+  final bool workspace;
 
   @override
   State<ElevateHer360App> createState() => _ElevateHer360AppState();
@@ -200,12 +208,7 @@ class _ElevateHer360AppState extends State<ElevateHer360App> {
       darkTheme: AppTheme.dark(),
       themeMode: ThemeMode.system,
       home: widget.signedIn
-          ? (widget.emailVerified
-              ? BiometricGate(
-                  child: const HomeScreen(),
-                  loginBuilder: (_) => const LoginScreen(),
-                )
-              : const VerifyEmailScreen())
+          ? signedInHome(workspace: widget.workspace, emailVerified: widget.emailVerified)
           : const LoginScreen(),
     );
   }

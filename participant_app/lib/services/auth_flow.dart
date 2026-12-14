@@ -18,6 +18,10 @@ abstract final class AuthFlow {
             (Object error) => appLog('Device registration failed', error),
           ),
     );
+    // Staff, mentors and employers load their workspace live; only
+    // participants keep an offline copy.
+    if (await ApiService.instance.isWorkspace()) return;
+
     // Not awaited either: the home screen opens straight away and fills in
     // as the first sync saves data (screens reload on dataVersion), instead
     // of holding the participant on the login screen for every request.

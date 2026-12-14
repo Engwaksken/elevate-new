@@ -33,6 +33,65 @@ Route::prefix('v1')->group(function () {
         Route::patch('/tickets/{ticket}/assignee', [ItSupportTicketController::class, 'assignee'])->name('tickets.assignee');
     });
 
+    // One sign-in for the mobile app: participants, staff, mentors and employers.
+    Route::post('/auth/login',[\App\Http\Controllers\Api\V1\AuthController::class,'login'])
+        ->middleware('throttle:10,1');
+    Route::post('/auth/logout',[\App\Http\Controllers\Api\V1\AuthController::class,'logout'])
+        ->middleware('auth:sanctum');
+
+    // The mobile workspace for staff, mentors and employers.
+    Route::prefix('workspace')
+        ->middleware(['auth:sanctum', \App\Http\Middleware\EnsureWorkspaceApi::class])
+        ->group(function () {
+            $home = \App\Http\Controllers\Api\V1\Workspace\HomeController::class;
+            Route::get('/home', [$home, 'home']);
+            Route::get('/notifications', [$home, 'notifications']);
+            Route::put('/notifications/read-all', [$home, 'markAllRead']);
+            Route::put('/notifications/{notification}/read', [$home, 'markRead'])->whereNumber('notification');
+            Route::post('/device-token', [$home, 'deviceToken']);
+            Route::delete('/device-token', [$home, 'removeDeviceToken']);
+            Route::put('/password', [$home, 'changePassword'])->middleware('throttle:6,1');
+            Route::post('/web-link', [$home, 'webLink'])->middleware('throttle:30,1');
+
+            Route::middleware(\App\Http\Middleware\EnsureWorkspaceApi::class.':staff')->group(function () {
+                $tasks = \App\Http\Controllers\Api\V1\Workspace\TaskController::class;
+                Route::get('/tasks', [$tasks, 'index']);
+                Route::post('/tasks', [$tasks, 'store']);
+                Route::put('/tasks/{task}', [$tasks, 'update']);
+                Route::post('/tasks/{task}/move', [$tasks, 'move']);
+
+                $leave = \App\Http\Controllers\Api\V1\Workspace\LeaveController::class;
+                Route::get('/leave', [$leave, 'index']);
+                Route::post('/leave', [$leave, 'store'])->middleware('throttle:20,1');
+                Route::post('/leave/{leave}/withdraw', [$leave, 'withdraw']);
+                Route::get('/approvals/leave', [$leave, 'approvals']);
+                Route::post('/approvals/leave/{leave}/approve', [$leave, 'approve']);
+                Route::post('/approvals/leave/{leave}/reject', [$leave, 'reject']);
+
+                $items = \App\Http\Controllers\Api\V1\Workspace\StaffItemsController::class;
+                Route::get('/exit-clearances', [$items, 'clearances']);
+                Route::post('/exit-clearances/{clearance}/sign', [$items, 'signClearance']);
+                Route::post('/exit-clearances/{clearance}/flag', [$items, 'flagClearance']);
+                Route::get('/complaints', [$items, 'complaints']);
+                Route::post('/complaints', [$items, 'storeComplaint'])->middleware('throttle:10,1');
+                Route::get('/signatures', [$items, 'signatures']);
+            });
+
+            Route::middleware(\App\Http\Middleware\EnsureWorkspaceApi::class.':mentor')->group(function () {
+                $mentor = \App\Http\Controllers\Api\V1\Workspace\MentorController::class;
+                Route::get('/mentoring', [$mentor, 'index']);
+                Route::post('/mentoring/matches/{match}/sessions', [$mentor, 'storeSession']);
+                Route::post('/mentoring/sessions/{session}/complete', [$mentor, 'completeSession']);
+            });
+
+            Route::middleware(\App\Http\Middleware\EnsureWorkspaceApi::class.':employer')->group(function () {
+                $employer = \App\Http\Controllers\Api\V1\Workspace\EmployerController::class;
+                Route::get('/employer/jobs', [$employer, 'jobs']);
+                Route::get('/employer/applications', [$employer, 'applications']);
+                Route::put('/employer/applications/{application}/status', [$employer, 'updateStatus']);
+            });
+        });
+
     Route::post('/participant/login',[ParticipantAuthController::class,'login'])
         ->middleware('throttle:10,1');
 

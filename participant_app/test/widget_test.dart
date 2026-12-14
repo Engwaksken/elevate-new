@@ -21,7 +21,7 @@ void main() {
   testWidgets('login screen renders with accessible controls', (tester) async {
     await tester.pumpWidget(const ElevateHer360App(signedIn: false));
 
-    expect(find.text('Participant sign in'), findsOneWidget);
+    expect(find.text('Sign in to your account'), findsOneWidget);
     expect(find.text('Sign in'), findsOneWidget);
     expect(find.byTooltip('Show password'), findsOneWidget);
     expect(find.text('About & privacy policy'), findsOneWidget);

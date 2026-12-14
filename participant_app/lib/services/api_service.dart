@@ -48,6 +48,17 @@ class ApiService {
   /// participant URL is ignored for these sibling routes).
   String _itSupport(String path) => '$_itSupportUri/$path';
 
+  /// The API root shared by every kind of account (`/api/v1`), e.g. for the
+  /// common sign-in and the staff / mentor / employer workspace.
+  Uri get _rootUri {
+    final segments = _apiUri.pathSegments.toList();
+    if (segments.isNotEmpty) segments.removeLast(); // drop "participant"
+    return _apiUri.replace(pathSegments: segments);
+  }
+
+  /// Full URL for a path under `/api/v1`.
+  String rootUrl(String path) => '$_rootUri/$path';
+
   late final Dio dio = Dio(
     BaseOptions(
       baseUrl: AppConfig.apiBaseUrl,
@@ -156,8 +167,9 @@ class ApiService {
     required String password,
   }) =>
       _guard(() async {
+        // One sign-in for participants, staff, mentors and employers.
         final response = await dio.post(
-          '/login',
+          rootUrl('auth/login'),
           data: {
             'email': email.trim().toLowerCase(),
             'password': password,
@@ -179,7 +191,11 @@ class ApiService {
 
         final user = data['user'];
         if (user is Map) {
-          await saveCurrentUser(Map<String, dynamic>.from(user));
+          await saveCurrentUser({
+            ...Map<String, dynamic>.from(user),
+            'audience': data['audience'] ?? user['audience'] ?? 'participant',
+            'audiences': data['audiences'] ?? user['audiences'] ?? const ['participant'],
+          });
         }
 
         return data;
@@ -188,7 +204,7 @@ class ApiService {
   Future<void> logout() async {
     try {
       if (await hasToken()) {
-        await dio.post('/logout');
+        await dio.post(rootUrl('auth/logout'));
       }
     } catch (_) {
       // Logout must still clear the local session when offline.
@@ -218,6 +234,24 @@ class ApiService {
   Future<void> saveCurrentUser(Map<String, dynamic> user) async {
     await _secure.write(key: _currentUserKey, value: jsonEncode(user));
   }
+
+  /// What the signed-in account uses: `participant`, or `staff`, `mentor`
+  /// or `employer` (the workspace). Sessions saved before this existed were
+  /// all participants.
+  Future<String> audience() async {
+    final user = await currentUser();
+    return user?['audience']?.toString() ?? 'participant';
+  }
+
+  /// Every workspace audience of the account (a staff member can also mentor).
+  Future<List<String>> audiences() async {
+    final user = await currentUser();
+    final list = user?['audiences'];
+    if (list is List && list.isNotEmpty) return list.map((e) => e.toString()).toList();
+    return [await audience()];
+  }
+
+  Future<bool> isWorkspace() async => await audience() != 'participant';
 
   // =========================================================
   // PARTICIPANT
@@ -302,7 +336,9 @@ class ApiService {
     required String confirmation,
   }) =>
       _guard(() async {
-        final response = await dio.put('/profile/password', data: {
+        final response = await dio.put(
+            await isWorkspace() ? rootUrl('workspace/password') : '/profile/password',
+            data: {
           'current_password': currentPassword,
           'password': password,
           'password_confirmation': confirmation,
@@ -945,7 +981,7 @@ class ApiService {
   }) =>
       _guard(() async {
         final response = await dio.post(
-          '/device-token',
+          await isWorkspace() ? rootUrl('workspace/device-token') : '/device-token',
           data: {
             'device_id': deviceId.trim(),
             'token': token.trim(),
@@ -959,7 +995,10 @@ class ApiService {
   /// DELETE /device-token with `{device_id}`.
   Future<void> unregisterDeviceToken({required String deviceId}) =>
       _guard(() async {
-        await dio.delete('/device-token', data: {'device_id': deviceId.trim()});
+        await dio.delete(
+          await isWorkspace() ? rootUrl('workspace/device-token') : '/device-token',
+          data: {'device_id': deviceId.trim()},
+        );
       });
 
   // =========================================================
