@@ -197,6 +197,7 @@ void main() {
       expect(placeForNotification('exit_clearance', staff), WorkspacePlace.clearances);
       expect(placeForNotification('staff_complaint', staff), WorkspacePlace.complaints);
       expect(placeForNotification('esign', staff), WorkspacePlace.signatures);
+      expect(placeForNotification('daily_reminder', staff), WorkspacePlace.home);
       expect(placeForNotification('leave_document', staff), WorkspacePlace.approvals);
       expect(placeForNotification('leave_approved_mine', staff), WorkspacePlace.approvals);
       expect(placeForNotification('leave_rejected', staff), WorkspacePlace.leave);

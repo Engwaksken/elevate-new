@@ -37,6 +37,7 @@ class EmployerJobController extends Controller
         return view('employer.jobs', [
             'employer'=>$employer,
             'jobs'=>$employer->jobs()->latest()->paginate(20),
+            'priorities'=>$this->priorities($employer),
         ]);
     }
 
@@ -74,5 +75,20 @@ class EmployerJobController extends Controller
         ]);
 
         return back()->with('success','Job submitted for approval.');
+    }
+
+    /** What the employer should act on first: new applicants, then candidates to move on, then jobs. */
+    private function priorities(Employer $employer): array
+    {
+        $safe = fn (callable $count) => (int) rescue($count, 0, report: true);
+        $applications = fn () => \App\Models\JobApplication::whereHas('job', fn ($q) => $q->where('employer_id', $employer->id));
+        $applicants = \Illuminate\Support\Facades\Route::has('employer.applicants.index') ? route('employer.applicants.index') : null;
+
+        return [
+            ['label' => 'New applicants to review', 'value' => $safe(fn () => $applications()->whereIn('status', ['submitted', 'applied', 'pending'])->count()), 'icon' => 'fa-inbox', 'tone' => 'warning', 'url' => $applicants],
+            ['label' => 'Shortlisted or interviewing', 'value' => $safe(fn () => $applications()->whereIn('status', ['shortlisted', 'interview'])->count()), 'icon' => 'fa-user-check', 'tone' => 'warning', 'url' => $applicants],
+            ['label' => 'Jobs closing in 7 days', 'value' => $safe(fn () => $employer->jobs()->where('status', 'published')->whereBetween('application_deadline', [today()->toDateString(), today()->addDays(7)->toDateString()])->count()), 'icon' => 'fa-clock', 'tone' => 'default', 'url' => null],
+            ['label' => 'Jobs awaiting approval', 'value' => $safe(fn () => $employer->jobs()->where('status', 'pending')->count()), 'icon' => 'fa-hourglass-half', 'tone' => 'default', 'url' => null],
+        ];
     }
 }

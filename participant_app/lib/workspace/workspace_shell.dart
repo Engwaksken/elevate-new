@@ -258,6 +258,8 @@ class _WorkspaceShellState extends State<WorkspaceShell> {
 /// Which place a notification (type / destination) belongs to.
 WorkspacePlace placeForNotification(String destination, List<String> audiences) {
   final v = destination.toLowerCase();
+  // The morning reminder lists tasks, requests and priorities: the home screen shows all three.
+  if (v.contains('daily_reminder')) return WorkspacePlace.home;
   if (v.contains('success_story') || v.contains('story')) return WorkspacePlace.stories;
   if (v.contains('meal_report') || v.contains('meal')) return WorkspacePlace.reports;
   if (v.contains('clearance') || v.contains('exit')) return WorkspacePlace.clearances;

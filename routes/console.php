@@ -42,3 +42,6 @@ Schedule::command('hr:send-contract-expiry-reminders')->dailyAt('08:00')->timezo
 Schedule::command('tasks:send-weekly-reports')->fridays()->at('16:00')->timezone('Africa/Kampala')->withoutOverlapping();
 // Monthly, quarterly and annual MEAL reports for the period just ended (catches up if a day is missed).
 Schedule::command('meal:generate-reports')->dailyAt('06:00')->timezone('Africa/Kampala')->withoutOverlapping();
+
+// Working mornings: each staff member's top tasks, requests waiting on them and role priorities.
+Schedule::command('staff:daily-reminders')->weekdays()->at('07:30')->timezone('Africa/Kampala')->withoutOverlapping();

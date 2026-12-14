@@ -52,6 +52,18 @@
 @elseif(Route::has('profile.edit'))
 <a href="{{ route('profile.edit') }}" class="btn btn-outline"><i class="fas fa-user-pen"></i> My Profile</a>
 @endif</div></div>
+@if(!empty($mentorPriorities))
+<section aria-labelledby="mentor-priorities-title" style="margin:0 0 6px">
+    <h2 id="mentor-priorities-title" style="font-size:.8rem;text-transform:uppercase;letter-spacing:.06em;color:#475467;margin:0 0 10px"><i class="fas fa-bolt" aria-hidden="true"></i> Your priorities as a mentor</h2>
+    <div class="admin-stats-grid">
+        @foreach($mentorPriorities as $item)
+            <x-stat-card :label="$item['label']" :value="$item['value']" :icon="$item['icon']" :href="$item['url']"
+                :tone="$item['value'] > 0 ? ($item['tone'] === 'default' ? null : $item['tone']) : 'success'"
+                :hint="$item['value'] > 0 ? ($item['tone'] === 'warning' ? 'Waiting on you' : null) : 'All clear'" />
+        @endforeach
+    </div>
+</section>
+@endif
 <div class="eh-track-grid"><div class="eh-track-card"><i class="fas fa-user-tie"></i><div><small>Assigned Mentors</small><strong>{{ number_format($stats['mentors']??0) }}</strong></div></div><div class="eh-track-card"><i class="fas fa-calendar-days"></i><div><small>Total Sessions</small><strong>{{ number_format($stats['sessions']??0) }}</strong></div></div><div class="eh-track-card"><i class="fas fa-circle-check"></i><div><small>Completed Sessions</small><strong>{{ number_format($stats['completed_sessions']??0) }}</strong></div></div><div class="eh-track-card"><i class="fas fa-clock"></i><div><small>Upcoming Sessions</small><strong>{{ number_format($stats['upcoming_sessions']??0) }}</strong></div></div></div>
 
 <div class="eh-tabs" data-eh-tabs>

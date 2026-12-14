@@ -47,6 +47,8 @@
     $myWork = $myWork ?? [];
     $hasWorkspaces = count($workspaces) > 0;
     $firstWorkspace = $hasWorkspaces ? reset($workspaces) : null;
+    // Administrators get the organisation approvals workspace and keep the overview below it.
+    $isAdminView = isset($workspaces['admin']);
 @endphp
 
 <style>
@@ -57,7 +59,8 @@
 .ws-mywork a.ws-tone-warning{border-color:#fedf89;background:#fffaeb;color:#b54708}
 .ws-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 14px}
 .ws-head p{margin:0;color:var(--admin-muted,#667085)}
-.ws-stat{text-decoration:none;color:inherit}
+.ws-label{display:flex;align-items:center;gap:8px;margin:4px 0 10px;font-size:.78rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#475467}
+.ws-priorities{margin-bottom:18px}
 .ws-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;margin-top:16px;align-items:start}
 .ws-card{border:1px solid #eaecf0;border-radius:12px;padding:14px 16px;background:#fff}
 .ws-card h3{margin:0 0 10px;font-size:.95rem;display:flex;gap:8px;align-items:center}
@@ -85,8 +88,19 @@ a.ws-row:hover{background:#fafafa}
 .tt-progress span{display:block;height:100%;background:#800000}
 .tt-actions{display:flex;gap:6px;flex-shrink:0}
 .tt-actions form{margin:0}
-.tt-done{margin-top:12px}
-.tt-done summary{cursor:pointer;color:#475467;font-size:.85rem}
+.tt-counts{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.tt-chip{display:inline-flex;padding:1px 9px;border-radius:999px;background:#f2f4f7;color:#344054;font-size:.75rem;font-weight:600}
+.tt-chip--danger{background:#fef3f2;color:#b42318}.tt-chip--warning{background:#fffaeb;color:#b54708}.tt-chip--success{background:#ecfdf3;color:#067647}
+.tt-head-actions{display:flex;flex-wrap:wrap;gap:6px}
+.tt-head-actions [data-tt-toggle] .fa-chevron-down{transition:transform .15s ease}
+.tt-head-actions [data-tt-toggle].is-open .fa-chevron-down{transform:rotate(180deg)}
+.tt-top{color:#800000}
+.tt-rank{flex:0 0 28px;height:28px;border-radius:50%;display:grid;place-items:center;background:#fdf1f1;color:#800000;font-weight:800;font-size:.85rem}
+.tt-row--late .tt-main small{color:#b42318}
+.tt-more{margin:10px 0 0;color:#667085;font-size:.85rem}
+.tt-link{border:0;background:none;padding:0;color:#800000;font-weight:600;cursor:pointer;text-decoration:underline}
+.tt-all{margin-top:8px;padding-top:4px;border-top:1px dashed #eaecf0}
+.tt-tone-success{color:#067647}.tt-tone-success span{background:#ecfdf3;color:#067647}
 .tt-row--done{color:#667085;gap:8px}
 .tt-row--done .fa-circle-check{color:#067647}
 @media(max-width:640px){.tt-row{flex-direction:column;align-items:stretch}.tt-actions{justify-content:flex-end}}
@@ -98,7 +112,9 @@ a.ws-row:hover{background:#fafafa}
 <div class="admin-page-header">
     <div>
         <span class="admin-eyebrow">
-            @if($hasWorkspaces)
+            @if($isAdminView)
+                Administration Overview
+            @elseif($hasWorkspaces)
                 {{ collect($workspaces)->pluck('title')->join(' · ') }} Workspace
             @else
                 {{ $isInstructor ? 'Instructor Workspace' : 'Administration Overview' }}
@@ -193,7 +209,7 @@ a.ws-row:hover{background:#fafafa}
 @endif
 
 @php
-    $showStats = ! $hasWorkspaces && (($abilities['view_reports'] ?? false) || ! $isInstructor);
+    $showStats = (! $hasWorkspaces || $isAdminView) && (($abilities['view_reports'] ?? false) || ! $isInstructor);
     $visibleQuickLinks = collect($quickLinks ?? [])
         ->filter(fn ($link) => \Illuminate\Support\Facades\Route::has($link['route']));
 
@@ -207,7 +223,7 @@ a.ws-row:hover{background:#fafafa}
             $dashboardTabs[$tabKey] = ['label' => $group, 'icon' => $groupIcons[$tabKey]];
         }
     }
-    if ($visibleQuickLinks->isNotEmpty() && ! $hasWorkspaces) {
+    if ($visibleQuickLinks->isNotEmpty() && (! $hasWorkspaces || $isAdminView)) {
         $dashboardTabs['quick'] = ['label' => 'Quick Access', 'icon' => 'fa-bolt'];
     }
 @endphp

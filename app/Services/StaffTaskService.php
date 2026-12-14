@@ -151,6 +151,32 @@ class StaffTaskService
     }
 
     /**
+     * The open tasks to do first today, from today()'s groups: overdue (longest overdue
+     * first), then due today, starting today and undated; within each, urgent before high,
+     * medium and low priority.
+     *
+     * @return Collection<int, Task>
+     */
+    public function topToday(Collection $today, int $limit = 3): Collection
+    {
+        $priority = ['urgent' => 0, 'high' => 1, 'medium' => 2, 'low' => 3];
+        $rank = ['overdue' => 0, 'due_today' => 1, 'assigned_today' => 2, 'undated' => 3];
+
+        return collect($rank)
+            ->flatMap(fn (int $group, string $key) => $today->get($key, collect())->map(fn (Task $task) => [$group, $task]))
+            ->sortBy([
+                fn ($a, $b) => $a[0] <=> $b[0],
+                fn ($a, $b) => ($priority[$a[1]->priority] ?? 2) <=> ($priority[$b[1]->priority] ?? 2),
+                fn ($a, $b) => ($a[1]->due_date?->timestamp ?? PHP_INT_MAX) <=> ($b[1]->due_date?->timestamp ?? PHP_INT_MAX),
+                fn ($a, $b) => $a[1]->id <=> $b[1]->id,
+            ])
+            ->map(fn ($pair) => $pair[1])
+            ->unique('id')
+            ->take($limit)
+            ->values();
+    }
+
+    /**
      * One week (Monday–Sunday) grouped by day, by due date or completion date.
      *
      * @return Collection<string, Collection<int, Task>> keyed Y-m-d for each day

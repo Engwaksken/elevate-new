@@ -87,6 +87,24 @@ class MentorshipDashboardController extends Controller
         $upcomingSessions=$sessions->filter(fn($s)=>$s->scheduled_at&&$s->scheduled_at->isFuture()&&!in_array(strtolower((string)$s->status),['completed','cancelled'],true))->count();
         $achieved=$goals->filter(fn($g)=>(float)($g->progress_percent??0)>=100||in_array(strtolower((string)$g->status),['completed','achieved'],true))->count();
         $inProgress=$goals->filter(fn($g)=>(float)($g->progress_percent??0)>0&&(float)($g->progress_percent??0)<100&&!in_array(strtolower((string)$g->status),['completed','achieved','cancelled'],true))->count();
-        return view('mentorship.dashboard',compact('mentorMatches','menteeMatches','sessions','goals','menteeGoals','hasMentees','myGoals','myGoalStats','aiEnabled','aiHistory','aiSaved','actionPlan')+['stats'=>['mentors'=>$menteeMatches->count(),'sessions'=>$sessions->count(),'completed_sessions'=>$completedSessions,'upcoming_sessions'=>$upcomingSessions,'goals'=>$goals->count(),'goals_in_progress'=>$inProgress,'goals_achieved'=>$achieved,'goal_progress'=>$goals->count()?round((float)$goals->avg('progress_percent'),1):0]]);
+        // Mentors see what needs them first: requests, sessions this week, reports and goal reviews.
+        $mentorPriorities=($hasMentees||auth()->user()->isMentor())?$this->mentorPriorities($userId,$mentorMatches,$menteeIds):[];
+        return view('mentorship.dashboard',compact('mentorMatches','menteeMatches','sessions','goals','menteeGoals','hasMentees','myGoals','myGoalStats','aiEnabled','aiHistory','aiSaved','actionPlan','mentorPriorities')+['stats'=>['mentors'=>$menteeMatches->count(),'sessions'=>$sessions->count(),'completed_sessions'=>$completedSessions,'upcoming_sessions'=>$upcomingSessions,'goals'=>$goals->count(),'goals_in_progress'=>$inProgress,'goals_achieved'=>$achieved,'goal_progress'=>$goals->count()?round((float)$goals->avg('progress_percent'),1):0]]);
+    }
+
+    /** The four things a mentor should act on first, most urgent first. */
+    private function mentorPriorities(int $userId, $mentorMatches, $menteeIds): array
+    {
+        $matchIds = $mentorMatches->pluck('id');
+        $safe = fn (callable $count) => rescue($count, 0, report: true);
+        $dashboard = route('mentorship.dashboard');
+
+        return [
+            ['label' => 'Mentee requests to answer', 'value' => $mentorMatches->where('status', 'pending')->count(), 'icon' => 'fa-user-plus', 'tone' => 'warning', 'url' => $dashboard.'#overview'],
+            ['label' => 'Sessions in the next 7 days', 'value' => $safe(fn () => MentorshipSession::whereIn('mentor_match_id', $matchIds)->whereBetween('scheduled_at', [now(), now()->addDays(7)])->whereNotIn('status', ['cancelled', 'completed'])->count()), 'icon' => 'fa-calendar-check', 'tone' => 'default', 'url' => $dashboard.'#sessions'],
+            ['label' => 'Session reports to write', 'value' => $safe(fn () => MentorshipSession::whereIn('mentor_match_id', $matchIds)->where('scheduled_at', '<', now())->where('status', '!=', 'cancelled')
+                ->whereDoesntHave('reports', fn ($q) => $q->where('submitted_by', $userId))->count()), 'icon' => 'fa-file-pen', 'tone' => 'warning', 'url' => $dashboard.'#sessions'],
+            ['label' => 'Mentee goals to review', 'value' => $safe(fn () => ParticipantGoal::whereIn('user_id', $menteeIds)->whereNull('mentor_reviewed_at')->whereNull('mentor_comment')->whereNotIn('status', ['completed', 'cancelled'])->count()), 'icon' => 'fa-flag', 'tone' => 'warning', 'url' => $dashboard.'#mentee-goals'],
+        ];
     }
 }

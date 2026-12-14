@@ -31,7 +31,7 @@ class RoleWorkspaceDashboardTest extends TestCase
 
         $this->actingAs($this->staffWith('hr'))->get(route('admin.dashboard'))->assertOk()
             ->assertSee('Human Resources Workspace')
-            ->assertSee('Needs attention')
+            ->assertSee('Your priorities')
             ->assertSeeInOrder(['Leave requests awaiting a decision', '1'])
             ->assertSee('On probation')
             ->assertSee('Open HR Operations')
@@ -70,12 +70,11 @@ class RoleWorkspaceDashboardTest extends TestCase
             ->assertSeeInOrder(['Human Resources', 'Procurement &amp; Finance'], false);
     }
 
-    public function test_administrators_keep_the_organisation_overview(): void
+    public function test_administrators_get_approvals_first_and_keep_the_organisation_overview(): void
     {
         $this->actingAs($this->staffWith('administrator'))->get(route('admin.dashboard'))->assertOk()
             ->assertSee('Administration Overview')
-            ->assertSee('People &amp; Learning', false)
-            ->assertDontSee('Needs attention');
+            ->assertSeeInOrder(['Your priorities', 'Leave requests awaiting a decision', 'Purchase requests awaiting approval', 'Key figures', 'People &amp; Learning'], false);
     }
 
     public function test_dashboard_shows_my_tasks_for_today_with_actions(): void
@@ -91,8 +90,10 @@ class RoleWorkspaceDashboardTest extends TestCase
 
         $this->actingAs($user)->get(route('admin.dashboard'))->assertOk()
             ->assertSee('My tasks today')
-            ->assertSeeInOrder(['Overdue', 'Send the payroll report', 'Due today', 'Call the new hire'])
-            ->assertSee('Done today (1)')
+            // Top tasks first (overdue before due today), then the full list, collapsed.
+            ->assertSeeInOrder(['Top 2 for today', 'Send the payroll report', 'Call the new hire', 'data-tt-body hidden', 'Overdue', 'Send the payroll report', 'Due today', 'Call the new hire', 'Done today'], false)
+            ->assertSee('1 done today')
+            ->assertSee('1 overdue')
             ->assertSee(route('staff.tasks.complete', $late), false)
             ->assertSee(route('staff.tasks.move', $late), false)
             ->assertDontSee('Next week thing')
