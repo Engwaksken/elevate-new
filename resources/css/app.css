@@ -64,6 +64,7 @@
 @import './assignment-grids.css';
 @import './stat-cards.css';
 @import './collapse-long.css';
+@import './notification-popups.css';
 
 .eh-admin-topbar__icon-btn,
 .role-topbar__link,

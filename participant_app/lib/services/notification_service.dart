@@ -192,6 +192,38 @@ class NotificationService {
     }
   }
 
+  /// Whether the phone will show this app's notifications (and so its pop-ups).
+  /// Assumes yes when it can't tell.
+  Future<bool> areNotificationsEnabled() async {
+    try {
+      if (Platform.isAndroid) {
+        final enabled = await _local
+            .resolvePlatformSpecificImplementation<
+                AndroidFlutterLocalNotificationsPlugin>()
+            ?.areNotificationsEnabled();
+        return enabled ?? true;
+      }
+      if (_firebaseReady) {
+        final settings =
+            await FirebaseMessaging.instance.getNotificationSettings();
+        return settings.authorizationStatus ==
+                AuthorizationStatus.authorized ||
+            settings.authorizationStatus == AuthorizationStatus.provisional;
+      }
+    } catch (error) {
+      appLog('Could not read notification permission', error);
+    }
+    return true;
+  }
+
+  /// Asks again (the OS only shows its prompt if the person hasn't refused
+  /// it for good) and returns whether notifications are now on.
+  Future<bool> askAgain() async {
+    _permissionRequested = false;
+    await requestPermission();
+    return areNotificationsEnabled();
+  }
+
   Future<void> _createAndroidChannels() async {
     final androidImplementation = _local.resolvePlatformSpecificImplementation<
         AndroidFlutterLocalNotificationsPlugin>();

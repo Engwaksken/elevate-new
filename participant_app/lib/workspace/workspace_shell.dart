@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../core/connectivity_banner.dart';
+import '../core/notifications_off_banner.dart';
 import '../core/formatters.dart';
 import '../core/theme/app_theme.dart';
 import '../screens/about_screen.dart';
@@ -238,6 +239,7 @@ class _WorkspaceShellState extends State<WorkspaceShell> {
       body: Column(
         children: [
           const ConnectivityBanner(),
+          const NotificationsOffBanner(),
           Expanded(
             child: AdaptiveNavigation(
               selectedIndex: _index,

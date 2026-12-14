@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../core/connectivity_banner.dart';
+import '../core/notifications_off_banner.dart';
 import '../core/logger.dart';
 import '../services/api_service.dart';
 import '../services/auth_flow.dart';
@@ -342,6 +343,7 @@ class _HomeScreenState extends State<HomeScreen> {
       body: Column(
         children: [
           const ConnectivityBanner(),
+          const NotificationsOffBanner(),
           Expanded(
             // Bottom bar on phones; side rail and a centred column on tablets.
             child: AdaptiveNavigation(
