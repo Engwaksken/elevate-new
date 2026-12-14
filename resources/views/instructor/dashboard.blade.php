@@ -5,9 +5,6 @@
 @php $activeTab = request('tab') === 'overview' ? 'overview' : 'courses'; @endphp
 
 <style>
-.mc-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:18px}
-.mc-stat{background:#fff;border:1px solid #e5e7eb;border-left:4px solid #800000;border-radius:12px;padding:16px}
-.mc-stat small{display:block;color:#667085;font-weight:700}.mc-stat strong{display:block;font-size:1.35rem;color:#101828;margin-top:3px}
 .mc-tabs{display:flex;gap:7px;overflow-x:auto;padding:8px;background:#fff;border:1px solid #e5e7eb;border-radius:12px;margin-bottom:18px}
 .mc-tabs [role=tab]{display:inline-flex;align-items:center;gap:8px;padding:9px 12px;border:0;border-radius:8px;background:transparent;color:#475467;font:inherit;font-weight:700;white-space:nowrap;cursor:pointer}
 .mc-tabs [role=tab].active{background:#800000;color:#fff}
@@ -23,8 +20,8 @@
 .mc-section-title{margin:0 0 14px;font-size:1.25rem;color:#101828}
 .mc-filter label{display:block;margin-bottom:5px;font-weight:700;color:#344054}
 @media(max-width:1200px){.mc-filter{grid-template-columns:repeat(3,1fr)}}
-@media(max-width:1000px){.mc-stats{grid-template-columns:repeat(2,1fr)}.mc-grid{grid-template-columns:repeat(2,1fr)}}
-@media(max-width:680px){.mc-stats,.mc-grid,.mc-filter{grid-template-columns:1fr}}
+@media(max-width:1000px){.mc-grid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:680px){.mc-grid,.mc-filter{grid-template-columns:1fr}}
 </style>
 
 <div class="admin-page-header">
@@ -53,11 +50,11 @@
 
     <section class="mc-tabpanel mc-overview" id="mc-panel-overview" role="tabpanel" aria-labelledby="mc-tab-overview" tabindex="0" @if($activeTab !== 'overview') hidden @endif>
     <h2 class="mc-section-title" id="overview-heading">Course overview</h2>
-    <div class="mc-stats">
-        <div class="mc-stat"><small>Assigned Courses</small><strong>{{ number_format($stats['courses'] ?? 0) }}</strong></div>
-        <div class="mc-stat"><small>Total Learners</small><strong>{{ number_format($stats['learners'] ?? 0) }}</strong></div>
-        <div class="mc-stat"><small>Lead Courses</small><strong>{{ number_format($stats['lead_courses'] ?? 0) }}</strong></div>
-        <div class="mc-stat"><small>Active Courses</small><strong>{{ number_format($stats['active_courses'] ?? 0) }}</strong></div>
+    <div class="admin-stats-grid">
+        <div class="admin-stat"><div><small>Assigned Courses</small><strong>{{ number_format($stats['courses'] ?? 0) }}</strong></div></div>
+        <div class="admin-stat"><div><small>Total Learners</small><strong>{{ number_format($stats['learners'] ?? 0) }}</strong></div></div>
+        <div class="admin-stat"><div><small>Lead Courses</small><strong>{{ number_format($stats['lead_courses'] ?? 0) }}</strong></div></div>
+        <div class="admin-stat"><div><small>Active Courses</small><strong>{{ number_format($stats['active_courses'] ?? 0) }}</strong></div></div>
     </div>
 
     <div class="admin-panel mc-guidance">

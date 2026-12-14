@@ -35,9 +35,6 @@
 
 <style>
 .icm-header-actions{display:flex;gap:10px;flex-wrap:wrap}
-.icm-stats{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;margin-bottom:18px}
-.icm-stat{background:#fff;border:1px solid #e5e7eb;border-left:4px solid #800000;border-radius:12px;padding:15px}
-.icm-stat small{display:block;color:#667085;font-weight:700}.icm-stat strong{display:block;font-size:1.3rem;margin-top:4px}
 .icm-tabs{display:flex;gap:7px;overflow:auto;padding:8px;background:#fff;border:1px solid #e5e7eb;border-radius:12px;margin-bottom:18px}
 .icm-tabs a{padding:9px 12px;border-radius:8px;color:#475467;text-decoration:none;font-weight:700;white-space:nowrap}
 .icm-tabs a.active{background:#800000;color:#fff}
@@ -92,8 +89,8 @@
 .admin-table{width:100%;border-collapse:collapse}
 .admin-table th,.admin-table td{padding:10px;border-bottom:1px solid #eaecf0;text-align:left;vertical-align:top}
 .admin-table th{font-size:.78rem;color:#667085;text-transform:uppercase;letter-spacing:.03em}
-@media(max-width:1200px){.icm-stats{grid-template-columns:repeat(3,1fr)}.icm-filter{grid-template-columns:repeat(2,1fr)}}
-@media(max-width:800px){.icm-stats,.icm-card-grid,.icm-form-grid,.icm-filter{grid-template-columns:1fr}.icm-form-grid .full{grid-column:auto}}
+@media(max-width:1200px){.icm-filter{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:800px){.icm-card-grid,.icm-form-grid,.icm-filter{grid-template-columns:1fr}.icm-form-grid .full{grid-column:auto}}
 </style>
 
 <div class="admin-page-header">
@@ -111,13 +108,13 @@
     </div>
 </div>
 
-<div class="icm-stats">
-    <div class="icm-stat"><small>Modules</small><strong>{{ number_format($stats['modules']) }}</strong></div>
-    <div class="icm-stat"><small>Lessons</small><strong>{{ number_format($stats['lessons']) }}</strong></div>
-    <div class="icm-stat"><small>Assignments</small><strong>{{ number_format($stats['assignments']) }}</strong></div>
-    <div class="icm-stat"><small>Quizzes</small><strong>{{ number_format($stats['quizzes']) }}</strong></div>
-    <div class="icm-stat"><small>Exams</small><strong>{{ number_format($stats['exams']) }}</strong></div>
-    <div class="icm-stat"><small>Participants</small><strong>{{ number_format($stats['participants']) }}</strong></div>
+<div class="admin-stats-grid">
+    <div class="admin-stat"><div><small>Modules</small><strong>{{ number_format($stats['modules']) }}</strong></div></div>
+    <div class="admin-stat"><div><small>Lessons</small><strong>{{ number_format($stats['lessons']) }}</strong></div></div>
+    <div class="admin-stat"><div><small>Assignments</small><strong>{{ number_format($stats['assignments']) }}</strong></div></div>
+    <div class="admin-stat"><div><small>Quizzes</small><strong>{{ number_format($stats['quizzes']) }}</strong></div></div>
+    <div class="admin-stat"><div><small>Exams</small><strong>{{ number_format($stats['exams']) }}</strong></div></div>
+    <div class="admin-stat"><div><small>Participants</small><strong>{{ number_format($stats['participants']) }}</strong></div></div>
 </div>
 
 <nav class="icm-tabs" aria-label="Course workspace">

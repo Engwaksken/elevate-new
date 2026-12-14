@@ -43,7 +43,7 @@ class WorkspaceController extends Controller
     {
         return $this->hub([
             'eyebrow' => 'Workspace',
-            'title' => 'Planning & MEAL',
+            'title' => 'Workplans & Indicators',
             'description' => 'Workplans, delivery tracking and monitoring, evaluation, accountability and learning.',
             'stats' => [
                 ['Workplans', 'fa-diagram-project', 'workplans'],
@@ -110,7 +110,7 @@ class WorkspaceController extends Controller
     {
         return $this->hub([
             'eyebrow' => 'Workspace',
-            'title' => 'Reports',
+            'title' => 'Analytics & Exports',
             'description' => 'Tracking reports and data imports.',
             'stats' => [
                 ['Mentorship Sessions', 'fa-calendar-check', 'mentorship_sessions'],

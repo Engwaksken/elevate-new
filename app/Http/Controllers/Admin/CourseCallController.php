@@ -11,6 +11,8 @@ use App\Models\Cohort;
 use App\Models\Course;
 use App\Models\CourseApplication;
 use App\Models\CourseCall;
+use App\Models\CourseApplicationAnswer;
+use App\Models\CourseCallQuestion;
 use App\Models\Enrolment;
 use App\Models\Programme;
 use App\Models\Project;
@@ -178,32 +180,96 @@ class CourseCallController extends Controller
             ->with('success', 'Course call updated.'.($synced > 0 ? ' '.$synced.' participant ID(s) synced.' : ''));
     }
 
+    public const QUESTION_TYPES = [
+        'short_text' => 'Short answer',
+        'long_text' => 'Paragraph',
+        'single_choice' => 'Choose one (dropdown)',
+        'multiple_choice' => 'Choose any (checkboxes)',
+        'yes_no' => 'Yes / No',
+        'number' => 'Number',
+        'date' => 'Date',
+    ];
+
     public function addQuestion(Request $request, CourseCall $courseCall)
     {
-        $d = $request->validate([
-            'question_type' => 'required|in:short_text,long_text,single_choice,multiple_choice,yes_no,number,date',
-            'question_text' => 'required|string',
-            'options_text' => 'nullable|string',
-            'is_required' => 'nullable|boolean',
+        $courseCall->questions()->create($this->validatedQuestion($request) + [
+            'position' => (int) $courseCall->questions()->max('position') + 1,
         ]);
 
-        $options = $d['options_text']
-            ? collect(preg_split('/\r\n|\r|\n/', $d['options_text']))
-                ->map(fn ($value) => trim($value))
-                ->filter()
-                ->values()
-                ->all()
+        return redirect()->to(route('admin.course-calls.show', $courseCall).'#questions')->with('success', 'Application question added.');
+    }
+
+    public function updateQuestion(Request $request, CourseCall $courseCall, CourseCallQuestion $question)
+    {
+        abort_unless($question->course_call_id === $courseCall->id, 404);
+        $question->update($this->validatedQuestion($request, $question->id));
+
+        return redirect()->to(route('admin.course-calls.show', $courseCall).'#questions')->with('success', 'Question updated.');
+    }
+
+    /** Move a question one place up or down. */
+    public function moveQuestion(Request $request, CourseCall $courseCall, CourseCallQuestion $question)
+    {
+        abort_unless($question->course_call_id === $courseCall->id, 404);
+        $direction = $request->validate(['direction' => 'required|in:up,down'])['direction'];
+
+        DB::transaction(function () use ($courseCall, $question, $direction) {
+            $ordered = $courseCall->questions()->orderBy('position')->orderBy('id')->get()->values();
+            $index = $ordered->search(fn ($q) => $q->id === $question->id);
+            $swap = $direction === 'up' ? $index - 1 : $index + 1;
+            if ($index === false || ! isset($ordered[$swap])) {
+                return;
+            }
+            $items = $ordered->all();
+            [$items[$index], $items[$swap]] = [$items[$swap], $items[$index]];
+            foreach (array_values($items) as $position => $item) {
+                $item->update(['position' => $position + 1]);
+            }
+        });
+
+        return redirect()->to(route('admin.course-calls.show', $courseCall).'#questions');
+    }
+
+    public function destroyQuestion(CourseCall $courseCall, CourseCallQuestion $question)
+    {
+        abort_unless($question->course_call_id === $courseCall->id, 404);
+
+        $answered = CourseApplicationAnswer::where('course_call_question_id', $question->id)
+            ->where(fn ($q) => $q->whereNotNull('answer_text')->orWhereNotNull('answer_json'))->exists();
+        if ($answered) {
+            return redirect()->to(route('admin.course-calls.show', $courseCall).'#questions')
+                ->withErrors(['question' => 'Applicants have already answered this question, so it cannot be deleted. Edit it or make it optional instead.']);
+        }
+
+        $question->delete();
+
+        return redirect()->to(route('admin.course-calls.show', $courseCall).'#questions')->with('success', 'Question deleted.');
+    }
+
+    private function validatedQuestion(Request $request, ?int $questionId = null): array
+    {
+        $bag = $questionId ? 'question'.$questionId : 'newQuestion';
+        $d = $request->validateWithBag($bag, [
+            'question_type' => 'required|in:'.implode(',', array_keys(self::QUESTION_TYPES)),
+            'question_text' => 'required|string|max:1000',
+            'options_text' => 'nullable|string|max:5000|required_if:question_type,single_choice,multiple_choice',
+            'is_required' => 'nullable|boolean',
+        ], ['options_text.required_if' => 'List the choices, one per line.']);
+
+        $options = in_array($d['question_type'], ['single_choice', 'multiple_choice'], true)
+            ? collect(preg_split('/\r\n|\r|\n/', (string) $d['options_text']))->map(fn ($v) => trim($v))->filter()->unique()->values()->all()
             : null;
 
-        $courseCall->questions()->create([
+        if ($options !== null && count($options) < 2) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['options_text' => 'Give at least two choices, one per line.'])->errorBag($bag);
+        }
+
+        return [
             'question_type' => $d['question_type'],
-            'question_text' => $d['question_text'],
+            'question_text' => trim($d['question_text']),
             'options' => $options,
             'is_required' => $request->boolean('is_required'),
-            'position' => $courseCall->questions()->max('position') + 1,
-        ]);
-
-        return back()->with('success', 'Application question added.');
+        ];
     }
 
     public function destroy(CourseCall $courseCall)

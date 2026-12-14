@@ -4,22 +4,17 @@
 
 @section('content')
 <style>
-.fb-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:0 0 20px}
-.fb-stat{display:flex;align-items:center;gap:12px;padding:14px 16px;border:1px solid #eadede;border-left:4px solid #800000;border-radius:12px;background:#fff}
-.fb-stat i{width:38px;height:38px;display:grid;place-items:center;border-radius:10px;background:#fff7da;color:#800000}
-.fb-stat small{display:block;color:#667085;font-weight:700}.fb-stat strong{font-size:1.3rem;color:#101828}
-@media(max-width:900px){.fb-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 
 <div class="page-header">
     <div><span class="eh-kicker">Your voice</span><h1>Course &amp; event feedback</h1><p>Tell us how your courses and events went. Your feedback helps us improve future activities.</p></div>
 </div>
 
-<div class="fb-stats">
-    <div class="fb-stat"><i class="fas fa-graduation-cap"></i><div><small>Courses waiting for feedback</small><strong>{{ number_format($stats['courses_waiting']) }}</strong></div></div>
-    <div class="fb-stat"><i class="fas fa-calendar-check"></i><div><small>Events waiting for feedback</small><strong>{{ number_format($stats['events_waiting']) }}</strong></div></div>
-    <div class="fb-stat"><i class="fas fa-circle-check"></i><div><small>Feedback given</small><strong>{{ number_format($stats['submitted']) }}</strong></div></div>
-    <div class="fb-stat"><i class="fas fa-star"></i><div><small>Your average rating</small><strong>{{ $stats['average'] !== null ? number_format($stats['average'], 1).' / 5' : '-' }}</strong></div></div>
+<div class="admin-stats-grid">
+    <div class="admin-stat"><span class="admin-stat-icon"><i class="fas fa-graduation-cap" aria-hidden="true"></i></span><div><small>Courses waiting for feedback</small><strong>{{ number_format($stats['courses_waiting']) }}</strong></div></div>
+    <div class="admin-stat"><span class="admin-stat-icon"><i class="fas fa-calendar-check" aria-hidden="true"></i></span><div><small>Events waiting for feedback</small><strong>{{ number_format($stats['events_waiting']) }}</strong></div></div>
+    <div class="admin-stat"><span class="admin-stat-icon"><i class="fas fa-circle-check" aria-hidden="true"></i></span><div><small>Feedback given</small><strong>{{ number_format($stats['submitted']) }}</strong></div></div>
+    <div class="admin-stat"><span class="admin-stat-icon"><i class="fas fa-star" aria-hidden="true"></i></span><div><small>Your average rating</small><strong>{{ $stats['average'] !== null ? number_format($stats['average'], 1).' / 5' : '-' }}</strong></div></div>
 </div>
 
 <div class="admin-panel">

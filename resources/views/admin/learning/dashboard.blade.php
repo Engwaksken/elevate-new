@@ -4,17 +4,12 @@
 @php
     $pct = fn ($v) => $v === null ? '—' : rtrim(rtrim(number_format($v, 1), '0'), '.').'%';
     $attTone = fn ($v) => $v === null ? 'none' : ($v >= 75 ? 'good' : ($v >= 50 ? 'mid' : 'low'));
+    $statTone = fn ($t) => ['good' => 'admin-stat--success', 'mid' => 'admin-stat--warning', 'low' => 'admin-stat--danger'][$t] ?? '';
     $dropTone = fn ($v) => $v === null ? 'none' : ($v <= 10 ? 'good' : ($v <= 25 ? 'mid' : 'low'));
     $s = $summary;
     $link = fn ($route, $params = []) => Route::has($route) ? route($route, $params) : null;
 @endphp
 <style>
-.ld-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px;margin-bottom:16px}
-.ld-card{border:1px solid var(--ad-border,#e4e7ec);border-radius:12px;padding:14px;background:#fff}
-.ld-card small{display:block;color:#667085;font-size:.78rem;text-transform:uppercase;letter-spacing:.03em}
-.ld-card strong{display:block;font-size:1.6rem;line-height:1.2;margin-top:4px}
-.ld-card span{color:#667085;font-size:.8rem}
-.ld-card.good strong{color:#027a48}.ld-card.mid strong{color:#b54708}.ld-card.low strong{color:#b42318}
 .ld-bar{height:8px;border-radius:99px;background:#eef0f3;overflow:hidden;min-width:70px}
 .ld-bar i{display:block;height:100%;border-radius:99px;background:#98a2b3}
 .ld-bar.good i{background:#12b76a}.ld-bar.mid i{background:#f79009}.ld-bar.low i{background:#f04438}
@@ -55,13 +50,13 @@
 @if(! $s)
     <section class="admin-panel"><div class="admin-empty">Enrolment data is not available yet.</div></section>
 @else
-<div class="ld-cards">
-    <div class="ld-card"><small>Enrolled</small><strong>{{ number_format($s['enrolled']) }}</strong><span>{{ number_format($s['active']) }} still learning</span></div>
-    <div class="ld-card {{ $attTone($s['attendance_rate']) }}"><small>Attendance rate</small><strong>{{ $pct($s['attendance_rate']) }}</strong><span>{{ number_format($s['attended']) }} of {{ number_format($s['expected']) }} expected</span></div>
-    <div class="ld-card {{ $dropTone($s['dropout_rate']) }}"><small>Dropout rate</small><strong>{{ $pct($s['dropout_rate']) }}</strong><span>{{ number_format($s['dropped']) }} of {{ number_format($s['enrolled']) }} enrolled</span></div>
-    <div class="ld-card"><small>Completion rate</small><strong>{{ $pct($s['completion_rate']) }}</strong><span>{{ number_format($s['completed']) }} completed</span></div>
-    <div class="ld-card"><small>Sessions held</small><strong>{{ number_format($s['sessions']) }}</strong><span>{{ number_format($s['absent']) }} absences · {{ number_format($s['excused']) }} excused</span></div>
-    <div class="ld-card {{ $at_risk->isEmpty() ? 'good' : 'low' }}"><small>Low attendance</small><strong>{{ $at_risk->count() }}</strong><span>Learners under 50%</span></div>
+<div class="admin-stats-grid">
+    <div class="admin-stat"><div><small>Enrolled</small><strong>{{ number_format($s['enrolled']) }}</strong><span class="admin-stat-hint">{{ number_format($s['active']) }} still learning</span></div></div>
+    <div class="admin-stat {{ $statTone($attTone($s['attendance_rate'])) }}"><div><small>Attendance rate</small><strong>{{ $pct($s['attendance_rate']) }}</strong><span class="admin-stat-hint">{{ number_format($s['attended']) }} of {{ number_format($s['expected']) }} expected</span></div></div>
+    <div class="admin-stat {{ $statTone($dropTone($s['dropout_rate'])) }}"><div><small>Dropout rate</small><strong>{{ $pct($s['dropout_rate']) }}</strong><span class="admin-stat-hint">{{ number_format($s['dropped']) }} of {{ number_format($s['enrolled']) }} enrolled</span></div></div>
+    <div class="admin-stat"><div><small>Completion rate</small><strong>{{ $pct($s['completion_rate']) }}</strong><span class="admin-stat-hint">{{ number_format($s['completed']) }} completed</span></div></div>
+    <div class="admin-stat"><div><small>Sessions held</small><strong>{{ number_format($s['sessions']) }}</strong><span class="admin-stat-hint">{{ number_format($s['absent']) }} absences · {{ number_format($s['excused']) }} excused</span></div></div>
+    <div class="admin-stat {{ $statTone($at_risk->isEmpty() ? 'good' : 'low') }}"><div><small>Low attendance</small><strong>{{ $at_risk->count() }}</strong><span class="admin-stat-hint">Learners under 50%</span></div></div>
 </div>
 
 <section class="admin-panel">

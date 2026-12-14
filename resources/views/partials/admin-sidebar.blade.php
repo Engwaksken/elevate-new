@@ -175,18 +175,21 @@
         ['route' => 'staff.tasks.index', 'label' => 'My Tasks', 'icon' => 'fa-list-check', 'permissions' => [], 'active' => ['staff.tasks.*'], 'keywords' => 'to do work assignments'],
         ['route' => 'staff.kpis.index', 'label' => 'My KPIs', 'icon' => 'fa-bullseye', 'permissions' => [], 'active' => ['staff.kpis.*'], 'keywords' => 'targets indicators contract'],
         ['route' => 'staff.performance.index', 'label' => 'My Appraisals', 'icon' => 'fa-clipboard-check', 'permissions' => [], 'active' => ['staff.performance.*', 'staff.appraisals.*'], 'keywords' => 'performance review evaluation kra'],
-        ['route' => 'hr.leave.index', 'label' => 'My Leave', 'icon' => 'fa-umbrella-beach', 'permissions' => [], 'active' => ['hr.leave.*'], 'keywords' => 'holiday time off annual sick absence'],
-        ['route' => 'staff.hr.index', 'label' => 'My HR', 'icon' => 'fa-file-shield', 'permissions' => [], 'active' => ['staff.hr.*'], 'badge' => $hrPolicyPending, 'keywords' => 'policies acknowledge my documents national id certificates upload'],
         ['route' => 'staff.interviews.index', 'label' => 'My Interview Panels', 'icon' => 'fa-user-tie', 'permissions' => [], 'active' => ['staff.interviews.*'], 'badge' => $hrPanelPending, 'visible' => $hrHasPanels, 'keywords' => 'recruitment score candidates'],
         ['route' => 'staff.signatures.index', 'label' => 'E-Signatures', 'icon' => 'fa-file-signature', 'permissions' => [], 'active' => ['staff.signatures.*'], 'badge' => $signaturePending, 'keywords' => 'sign signature approve review pdf document adobe acrobat docusign'],
-        ['route' => 'staff.purchase-requests.index', 'label' => 'My Purchase Requests', 'icon' => 'fa-cart-plus', 'permissions' => [], 'active' => ['staff.purchase-requests.*'], 'keywords' => 'procurement buy requisition order'],
         ['route' => 'staff.documents.index', 'label' => 'Document Libraries', 'icon' => 'fa-folder-tree', 'permissions' => [], 'active' => ['staff.documents.*'], 'keywords' => 'files sharepoint folders department shared'],
         ['route' => 'staff.exit-clearances.index', 'label' => 'Exit Clearances', 'icon' => 'fa-door-open', 'permissions' => [], 'active' => ['staff.exit-clearances.*'],
             'badge' => $exitClearancesPending, 'visible' => $exitClearancesVisible, 'keywords' => 'leaving staff sign department clearance'],
-        ['route' => 'staff.complaints.index', 'label' => 'My Complaints', 'icon' => 'fa-comment-dots', 'permissions' => [], 'active' => ['staff.complaints.index'], 'keywords' => 'grievance complaint concern hr executive director report'],
-        // MEAL staff find Success Stories under Planning & Reports; everyone else records stories from here.
+        // MEAL staff find Success Stories under Monitoring & Evaluation; everyone else records stories from here.
         ['route' => 'admin.meal.stories.index', 'label' => 'Success Stories', 'icon' => 'fa-star', 'permissions' => [], 'active' => ['admin.meal.stories.*'],
             'visible' => ! \App\Support\MealAccess::canView($sidebarUser), 'keywords' => 'stories of change testimonials case studies impact participant'],
+    ];
+
+    $selfServiceItems = [
+        ['route' => 'hr.leave.index', 'label' => 'My Leave', 'icon' => 'fa-umbrella-beach', 'permissions' => [], 'active' => ['hr.leave.*'], 'keywords' => 'holiday time off annual sick absence'],
+        ['route' => 'staff.hr.index', 'label' => 'My HR', 'icon' => 'fa-file-shield', 'permissions' => [], 'active' => ['staff.hr.*'], 'badge' => $hrPolicyPending, 'keywords' => 'policies acknowledge my documents national id certificates upload'],
+        ['route' => 'staff.purchase-requests.index', 'label' => 'My Purchase Requests', 'icon' => 'fa-cart-plus', 'permissions' => [], 'active' => ['staff.purchase-requests.*'], 'keywords' => 'procurement buy requisition order'],
+        ['route' => 'staff.complaints.index', 'label' => 'My Complaints', 'icon' => 'fa-comment-dots', 'permissions' => [], 'active' => ['staff.complaints.index'], 'keywords' => 'grievance complaint concern hr executive director report'],
         ['route' => 'staff.support.index', 'label' => 'Help & Support', 'icon' => 'fa-life-ring', 'permissions' => [], 'active' => ['staff.support.*'], 'keywords' => 'it ticket laptop problem request helpdesk'],
     ];
 
@@ -200,8 +203,9 @@
 
     $navGroups = [
         [
-            'label' => 'Home',
+            'label' => 'Overview',
             'colour' => 'overview',
+            'section' => 'Workspace',
             'items' => [
                 ['route' => 'admin.dashboard', 'label' => 'Dashboard', 'icon' => 'fa-gauge-high', 'permissions' => [], 'keywords' => 'home overview'],
                 ['route' => 'calendar.index', 'label' => 'Calendar', 'icon' => 'fa-calendar-days', 'permissions' => [], 'keywords' => 'schedule meetings'],
@@ -211,12 +215,20 @@
         [
             'label' => 'My Work',
             'colour' => 'people',
+            'section' => 'Workspace',
             'open' => true,
             'items' => $myWorkItems,
         ],
         [
+            'label' => 'Self-Service',
+            'colour' => 'people',
+            'section' => 'Workspace',
+            'items' => $selfServiceItems,
+        ],
+        [
             'label' => 'Approvals & Queues',
             'colour' => 'delivery',
+            'section' => 'Workspace',
             'items' => [
                 ['route' => 'admin.hr.leave.index', 'label' => 'Leave Approvals', 'icon' => 'fa-calendar-minus', 'permissions' => [],
                     // Supervisors (own team), HR and administrators only.
@@ -230,8 +242,9 @@
             ],
         ],
         [
-            'label' => 'Programmes',
+            'label' => 'Programmes & Projects',
             'colour' => 'programme',
+            'section' => 'Programme delivery',
             'items' => [
                 ['route' => 'admin.programmes.index', 'label' => 'Programmes', 'icon' => 'fa-diagram-project', 'permissions' => ['programmes.manage']],
                 ['route' => 'admin.projects.index', 'label' => 'Projects', 'icon' => 'fa-folder-tree', 'permissions' => ['programmes.manage']],
@@ -244,11 +257,11 @@
         [
             'label' => 'Learning',
             'colour' => 'delivery',
+            'section' => 'Programme delivery',
             'items' => [
                 ['route' => 'admin.workspace.learning', 'label' => 'Learning Workspace', 'icon' => 'fa-graduation-cap',
                     'permissions' => ['courses.view', 'courses.edit', 'students.view', 'students.edit', 'course_calls.view'], 'keywords' => 'courses elearning enrolment calls applications'],
-                ['route' => 'admin.learning.dashboard', 'label' => 'Learning Dashboard', 'icon' => 'fa-chart-pie',
-                    'permissions' => \App\Http\Controllers\Admin\LearningDashboardController::PERMISSIONS, 'keywords' => 'attendance dropouts enrolment completion rates'],
+                ['route' => 'admin.course-calls.index', 'label' => 'Course Calls', 'icon' => 'fa-bullhorn', 'permissions' => ['course_calls.view'], 'active' => ['admin.course-calls.*'], 'keywords' => 'intake applications admissions selection shortlist questions'],
                 ['route' => 'admin.elearning.timetable.index', 'label' => 'Course Timetables', 'icon' => 'fa-calendar-week', 'permissions' => [], 'active' => ['admin.elearning.timetable.*'], 'keywords' => 'classes sessions schedule'],
                 ['route' => 'instructor.appointments.index', 'label' => 'Appointments', 'icon' => 'fa-calendar-check', 'permissions' => [], 'roles' => ['instructor', 'trainer'],
                     'active' => ['instructor.appointments.*'], 'badge' => $appointmentPending, 'keywords' => 'bookings'],
@@ -257,7 +270,8 @@
         ],
         [
             'label' => 'Participants',
-            'colour' => 'meal',
+            'colour' => 'programme',
+            'section' => 'Programme delivery',
             'items' => [
                 ['route' => 'admin.participants.index', 'label' => 'Participants', 'icon' => 'fa-user-graduate', 'permissions' => ['users.view'], 'keywords' => 'students beneficiaries learners'],
                 ['route' => 'admin.participant-goals.index', 'label' => 'Participant Goals', 'icon' => 'fa-flag', 'permissions' => ['users.view']],
@@ -267,29 +281,33 @@
             ],
         ],
         [
-            'label' => 'Planning & Reports',
+            'label' => 'MEAL & Reporting',
             'colour' => 'meal',
+            'section' => 'Monitoring & evaluation',
             'items' => [
-                ['route' => 'admin.workspace.planning-meal', 'label' => 'Planning & MEAL', 'icon' => 'fa-chart-line',
-                    'permissions' => ['workplans.view', 'workplans.edit', 'workplans.approve', 'tasks.manage', 'indicators.view', 'meal.view', 'meal.manage', 'reports.view'],
-                    'keywords' => 'workplans indicators milestones activities results framework monitoring evaluation'],
                 ['route' => 'admin.meal.dashboard', 'label' => 'MEAL Dashboard', 'icon' => 'fa-bullseye', 'permissions' => ['meal.view'], 'keywords' => 'impact programmes projects surveys results framework indicators'],
+                ['route' => 'admin.learning.dashboard', 'label' => 'Learning Dashboard', 'icon' => 'fa-chart-pie',
+                    'permissions' => \App\Http\Controllers\Admin\LearningDashboardController::PERMISSIONS, 'keywords' => 'attendance dropouts enrolment completion rates'],
                 ['route' => 'admin.meal.reports.index', 'label' => 'MEAL Reports', 'icon' => 'fa-file-lines', 'permissions' => \App\Support\MealAccess::VIEW, 'active' => ['admin.meal.reports.*'], 'keywords' => 'monthly quarterly annual course call report donor generate pdf'],
                 ['route' => 'admin.meal.stories.index', 'label' => 'Success Stories', 'icon' => 'fa-star', 'permissions' => \App\Support\MealAccess::VIEW, 'active' => ['admin.meal.stories.*'], 'keywords' => 'stories of change testimonials case studies impact'],
-                ['route' => 'admin.workspace.reports', 'label' => 'Reports', 'icon' => 'fa-chart-column', 'permissions' => ['reports.view', 'meal.view', 'meal.manage'], 'keywords' => 'analytics export statistics'],
+                ['route' => 'admin.workspace.planning-meal', 'label' => 'Workplans & Indicators', 'icon' => 'fa-chart-line',
+                    'permissions' => ['workplans.view', 'workplans.edit', 'workplans.approve', 'tasks.manage', 'indicators.view', 'meal.view', 'meal.manage', 'reports.view'],
+                    'keywords' => 'workplans indicators milestones activities results framework monitoring evaluation'],
+                ['route' => 'admin.workspace.reports', 'label' => 'Analytics & Exports', 'icon' => 'fa-chart-column', 'permissions' => ['reports.view', 'meal.view', 'meal.manage'], 'keywords' => 'analytics export statistics'],
             ],
         ],
         [
             'label' => 'HR & People',
             'colour' => 'hr',
+            'section' => 'Organisation',
             'items' => [
                 ['route' => 'admin.hr.dashboard', 'label' => 'HR Operations', 'icon' => 'fa-people-roof', 'permissions' => ['hr.view', 'hr.manage'],
                     'active' => ['admin.hr.dashboard', 'admin.hr.policies.*', 'admin.hr.compliance.*', 'admin.hr.appraisals.*', 'admin.hr.kpi-templates.*', 'admin.hr.exits.*'],
                     'keywords' => 'policies compliance staff documents reminders appraisals exits'],
+                ['route' => 'admin.hr.employees.index', 'label' => 'Employee Directory', 'icon' => 'fa-id-badge', 'permissions' => ['hr.view', 'hr.manage'], 'active' => ['admin.hr.employees.*'], 'keywords' => 'staff list contracts'],
                 ['route' => 'admin.hr.recruitment.index', 'label' => 'Recruitment', 'icon' => 'fa-user-plus', 'permissions' => ['hr.view', 'hr.manage'], 'active' => ['admin.hr.recruitment.*'], 'keywords' => 'vacancies hiring applicants shortlist interviews careers embed'],
                 ['route' => 'admin.hr.leave-settings.index', 'label' => 'Leave Settings', 'icon' => 'fa-sliders', 'permissions' => [],
                     'visible' => \App\Support\LeaveApprovalAccess::isHr($sidebarUser), 'active' => ['admin.hr.leave-settings.*'], 'keywords' => 'leave types holidays balances working days annual sick'],
-                ['route' => 'admin.hr.employees.index', 'label' => 'Employee Directory', 'icon' => 'fa-id-badge', 'permissions' => ['hr.view', 'hr.manage'], 'active' => ['admin.hr.employees.*'], 'keywords' => 'staff list contracts'],
                 ['route' => 'admin.departments.index', 'label' => 'Departments', 'icon' => 'fa-sitemap', 'permissions' => [],
                     // HR and administrators (App\Support\MasterListAccess).
                     'visible' => \App\Support\MasterListAccess::canManageDepartments($sidebarUser)],
@@ -298,6 +316,7 @@
         [
             'label' => 'Finance & Operations',
             'colour' => 'procurement',
+            'section' => 'Organisation',
             'items' => [
                 ['route' => 'admin.procurement.requests.index', 'label' => 'Procurement', 'icon' => 'fa-cart-shopping', 'permissions' => ['procurement.view'], 'active' => ['admin.procurement.*'], 'keywords' => 'purchase requests suppliers quotations orders receipts'],
                 ['route' => 'admin.assets.index', 'label' => 'Assets', 'icon' => 'fa-laptop-file', 'permissions' => ['assets.view', 'assets.manage', 'assets.dispose'], 'keywords' => 'equipment inventory laptops maintenance'],
@@ -307,16 +326,24 @@
             ],
         ],
         [
-            'label' => 'System Administration',
+            'label' => 'Users & Access',
             'colour' => 'assets',
+            'section' => 'Administration',
             'items' => [
                 ['route' => 'admin.users.index', 'label' => 'Users', 'icon' => 'fa-users', 'permissions' => ['users.edit'], 'keywords' => 'accounts logins staff create user'],
                 ['route' => 'admin.roles.index', 'label' => 'Roles & Permissions', 'icon' => 'fa-user-shield', 'permissions' => ['roles.manage', 'permissions.manage'], 'keywords' => 'access rights'],
-                ['route' => 'admin.notifications.index', 'label' => 'Notifications', 'icon' => 'fa-bell', 'permissions' => ['reports.view'], 'keywords' => 'announcements send messages'],
-                ['route' => 'admin.cms.index', 'label' => 'Frontend Pages', 'icon' => 'fa-file-pen', 'permissions' => ['cms.manage'], 'active' => ['admin.cms.*'], 'keywords' => 'website pages public site'],
-                ['route' => 'admin.import-centre.index', 'label' => 'Import Centre', 'icon' => 'fa-file-import', 'permissions' => ['settings.manage'], 'keywords' => 'upload excel csv bulk migrate'],
-                ['route' => 'admin.audit-logs.index', 'label' => 'Audit Logs', 'icon' => 'fa-clock-rotate-left', 'permissions' => ['reports.view'], 'keywords' => 'history activity security'],
                 ['route' => 'admin.account-deletions.index', 'label' => 'Account Deletions', 'icon' => 'fa-user-xmark', 'permissions' => ['users.delete'], 'keywords' => 'delete requests privacy'],
+                ['route' => 'admin.audit-logs.index', 'label' => 'Audit Logs', 'icon' => 'fa-clock-rotate-left', 'permissions' => ['reports.view'], 'keywords' => 'history activity security'],
+            ],
+        ],
+        [
+            'label' => 'Platform & Settings',
+            'colour' => 'assets',
+            'section' => 'Administration',
+            'items' => [
+                ['route' => 'admin.cms.index', 'label' => 'Frontend Pages', 'icon' => 'fa-file-pen', 'permissions' => ['cms.manage'], 'active' => ['admin.cms.*'], 'keywords' => 'website pages public site'],
+                ['route' => 'admin.notifications.index', 'label' => 'Notifications', 'icon' => 'fa-bell', 'permissions' => ['reports.view'], 'keywords' => 'announcements send messages'],
+                ['route' => 'admin.import-centre.index', 'label' => 'Import Centre', 'icon' => 'fa-file-import', 'permissions' => ['settings.manage'], 'keywords' => 'upload excel csv bulk migrate'],
                 ['route' => 'admin.platform-settings.index', 'label' => 'Platform Configuration', 'icon' => 'fa-sliders', 'permissions' => ['settings.manage'], 'keywords' => 'branding ai email'],
                 ['route' => 'admin.settings.index', 'label' => 'System Settings', 'icon' => 'fa-gears', 'permissions' => ['settings.manage'], 'keywords' => 'backup maintenance configuration'],
             ],
@@ -462,6 +489,7 @@
     <p class="eh-admin-sidebar__no-match" data-admin-sidebar-no-match hidden>No page matches. Try another word.</p>
 
     <nav class="eh-admin-sidebar__nav" aria-label="Administration navigation">
+        @php $lastSection = null; @endphp
         @foreach($navGroups as $group)
             @php
                 $visibleItems = collect($group['items'])
@@ -482,7 +510,11 @@
                 $groupId = 'admin-sidebar-group-' . \Illuminate\Support\Str::slug($group['label']);
             @endphp
             @if($visibleItems->isNotEmpty())
-                <section class="eh-admin-sidebar__group eh-admin-sidebar__group--{{ $group['colour'] }}" data-admin-sidebar-group="{{ $groupId }}" @if($groupActive) data-has-active @endif>
+                @if(! empty($group['section']) && $group['section'] !== $lastSection)
+                    @php $lastSection = $group['section']; @endphp
+                    <p class="eh-admin-sidebar__section" data-admin-sidebar-section="{{ \Illuminate\Support\Str::slug($group['section']) }}">{{ $group['section'] }}</p>
+                @endif
+                <section class="eh-admin-sidebar__group eh-admin-sidebar__group--{{ $group['colour'] }}" data-admin-sidebar-group="{{ $groupId }}" @if(! empty($group['section'])) data-section="{{ \Illuminate\Support\Str::slug($group['section']) }}" @endif @if($groupActive) data-has-active @endif>
                     <h3><button type="button" class="eh-admin-sidebar__group-toggle" aria-expanded="{{ $groupOpen ? 'true' : 'false' }}" aria-controls="{{ $groupId }}" data-admin-sidebar-group-toggle>{{ $group['label'] }}<i class="fas fa-chevron-down" aria-hidden="true"></i></button></h3>
 
                     <div id="{{ $groupId }}" class="eh-admin-sidebar__links" @if(! $groupOpen) hidden @endif>
@@ -534,7 +566,9 @@
 .eh-admin-sidebar__search input::placeholder{color:rgba(255,255,255,.72)}
 .eh-admin-sidebar__search input:focus{outline:2px solid #d4af37;outline-offset:1px;background:rgba(255,255,255,.2)}
 .eh-admin-sidebar__no-match{margin:0 16px 8px;color:rgba(255,255,255,.85);font-size:.76rem}
-.admin-sidebar-collapsed .eh-admin-sidebar__search,.admin-sidebar-collapsed .eh-admin-sidebar__no-match{display:none}
+.eh-admin-sidebar__section{margin:16px 18px 4px;color:rgba(255,255,255,.62);font-size:.64rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;line-height:1.2}
+.eh-admin-sidebar__section:first-child{margin-top:6px}
+.admin-sidebar-collapsed .eh-admin-sidebar__search,.admin-sidebar-collapsed .eh-admin-sidebar__no-match,.admin-sidebar-collapsed .eh-admin-sidebar__section{display:none}
 </style>
 <script>
 (function () {
@@ -585,6 +619,11 @@
         });
         if (!q) before = null;
         if (noMatch) noMatch.hidden = !q || total > 0;
+        // Hide a section heading when none of its groups has a matching page.
+        document.querySelectorAll('[data-admin-sidebar-section]').forEach(function (heading) {
+            var id = heading.dataset.adminSidebarSection;
+            heading.hidden = q !== '' && !groups.some(function (g) { return g.dataset.section === id && !g.hidden; });
+        });
     });
     input.addEventListener('keydown', function (e) {
         if (e.key === 'Enter') {

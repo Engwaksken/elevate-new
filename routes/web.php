@@ -1399,6 +1399,9 @@ Route::middleware(['auth', 'staff'])->prefix('admin')->name('admin.')->group(fun
         Route::delete('/course-calls/{courseCall}',[CourseCallController::class,'destroy'])->name('course-calls.destroy');
         Route::delete('/course-calls/bulk-delete',[CourseCallController::class,'bulkDestroy'])->name('course-calls.bulk-destroy');
         Route::post('/course-calls/{courseCall}/questions',[CourseCallController::class,'addQuestion'])->name('course-calls.questions.store');
+        Route::put('/course-calls/{courseCall}/questions/{question}',[CourseCallController::class,'updateQuestion'])->name('course-calls.questions.update');
+        Route::post('/course-calls/{courseCall}/questions/{question}/move',[CourseCallController::class,'moveQuestion'])->name('course-calls.questions.move');
+        Route::delete('/course-calls/{courseCall}/questions/{question}',[CourseCallController::class,'destroyQuestion'])->name('course-calls.questions.destroy');
     });
 
     Route::put('/course-applications/{application}/review',[CourseCallController::class,'review'])

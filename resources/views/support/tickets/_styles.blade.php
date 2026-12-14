@@ -1,6 +1,4 @@
 <style>
-.itq-stats .itq-stat{color:inherit;text-decoration:none;transition:border-color .15s ease,box-shadow .15s ease}
-.itq-stats .itq-stat:hover,.itq-stats .itq-stat:focus-visible{border-color:#800000;box-shadow:0 4px 14px rgba(128,0,0,.08)}
 .itq-filters{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:16px}
 .itq-filters .search-box{flex:1 1 240px;min-width:0}
 .itq-filters select{flex:0 1 170px;width:auto!important;min-width:0;min-height:38px!important;font-size:.82rem}

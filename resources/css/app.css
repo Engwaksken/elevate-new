@@ -62,6 +62,7 @@
 @import './modal-standard.css';
 @import './document-library.css';
 @import './assignment-grids.css';
+@import './stat-cards.css';
 
 .eh-admin-topbar__icon-btn,
 .role-topbar__link,

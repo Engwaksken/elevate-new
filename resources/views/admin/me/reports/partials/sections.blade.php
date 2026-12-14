@@ -6,9 +6,9 @@
 
         @if($section['kind'] === 'cards')
             @if(empty($section['cards']))<p class="mr-muted">No data for this period.</p>@endif
-            <div class="mr-cards">
+            <div class="admin-stats-grid" style="margin-bottom:0">
                 @foreach($section['cards'] as [$label, $value, $hint])
-                    <div class="mr-card"><small>{{ $label }}</small><strong>{{ is_numeric($value) ? number_format($value) : $value }}</strong>@if($hint)<span>{{ $hint }}</span>@endif</div>
+                    <div class="admin-stat"><div><small>{{ $label }}</small><strong>{{ is_numeric($value) ? number_format($value) : $value }}</strong>@if($hint)<span class="admin-stat-hint">{{ $hint }}</span>@endif</div></div>
                 @endforeach
             </div>
         @elseif($section['kind'] === 'table')

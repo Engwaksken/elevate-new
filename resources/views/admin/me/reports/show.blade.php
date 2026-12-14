@@ -3,11 +3,6 @@
 @section('content')
 <style>
 .mr-muted{color:#667085;font-size:.85rem}
-.mr-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}
-.mr-card{border:1px solid var(--ad-border,#e4e7ec);border-radius:10px;padding:12px;background:#fff}
-.mr-card small{display:block;color:#667085;font-size:.75rem;text-transform:uppercase;letter-spacing:.03em}
-.mr-card strong{display:block;font-size:1.4rem;margin-top:2px}
-.mr-card span{color:#667085;font-size:.78rem}
 .mr-story{border-left:3px solid #b42318;padding:4px 0 4px 14px;margin:12px 0}
 .mr-story h3{margin:0 0 2px;font-size:1rem}
 .mr-story p{margin:4px 0}

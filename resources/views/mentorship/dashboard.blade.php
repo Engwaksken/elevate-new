@@ -141,11 +141,7 @@
         <section class="eh-tab-pane" data-eh-pane="goals">
             <div class="eh-tab-section">
                 <style>
-                .eh-goal-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:0 0 20px}
-                .eh-goal-stat{background:#fff;border:1px solid #eadede;border-left:4px solid #800000;border-radius:12px;padding:16px;display:flex;align-items:center;gap:12px}
-                .eh-goal-stat i{width:38px;height:38px;border-radius:10px;display:grid;place-items:center;background:#fff7da;color:#800000}
-                .eh-goal-stat small{display:block;color:#667085;font-weight:700}
-                .eh-goal-stat strong{font-size:1.3rem;color:#101828}
+
                 .eh-goal-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
                 .eh-goal-card{background:#fff;border:1px solid #eadede;border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:10px}
                 .eh-goal-card h3{margin:0;font-size:1.05rem;color:#101828}
@@ -158,15 +154,15 @@
                 .eh-goal-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
                 .eh-goal-form-grid .full{grid-column:1/-1}
                 .eh-goal-form-grid label{display:block;font-weight:600;color:#344054;margin-bottom:5px;font-size:.82rem}
-                @media(max-width:900px){.eh-goal-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.eh-goal-list{grid-template-columns:1fr}}
-                @media(max-width:560px){.eh-goal-grid{grid-template-columns:1fr}.eh-goal-form-grid{grid-template-columns:1fr}}
+                @media(max-width:900px){.eh-goal-list{grid-template-columns:1fr}}
+                @media(max-width:560px){.eh-goal-form-grid{grid-template-columns:1fr}}
                 </style>
 
-                <div class="eh-goal-grid">
-                    <div class="eh-goal-stat"><i class="fas fa-bullseye"></i><div><small>Total Goals</small><strong>{{ number_format($myGoalStats['total'] ?? 0) }}</strong></div></div>
-                    <div class="eh-goal-stat"><i class="fas fa-person-running"></i><div><small>In Progress</small><strong>{{ number_format($myGoalStats['in_progress'] ?? 0) }}</strong></div></div>
-                    <div class="eh-goal-stat"><i class="fas fa-trophy"></i><div><small>Completed</small><strong>{{ number_format($myGoalStats['completed'] ?? 0) }}</strong></div></div>
-                    <div class="eh-goal-stat"><i class="fas fa-chart-line"></i><div><small>Average Progress</small><strong>{{ number_format((float)($myGoalStats['average'] ?? 0),1) }}%</strong></div></div>
+                <div class="admin-stats-grid">
+                    <div class="admin-stat"><span class="admin-stat-icon"><i class="fas fa-bullseye" aria-hidden="true"></i></span><div><small>Total Goals</small><strong>{{ number_format($myGoalStats['total'] ?? 0) }}</strong></div></div>
+                    <div class="admin-stat"><span class="admin-stat-icon"><i class="fas fa-person-running" aria-hidden="true"></i></span><div><small>In Progress</small><strong>{{ number_format($myGoalStats['in_progress'] ?? 0) }}</strong></div></div>
+                    <div class="admin-stat"><span class="admin-stat-icon"><i class="fas fa-trophy" aria-hidden="true"></i></span><div><small>Completed</small><strong>{{ number_format($myGoalStats['completed'] ?? 0) }}</strong></div></div>
+                    <div class="admin-stat"><span class="admin-stat-icon"><i class="fas fa-chart-line" aria-hidden="true"></i></span><div><small>Average Progress</small><strong>{{ number_format((float)($myGoalStats['average'] ?? 0),1) }}%</strong></div></div>
                 </div>
 
                 <details class="eh-goal-add" style="margin-top:0;margin-bottom:18px" @if($errors->has('title')) open @endif>

@@ -59,17 +59,16 @@
         array_merge(request()->except(['page', 'branch_id']), ['branch_id' => $id]),
         fn ($v) => $v !== null && $v !== ''
     ));
-    $activeStyle = 'border-color:var(--admin-primary,#b42318);box-shadow:0 0 0 2px rgba(180,35,24,.15);';
 @endphp
 <div style="margin:6px 0 10px;color:#475467;font-size:.8rem;font-weight:800;text-transform:uppercase;letter-spacing:.05em">Participants by Branch</div>
 <div class="admin-stats-grid compact">
-    <a href="{{ $branchLink(null) }}" class="admin-stat" style="text-decoration:none;color:inherit;{{ $selectedBranch ? '' : $activeStyle }}">
+    <a href="{{ $branchLink(null) }}" class="admin-stat {{ $selectedBranch ? '' : 'is-active' }}">
         <span class="admin-stat-icon"><i class="fas fa-sitemap"></i></span>
         <div><small>All Branches</small><strong>{{ number_format($branchStats['all']) }}</strong></div>
     </a>
     @foreach($branchStats['items'] as $item)
         @continue($selectedBranch && $selectedBranch->id !== $item['branch']->id)
-        <a href="{{ $branchLink($item['branch']->id) }}" class="admin-stat" style="text-decoration:none;color:inherit;{{ $selectedBranch ? $activeStyle : '' }}" title="Show participants in {{ $item['branch']->name }}">
+        <a href="{{ $branchLink($item['branch']->id) }}" class="admin-stat {{ $selectedBranch ? 'is-active' : '' }}" title="Show participants in {{ $item['branch']->name }}">
             <span class="admin-stat-icon"><i class="fas fa-location-dot"></i></span>
             <div>
                 <small>{{ $item['branch']->name }}@unless($item['branch']->is_active) (inactive)@endunless</small>

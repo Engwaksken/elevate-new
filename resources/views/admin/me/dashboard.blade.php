@@ -11,11 +11,6 @@
     $link = fn ($route, $params = []) => Route::has($route) ? route($route, $params) : null;
 @endphp
 <style>
-.meal-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px;margin-bottom:16px}
-.meal-card{border:1px solid var(--ad-border,#e4e7ec);border-radius:12px;padding:14px;background:#fff}
-.meal-card small{display:block;color:#667085;font-size:.78rem;text-transform:uppercase;letter-spacing:.03em}
-.meal-card strong{display:block;font-size:1.6rem;line-height:1.2;margin-top:4px}
-.meal-card span{color:#667085;font-size:.8rem}
 .meal-bar{height:8px;border-radius:99px;background:#eef0f3;overflow:hidden;min-width:80px}
 .meal-bar i{display:block;height:100%;border-radius:99px;background:#98a2b3}
 .meal-bar.good i{background:#12b76a}.meal-bar.mid i{background:#f79009}.meal-bar.low i{background:#f04438}
@@ -55,15 +50,15 @@
 
 {{-- ============================================================ Overall impact --}}
 <x-form-tab name="impact">
-    <div class="meal-cards">
-        <div class="meal-card"><small>Participants reached</small><strong>{{ number_format($overview['participants']) }}</strong><span>Registered participants</span></div>
-        <div class="meal-card"><small>Enrolments</small><strong>{{ number_format($overview['enrolments']) }}</strong><span>{{ number_format($overview['completed']) }} completed</span></div>
-        <div class="meal-card"><small>Completion rate</small><strong>{{ $pct($overview['completion_rate']) }}</strong><span>Of all enrolments</span></div>
-        <div class="meal-card"><small>Dropout rate</small><strong>{{ $pct($overview['dropout_rate']) }}</strong><span>Withdrawn or cancelled</span></div>
-        <div class="meal-card"><small>Certificates</small><strong>{{ number_format($overview['certificates']) }}</strong><span>Issued</span></div>
-        <div class="meal-card"><small>Verified outcomes</small><strong>{{ number_format($overview['verified_outcomes']) }}</strong><span>Jobs, income and more</span></div>
-        <div class="meal-card"><small>Active mentorships</small><strong>{{ number_format($overview['active_mentorships']) }}</strong><span>Mentor matches</span></div>
-        <div class="meal-card"><small>Indicators on track</small><strong>{{ $overview['indicators_on_track'] }} / {{ $overview['indicators'] }}</strong><span>{{ $overview['indicators_behind'] }} behind · {{ $overview['indicators_no_data'] }} without data</span></div>
+    <div class="admin-stats-grid">
+        <div class="admin-stat"><div><small>Participants reached</small><strong>{{ number_format($overview['participants']) }}</strong><span class="admin-stat-hint">Registered participants</span></div></div>
+        <div class="admin-stat"><div><small>Enrolments</small><strong>{{ number_format($overview['enrolments']) }}</strong><span class="admin-stat-hint">{{ number_format($overview['completed']) }} completed</span></div></div>
+        <div class="admin-stat"><div><small>Completion rate</small><strong>{{ $pct($overview['completion_rate']) }}</strong><span class="admin-stat-hint">Of all enrolments</span></div></div>
+        <div class="admin-stat"><div><small>Dropout rate</small><strong>{{ $pct($overview['dropout_rate']) }}</strong><span class="admin-stat-hint">Withdrawn or cancelled</span></div></div>
+        <div class="admin-stat"><div><small>Certificates</small><strong>{{ number_format($overview['certificates']) }}</strong><span class="admin-stat-hint">Issued</span></div></div>
+        <div class="admin-stat"><div><small>Verified outcomes</small><strong>{{ number_format($overview['verified_outcomes']) }}</strong><span class="admin-stat-hint">Jobs, income and more</span></div></div>
+        <div class="admin-stat"><div><small>Active mentorships</small><strong>{{ number_format($overview['active_mentorships']) }}</strong><span class="admin-stat-hint">Mentor matches</span></div></div>
+        <div class="admin-stat"><div><small>Indicators on track</small><strong>{{ $overview['indicators_on_track'] }} / {{ $overview['indicators'] }}</strong><span class="admin-stat-hint">{{ $overview['indicators_behind'] }} behind · {{ $overview['indicators_no_data'] }} without data</span></div></div>
     </div>
     <div class="meal-split">
         <div>
@@ -147,11 +142,11 @@
 
 {{-- =================================================================== Reports --}}
 <x-form-tab name="reports">
-    <div class="meal-cards">
-        <div class="meal-card"><small>Results to verify</small><strong>{{ $reports['counts']['pending_results'] }}</strong><span>Indicator results submitted</span></div>
-        <div class="meal-card"><small>Verified results</small><strong>{{ $reports['counts']['verified_results'] }}</strong><span>All periods</span></div>
-        <div class="meal-card"><small>Outcomes to verify</small><strong>{{ $reports['pending_outcomes'] }}</strong><span>Participant outcomes</span></div>
-        <div class="meal-card"><small>Attendance sessions</small><strong>{{ number_format($reports['counts']['attendance_sessions']) }}</strong><span>Recorded</span></div>
+    <div class="admin-stats-grid">
+        <div class="admin-stat"><div><small>Results to verify</small><strong>{{ $reports['counts']['pending_results'] }}</strong><span class="admin-stat-hint">Indicator results submitted</span></div></div>
+        <div class="admin-stat"><div><small>Verified results</small><strong>{{ $reports['counts']['verified_results'] }}</strong><span class="admin-stat-hint">All periods</span></div></div>
+        <div class="admin-stat"><div><small>Outcomes to verify</small><strong>{{ $reports['pending_outcomes'] }}</strong><span class="admin-stat-hint">Participant outcomes</span></div></div>
+        <div class="admin-stat"><div><small>Attendance sessions</small><strong>{{ number_format($reports['counts']['attendance_sessions']) }}</strong><span class="admin-stat-hint">Recorded</span></div></div>
     </div>
     <div class="meal-split">
         <div>

@@ -90,57 +90,7 @@
         display: none !important;
     }
 
-    /* ---------- Statistics: two per row, compact ---------- */
-    :root body .admin-stats-grid,
-    :root body .admin-stats-grid.compact,
-    :root body .admin-auto-stats,
-    :root body .eh-track-grid,
-    :root body .eh-stats,
-    :root body .appt-stats,
-    :root body .fb-stats,
-    :root body .ml-stats {
-        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-        gap: 8px !important;
-    }
-
-    :root body .admin-stat,
-    :root body .eh-track-card,
-    :root body .eh-stat,
-    :root body .appt-stat,
-    :root body .fb-stat,
-    :root body .ml-stat {
-        gap: 8px !important;
-        padding: 10px !important;
-        min-width: 0;
-    }
-
-    :root body .admin-stat-icon,
-    :root body .eh-track-card > i,
-    :root body .appt-stat > i,
-    :root body .fb-stat > i,
-    :root body .ml-stat > i {
-        flex: 0 0 30px !important;
-        width: 30px !important;
-        height: 30px !important;
-        font-size: .8rem;
-    }
-
-    :root body .admin-stat strong,
-    :root body .eh-track-card strong,
-    :root body .appt-stat strong,
-    :root body .fb-stat strong,
-    :root body .ml-stat strong {
-        font-size: 1.1rem !important;
-    }
-
-    :root body .admin-stat small,
-    :root body .eh-track-card small,
-    :root body .appt-stat small,
-    :root body .fb-stat small,
-    :root body .ml-stat small {
-        font-size: .7rem !important;
-        line-height: 1.25;
-    }
+    /* Statistics cards: see stat-cards.css. */
 
     /* ---------- Tables as cards ---------- */
     :root .admin-table-wrap:has(.mc-cards) {

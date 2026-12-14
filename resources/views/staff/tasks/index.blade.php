@@ -37,7 +37,7 @@
     ['week_done', 'Done This Week', 'fa-circle-check'],
     ['week_total', 'Due This Week', 'fa-calendar-week'],
 ] as [$key, $label, $icon])
-<div class="admin-stat {{ $key === 'overdue' && $stats[$key] > 0 ? 'st-stat-alert' : '' }}"><span class="admin-stat-icon"><i class="fas {{ $icon }}"></i></span><div><small>{{ $label }}</small><strong>{{ number_format($stats[$key]) }}</strong></div></div>
+<div class="admin-stat {{ $key === 'overdue' && $stats[$key] > 0 ? 'admin-stat--danger' : '' }}"><span class="admin-stat-icon"><i class="fas {{ $icon }}"></i></span><div><small>{{ $label }}</small><strong>{{ number_format($stats[$key]) }}</strong></div></div>
 @endforeach
 </div>
 

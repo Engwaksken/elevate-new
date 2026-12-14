@@ -178,28 +178,8 @@
     </div>
 </section>
 
-<section class="admin-panel eh-detail-tab-panel" data-tab-panel="questions" hidden>
-    <div class="admin-panel-head">
-        <div>
-            <h2>Application Questions</h2>
-            <p>{{ number_format($courseCall->questions->count()) }} question(s)</p>
-        </div>
-    </div>
-
-    @forelse($courseCall->questions as $question)
-        <div class="survey-question-row">
-            <div>
-                <strong>{{ $question->question_text }}</strong>
-
-                <small class="admin-cell-hint">
-                    {{ ucwords(str_replace('_',' ',$question->question_type)) }}
-                    {{ $question->is_required ? ' · Required' : '' }}
-                </small>
-            </div>
-        </div>
-    @empty
-        <p>No custom application questions have been configured.</p>
-    @endforelse
+<section class="admin-panel eh-detail-tab-panel" data-tab-panel="questions" id="questions" hidden>
+    @include('admin.course-calls._questions')
 </section>
 
 <section class="admin-panel eh-detail-tab-panel" data-tab-panel="share" hidden>
@@ -278,6 +258,7 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 
     let initial = 'courses';
+    const fromHash = location.hash.replace('#', '');
 
     try {
         initial = sessionStorage.getItem(
@@ -285,6 +266,10 @@ document.addEventListener('DOMContentLoaded', () => {
         ) || 'courses';
     } catch (error) {
         initial = 'courses';
+    }
+    // A link or redirect to #questions opens that tab.
+    if (tabs.some((tab) => tab.dataset.tabTarget === fromHash)) {
+        initial = fromHash;
     }
 
     tabs.forEach((tab) => {

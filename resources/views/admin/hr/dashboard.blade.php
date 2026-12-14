@@ -23,7 +23,7 @@
     ['policies','Active policies','fa-scale-balanced', route('admin.hr.policies.index')],
     ['leave_pending','Leave requests pending','fa-calendar-minus', route('admin.hr.leave.index')],
 ] as [$key,$label,$icon,$url])
-<a class="admin-stat" href="{{ $url }}" style="text-decoration:none;color:inherit"><span class="admin-stat-icon"><i class="fas {{ $icon }}" aria-hidden="true"></i></span><div><small>{{ $label }}</small><strong>{{ number_format($stats[$key] ?? 0) }}</strong></div></a>
+<a class="admin-stat" href="{{ $url }}"><span class="admin-stat-icon"><i class="fas {{ $icon }}" aria-hidden="true"></i></span><div><small>{{ $label }}</small><strong>{{ number_format($stats[$key] ?? 0) }}</strong></div></a>
 @endforeach
 </div>
 
