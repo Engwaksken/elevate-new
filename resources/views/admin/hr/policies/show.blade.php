@@ -56,7 +56,7 @@
 </div>
 
 @if($policy->body)
-<div class="admin-panel"><h2 style="margin-top:0;font-size:1.05rem">Policy text</h2><div style="white-space:pre-line">{{ $policy->body }}</div></div>
+<div class="admin-panel" data-no-collapse><h2 style="margin-top:0;font-size:1.05rem">Policy text</h2><div style="white-space:pre-line">{{ $policy->body }}</div></div>
 @endif
 
 @if($canManage)

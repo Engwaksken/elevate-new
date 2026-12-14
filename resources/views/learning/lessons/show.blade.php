@@ -3,7 +3,7 @@
 @section('title', $lesson->title.' | ElevateHer360')
 
 @section('content')
-<div class="card">
+<div class="card" data-no-collapse>
     <p>
         <a href="{{ route('learning.course.dashboard', $course) }}">
             <i class="fas fa-arrow-left"></i> Back to course

@@ -26,7 +26,7 @@
 @endif
 
 @if($policy->body)
-<div class="admin-panel"><div style="white-space:pre-line;max-width:80ch">{{ $policy->body }}</div></div>
+<div class="admin-panel" data-no-collapse><div style="white-space:pre-line;max-width:80ch">{{ $policy->body }}</div></div>
 @endif
 
 @if($assignment && $policy->requires_acknowledgement)

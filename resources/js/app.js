@@ -40,6 +40,7 @@ import './admin-modal-crud';
 import './notification-modal';
 import './document-library';
 import './assignment-grids';
+import './collapse-long';
 
 import './admin-universal-responsive';
 
