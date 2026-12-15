@@ -23,7 +23,7 @@ class CourseProgressService
             ->get()
             ->flatMap(fn ($module) => $module->lessons
                 ->where('is_published', true)
-                ->filter(fn ($lesson) => $lesson->isVisibleToCohort($cohortId))
+                ->filter(fn ($lesson) => $lesson->isVisibleToCohort($cohortId, (int) $user->id))
                 ->pluck('id'));
 
         $total = $lessonIds->count();

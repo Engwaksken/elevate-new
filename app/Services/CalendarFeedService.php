@@ -39,6 +39,11 @@ class CalendarFeedService
                         ->whereColumn('enrolments.cohort_id', 'course_time_slots.cohort_id')
                         ->where(fn ($s) => $s->whereNull('enrolments.status')->orWhereNotIn('enrolments.status', Enrolment::INACTIVE_STATUSES)))))
                 ->get();
+            if (! $user->isStaff()) {
+                // Only sessions set for her branch (see LearningBranches).
+                $cohortByCourse = $enrolments->mapWithKeys(fn ($e) => [(int) $e->course_id => $e->cohort_id ? (int) $e->cohort_id : null]);
+                $slots = $slots->filter(fn ($slot) => $slot->isForParticipant((int) $user->id, $cohortByCourse[(int) $slot->course_id] ?? null));
+            }
             foreach ($slots as $slot) {
                 $entries->push($this->entry('timetable-'.$slot->id, $slot->title, 'course_timetable', $slot->starts_at, $slot->ends_at, $zone, [
                     'course_title' => $slot->course->title, 'venue' => $slot->venue, 'status' => $slot->status,

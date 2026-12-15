@@ -15,7 +15,7 @@ class RolePermissionSeeder extends Seeder {
         $super=Role::where('slug','super-administrator')->firstOrFail();
         $super->permissions()->sync(Permission::pluck('id'));
         Role::where('slug','administrator')->first()?->permissions()->syncWithoutDetaching(
-            Permission::whereIn('slug',['roles.manage','permissions.manage','notifications.send'])->pluck('id')
+            Permission::whereIn('slug',['roles.manage','permissions.manage','notifications.send','users.delete'])->pluck('id')
         );
         $viewer=Role::where('slug','viewer')->firstOrFail();
         $viewer->permissions()->sync(Permission::where('slug','like','%.view')->pluck('id'));

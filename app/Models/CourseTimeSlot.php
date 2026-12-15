@@ -35,11 +35,26 @@ class CourseTimeSlot extends Model
         return $this->belongsTo(Cohort::class);
     }
 
-    /** Sessions a participant in the given cohort attends: whole-course ones plus their cohort's. */
-    public function scopeVisibleToCohort($query, ?int $cohortId)
+    /**
+     * Sessions a participant in the given cohort attends: whole-course ones plus their
+     * cohort's, set by an instructor of the participant's branch (or by staff with no
+     * branch). Pass the participant's id so their own branch is used.
+     */
+    public function scopeVisibleToCohort($query, ?int $cohortId, ?int $userId = null)
     {
-        return $query->where(fn ($q) => $q->whereNull('course_time_slots.cohort_id')
+        $query->where(fn ($q) => $q->whereNull('course_time_slots.cohort_id')
             ->when($cohortId, fn ($q) => $q->orWhere('course_time_slots.cohort_id', $cohortId)));
+
+        return \App\Support\LearningBranches::applyAuthorRule($query, 'course_time_slots.created_by',
+            \App\Support\LearningBranches::forParticipant($userId, $cohortId));
+    }
+
+    /** Whether a participant (in this cohort on the course) attends this session. */
+    public function isForParticipant(int $userId, ?int $cohortId): bool
+    {
+        return ($this->cohort_id === null || ($cohortId !== null && (int) $this->cohort_id === $cohortId))
+            && \App\Support\LearningBranches::reaches($this->created_by ? (int) $this->created_by : null,
+                \App\Support\LearningBranches::forParticipant($userId, $cohortId));
     }
 
     public function creator(): BelongsTo

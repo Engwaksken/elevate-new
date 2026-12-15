@@ -34,23 +34,18 @@ class ProgressController extends Controller
 
         $courseIds = $enrolments->pluck('course_id')->all();
 
+        // Lessons meant for her on each course: shared + her cohort's, from her branch's
+        // instructors (the same rule as the course page).
+        $visibleLessonIds = $enrolments->flatMap(fn ($enrolment) => DB::table('lessons')
+            ->join('course_modules', 'course_modules.id', '=', 'lessons.course_module_id')
+            ->where('course_modules.course_id', $enrolment->course_id)
+            ->where(fn ($q) => \App\Models\Lesson::applyCohortVisibility($q, $enrolment->cohort_id ? (int) $enrolment->cohort_id : null, 'lessons', (int) $user->id))
+            ->pluck('lessons.id'))->unique()->values()->all();
+
         // Lessons: published lessons in published modules of enrolled courses.
         $lessonStats = DB::table('lessons as l')
             ->join('course_modules as cm', 'cm.id', '=', 'l.course_module_id')
-            // Shared lessons plus extra material for the participant's own cohort on that course.
-            ->join('enrolments as en', function ($join) use ($user) {
-                $join->on('en.course_id', '=', 'cm.course_id')->where('en.user_id', '=', $user->id);
-            })
-            ->where(fn ($q) => $q->whereNull('l.cohort_id')->orWhereColumn('l.cohort_id', 'en.cohort_id'))
-            // Only lessons from instructors of the cohort's branch (or staff with no branch / no recorded author).
-            ->where(fn ($q) => $q->whereNull('l.created_by')->orWhereNull('en.cohort_id')
-                ->orWhereNotExists(fn ($e) => $e->from('branch_user as ab')->whereColumn('ab.user_id', 'l.created_by'))
-                ->orWhere(fn ($none) => $none
-                    ->whereNotExists(fn ($e) => $e->from('cohorts as c')->whereColumn('c.id', 'en.cohort_id')->whereNotNull('c.branch_id'))
-                    ->whereNotExists(fn ($e) => $e->from('branch_cohort as bc')->whereColumn('bc.cohort_id', 'en.cohort_id')))
-                ->orWhereExists(fn ($e) => $e->from('branch_user as ab')->whereColumn('ab.user_id', 'l.created_by')
-                    ->where(fn ($b) => $b->whereIn('ab.branch_id', fn ($s) => $s->from('cohorts as c2')->whereColumn('c2.id', 'en.cohort_id')->select('c2.branch_id'))
-                        ->orWhereIn('ab.branch_id', fn ($s) => $s->from('branch_cohort as bc2')->whereColumn('bc2.cohort_id', 'en.cohort_id')->select('bc2.branch_id')))))
+            ->whereIn('l.id', $visibleLessonIds)
             ->leftJoin('lesson_progress as lp', function ($join) use ($user) {
                 $join->on('lp.lesson_id', '=', 'l.id')->where('lp.user_id', '=', $user->id);
             })

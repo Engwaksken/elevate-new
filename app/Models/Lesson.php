@@ -21,64 +21,36 @@ class Lesson extends Model
 
     /**
      * Lessons a participant in the given cohort may see: shared lessons plus their own
-     * cohort's, added by an instructor of the cohort's branch (or by staff with no
-     * branch, or before authors were recorded). A participant with no cohort sees
-     * shared lessons only.
+     * cohort's, added by an instructor of the participant's branch (or by staff with no
+     * branch, or before authors were recorded). Pass the participant's id so their own
+     * branch is used; without it the cohort's branches are. See LearningBranches.
      */
-    public function scopeVisibleToCohort($query, ?int $cohortId)
+    public function scopeVisibleToCohort($query, ?int $cohortId, ?int $userId = null)
     {
-        return static::applyCohortVisibility($query, $cohortId, 'lessons');
+        return static::applyCohortVisibility($query, $cohortId, 'lessons', $userId);
     }
 
     /** Same rule for a query builder on the lessons table under any alias (e.g. "l"). */
-    public static function applyCohortVisibility($query, ?int $cohortId, string $table = 'lessons')
+    public static function applyCohortVisibility($query, ?int $cohortId, string $table = 'lessons', ?int $userId = null)
     {
         $query->where(fn ($q) => $q->whereNull("$table.cohort_id")
             ->when($cohortId, fn ($q) => $q->orWhere("$table.cohort_id", $cohortId)));
 
-        $branchIds = static::cohortBranchIds($cohortId);
-        if ($branchIds !== []) {
-            $query->where(fn ($q) => $q->whereNull("$table.created_by")
-                ->orWhereNotExists(fn ($e) => $e->from('branch_user')->whereColumn('branch_user.user_id', "$table.created_by"))
-                ->orWhereExists(fn ($e) => $e->from('branch_user')->whereColumn('branch_user.user_id', "$table.created_by")
-                    ->whereIn('branch_user.branch_id', $branchIds)));
-        }
-
-        return $query;
+        return \App\Support\LearningBranches::applyAuthorRule($query, "$table.created_by",
+            \App\Support\LearningBranches::forParticipant($userId, $cohortId));
     }
 
-    public function isVisibleToCohort(?int $cohortId): bool
+    public function isVisibleToCohort(?int $cohortId, ?int $userId = null): bool
     {
         $forCohort = $this->cohort_id === null || ($cohortId !== null && (int) $this->cohort_id === (int) $cohortId);
 
-        return $forCohort && static::creatorReachesCohort($this->created_by ? (int) $this->created_by : null, $cohortId);
+        return $forCohort && static::creatorReachesCohort($this->created_by ? (int) $this->created_by : null, $cohortId, $userId);
     }
 
-    /** Whether a lesson by this author reaches participants of the cohort (branch rule only). */
-    public static function creatorReachesCohort(?int $createdBy, ?int $cohortId): bool
+    /** Whether a lesson by this author reaches the participant (branch rule only). */
+    public static function creatorReachesCohort(?int $createdBy, ?int $cohortId, ?int $userId = null): bool
     {
-        if (! $createdBy) {
-            return true;
-        }
-        $branchIds = static::cohortBranchIds($cohortId);
-        if ($branchIds === []) {
-            return true;
-        }
-        $authorBranches = once(fn () => \Illuminate\Support\Facades\DB::table('branch_user')->where('user_id', $createdBy)->pluck('branch_id')->map(fn ($id) => (int) $id)->all());
-
-        return $authorBranches === [] || array_intersect($authorBranches, $branchIds) !== [];
-    }
-
-    /** The branches a cohort runs at (its main branch plus any extra ones). */
-    public static function cohortBranchIds(?int $cohortId): array
-    {
-        if (! $cohortId) {
-            return [];
-        }
-
-        return once(fn () => collect([\Illuminate\Support\Facades\DB::table('cohorts')->where('id', $cohortId)->value('branch_id')])
-            ->merge(\Illuminate\Support\Facades\DB::table('branch_cohort')->where('cohort_id', $cohortId)->pluck('branch_id'))
-            ->filter()->map(fn ($id) => (int) $id)->unique()->values()->all());
+        return \App\Support\LearningBranches::reaches($createdBy, \App\Support\LearningBranches::forParticipant($userId, $cohortId));
     }
 
     /** Whether a participant may see this lesson: shared or their cohort's, from their branch's instructors. */
@@ -90,7 +62,7 @@ class Lesson extends Model
 
         $courseId = $this->module?->course_id ?? CourseModule::whereKey($this->course_module_id)->value('course_id');
 
-        return $courseId && $this->isVisibleToCohort(Enrolment::cohortIdFor($user->id, (int) $courseId));
+        return $courseId && $this->isVisibleToCohort(Enrolment::cohortIdFor($user->id, (int) $courseId), $user->id);
     }
 
     /**

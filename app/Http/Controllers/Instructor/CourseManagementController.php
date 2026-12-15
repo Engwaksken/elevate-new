@@ -1264,7 +1264,7 @@ class CourseManagementController extends Controller
             })
             ->where('cm.course_id', $course->id)
             // Shared lessons plus this participant's own group's extra material.
-            ->where(fn ($q) => \App\Models\Lesson::applyCohortVisibility($q, $enrolment->cohort_id ? (int) $enrolment->cohort_id : null, 'l'))
+            ->where(fn ($q) => \App\Models\Lesson::applyCohortVisibility($q, $enrolment->cohort_id ? (int) $enrolment->cohort_id : null, 'l', (int) $enrolment->user_id))
             ->select(
                 'l.id',
                 'l.title',
@@ -1538,9 +1538,9 @@ class CourseManagementController extends Controller
         $lessonIds = $courseLessons->pluck('id');
 
         // Each participant is measured on the lessons meant for them: shared + their group's.
-        $lessonsFor = fn (?int $cohortId) => $courseLessons->filter(
+        $lessonsFor = fn (?int $cohortId, ?int $userId = null) => $courseLessons->filter(
             fn ($lesson) => ($lesson->cohort_id === null || ($cohortId !== null && (int) $lesson->cohort_id === $cohortId))
-                && \App\Models\Lesson::creatorReachesCohort($lesson->created_by ? (int) $lesson->created_by : null, $cohortId)
+                && \App\Models\Lesson::creatorReachesCohort($lesson->created_by ? (int) $lesson->created_by : null, $cohortId, $userId)
         );
 
         $completedProgress = $lessonIds->isEmpty()
@@ -1593,7 +1593,7 @@ class CourseManagementController extends Controller
             $attendanceByUser
         ) {
             $userId = (int) $enrolment->user_id;
-            $ownLessons = $lessonsFor($enrolment->cohort_id ? (int) $enrolment->cohort_id : null);
+            $ownLessons = $lessonsFor($enrolment->cohort_id ? (int) $enrolment->cohort_id : null, $userId);
             $moduleLessonIds = $ownLessons->groupBy('course_module_id')->map(fn ($rows) => $rows->pluck('id')->all());
             $completedIds = $completedByUser->get($userId, collect())
                 ->intersect($ownLessons->pluck('id')->map(fn ($id) => (int) $id))

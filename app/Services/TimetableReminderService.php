@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Enrolment;
 use App\Models\CourseTimeSlot;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -20,7 +21,11 @@ class TimetableReminderService
                     || $slot->starts_at->lessThanOrEqualTo($now) || $slot->starts_at->greaterThan($now->copy()->addMinutes(10))) return 0;
                 $course = $slot->course;
                 $participants = $course->enrolments()->active()->where(fn ($q) => $q->whereNull('status')->orWhere('status', '!=', 'completed'))
-                    ->when($slot->cohort_id, fn ($q) => $q->where('cohort_id', $slot->cohort_id))->whereHas('user', fn ($q) => $q->where('user_type', 'participant')->where('status', 'active'))->pluck('user_id');
+                    ->when($slot->cohort_id, fn ($q) => $q->where('cohort_id', $slot->cohort_id))->whereHas('user', fn ($q) => $q->where('user_type', 'participant')->where('status', 'active'))
+                    ->get(['user_id', 'cohort_id'])
+                    // Only participants of the branch the session was set for.
+                    ->filter(fn ($e) => $slot->isForParticipant((int) $e->user_id, $e->cohort_id ? (int) $e->cohort_id : null))
+                    ->pluck('user_id');
                 $trainers = $course->instructors()->where('user_type', 'staff')->pluck('users.id');
                 $users = User::where('status', 'active')->whereIn('id', $participants->merge($trainers)->unique())->get();
                 $count = 0;
@@ -49,7 +54,9 @@ class TimetableReminderService
                     ->whereColumn('enrolments.course_id', 'course_time_slots.course_id')
                     ->whereColumn('enrolments.cohort_id', 'course_time_slots.cohort_id')))
             ->whereHas('course', fn ($q) => $q->where('status', 'published')->whereHas('enrolments', fn ($e) => $e->active()->where('user_id', $user->id)->where(fn ($q) => $q->whereNull('status')->orWhere('status', '!=', 'completed'))))
-            ->orderBy('starts_at')->get()->map(fn ($slot) => [
+            ->orderBy('starts_at')->get()
+            ->filter(fn ($slot) => $slot->isForParticipant((int) $user->id, Enrolment::cohortIdFor((int) $user->id, (int) $slot->course_id)))
+            ->values()->map(fn ($slot) => [
                 'type' => 'timetable_lesson', 'source_id' => $slot->id, 'course_id' => $slot->course_id,
                 'title' => $slot->title, 'message' => 'Your course session starts in 10 minutes.',
                 'scheduled_at' => $slot->starts_at->toIso8601String(), 'destination' => 'learning',

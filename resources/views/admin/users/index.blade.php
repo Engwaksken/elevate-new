@@ -217,7 +217,8 @@
             @endif
         @endif
         @if($canDeleteUsers)
-            <form method="POST" action="{{ route('admin.users.bulk-destroy') }}" data-bulk-form data-table="usersTable">
+            <form method="POST" action="{{ route('admin.users.bulk-destroy') }}" data-bulk-form data-table="usersTable"
+                  data-bulk-confirm="Delete the {count} selected account(s)? Their enrolments, progress and submissions are removed too. This cannot be undone.">
                 @csrf @method('DELETE')
                 <button class="btn btn-danger btn-sm"><i class="fas fa-trash"></i> Delete Selected</button>
             </form>
@@ -320,7 +321,16 @@
             <button type="button" class="btn btn-outline btn-sm" data-modal-open="editUser{{ $user->id }}">
                 <i class="fas fa-pen"></i> Edit
             </button>
-        @else
+        @endif
+        @if($canDeleteUsers && $user->id !== auth()->id() && ! $user->isSuperAdmin())
+            <form method="POST" action="{{ route('admin.users.bulk-destroy') }}" style="display:inline"
+                  onsubmit="return confirm('Delete {{ addslashes($user->name) }}? Their enrolments, progress and submissions are removed too. This cannot be undone.')">
+                @csrf @method('DELETE')
+                <input type="hidden" name="ids[]" value="{{ $user->id }}">
+                <button class="btn btn-outline btn-sm" aria-label="Delete {{ $user->name }}"><i class="fas fa-trash"></i> Delete</button>
+            </form>
+        @endif
+        @if(! $canEditUsers && ! $canDeleteUsers)
             <span class="admin-cell-hint">-</span>
         @endif
     </td>

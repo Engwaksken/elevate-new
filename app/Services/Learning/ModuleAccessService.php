@@ -76,7 +76,7 @@ class ModuleAccessService
         // Only lessons meant for this participant count (shared + their cohort's extra material).
         $lessonIds=$module->lessons()
             ->where('is_published',true)
-            ->visibleToCohort(\App\Models\Enrolment::cohortIdFor($user->id, (int) $module->course_id))
+            ->visibleToCohort(\App\Models\Enrolment::cohortIdFor($user->id, (int) $module->course_id), (int) $user->id)
             ->pluck('id');
 
         if($lessonIds->isEmpty()) return true;

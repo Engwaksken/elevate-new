@@ -146,7 +146,7 @@ class ParticipantController extends Controller
             'cohorts' => fn ($q) => $q->active(),
             'branches',
             'modules' => fn ($q) => $q->where('is_published', true)->orderBy('position'),
-            'modules.lessons' => fn ($q) => $q->where('is_published', true)->visibleToCohort($cohortId)->orderBy('position'),
+            'modules.lessons' => fn ($q) => $q->where('is_published', true)->visibleToCohort($cohortId, (int) $user->id)->orderBy('position'),
             'assessments' => fn ($q) => $q->where('is_published', true)->visibleToCohort($cohortId)->with('cohort:id,name')->orderBy('due_at'),
             'announcements' => fn ($q) => $q->current()->visibleToCohort($cohortId)->latest('published_at'),
         ]);
@@ -158,7 +158,7 @@ class ParticipantController extends Controller
         $progressRows = LessonProgress::where('user_id', $user->id)->whereIn('lesson_id', $lessonIds)->get()->keyBy('lesson_id');
 
         $payload = $course->toArray();
-        $payload['timetable'] = app(\App\Services\CourseTimetableService::class)->forParticipant($course, $cohortId);
+        $payload['timetable'] = app(\App\Services\CourseTimetableService::class)->forParticipant($course, $cohortId, (int) $user->id);
 
         $payload['enrolment'] = $enrolment ? [
             'enrolment_code' => $enrolment->enrolment_code,

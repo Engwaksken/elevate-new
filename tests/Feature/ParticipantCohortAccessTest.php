@@ -229,4 +229,65 @@ class ParticipantCohortAccessTest extends TestCase
         $this->assertSame(['Week one'], collect($course['modules'])->pluck('title')->all());
         $this->assertSame(1, $course['locked_modules_count']);
     }
+
+    public function test_own_branch_wins_when_a_group_runs_at_several_branches(): void
+    {
+        $gulu = Branch::create(['name' => 'Gulu', 'code' => 'GUL']);
+        $this->mine->branches()->attach([$this->mine->branch_id, $gulu->id]); // one group at both branches
+        $this->participant->profile()->create(['first_name' => 'Amina', 'branch_id' => $this->mine->branch_id]);
+        $guluTrainer = User::factory()->create(['user_type' => 'staff', 'status' => 'active']);
+        $guluTrainer->branches()->attach($gulu->id);
+        $kampalaTrainer = User::factory()->create(['user_type' => 'staff', 'status' => 'active']);
+        $kampalaTrainer->branches()->attach($this->mine->branch_id);
+
+        $module = CourseModule::create(['course_id' => $this->course->id, 'title' => 'Week 1', 'position' => 1, 'is_published' => true]);
+        $module->lessons()->create(['title' => 'Gulu lesson', 'content_type' => 'text', 'position' => 1, 'is_published' => true, 'created_by' => $guluTrainer->id]);
+        $module->lessons()->create(['title' => 'Kampala lesson', 'content_type' => 'text', 'position' => 2, 'is_published' => true, 'created_by' => $kampalaTrainer->id]);
+        $this->course->timeSlots()->create(['title' => 'Gulu session', 'created_by' => $guluTrainer->id, 'timezone' => 'Africa/Kampala', 'starts_at' => now()->utc()->addDay(), 'ends_at' => now()->utc()->addDay()->addHour()]);
+        $this->course->timeSlots()->create(['title' => 'Kampala session', 'created_by' => $kampalaTrainer->id, 'timezone' => 'Africa/Kampala', 'starts_at' => now()->utc()->addDays(2), 'ends_at' => now()->utc()->addDays(2)->addHour()]);
+
+        $this->actingAs($this->participant)->get(route('learning.course.dashboard', $this->course))->assertOk()
+            ->assertSee('Kampala lesson')->assertDontSee('Gulu lesson')
+            ->assertSee('Kampala session')->assertDontSee('Gulu session');
+
+        Sanctum::actingAs($this->participant);
+        $course = $this->getJson('/api/v1/participant/courses/'.$this->course->id)->assertOk()->json('course');
+        $this->assertSame(['Kampala lesson'], collect($course['modules'][0]['lessons'])->pluck('title')->all());
+        $this->assertSame(['Kampala session'], collect($course['timetable'])->pluck('title')->all());
+        $calendar = app(CalendarFeedService::class)->entries($this->participant, now()->subDay(), now()->addDays(5))->pluck('title')->all();
+        $this->assertContains('Kampala session', $calendar);
+        $this->assertNotContains('Gulu session', $calendar);
+    }
+
+    public function test_older_lessons_take_their_author_from_the_uploaded_files(): void
+    {
+        $trainer = User::factory()->create(['user_type' => 'staff', 'status' => 'active']);
+        $module = CourseModule::create(['course_id' => $this->course->id, 'title' => 'Week 1', 'position' => 1, 'is_published' => true]);
+        $withFile = $module->lessons()->create(['title' => 'Has file', 'content_type' => 'file', 'position' => 1, 'is_published' => true]);
+        $withoutFile = $module->lessons()->create(['title' => 'No file', 'content_type' => 'text', 'position' => 2, 'is_published' => true]);
+        \App\Models\LearningFile::create(['course_id' => $this->course->id, 'lesson_id' => $withFile->id, 'original_name' => 'a.pdf', 'stored_name' => 'a.pdf', 'disk' => 'local', 'path' => 'x/a.pdf', 'mime_type' => 'application/pdf', 'size_bytes' => 10, 'uploaded_by' => $trainer->id]);
+
+        (require base_path('database/migrations/2026_12_29_000001_backfill_lesson_authors_from_files.php'))->up();
+
+        $this->assertSame($trainer->id, (int) $withFile->fresh()->created_by);
+        $this->assertNull($withoutFile->fresh()->created_by);
+    }
+
+    public function test_administrator_deletes_participants_one_at_a_time_or_together(): void
+    {
+        (require base_path('database/migrations/2026_12_29_000002_grant_administrators_user_delete.php'))->up();
+        $role = Role::create(['name' => 'Administrator', 'slug' => 'administrator']);
+        (require base_path('database/migrations/2026_12_29_000002_grant_administrators_user_delete.php'))->up();
+        $admin = User::factory()->create(['user_type' => 'staff', 'status' => 'active']);
+        $admin->roles()->attach($role->id);
+        $others = User::factory()->count(2)->create(['user_type' => 'participant', 'status' => 'active']);
+
+        $this->actingAs($admin)->get(route('admin.participants.index'))->assertOk()
+            ->assertSee('Delete Selected')->assertSee('aria-label="Delete '.e($this->participant->name).'"', false);
+
+        $this->actingAs($admin)->delete(route('admin.participants.bulk-destroy'), ['ids' => [$this->participant->id]])->assertSessionHas('success');
+        $this->actingAs($admin)->delete(route('admin.participants.bulk-destroy'), ['ids' => $others->pluck('id')->all()])->assertSessionHas('success', '2 user(s) deleted.');
+        $this->assertSame(0, User::where('user_type', 'participant')->count());
+        $this->assertSame(0, Enrolment::count());
+    }
 }

@@ -21,7 +21,7 @@ class CourseLearningController extends Controller
         $course->load(['branches',
             'modules'=>fn ($q) => $q->where('is_published', true)->orderBy('position'),
             'modules.lessons'=>fn ($q) => $q->where('is_published', true)
-                ->visibleToCohort($enrolment->cohort_id ? (int) $enrolment->cohort_id : null)
+                ->visibleToCohort($enrolment->cohort_id ? (int) $enrolment->cohort_id : null, (int) $request->user()->id)
                 ->orderBy('position'),
             'assessments'=>fn ($q) => $q->where('is_published', true)
                 ->visibleToCohort($enrolment->cohort_id ? (int) $enrolment->cohort_id : null)->with('cohort:id,name'),
@@ -63,6 +63,6 @@ class CourseLearningController extends Controller
             'extension' => $dueContext['latest'][$assessment->id] ?? null,
         ]]);
         return view('learning.course-dashboard', ['course'=>$course,'enrolment'=>$enrolment,'moduleAccess'=>$moduleAccess,'assessmentAttempts'=>$attempts,'assessmentDue'=>$assessmentDue,'announcements'=>$announcements,'lockedModules'=>$lockedModules,
-            'canViewTimetable'=>true,'timetable'=>app(CourseTimetableService::class)->forParticipant($course, $enrolment->cohort_id ? (int) $enrolment->cohort_id : null)]);
+            'canViewTimetable'=>true,'timetable'=>app(CourseTimetableService::class)->forParticipant($course, $enrolment->cohort_id ? (int) $enrolment->cohort_id : null, (int) $request->user()->id)]);
     }
 }

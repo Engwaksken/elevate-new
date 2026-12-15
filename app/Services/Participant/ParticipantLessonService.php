@@ -323,7 +323,7 @@ class ParticipantLessonService
 
         // Progress counts only the lessons meant for this participant (shared + their cohort's).
         $cohortId = Enrolment::cohortIdFor($user->id, (int) $courseId);
-        $forCohort = fn ($q) => \App\Models\Lesson::applyCohortVisibility($q, $cohortId, 'lessons');
+        $forCohort = fn ($q) => \App\Models\Lesson::applyCohortVisibility($q, $cohortId, 'lessons', (int) $user->id);
 
         $total = DB::table('lessons')
             ->join('course_modules', 'course_modules.id', '=', 'lessons.course_module_id')

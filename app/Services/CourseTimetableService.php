@@ -82,9 +82,9 @@ class CourseTimetableService
     }
 
     /** The sessions a participant attends: whole-course ones plus their own cohort's. */
-    public function forParticipant(Course $course, ?int $cohortId): array
+    public function forParticipant(Course $course, ?int $cohortId, ?int $userId = null): array
     {
-        return $course->timeSlots()->with('cohort:id,name')->visibleToCohort($cohortId)->orderBy('starts_at')->orderBy('id')->get()
+        return $course->timeSlots()->with('cohort:id,name')->visibleToCohort($cohortId, $userId)->orderBy('starts_at')->orderBy('id')->get()
             ->map(fn ($slot) => $this->present($slot))->all();
     }
 }
