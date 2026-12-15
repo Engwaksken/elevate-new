@@ -151,6 +151,9 @@ class ParticipantController extends Controller
             'announcements' => fn ($q) => $q->current()->visibleToCohort($cohortId)->latest('published_at'),
         ]);
 
+        // A module with no lesson she can see is left out altogether.
+        $course->setRelation('modules', $course->modules->filter(fn ($module) => $module->lessons->isNotEmpty())->values());
+
         $lessonIds = $course->modules->flatMap(fn ($module) => $module->lessons->pluck('id'));
 
         app(\App\Services\Learning\LearningFileService::class)->syncLessons($course->modules->flatMap->lessons);

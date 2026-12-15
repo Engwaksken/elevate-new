@@ -94,9 +94,9 @@ class _HomeScreenState extends State<HomeScreen> {
         .listen(_openNotificationDestination);
     AppLinkService.instance.attach(_openAppLink);
 
-    // No goal yet: ask for one on sign-in, before any lesson is opened.
+    // No goal yet: one must be set before the app can be used.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) unawaited(GoalGate.ensure(context, onSignIn: true));
+      if (mounted) unawaited(GoalGate.require(context, onSignOut: _signOutForGoal));
     });
 
     final pending = NotificationService.instance.consumePendingDestination();
@@ -190,6 +190,16 @@ class _HomeScreenState extends State<HomeScreen> {
   void _onDrawerSelected(AppDestination destination) {
     Navigator.of(context).pop(); // close the drawer first
     _open(destination);
+  }
+
+  /// "Sign out" chosen instead of setting the required first goal.
+  Future<void> _signOutForGoal() async {
+    await AuthFlow.signOut();
+    if (!mounted) return;
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute(builder: (_) => const LoginScreen()),
+      (_) => false,
+    );
   }
 
   Future<void> _signOut() async {

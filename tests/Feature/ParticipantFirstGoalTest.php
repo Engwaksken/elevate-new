@@ -85,6 +85,25 @@ class ParticipantFirstGoalTest extends TestCase
         $this->actingAs($mentor)->get(route('mentorship.dashboard'))->assertOk();
     }
 
+    public function test_modules_without_lessons_are_not_shown(): void
+    {
+        $user = User::factory()->create(['user_type' => 'participant', 'status' => 'active']);
+        $course = Course::create(['title' => 'Bookkeeping', 'status' => 'published']);
+        $full = CourseModule::create(['course_id' => $course->id, 'title' => 'Module with lessons', 'position' => 1, 'is_published' => true]);
+        CourseModule::create(['course_id' => $course->id, 'title' => 'Empty module', 'position' => 2, 'is_published' => true]);
+        $hidden = CourseModule::create(['course_id' => $course->id, 'title' => 'Draft-only module', 'position' => 3, 'is_published' => true]);
+        Lesson::create(['course_module_id' => $full->id, 'title' => 'Ledgers', 'content' => 'Body', 'content_type' => 'text', 'position' => 1, 'is_published' => true]);
+        Lesson::create(['course_module_id' => $hidden->id, 'title' => 'Draft', 'content' => 'Body', 'content_type' => 'text', 'position' => 1, 'is_published' => false]);
+        Enrolment::create(['course_id' => $course->id, 'user_id' => $user->id, 'status' => 'enrolled']);
+
+        $this->actingAs($user)->get(route('learning.course.dashboard', $course))
+            ->assertOk()->assertSee('Module with lessons')->assertDontSee('Empty module')->assertDontSee('Draft-only module');
+
+        Sanctum::actingAs($user);
+        $modules = $this->getJson('/api/v1/participant/courses/'.$course->id)->assertOk()->json('course.modules');
+        $this->assertSame(['Module with lessons'], array_column($modules, 'title'));
+    }
+
     public function test_every_lesson_route_carries_the_gate(): void
     {
         foreach (['learning.lesson.show', 'learning.lesson.reading-time', 'learning.lesson.complete',

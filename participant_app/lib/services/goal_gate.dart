@@ -67,6 +67,72 @@ abstract final class GoalGate {
     return false;
   }
 
+  /// Mandatory version, used when the app opens after sign-in: the prompt
+  /// can't be dismissed, and it keeps coming back until a goal is saved.
+  /// The only other way out is [onSignOut].
+  static Future<void> require(
+    BuildContext context, {
+    required Future<void> Function() onSignOut,
+  }) async {
+    if (_confirmed || !await SyncService.instance.isOnline()) return;
+
+    var first = true;
+    while (context.mounted) {
+      bool required;
+      try {
+        required = await _goalRequired();
+      } catch (error) {
+        appLog('Goal check failed', error);
+        return;
+      }
+      if (!required) {
+        _confirmed = true;
+        if (!first && context.mounted) {
+          showAppSnackBar(context, 'Goal saved. You can now start your course lessons.');
+        }
+        return;
+      }
+      if (!context.mounted) return;
+
+      final setGoal = await showDialog<bool>(
+        context: context,
+        barrierDismissible: false,
+        builder: (dialogContext) => PopScope(
+          canPop: false,
+          child: AlertDialog(
+            title: const Text('Set your first goal'),
+            content: Text(
+              first
+                  ? 'Before you start your course lessons, set at least one goal. '
+                      'Your mentor and the AI Career Mentor use it to guide you.'
+                  : "You haven't added a goal yet. Add one to continue.",
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(false),
+                child: const Text('Sign out'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.of(dialogContext).pop(true),
+                child: const Text('Set a goal'),
+              ),
+            ],
+          ),
+        ),
+      );
+      if (!context.mounted) return;
+      if (setGoal != true) {
+        await onSignOut();
+        return;
+      }
+
+      await Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => const GoalsScreen()),
+      );
+      first = false;
+    }
+  }
+
   static Future<bool> _goalRequired() async {
     final data = await ApiService.instance.goals();
     final flag = data['goal_required'];
