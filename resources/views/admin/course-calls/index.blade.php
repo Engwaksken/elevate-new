@@ -168,6 +168,15 @@ $bulkTableId = 'courseCallsTable';
             @csrf
 
             <div class="eh-modal-body">
+                @php
+                    $courseCallFormTabs = [
+                        'details' => ['label' => 'Call Details', 'icon' => 'fa-bullhorn', 'fields' => ['title', 'course_ids', 'course_ids.*', 'description', 'status']],
+                        'placement' => ['label' => 'Programme & Slots', 'icon' => 'fa-diagram-project', 'fields' => ['programme_id', 'project_id', 'cohort_id', 'available_slots']],
+                        'entry' => ['label' => 'Eligibility & Dates', 'icon' => 'fa-calendar-check', 'fields' => ['eligibility_criteria', 'opens_at', 'closes_at', 'entry_assessment_id', 'entry_survey_id']],
+                    ];
+                @endphp
+                <x-form-tabs id="course-call-create-tabs" label="Course call details" :tabs="$courseCallFormTabs">
+                <x-form-tab name="details">
                 <div class="eh-form-grid">
                     <div class="full">
                         <label>Course Call Title *</label>
@@ -207,6 +216,26 @@ $bulkTableId = 'courseCallsTable';
                         </div>
                     </div>
 
+                    <div class="full">
+                        <label>Description</label>
+                        <textarea
+                            name="description"
+                            placeholder="Describe the overall Course Call"
+                        >{{ old('description') }}</textarea>
+                    </div>
+
+                    <div>
+                        <label>Status *</label>
+                        <select name="status" required>
+                            <option value="draft">Draft</option>
+                            <option value="published">Published</option>
+                        </select>
+                    </div>
+                </div>
+                </x-form-tab>
+
+                <x-form-tab name="placement">
+                <div class="eh-form-grid">
                     <div>
                         <label>Programme</label>
                         <select name="programme_id">
@@ -262,15 +291,11 @@ $bulkTableId = 'courseCallsTable';
                             placeholder="Number of available slots"
                         >
                     </div>
+                </div>
+                </x-form-tab>
 
-                    <div class="full">
-                        <label>Description</label>
-                        <textarea
-                            name="description"
-                            placeholder="Describe the overall Course Call"
-                        >{{ old('description') }}</textarea>
-                    </div>
-
+                <x-form-tab name="entry">
+                <div class="eh-form-grid">
                     <div class="full">
                         <label>Eligibility Criteria</label>
                         <textarea
@@ -316,15 +341,9 @@ $bulkTableId = 'courseCallsTable';
                             @endforeach
                         </select>
                     </div>
-
-                    <div>
-                        <label>Status *</label>
-                        <select name="status" required>
-                            <option value="draft">Draft</option>
-                            <option value="published">Published</option>
-                        </select>
-                    </div>
                 </div>
+                </x-form-tab>
+                </x-form-tabs>
             </div>
 
             <div class="eh-modal-footer">

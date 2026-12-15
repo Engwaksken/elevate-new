@@ -38,6 +38,7 @@ final class StaffWorkspaceService
         'operations-officer' => 'operations',
         'procurement-officer' => 'procurement',
         'finance' => 'procurement',
+        'accountant' => 'procurement',
         'asset-stores-officer' => 'assets',
         'mentorship-coordinator' => 'mentorship',
         'career-coach' => 'mentorship',

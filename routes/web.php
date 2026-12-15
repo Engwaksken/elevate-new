@@ -458,6 +458,12 @@ Route::prefix('admin')
         Route::post('/users/bulk-branch',[UserController::class,'bulkBranch'])
             ->middleware('permission:users.edit')->name('users.bulk-branch');
 
+        Route::get('/users/import-template',[UserController::class,'importTemplate'])
+            ->middleware('permission:users.edit')->name('users.import-template');
+
+        Route::post('/users/import',[UserController::class,'import'])
+            ->middleware('permission:users.edit')->name('users.import');
+
         Route::resource('users',UserController::class)->except(['show','destroy'])
             ->middleware('permission:users.edit');
 
@@ -1142,6 +1148,8 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff'])->group(fun
         Route::get('/suppliers',[SupplierController::class,'index'])->middleware('permission:procurement.view')->name('suppliers.index');
         Route::delete('/suppliers/bulk-delete',[SupplierController::class,'bulkDestroy'])->middleware('permission:procurement.create')->name('suppliers.bulk-destroy');
         // Administrators and procurement officers add and edit suppliers; pre-qualifying needs procurement.approve.
+        Route::get('/suppliers/import-template',[SupplierController::class,'importTemplate'])->middleware('permission:procurement.create|procurement.approve')->name('suppliers.import-template');
+        Route::post('/suppliers/import',[SupplierController::class,'import'])->middleware('permission:procurement.create|procurement.approve')->name('suppliers.import');
         Route::post('/suppliers',[SupplierController::class,'store'])->middleware('permission:procurement.create|procurement.approve')->name('suppliers.store');
         Route::put('/suppliers/{supplier}',[SupplierController::class,'update'])->middleware('permission:procurement.create|procurement.approve')->name('suppliers.update');
         Route::post('/suppliers/{supplier}/approve',[SupplierController::class,'approve'])->middleware('permission:procurement.approve')->name('suppliers.approve');
@@ -1828,6 +1836,9 @@ Route::prefix('admin/finance')->name('admin.finance.')->middleware(['auth', 'sta
     Route::controller(\App\Http\Controllers\Admin\Finance\BudgetLineController::class)->prefix('budget-lines')->name('budget-lines.')->group(function () use ($view) {
         Route::get('/', 'index')->middleware($view)->name('index');
         Route::post('/', 'store')->middleware('permission:finance.manage')->name('store');
+        Route::post('/many', 'storeMany')->middleware('permission:finance.manage')->name('store-many');
+        Route::get('/import-template', 'importTemplate')->middleware('permission:finance.manage')->name('import-template');
+        Route::post('/import', 'import')->middleware('permission:finance.manage')->name('import');
         Route::put('/{budgetLine}', 'update')->middleware('permission:finance.manage')->name('update');
         Route::delete('/{budgetLine}', 'destroy')->middleware('permission:finance.manage')->name('destroy');
     });

@@ -22,12 +22,14 @@
         <a href="{{ route('admin.participants.index') }}" class="btn btn-outline"><i class="fas fa-user-graduate"></i> Participants</a>
     @endunless
     @if($canEditUsers)
+        <button type="button" class="btn btn-outline" data-modal-open="importUsersModal"><i class="fas fa-file-arrow-up" aria-hidden="true"></i> Bulk upload</button>
         <button type="button" class="btn btn-primary" data-modal-open="createUserModal">
             <i class="fas fa-user-plus"></i> Add User
         </button>
     @endif
 </div>
 </div>
+@include('partials.import-errors')
 
 @php
     $selectedBranch = $isParticipantsView && request('branch_id')
@@ -535,4 +537,13 @@ document.addEventListener('change', function (event) {
     document.addEventListener('DOMContentLoaded', () => document.querySelectorAll('[data-department-select]').forEach(s => refresh(s.closest('form'))));
 })();
 </script>
+@if($canEditUsers)
+@include('partials.bulk-upload-modal', [
+    'id' => 'importUsersModal', 'title' => 'Bulk upload users', 'noun' => 'users',
+    'action' => route('admin.users.import'), 'template' => route('admin.users.import-template'),
+    'columns' => \App\Services\Users\UserImporter::columns(),
+    'notes' => 'Each person gets an email with a temporary password, exactly as when added one by one. Staff also get an employee record with an automatic employee number.',
+    'guide' => 'Roles: '.\App\Models\Role::orderBy('name')->pluck('name')->join(', ').'.',
+])
+@endif
 @endsection

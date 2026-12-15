@@ -1,22 +1,37 @@
 {{-- Edit an employee record. Expects $employee, $departments, $positions, $supervisors. --}}
-@php($modalId = 'editEmployee'.$employee->id)
+@php
+    $modalId = 'editEmployee'.$employee->id;
+    $employeeFormTabs = [
+        'job' => ['label' => 'Job', 'icon' => 'fa-id-badge', 'fields' => ['employee_number', 'status', 'department_id', 'position_id', 'supervisor_user_id', 'employment_type']],
+        'terms' => ['label' => 'Dates & Location', 'icon' => 'fa-calendar-days', 'fields' => ['work_location', 'work_location_other', 'start_date', 'probation_end_date']],
+        'emergency' => ['label' => 'Emergency Contact', 'icon' => 'fa-phone', 'fields' => ['emergency_contact_name', 'emergency_contact_phone']],
+    ];
+@endphp
 <div class="eh-modal" id="{{ $modalId }}" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="{{ $modalId }}-title"><div class="eh-modal-dialog eh-modal-lg">
     <div class="eh-modal-header"><div><h2 id="{{ $modalId }}-title">Edit employee</h2><p>{{ data_get($employee, 'user.name', 'Employee') }}</p></div><button type="button" class="eh-modal-close" data-modal-close aria-label="Close"><i class="fas fa-xmark" aria-hidden="true"></i></button></div>
     <form method="POST" action="{{ route('admin.hr.employees.update', $employee) }}">@csrf @method('PUT')
         <input type="hidden" name="user_id" value="{{ $employee->user_id }}">
-        <div class="eh-modal-body"><div class="modal-grid">
+        <div class="eh-modal-body">
+        <x-form-tabs id="{{ $modalId }}-tabs" label="Employee details" :tabs="$employeeFormTabs">
+        <x-form-tab name="job"><div class="modal-grid">
             <div class="form-group"><label for="{{ $modalId }}-number">Employee number *</label><input id="{{ $modalId }}-number" name="employee_number" value="{{ $employee->employee_number }}" maxlength="50" required></div>
             <div class="form-group"><label for="{{ $modalId }}-status">Status *</label><select id="{{ $modalId }}-status" name="status">@foreach(['active','probation','on_leave','suspended','exiting','exited'] as $s)<option value="{{ $s }}" @selected($employee->status === $s)>{{ ucfirst(str_replace('_',' ',$s)) }}</option>@endforeach</select></div>
             <div class="form-group"><label for="{{ $modalId }}-department">Department</label><select id="{{ $modalId }}-department" name="department_id"><option value="">None</option>@foreach($departments as $d)<option value="{{ $d->id }}" @selected($employee->department_id === $d->id)>{{ $d->name }}</option>@endforeach</select><small class="form-hint">The person also gets the roles and permissions set on their department.</small></div>
             <div class="form-group"><label for="{{ $modalId }}-position">Position</label><select id="{{ $modalId }}-position" name="position_id"><option value="">None</option>@foreach($positions as $p)<option value="{{ $p->id }}" @selected($employee->position_id === $p->id)>{{ $p->title }}</option>@endforeach</select></div>
             <div class="form-group"><label for="{{ $modalId }}-supervisor">Supervisor</label><select id="{{ $modalId }}-supervisor" name="supervisor_user_id"><option value="">None</option>@foreach($supervisors as $u)@continue($u->id === $employee->user_id)<option value="{{ $u->id }}" @selected($employee->supervisor_user_id === $u->id)>{{ $u->name }}</option>@endforeach</select></div>
             <div class="form-group"><label for="{{ $modalId }}-type">Employment type</label><input id="{{ $modalId }}-type" name="employment_type" value="{{ $employee->employment_type }}"></div>
+        </div></x-form-tab>
+        <x-form-tab name="terms"><div class="modal-grid">
             @include('admin.hr.partials.work-location', ['value' => $employee->work_location, 'id' => $modalId.'-work-location'])
             <div class="form-group"><label for="{{ $modalId }}-start">Start date</label><input id="{{ $modalId }}-start" type="date" name="start_date" value="{{ optional($employee->start_date)->format('Y-m-d') }}"></div>
             <div class="form-group"><label for="{{ $modalId }}-probation">Probation end date</label><input id="{{ $modalId }}-probation" type="date" name="probation_end_date" value="{{ optional($employee->probation_end_date)->format('Y-m-d') }}"></div>
+        </div></x-form-tab>
+        <x-form-tab name="emergency"><div class="modal-grid">
             <div class="form-group"><label for="{{ $modalId }}-ec-name">Emergency contact name</label><input id="{{ $modalId }}-ec-name" name="emergency_contact_name" value="{{ $employee->emergency_contact_name }}"></div>
             <div class="form-group"><label for="{{ $modalId }}-ec-phone">Emergency contact phone</label><input id="{{ $modalId }}-ec-phone" name="emergency_contact_phone" value="{{ $employee->emergency_contact_phone }}"></div>
-        </div></div>
+        </div></x-form-tab>
+        </x-form-tabs>
+        </div>
         <div class="eh-modal-footer"><button type="button" class="btn btn-outline" data-modal-close>Cancel</button><button class="btn btn-primary">Save</button></div>
     </form>
 </div></div>

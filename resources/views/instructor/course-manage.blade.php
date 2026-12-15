@@ -367,20 +367,32 @@ document.addEventListener('DOMContentLoaded', function () {
     <form method="POST" enctype="multipart/form-data" action="{{ route('instructor.courses.assessments.store',$course) }}" class="icm-form-grid">
         @csrf
         <input type="hidden" name="type" value="{{ $assessmentType }}">
+        <x-form-tabs class="full" id="assessment-create-{{ $assessmentType }}" label="{{ ucfirst($assessmentType) }} details" :tabs="[
+            'basics' => ['label' => 'Basics', 'icon' => 'fa-clipboard-question', 'fields' => ['title', 'course_module_id', 'pass_mark', 'max_attempts', 'total_marks', 'instructions']],
+            'schedule' => ['label' => 'Schedule', 'icon' => 'fa-calendar-days', 'fields' => ['opens_at', 'due_at', 'duration_minutes', 'cohort_due', 'cohort_due.*']],
+            'files' => ['label' => $assessmentType === 'assignment' ? 'Files & Submissions' : 'Files', 'icon' => 'fa-paperclip', 'fields' => ['assessment_files', 'assessment_files.*', 'allow_link_submissions', 'submission_formats', 'submission_formats.*', 'max_submission_files']],
+        ]">
+        <x-form-tab name="basics"><div class="icm-form-grid">
         <div><label>Title</label><input name="title" required></div>
         <div><label>Module (optional)</label><select name="course_module_id"><option value="">Course-wide</option>@foreach($allModules as $module)<option value="{{ $module->id }}">{{ $module->title }}</option>@endforeach</select></div>
         <div><label>Pass mark (%)</label><input type="number" name="pass_mark" value="{{ $course->pass_mark ?? 50 }}" min="0" max="100" step="0.01" required></div>
         <div><label>Maximum attempts</label><input type="number" name="max_attempts" value="1" min="1" max="20" required></div>
+        <div><label>Total marks</label><input type="number" name="total_marks" min="0" step="0.01"></div>
+        <div class="full"><label>Instructions</label><textarea name="instructions"></textarea></div>
+        </div></x-form-tab>
+        <x-form-tab name="schedule"><div class="icm-form-grid">
         <div><label>Opens at</label><input type="datetime-local" name="opens_at"></div>
         <div><label>Due / closes at</label><input type="datetime-local" name="due_at"></div>
         <div><label>Duration minutes</label><input type="number" name="duration_minutes" min="1"></div>
-        <div><label>Total marks</label><input type="number" name="total_marks" min="0" step="0.01"></div>
-        <div class="full"><label>Instructions</label><textarea name="instructions"></textarea></div>
+        @include('instructor.partials.group-deadlines', ['assessment' => null])
+        </div></x-form-tab>
+        <x-form-tab name="files"><div class="icm-form-grid">
         <x-learning.multi-file-input class="full" name="assessment_files" label="Brief / material files (optional)" mimes="assignment_mimes" />
         @if($assessmentType === 'assignment')
             @include('instructor.partials.assessment-submission-settings')
         @endif
-        @include('instructor.partials.group-deadlines', ['assessment' => null])
+        </div></x-form-tab>
+        </x-form-tabs>
         @include('instructor.partials.publish-buttons', ['label' => $assessmentType])
     </form>
     </details>
@@ -430,19 +442,31 @@ document.addEventListener('DOMContentLoaded', function () {
                 <form method="POST" enctype="multipart/form-data" action="{{ route('instructor.courses.assessments.update',[$course,$assessment]) }}" class="icm-form-grid" style="margin-top:12px">
                     @csrf @method('PUT')
                     <input type="hidden" name="type" value="{{ $assessmentType }}">
+                    <x-form-tabs class="full" id="assessment-edit-{{ $assessment->id }}" label="{{ ucfirst($assessmentType) }} details" :tabs="[
+                        'basics' => ['label' => 'Basics', 'icon' => 'fa-clipboard-question', 'fields' => ['title', 'course_module_id', 'pass_mark', 'max_attempts', 'total_marks', 'instructions']],
+                        'schedule' => ['label' => 'Schedule', 'icon' => 'fa-calendar-days', 'fields' => ['opens_at', 'due_at', 'duration_minutes', 'cohort_due', 'cohort_due.*']],
+                        'files' => ['label' => $assessmentType === 'assignment' ? 'Files & Submissions' : 'Files', 'icon' => 'fa-paperclip', 'fields' => ['assessment_files', 'assessment_files.*', 'allow_link_submissions', 'submission_formats', 'submission_formats.*', 'max_submission_files']],
+                    ]">
+                    <x-form-tab name="basics"><div class="icm-form-grid">
                     <div><label>Title</label><input name="title" value="{{ $assessment->title }}" required></div>
                     <div><label>Module</label><select name="course_module_id"><option value="">Course-wide</option>@foreach($allModules as $module)<option value="{{ $module->id }}" @selected((int)$assessment->course_module_id===(int)$module->id)>{{ $module->title }}</option>@endforeach</select></div>
                     <div><label>Pass mark</label><input type="number" name="pass_mark" min="0" max="100" step=".01" value="{{ $assessment->pass_mark }}" required></div>
                     <div><label>Attempts</label><input type="number" name="max_attempts" min="1" max="20" value="{{ $assessment->max_attempts }}" required></div>
+                    <div><label>Total marks</label><input type="number" name="total_marks" min="0" step=".01" value="{{ $assessment->total_marks }}"></div>
+                    <div class="full"><label>Instructions</label><textarea name="instructions">{{ $assessment->instructions }}</textarea></div>
+                    </div></x-form-tab>
+                    <x-form-tab name="schedule"><div class="icm-form-grid">
                     <div><label>Opens at</label><input type="datetime-local" name="opens_at" value="{{ $assessment->opens_at?->format('Y-m-d\TH:i') }}"></div>
                     <div><label>Due / closes</label><input type="datetime-local" name="due_at" value="{{ $assessment->due_at?->format('Y-m-d\TH:i') }}"></div>
                     <div><label>Duration minutes</label><input type="number" name="duration_minutes" min="1" value="{{ $assessment->duration_minutes }}"></div>
-                    <div><label>Total marks</label><input type="number" name="total_marks" min="0" step=".01" value="{{ $assessment->total_marks }}"></div>
+                    </div></x-form-tab>
+                    <x-form-tab name="files"><div class="icm-form-grid">
                     <x-learning.multi-file-input class="full" name="assessment_files" label="Add files" mimes="assignment_mimes" :hint="'Adds to the files already attached. Use Remove on a file above to delete it.'" />
-                    <div class="full"><label>Instructions</label><textarea name="instructions">{{ $assessment->instructions }}</textarea></div>
                     @if($assessmentType === 'assignment')
                         @include('instructor.partials.assessment-submission-settings', ['assessment' => $assessment])
                     @endif
+                    </div></x-form-tab>
+                    </x-form-tabs>
                     @include('instructor.partials.publish-buttons', ['label' => $assessmentType, 'published' => (bool) $assessment->is_published])
                 </form>
             </details>

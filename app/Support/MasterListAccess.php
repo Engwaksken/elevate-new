@@ -14,7 +14,7 @@ final class MasterListAccess
 {
     public const DEPARTMENT_ROLES = ['hr', 'HR'];
 
-    public const FUNDING_ROLES = ['finance', 'Finance', 'procurement-officer', 'Procurement Officer'];
+    public const FUNDING_ROLES = ['finance', 'Finance', 'accountant', 'Accountant', 'procurement-officer', 'Procurement Officer'];
 
     public static function canManageDepartments(?User $user): bool
     {

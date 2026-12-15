@@ -100,17 +100,24 @@
     </div>
     <div class="eh-modal-body">
         @if($errors->any())<div class="icm-notice" role="alert"><span><i class="fas fa-triangle-exclamation"></i> {{ $errors->first() }}</span></div>@endif
-        <div class="modal-grid">
+        <x-form-tabs id="spr-new-tabs" label="Purchase request details" :tabs="[
+            'request' => ['label' => 'Request', 'icon' => 'fa-file-circle-plus', 'fields' => ['required_date', 'department', 'currency', 'justification']],
+            'funding' => ['label' => 'Funding & Links', 'icon' => 'fa-diagram-project', 'fields' => ['programme_id', 'project_id', 'budget_line_id', 'funding_source']],
+            'items' => ['label' => 'Items', 'icon' => 'fa-list-check', 'fields' => ['items', 'items.*']],
+        ]">
+        <x-form-tab name="request"><div class="modal-grid">
             <div class="form-group"><label for="spr-required">Needed by</label><input id="spr-required" type="date" name="required_date" value="{{ old('required_date') }}" min="{{ today()->toDateString() }}"></div>
             <div class="form-group"><label for="spr-department">Department</label><x-list-select id="spr-department" name="department" :options="$departmentOptions" :selected="old('department', $defaultDepartment)" placeholder="Select department" :manage-url="\App\Support\MasterListAccess::departmentsUrl(auth()->user())" manage-label="Manage departments" empty-hint="No departments have been set up yet." /></div>
+            <div class="form-group"><label for="spr-currency">Currency</label><input id="spr-currency" name="currency" value="{{ old('currency', 'UGX') }}" maxlength="3"></div>
+            <div class="form-group full"><label for="spr-justification">Why is this needed?</label><textarea id="spr-justification" name="justification" rows="2">{{ old('justification') }}</textarea></div>
+        </div></x-form-tab>
+        <x-form-tab name="funding"><div class="modal-grid">
             <div class="form-group"><label for="spr-programme">Programme</label><select id="spr-programme" name="programme_id"><option value="">None</option>@foreach($programmes as $x)<option value="{{ $x->id }}" @selected((int) old('programme_id') === $x->id)>{{ $x->name }}</option>@endforeach</select></div>
             <div class="form-group"><label for="spr-project">Project</label><select id="spr-project" name="project_id"><option value="">None</option>@foreach($projects as $x)<option value="{{ $x->id }}" @selected((int) old('project_id') === $x->id)>{{ $x->name }}</option>@endforeach</select></div>
             <div class="form-group"><label for="spr-budget-line">Budget line</label>@include('finance.partials.budget-line-select', ['id' => 'spr-budget-line', 'selected' => old('budget_line_id')])</div>
             <div class="form-group"><label for="spr-funding">Funding source</label><x-list-select id="spr-funding" name="funding_source" :options="$fundingSourceOptions" :selected="old('funding_source')" placeholder="Select funding source" :manage-url="\App\Support\MasterListAccess::fundingSourcesUrl(auth()->user())" manage-label="Manage funding sources" empty-hint="No funding sources have been set up yet." /></div>
-            <div class="form-group"><label for="spr-currency">Currency</label><input id="spr-currency" name="currency" value="{{ old('currency', 'UGX') }}" maxlength="3"></div>
-            <div class="form-group full"><label for="spr-justification">Why is this needed?</label><textarea id="spr-justification" name="justification" rows="2">{{ old('justification') }}</textarea></div>
-        </div>
-
+        </div></x-form-tab>
+        <x-form-tab name="items">
         <div class="spr-items-head"><h3>Items</h3><button type="button" class="btn btn-outline btn-sm" data-spr-add><i class="fas fa-plus"></i> Add item</button></div>
         <div data-spr-items>
             @foreach(old('items', [['quantity' => 1]]) as $i => $item)
@@ -124,6 +131,8 @@
             </div>
             @endforeach
         </div>
+        </x-form-tab>
+        </x-form-tabs>
     </div>
     <div class="eh-modal-footer">
         <button type="button" class="btn btn-outline" data-modal-close>Cancel</button>

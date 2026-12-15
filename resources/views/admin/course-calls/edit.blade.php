@@ -52,6 +52,15 @@
     );
 @endphp
 
+@php
+    $courseCallFormTabs = [
+        'details' => ['label' => 'Call Details', 'icon' => 'fa-bullhorn', 'fields' => ['title', 'course_ids', 'course_ids.*', 'description', 'status']],
+        'placement' => ['label' => 'Programme & Slots', 'icon' => 'fa-diagram-project', 'fields' => ['programme_id', 'project_id', 'cohort_id', 'available_slots']],
+        'entry' => ['label' => 'Eligibility & Dates', 'icon' => 'fa-calendar-check', 'fields' => ['eligibility_criteria', 'opens_at', 'closes_at', 'entry_assessment_id', 'entry_survey_id']],
+    ];
+@endphp
+<x-form-tabs id="course-call-edit-tabs" label="Course call details" :tabs="$courseCallFormTabs">
+<x-form-tab name="details">
 <div class="eh-form-grid">
     <div class="full">
         <label>Course Call Title *</label>
@@ -85,6 +94,32 @@
         </div>
     </div>
 
+    <div class="full">
+        <label>Description</label>
+        <textarea
+            name="description"
+            placeholder="Describe the Course Call"
+        >{{ old('description',$courseCall->description) }}</textarea>
+    </div>
+
+    <div>
+        <label>Status</label>
+        <select name="status">
+            @foreach(['draft','published','closed','archived'] as $status)
+                <option
+                    value="{{ $status }}"
+                    @selected(old('status',$courseCall->status) === $status)
+                >
+                    {{ ucfirst($status) }}
+                </option>
+            @endforeach
+        </select>
+    </div>
+</div>
+</x-form-tab>
+
+<x-form-tab name="placement">
+<div class="eh-form-grid">
     <div>
         <label>Programme</label>
         <select name="programme_id">
@@ -140,15 +175,11 @@
             placeholder="Available slots"
         >
     </div>
+</div>
+</x-form-tab>
 
-    <div class="full">
-        <label>Description</label>
-        <textarea
-            name="description"
-            placeholder="Describe the Course Call"
-        >{{ old('description',$courseCall->description) }}</textarea>
-    </div>
-
+<x-form-tab name="entry">
+<div class="eh-form-grid">
     <div class="full">
         <label>Eligibility Criteria</label>
         <textarea
@@ -194,21 +225,9 @@
             @endforeach
         </select>
     </div>
-
-    <div>
-        <label>Status</label>
-        <select name="status">
-            @foreach(['draft','published','closed','archived'] as $status)
-                <option
-                    value="{{ $status }}"
-                    @selected(old('status',$courseCall->status) === $status)
-                >
-                    {{ ucfirst($status) }}
-                </option>
-            @endforeach
-        </select>
-    </div>
 </div>
+</x-form-tab>
+</x-form-tabs>
 
 <div class="eh-form-actions">
     <button class="btn btn-primary">

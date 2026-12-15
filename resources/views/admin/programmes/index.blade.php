@@ -113,19 +113,29 @@ $bulkTableId = 'programmesTable';
 <form method="POST" action="{{ route('admin.programmes.targets.store',$programme) }}" style="border-top:1px solid #eee;padding-top:14px">
 @csrf
 <h3 style="margin:0 0 10px">Add target</h3>
-<div class="modal-grid">
+<x-form-tabs id="programmeTargets{{ $programme->id }}-add-tabs" label="New target details" :tabs="[
+    'target' => ['label' => 'Target', 'icon' => 'fa-bullseye', 'fields' => ['name', 'result_area', 'unit', 'description']],
+    'values' => ['label' => 'Values & Weight', 'icon' => 'fa-chart-simple', 'fields' => ['baseline_value', 'target_value', 'achieved_value', 'weight']],
+    'schedule' => ['label' => 'Schedule & Owner', 'icon' => 'fa-calendar-days', 'fields' => ['start_date', 'end_date', 'responsible_user_id']],
+]">
+<x-form-tab name="target"><div class="modal-grid">
     <div class="form-group full"><label>Target name *</label><input name="name" required maxlength="190" placeholder="e.g. 500 women trained"></div>
     <div class="form-group"><label>Result area</label><input name="result_area" maxlength="190" placeholder="e.g. Skills"></div>
     <div class="form-group"><label>Unit</label><input name="unit" maxlength="40" placeholder="e.g. women"></div>
+    <div class="form-group full"><label>Description</label><textarea name="description" rows="2"></textarea></div>
+</div></x-form-tab>
+<x-form-tab name="values"><div class="modal-grid">
     <div class="form-group"><label>Baseline</label><input type="number" step="any" name="baseline_value"></div>
     <div class="form-group"><label>Target value *</label><input type="number" step="any" min="0" name="target_value" required></div>
     <div class="form-group"><label>Achieved</label><input type="number" step="any" min="0" name="achieved_value" value="0"></div>
     <div class="form-group"><label>Weight</label><input type="number" step="0.01" min="0.01" name="weight" value="1"></div>
+</div></x-form-tab>
+<x-form-tab name="schedule"><div class="modal-grid">
     <div class="form-group"><label>Start date</label><input type="date" name="start_date"></div>
     <div class="form-group"><label>End date</label><input type="date" name="end_date"></div>
     <div class="form-group"><label>Responsible</label><select name="responsible_user_id"><option value="">None</option>@foreach($users->where('user_type','staff') as $u)<option value="{{ $u->id }}">{{ $u->name }}</option>@endforeach</select></div>
-    <div class="form-group full"><label>Description</label><textarea name="description" rows="2"></textarea></div>
-</div>
+</div></x-form-tab>
+</x-form-tabs>
 <div style="margin-top:10px"><button class="btn btn-primary"><i class="fas fa-plus"></i> Add target</button></div>
 </form>
 </div>

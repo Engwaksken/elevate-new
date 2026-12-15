@@ -574,6 +574,73 @@ class UserController extends Controller
                 .($generated ? "Give the user this temporary password: {$password}" : 'Give the user the password you entered.'));
     }
 
+    public function importTemplate()
+    {
+        return \App\Services\Users\UserImporter::templateDownload('user_upload_template.csv');
+    }
+
+    /**
+     * Add many users from a spreadsheet. Every row is checked first; nothing is created
+     * if a row has a problem. Each account is set up like one added through the form:
+     * temporary password emailed, roles, branches and (for staff) an employee record.
+     */
+    public function import(Request $request, \App\Services\Users\UserImporter $importer, AuditService $audit, EnrolmentService $enrolments)
+    {
+        $request->validate(['file' => ['required', 'file', 'mimes:csv,txt,xls,xlsx', 'max:10240']]);
+
+        $rows = \Maatwebsite\Excel\Facades\Excel::toArray([], $request->file('file'))[0] ?? [];
+        $result = $importer->check($rows, BranchScope::branchIds(auth()->user()));
+
+        if ($result['errors']) {
+            return back()->with('error', 'Nothing was imported. Fix these rows and upload the file again.')
+                ->with('import_errors', $result['errors']);
+        }
+
+        $created = \Illuminate\Support\Facades\DB::transaction(function () use ($result, $audit, $enrolments) {
+            $created = [];
+            foreach ($result['records'] as $row) {
+                $password = $this->temporaryPassword();
+                $user = User::create([
+                    'name' => $row['name'],
+                    'email' => $row['email'],
+                    'phone' => $row['phone'],
+                    'user_type' => $row['user_type'],
+                    'status' => $row['status'],
+                    'password' => Hash::make($password),
+                    'email_verified_at' => $row['user_type'] === 'staff' ? null : now(),
+                    'must_change_password' => true,
+                ]);
+                $user->roles()->sync($row['roles']);
+                if ($row['branches']) {
+                    $this->syncAssignments($user, ['branches' => $row['branches'], 'courses' => []], true, $enrolments);
+                }
+                if ($user->isStaff() && ! BranchScope::isLimited(auth()->user())) {
+                    app(EmployeeProvisioner::class)->ensureFor($user, $row['department_id'], $row['department_id'] !== null);
+                }
+                $audit->log('users', 'created', $user, [], $user->load('roles')->toArray() + ['source' => 'bulk upload']);
+                $created[] = [$user, $password];
+            }
+
+            return $created;
+        });
+
+        // Emails go out after the accounts are saved; any that fail are listed with their password.
+        $unsent = [];
+        foreach ($created as [$user, $password]) {
+            if (! $this->sendLoginDetails($user, $password)) {
+                $unsent[] = "{$user->email}: {$password}";
+            }
+        }
+
+        $redirect = redirect()->route('admin.users.index')
+            ->with('success', count($created).' user(s) added. Login details with a temporary password were emailed to each.');
+
+        return $unsent
+            ? $redirect->with('error', 'Some login emails could not be sent (check Platform Configuration → Email). Give these users their temporary password:')
+                ->with('import_errors', $unsent)
+            : $redirect;
+    }
+
     /** Readable temporary password that meets the mixed-case + number rule. */
     private function temporaryPassword(): string
     {

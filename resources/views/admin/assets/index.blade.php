@@ -227,25 +227,40 @@ $bulkTableId = 'assetsTable';
 <div class="eh-modal-dialog eh-modal-lg">
 <div class="eh-modal-header"><div><h2>Register Asset</h2><p>Create a new asset register record.</p></div><button type="button" class="eh-modal-close" data-modal-close><i class="fas fa-xmark"></i></button></div>
 <form method="POST" action="{{ route('admin.assets.store') }}">@csrf
-<div class="eh-modal-body"><div class="modal-grid">
+<div class="eh-modal-body">
+<x-form-tabs id="createAssetModal-tabs" label="Asset details" :tabs="[
+    'details' => ['label' => 'Details', 'icon' => 'fa-circle-info', 'fields' => ['asset_tag', 'asset_category_id', 'description', 'brand', 'model', 'serial_number']],
+    'purchase' => ['label' => 'Purchase', 'icon' => 'fa-receipt', 'fields' => ['purchase_date', 'purchase_price', 'currency', 'supplier_id', 'warranty_end_date']],
+    'funding' => ['label' => 'Funding & Links', 'icon' => 'fa-diagram-project', 'fields' => ['programme_id', 'project_id', 'funding_source']],
+    'custody' => ['label' => 'Location & Notes', 'icon' => 'fa-location-dot', 'fields' => ['location', 'condition', 'notes']],
+]">
+<x-form-tab name="details"><div class="modal-grid">
 <div class="form-group"><label>Asset Tag</label><input name="asset_tag"></div>
 <div class="form-group"><label>Category</label><select name="asset_category_id"><option value="">None</option>@foreach($categories as $c)<option value="{{ $c->id }}">{{ $c->name }}</option>@endforeach</select></div>
 <div class="form-group full"><label>Description *</label><input name="description" required></div>
 <div class="form-group"><label>Brand</label><input name="brand"></div>
 <div class="form-group"><label>Model</label><input name="model"></div>
 <div class="form-group"><label>Serial Number</label><input name="serial_number"></div>
+</div></x-form-tab>
+<x-form-tab name="purchase"><div class="modal-grid">
 <div class="form-group"><label>Purchase Date</label><input type="date" name="purchase_date"></div>
 <div class="form-group"><label>Purchase Price</label><input type="number" min="0" step=".01" name="purchase_price"></div>
 <div class="form-group"><label>Currency</label><input name="currency" value="UGX" maxlength="3"></div>
 <div class="form-group"><label>Supplier</label><select name="supplier_id"><option value="">None</option>@foreach($suppliers as $s)<option value="{{ $s->id }}">{{ $s->name }}</option>@endforeach</select></div>
+<div class="form-group"><label>Warranty End Date</label><input type="date" name="warranty_end_date"></div>
+</div></x-form-tab>
+<x-form-tab name="funding"><div class="modal-grid">
 <div class="form-group"><label>Programme</label><select name="programme_id"><option value="">None</option>@foreach($programmes as $p)<option value="{{ $p->id }}">{{ $p->name }}</option>@endforeach</select></div>
 <div class="form-group"><label>Project</label><select name="project_id"><option value="">None</option>@foreach($projects as $p)<option value="{{ $p->id }}">{{ $p->name }}</option>@endforeach</select></div>
 <div class="form-group"><label for="asset-funding">Funding Source</label><x-list-select id="asset-funding" name="funding_source" :options="$fundingSourceOptions" :selected="old('funding_source')" placeholder="Select funding source" :manage-url="\App\Support\MasterListAccess::fundingSourcesUrl(auth()->user())" manage-label="Manage funding sources" empty-hint="No funding sources have been set up yet." /></div>
+</div></x-form-tab>
+<x-form-tab name="custody"><div class="modal-grid">
 <div class="form-group"><label>Location</label><input name="location"></div>
 <div class="form-group"><label>Condition</label><input name="condition" value="good"></div>
-<div class="form-group"><label>Warranty End Date</label><input type="date" name="warranty_end_date"></div>
 <div class="form-group full"><label>Notes</label><textarea name="notes"></textarea></div>
-</div></div>
+</div></x-form-tab>
+</x-form-tabs>
+</div>
 <div class="eh-modal-footer"><button type="button" class="btn btn-outline" data-modal-close>Cancel</button><button class="btn btn-primary">Register Asset</button></div>
 </form>
 </div>

@@ -12,9 +12,10 @@
 @endphp
 <div class="admin-page-header">
 <div><span class="admin-eyebrow">Procurement</span><h1>Suppliers</h1><p>Add suppliers, then pre-qualify them. Only pre-qualified suppliers (approved and not expired) can submit quotations.</p></div>
-<div class="admin-page-actions"><x-export-buttons />@if($canEdit)<button type="button" class="btn btn-primary" data-modal-open="createSupplierModal"><i class="fas fa-plus" aria-hidden="true"></i> New Supplier</button>@endif</div>
+<div class="admin-page-actions"><x-export-buttons />@if($canEdit)<button type="button" class="btn btn-outline" data-modal-open="importSuppliersModal"><i class="fas fa-file-arrow-up" aria-hidden="true"></i> Bulk upload</button> <button type="button" class="btn btn-primary" data-modal-open="createSupplierModal"><i class="fas fa-plus" aria-hidden="true"></i> New Supplier</button>@endif</div>
 </div>
 @include('admin.procurement.partials.nav')
+@include('partials.import-errors')
 
 <div class="admin-stats-grid compact">
 @foreach([['total','Total suppliers','fa-truck-field'],['pending','Awaiting pre-qualification','fa-clock'],['approved','Pre-qualified','fa-circle-check'],['expiring','Expiring in 30 days','fa-hourglass-half'],['inactive','Suspended / inactive','fa-circle-pause']] as [$key,$label,$icon])
@@ -89,5 +90,13 @@ $bulkTableId = 'suppliersTable';
 <div class="eh-modal-footer"><button type="button" class="btn btn-outline" data-modal-close>Cancel</button><button class="btn btn-primary">Pre-qualify</button></div>
 </form></div></div>
 @endforeach
+@endif
+@if($canEdit)
+@include('partials.bulk-upload-modal', [
+    'id' => 'importSuppliersModal', 'title' => 'Bulk upload suppliers', 'noun' => 'suppliers',
+    'action' => route('admin.procurement.suppliers.import'), 'template' => route('admin.procurement.suppliers.import-template'),
+    'columns' => \App\Services\Procurement\SupplierImporter::columns(),
+    'notes' => 'New suppliers wait for pre-qualification before they can quote.',
+])
 @endif
 @endsection

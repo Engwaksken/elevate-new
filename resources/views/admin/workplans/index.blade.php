@@ -119,19 +119,31 @@
 <div class="eh-modal" id="createWorkplanModal" aria-hidden="true"><div class="eh-modal-dialog eh-modal-lg">
 <div class="eh-modal-header"><div><h2>New Workplan</h2><p>Create a programme, project, department or staff workplan.</p></div><button type="button" class="eh-modal-close" data-modal-close><i class="fas fa-xmark"></i></button></div>
 <form method="POST" action="{{ route('admin.workplans.store') }}" enctype="multipart/form-data">@csrf
-<div class="eh-modal-body"><div class="modal-grid">
+<div class="eh-modal-body">
+<x-form-tabs id="createWorkplanModal-tabs" label="Workplan details" :tabs="[
+    'details' => ['label' => 'Details', 'icon' => 'fa-circle-info', 'fields' => ['title', 'financial_year', 'period_type', 'start_date', 'end_date', 'description']],
+    'links' => ['label' => 'Links & Ownership', 'icon' => 'fa-diagram-project', 'fields' => ['programme_id', 'project_id', 'cohort_id', 'responsible_user_id']],
+    'attachment' => ['label' => 'Attachment', 'icon' => 'fa-paperclip', 'fields' => ['workplan_file']],
+]">
+<x-form-tab name="details"><div class="modal-grid">
 <div class="form-group full"><label>Title *</label><input name="title" required></div>
 <div class="form-group"><label>Financial Year</label><input name="financial_year" placeholder="2026/27"></div>
 <div class="form-group"><label>Period Type *</label><select name="period_type">@foreach(['annual','quarterly','monthly','programme','project','department','staff'] as $p)<option value="{{ $p }}">{{ ucfirst($p) }}</option>@endforeach</select></div>
+<div class="form-group"><label>Start Date</label><input type="date" name="start_date"></div>
+<div class="form-group"><label>End Date</label><input type="date" name="end_date"></div>
+<div class="form-group full"><label>Description</label><textarea name="description"></textarea></div>
+</div></x-form-tab>
+<x-form-tab name="links"><div class="modal-grid">
 <div class="form-group"><label>Programme</label><select name="programme_id"><option value="">None</option>@foreach($programmes as $x)<option value="{{ $x->id }}">{{ $x->name }}</option>@endforeach</select></div>
 <div class="form-group"><label>Project</label><select name="project_id"><option value="">None</option>@foreach($projects as $x)<option value="{{ $x->id }}">{{ $x->name }}</option>@endforeach</select></div>
 <div class="form-group"><label>Cohort</label><select name="cohort_id"><option value="">None</option>@foreach($cohorts as $x)<option value="{{ $x->id }}">{{ $x->name }}</option>@endforeach</select></div>
 <div class="form-group"><label>Responsible Staff</label><select name="responsible_user_id"><option value="">None</option>@foreach($users as $x)<option value="{{ $x->id }}">{{ $x->name }}</option>@endforeach</select></div>
-<div class="form-group"><label>Start Date</label><input type="date" name="start_date"></div>
-<div class="form-group"><label>End Date</label><input type="date" name="end_date"></div>
-<div class="form-group full"><label>Description</label><textarea name="description"></textarea></div>
+</div></x-form-tab>
+<x-form-tab name="attachment"><div class="modal-grid">
 <div class="form-group full"><label for="workplan-file">Workplan file attachment (optional)</label><input id="workplan-file" type="file" name="workplan_file" accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv"><small>The downloadable template is a CSV file. Uploads may be .xlsx, .xls, or CSV, up to 20 MB. Uploaded files are retained as attachments only; their contents are not parsed or imported.</small></div>
-</div></div>
+</div></x-form-tab>
+</x-form-tabs>
+</div>
 <div class="eh-modal-footer"><button type="button" class="btn btn-outline" data-modal-close>Cancel</button><button class="btn btn-primary">Create Workplan</button></div>
 </form></div></div>
 
@@ -152,19 +164,31 @@
 <div class="eh-modal" id="addActivity{{ $workplan->id }}" aria-hidden="true"><div class="eh-modal-dialog eh-modal-lg">
 <div class="eh-modal-header"><div><h2>Add Activity</h2><p>{{ $workplan->title }}</p></div><button type="button" class="eh-modal-close" data-modal-close><i class="fas fa-xmark"></i></button></div>
 <form method="POST" action="{{ route('admin.activities.store',$workplan) }}">@csrf
-<div class="eh-modal-body"><div class="modal-grid">
+<div class="eh-modal-body">
+<x-form-tabs id="addActivity{{ $workplan->id }}-tabs" label="Activity details" :tabs="[
+    'details' => ['label' => 'Details', 'icon' => 'fa-circle-info', 'fields' => ['activity_code', 'milestone_id', 'title', 'expected_output']],
+    'schedule' => ['label' => 'Schedule & Owner', 'icon' => 'fa-calendar-days', 'fields' => ['start_date', 'end_date', 'location', 'responsible_user_id']],
+    'budget' => ['label' => 'Budget & Funding', 'icon' => 'fa-coins', 'fields' => ['budget', 'currency', 'funding_source']],
+]">
+<x-form-tab name="details"><div class="modal-grid">
 <div class="form-group"><label>Activity Code</label><input name="activity_code"></div>
 <div class="form-group"><label>Milestone</label><select name="milestone_id"><option value="">None</option>@foreach($workplan->milestones as $m)<option value="{{ $m->id }}">{{ $m->title }}</option>@endforeach</select></div>
 <div class="form-group full"><label>Title *</label><input name="title" required></div>
+<div class="form-group full"><label>Expected Output</label><textarea name="expected_output"></textarea></div>
+</div></x-form-tab>
+<x-form-tab name="schedule"><div class="modal-grid">
 <div class="form-group"><label>Start Date</label><input type="date" name="start_date"></div>
 <div class="form-group"><label>End Date</label><input type="date" name="end_date"></div>
 <div class="form-group"><label>Location</label><input name="location"></div>
 <div class="form-group"><label>Responsible Staff</label><select name="responsible_user_id"><option value="">None</option>@foreach($users as $u)<option value="{{ $u->id }}">{{ $u->name }}</option>@endforeach</select></div>
+</div></x-form-tab>
+<x-form-tab name="budget"><div class="modal-grid">
 <div class="form-group"><label>Budget</label><input type="number" name="budget" min="0" step=".01"></div>
 <div class="form-group"><label>Currency</label><input name="currency" value="UGX" maxlength="3"></div>
 <div class="form-group"><label for="activity-funding-{{ $workplan->id }}">Funding Source</label><x-list-select id="activity-funding-{{ $workplan->id }}" name="funding_source" :options="$fundingSourceOptions" placeholder="Select funding source" /></div>
-<div class="form-group full"><label>Expected Output</label><textarea name="expected_output"></textarea></div>
-</div></div><div class="eh-modal-footer"><button type="button" class="btn btn-outline" data-modal-close>Cancel</button><button class="btn btn-primary">Add Activity</button></div>
+</div></x-form-tab>
+</x-form-tabs>
+</div><div class="eh-modal-footer"><button type="button" class="btn btn-outline" data-modal-close>Cancel</button><button class="btn btn-primary">Add Activity</button></div>
 </form></div></div>
 
 @if($workplan->status==='draft')

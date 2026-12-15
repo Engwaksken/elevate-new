@@ -77,6 +77,25 @@ class SupplierController extends Controller
         return back()->with('success','Supplier added. Pre-qualify it before it can quote.');
     }
 
+    public function importTemplate()
+    {
+        return \App\Services\Procurement\SupplierImporter::templateDownload('supplier_upload_template.csv');
+    }
+
+    /** Add many suppliers from a spreadsheet; nothing is saved if any row has a problem. */
+    public function import(Request $request, \App\Services\Procurement\SupplierImporter $importer)
+    {
+        $request->validate(['file'=>['required','file','mimes:csv,txt,xls,xlsx','max:10240']]);
+
+        $result=$importer->import(\Maatwebsite\Excel\Facades\Excel::toArray([], $request->file('file'))[0] ?? []);
+
+        if($result['errors']){
+            return back()->with('error','Nothing was imported. Fix these rows and upload the file again.')->with('import_errors',$result['errors']);
+        }
+
+        return back()->with('success',$result['created'].' supplier(s) added. Pre-qualify them before they can quote.');
+    }
+
     public function update(Request $request, Supplier $supplier)
     {
         $data=$this->validated($request,$supplier);

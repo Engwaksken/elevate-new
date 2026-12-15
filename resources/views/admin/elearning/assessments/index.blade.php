@@ -52,21 +52,33 @@
 <div class="eh-modal" id="createAssessmentModal" aria-hidden="true"><div class="eh-modal-dialog eh-modal-lg">
 <div class="eh-modal-header"><div><h2>New Assessment</h2><p>{{ $course->title }}</p></div><button type="button" class="eh-modal-close" data-modal-close><i class="fas fa-xmark"></i></button></div>
 <form method="POST" action="{{ route('admin.elearning.assessments.store',$course) }}">@csrf
-<div class="eh-modal-body"><div class="modal-grid">
+@php
+$assessmentFormTabs = [
+    'basics' => ['label' => 'Basics', 'icon' => 'fa-clipboard-question', 'fields' => ['title', 'type', 'pass_mark', 'max_attempts', 'instructions']],
+    'window' => ['label' => 'Window & Submissions', 'icon' => 'fa-calendar-days', 'fields' => ['opens_at', 'due_at', 'allow_link_submissions', 'submission_formats', 'submission_formats.*', 'max_submission_files']],
+];
+@endphp
+<div class="eh-modal-body">
+<x-form-tabs id="create-assessment-tabs" label="Assessment details" :tabs="$assessmentFormTabs">
+<x-form-tab name="basics"><div class="modal-grid">
 <div class="form-group full"><label>Title *</label><input name="title" value="{{ old('title') }}" required></div>
 <div class="form-group"><label>Type *</label><select name="type" data-assessment-type>@foreach(['quiz','assignment','exam'] as $type)<option value="{{ $type }}" @selected(old('type')===$type)>{{ ucfirst($type) }}</option>@endforeach</select></div>
 <div class="form-group"><label>Pass Mark % *</label><input type="number" step=".01" min="0" max="100" name="pass_mark" value="{{ old('pass_mark',50) }}" required></div>
 <div class="form-group"><label>Max Attempts *</label><input type="number" min="1" max="20" name="max_attempts" value="{{ old('max_attempts',1) }}" required></div>
+<div class="form-group full"><label>Instructions</label><textarea name="instructions" rows="5">{{ old('instructions') }}</textarea></div>
+</div></x-form-tab>
+<x-form-tab name="window"><div class="modal-grid">
 <div class="form-group"><label>Opens At</label><input type="datetime-local" name="opens_at" value="{{ old('opens_at') }}"></div>
 <div class="form-group"><label>Due At</label><input type="datetime-local" name="due_at" value="{{ old('due_at') }}"></div>
-<div class="form-group full"><label>Instructions</label><textarea name="instructions" rows="5">{{ old('instructions') }}</textarea></div>
 <div class="form-group full" data-assignment-only>
 <label>Accepted submission formats</label>
 <p class="form-hint" style="margin-top:0">Participants must attach at least one file in one of these formats.</p>
 <label class="eh-choice-card"><input type="checkbox" name="allow_link_submissions" value="1" @checked(old('allow_link_submissions'))><span class="eh-choice-card__text">Allow link submissions<small class="admin-cell-hint">Participants may provide web links instead of or with uploaded files.</small></span></label><div class="eh-choice-grid">@foreach(\App\Models\Assessment::SUBMISSION_FORMATS as $key=>$format)<label class="eh-choice-card"><input type="checkbox" name="submission_formats[]" value="{{ $key }}" @checked(in_array($key,(array)old('submission_formats',['document']),true))><span class="eh-choice-card__text">{{ $format['label'] }}<small class="admin-cell-hint">{{ $format['hint'] }}</small></span></label>@endforeach</div>
 </div>
 <div class="form-group" data-assignment-only><label>Maximum files per submission</label><input type="number" name="max_submission_files" min="1" max="{{ \App\Models\Assessment::MAX_SUBMISSION_FILES_LIMIT }}" value="{{ old('max_submission_files',1) }}"></div>
-</div></div>
+</div></x-form-tab>
+</x-form-tabs>
+</div>
 <div class="eh-modal-footer"><button type="button" class="btn btn-outline" data-modal-close>Cancel</button><button class="btn btn-outline" name="publish" value="0"><i class="fas fa-file-pen"></i> Save Draft</button><button class="btn btn-primary" name="publish" value="1"><i class="fas fa-paper-plane"></i> Publish Now</button></div>
 </form></div></div>
 

@@ -10,6 +10,8 @@ use App\Models\FundingSource;
 use App\Models\Workplan;
 use App\Services\AuditService;
 use App\Services\Finance\BudgetBalance;
+use App\Services\Finance\BudgetLineImporter;
+use App\Support\FinanceAccess;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
@@ -63,6 +65,9 @@ class BudgetLineController extends Controller
             'positions' => $balance->lines($lines),
             'workplans' => Workplan::latest()->get(['id', 'title']),
             'fundingSourceOptions' => FundingSource::activeNames(),
+            'activityOptions' => FinanceAccess::canManage($request->user())
+                ? Activity::with('workplan:id,title')->orderBy('workplan_id')->orderBy('activity_code')->orderBy('title')->get(['id', 'workplan_id', 'activity_code', 'title', 'currency'])
+                : collect(),
             'stats' => [
                 'activities' => Activity::count(),
                 'without' => Activity::whereDoesntHave('budgetLines')->count(),
@@ -79,6 +84,79 @@ class BudgetLineController extends Controller
         $audit->log('budget_lines', 'created', $line, [], $line->toArray());
 
         return back()->with('success', "Budget line added: {$line->currency} ".number_format((float) $line->amount, 2).'.');
+    }
+
+    /** Several lines for one activity at once, from the "Add budget lines" form. */
+    public function storeMany(Request $request, BudgetLineImporter $importer, AuditService $audit)
+    {
+        $data = $request->validate([
+            'activity_id' => ['required', 'exists:activities,id'],
+            'lines' => ['required', 'array', 'min:1', 'max:100'],
+            'lines.*.code' => ['nullable', 'string', 'max:50'],
+            'lines.*.description' => ['nullable', 'string', 'max:255'],
+            'lines.*.category' => ['nullable', Rule::in(BudgetLine::CATEGORIES)],
+            'lines.*.unit' => ['nullable', 'string', 'max:50'],
+            'lines.*.quantity' => ['nullable', 'numeric', 'min:0'],
+            'lines.*.unit_cost' => ['nullable', 'numeric', 'min:0'],
+            'lines.*.frequency' => ['nullable', 'numeric', 'min:0'],
+            'currency' => ['required', 'string', 'size:3'],
+            'funding_source' => FundingSource::nameRules(),
+        ]);
+
+        // Rows left empty in the form are skipped; a started row needs a description and unit cost.
+        $lines = [];
+        foreach ($data['lines'] as $i => $line) {
+            if (blank($line['description'] ?? null) && blank($line['unit_cost'] ?? null)) {
+                continue;
+            }
+            if (blank($line['description'] ?? null) || blank($line['unit_cost'] ?? null)) {
+                throw \Illuminate\Validation\ValidationException::withMessages(["lines.{$i}.description" => 'Row '.($i + 1).' needs a description and a unit cost.']);
+            }
+            $lines[] = [
+                'code' => $line['code'] ?? null,
+                'description' => $line['description'],
+                'category' => $line['category'] ?? null,
+                'unit' => $line['unit'] ?? null,
+                'quantity' => $line['quantity'] ?? 1,
+                'unit_cost' => $line['unit_cost'],
+                'frequency' => $line['frequency'] ?? 1,
+                'currency' => strtoupper($data['currency']),
+                'funding_source' => $data['funding_source'] ?? null,
+            ];
+        }
+        if ($lines === []) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['lines' => 'Fill in at least one budget line.']);
+        }
+
+        $activity = Activity::findOrFail($data['activity_id']);
+        $count = $importer->createMany($activity, $lines, $request->user()->id);
+        $audit->log('budget_lines', 'created', $activity, [], ['lines' => $lines]);
+
+        return back()->with('success', "{$count} budget line(s) added to {$activity->title}.");
+    }
+
+    public function importTemplate()
+    {
+        return BudgetLineImporter::templateDownload('budget_lines_upload_template.csv');
+    }
+
+    /** Upload budget lines for many activities from a spreadsheet; nothing is saved if any row has a problem. */
+    public function import(Request $request, BudgetLineImporter $importer, AuditService $audit)
+    {
+        $data = $request->validate([
+            'file' => ['required', 'file', 'mimes:csv,txt,xls,xlsx', 'max:10240'],
+            'workplan_id' => ['nullable', 'exists:workplans,id'],
+        ]);
+
+        $rows = \Maatwebsite\Excel\Facades\Excel::toArray([], $request->file('file'))[0] ?? [];
+        $result = $importer->import($rows, $request->user()->id, isset($data['workplan_id']) ? (int) $data['workplan_id'] : null);
+
+        if ($result['errors']) {
+            return back()->with('error', 'Nothing was imported. Fix these rows and upload the file again.')->with('import_errors', $result['errors']);
+        }
+        $audit->log('budget_lines', 'imported', null, [], ['lines' => $result['created'], 'activities' => $result['activities']]);
+
+        return back()->with('success', "{$result['created']} budget line(s) imported for {$result['activities']} activit".($result['activities'] === 1 ? 'y' : 'ies').'.');
     }
 
     public function update(Request $request, BudgetLine $budgetLine, AuditService $audit)

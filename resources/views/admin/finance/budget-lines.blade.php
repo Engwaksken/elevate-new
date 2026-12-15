@@ -12,12 +12,16 @@
 .bl-bar{height:6px;background:#eaecf0;border-radius:4px;overflow:hidden;display:flex;min-width:120px}
 .bl-bar span{display:block;height:100%}
 .bl-num{text-align:right;white-space:nowrap}
+.eh-modal-dialog.eh-modal-xl{width:min(1150px,calc(100vw - 32px)) !important;max-width:1150px !important}
+.ml-table td{padding:4px}
+.ml-table input,.ml-table select{width:100%;min-width:0}
 </style>
 <div class="admin-page-header">
     <div><span class="admin-eyebrow">Finance</span><h1>Budget lines</h1><p>Cost every activity line by line. Requisitions, purchase requests and vouchers are charged to a budget line, so you always see what is committed, spent and still available.</p></div>
-    <div class="admin-page-actions"><x-export-buttons /></div>
+    <div class="admin-page-actions"><x-export-buttons />@if($canManage)<button type="button" class="btn btn-outline" data-modal-open="importBudgetLinesModal"><i class="fas fa-file-arrow-up" aria-hidden="true"></i> Bulk upload</button> <button type="button" class="btn btn-primary" data-modal-open="addLinesModal"><i class="fas fa-plus" aria-hidden="true"></i> Add budget lines</button>@endif</div>
 </div>
 @include('admin.finance.partials.nav')
+@include('partials.import-errors')
 
 <div class="admin-stats-grid compact">
     @foreach([['activities', 'Activities', 'fa-list-check'], ['without', 'Activities without a budget', 'fa-triangle-exclamation'], ['lines', 'Budget lines', 'fa-bars'], ['budget', 'Total budgeted', 'fa-coins']] as [$k, $label, $icon])
@@ -52,7 +56,7 @@
                 @else
                     <span class="status-chip pending">No budget yet</span>
                 @endif
-                @if($canManage)<button type="button" class="btn btn-outline btn-sm" data-modal-open="addLine{{ $activity->id }}"><i class="fas fa-plus" aria-hidden="true"></i> Add line</button>@endif
+                @if($canManage)<button type="button" class="btn btn-outline btn-sm" data-modal-open="addLine{{ $activity->id }}"><i class="fas fa-plus" aria-hidden="true"></i> Add lines</button>@endif
             </div>
         </header>
         @if($lines->isNotEmpty())
@@ -88,8 +92,9 @@
 
 @if($canManage)
 @foreach($activities as $activity)
-    @foreach(collect([null])->concat($activity->budgetLines) as $line)
-        @php $mid = $line ? 'editLine'.$line->id : 'addLine'.$activity->id; @endphp
+    @include('admin.finance.partials.multi-line-form', ['mid' => 'addLine'.$activity->id, 'activity' => $activity])
+    @foreach($activity->budgetLines as $line)
+        @php $mid = 'editLine'.$line->id; @endphp
         <div class="eh-modal" id="{{ $mid }}" aria-hidden="true"><div class="eh-modal-dialog eh-modal-lg">
         <div class="eh-modal-header"><div><h2>{{ $line ? 'Edit budget line' : 'Add budget line' }}</h2><p>{{ $activity->title }}</p></div><button type="button" class="eh-modal-close" data-modal-close aria-label="Close"><i class="fas fa-xmark" aria-hidden="true"></i></button></div>
         <form method="POST" action="{{ $line ? route('admin.finance.budget-lines.update', $line) : route('admin.finance.budget-lines.store') }}" data-line-form>@csrf @if($line) @method('PUT') @else <input type="hidden" name="activity_id" value="{{ $activity->id }}"> @endif
@@ -110,7 +115,49 @@
         </form></div></div>
     @endforeach
 @endforeach
+@include('admin.finance.partials.multi-line-form', ['mid' => 'addLinesModal', 'activity' => null])
+@include('partials.bulk-upload-modal', [
+    'id' => 'importBudgetLinesModal', 'title' => 'Bulk upload budget lines', 'noun' => 'budget lines',
+    'action' => route('admin.finance.budget-lines.import'), 'template' => route('admin.finance.budget-lines.import-template'),
+    'columns' => \App\Services\Finance\BudgetLineImporter::columns(),
+    'notes' => 'One sheet can hold lines for many activities. Amount = quantity × unit cost × frequency, and each activity\'s budget is updated to the total of its lines.',
+    'guide' => 'Funding sources: '.(collect($fundingSourceOptions)->join(', ') ?: 'none set up').'.',
+    'extra' => view('admin.finance.partials.import-workplan', ['workplans' => $workplans])->render(),
+])
 <script>
+document.querySelectorAll('[data-multi-line]').forEach(form => {
+    const body = form.querySelector('[data-ml-rows]');
+    const fmt = n => n.toLocaleString(undefined, {maximumFractionDigits: 2});
+    const calc = () => {
+        let total = 0;
+        body.querySelectorAll('[data-ml-row]').forEach(row => {
+            const v = ['[data-q]', '[data-c]', '[data-f]'].map(s => parseFloat(row.querySelector(s).value) || 0);
+            const amount = v[0] * v[1] * v[2]; total += amount;
+            row.querySelector('[data-ml-amount]').textContent = fmt(amount);
+        });
+        form.querySelector('[data-ml-total]').textContent = fmt(total);
+    };
+    const renumber = () => body.querySelectorAll('[data-ml-row]').forEach((row, i) => row.querySelectorAll('[name]').forEach(input => input.name = input.name.replace(/lines\[\d+\]/, 'lines[' + i + ']')));
+    form.querySelector('[data-ml-add]').addEventListener('click', () => {
+        const row = body.querySelector('[data-ml-row]').cloneNode(true);
+        row.querySelectorAll('input').forEach(i => i.value = i.matches('[data-q],[data-f]') ? '1' : '');
+        row.querySelectorAll('select').forEach(s => s.selectedIndex = 0);
+        body.appendChild(row); renumber(); calc(); row.querySelector('input').focus();
+    });
+    body.addEventListener('click', e => {
+        const btn = e.target.closest('[data-ml-remove]');
+        if (!btn) return;
+        if (body.querySelectorAll('[data-ml-row]').length > 1) { btn.closest('[data-ml-row]').remove(); renumber(); calc(); }
+    });
+    form.querySelector('select[name="activity_id"]')?.addEventListener('change', e => {
+        const cur = e.target.selectedOptions[0]?.dataset.currency;
+        if (cur) form.querySelector('[data-ml-currency]').value = cur;
+    });
+    form.addEventListener('input', calc); calc();
+});
+@if(old('_ml'))
+document.addEventListener('DOMContentLoaded', () => document.querySelector('[data-modal-open="{{ old('_ml') }}"]')?.click());
+@endif
 document.querySelectorAll('[data-line-form]').forEach(form => {
     const calc = () => { const v = [...form.querySelectorAll('[data-calc]')].map(i => parseFloat(i.value) || 0); form.querySelector('[data-calc-total]').textContent = (v[0] * v[1] * v[2]).toLocaleString(undefined, {maximumFractionDigits: 2}); };
     form.addEventListener('input', calc); calc();

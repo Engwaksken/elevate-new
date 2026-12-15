@@ -175,6 +175,12 @@
 <form method="POST" action="{{ route('admin.platform-settings.mail') }}" data-mail-form>
 @csrf
 @method('PUT')
+<x-form-tabs id="mail-settings-tabs" label="Email settings" :tabs="[
+    'delivery' => ['label' => 'Delivery', 'icon' => 'fa-server', 'fields' => ['mailer', 'host', 'port', 'encryption', 'username', 'password', 'verify_peer', 'clear_password']],
+    'sender' => ['label' => 'Sender', 'icon' => 'fa-at', 'fields' => ['from_address', 'from_name']],
+    'test' => ['label' => 'Test Email', 'icon' => 'fa-paper-plane', 'fields' => ['test_recipient']],
+]">
+<x-form-tab name="delivery">
 <div class="eh-form-grid">
     <div><label>Delivery method</label>
         <select name="mailer" data-mail-mailer>
@@ -190,14 +196,21 @@
     </div>
     <div data-mail-smtp><label>Username</label><input name="username" value="{{ old('username', $mail['username']) }}" autocomplete="off" placeholder="Usually the full email address" maxlength="190"></div>
     <div data-mail-smtp><label>Password <span class="admin-cell-hint">{{ $mail['has_password'] ? '(configured - leave blank to keep)' : '(not configured)' }}</span></label><input type="password" name="password" value="" autocomplete="new-password" maxlength="500"></div>
-    <div><label>From address</label><input type="email" name="from_address" value="{{ old('from_address', $mail['from_address']) }}" required maxlength="190" placeholder="noreply@yourdomain.org"></div>
-    <div><label>From name</label><input name="from_name" value="{{ old('from_name', $mail['from_name']) }}" maxlength="120" placeholder="ElevateHer360"></div>
     <div class="full" data-mail-smtp>
         <label><input type="hidden" name="verify_peer" value="0"><input type="checkbox" name="verify_peer" value="1" @checked(old('verify_peer', $mail['verify_peer']))> Verify the server certificate (untick only if your host uses a self-signed certificate)</label>
         @if($mail['has_password'])<label><input type="checkbox" name="clear_password" value="1"> Remove the saved password</label>@endif
     </div>
 </div>
+</x-form-tab>
 
+<x-form-tab name="sender">
+<div class="eh-form-grid">
+    <div><label>From address</label><input type="email" name="from_address" value="{{ old('from_address', $mail['from_address']) }}" required maxlength="190" placeholder="noreply@yourdomain.org"></div>
+    <div><label>From name</label><input name="from_name" value="{{ old('from_name', $mail['from_name']) }}" maxlength="120" placeholder="ElevateHer360"></div>
+</div>
+</x-form-tab>
+
+<x-form-tab name="test">
 <div class="admin-panel" style="margin-top:16px;background:#fafafb">
     <h3 style="margin-top:0">Send a test email</h3>
     <p class="admin-cell-hint">Sends a real email using the values in this form, before or after saving, and shows the server's reply if it fails.</p>
@@ -209,6 +222,8 @@
         <span class="ai-test-result" data-mail-test-result role="status"></span>
     </div>
 </div>
+</x-form-tab>
+</x-form-tabs>
 
 <button class="btn btn-primary"><i class="fas fa-floppy-disk"></i> Save email settings</button>
 </form>

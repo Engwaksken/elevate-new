@@ -323,6 +323,7 @@ class ParticipantAuthController extends Controller
             'procurement-officer',
             'asset-stores-officer',
             'finance',
+            'accountant',
 
             'consultant',
             'viewer',

@@ -300,6 +300,15 @@ document.querySelectorAll('[data-copy]').forEach(function (b) {
             @if($vacancy->questions->isEmpty())
                 <div class="alert alert-warning">Add <a href="{{ route('admin.hr.recruitment.show', [$vacancy, 'tab' => 'questions']) }}">interview questions</a> first so the panel can score candidates.</div>
             @endif
+            @php
+                $scheduleFormTabs = [
+                    'candidates' => ['label' => 'Candidates', 'icon' => 'fa-user-check', 'fields' => ['applicant_ids', 'applicant_ids.*']],
+                    'slot' => ['label' => 'Date & Venue', 'icon' => 'fa-calendar-days', 'fields' => ['scheduled_at', 'duration_minutes', 'slot_minutes', 'mode', 'location', 'meeting_link', 'candidate_message']],
+                    'panel' => ['label' => 'Panel', 'icon' => 'fa-users', 'fields' => ['panel_ids', 'panel_ids.*', 'chair_id', 'notify_candidate']],
+                ];
+            @endphp
+            <x-form-tabs id="schedule-interviews-tabs" label="Interview scheduling" :tabs="$scheduleFormTabs">
+            <x-form-tab name="candidates">
             <fieldset style="border:0;padding:0;margin:0 0 12px"><legend style="font-weight:700">Candidates (shortlisted)</legend>
                 @forelse($shortlisted as $a)
                     <label style="display:flex;gap:8px;align-items:center;font-weight:500;padding:3px 0"><input type="checkbox" name="applicant_ids[]" value="{{ $a->id }}" @checked($a->status === 'shortlisted') style="width:auto"> {{ $a->name }} <small class="admin-cell-hint" style="display:inline">AI {{ $a->ai_score !== null ? number_format((float) $a->ai_score, 0) : '-' }} · {{ $a->status }}</small></label>
@@ -307,6 +316,8 @@ document.querySelectorAll('[data-copy]').forEach(function (b) {
                     <p class="admin-cell-hint">No shortlisted applicants yet. Shortlist candidates on the Applicants tab first.</p>
                 @endforelse
             </fieldset>
+            </x-form-tab>
+            <x-form-tab name="slot">
             <div class="modal-grid">
                 <div class="form-group"><label for="si-at">First interview starts *</label><input id="si-at" type="datetime-local" name="scheduled_at" required min="{{ now()->format('Y-m-d\TH:i') }}"></div>
                 <div class="form-group"><label for="si-dur">Duration (minutes) *</label><input id="si-dur" type="number" name="duration_minutes" value="45" min="10" max="480" required></div>
@@ -315,10 +326,16 @@ document.querySelectorAll('[data-copy]').forEach(function (b) {
                 <div class="form-group"><label for="si-loc">Venue</label><input id="si-loc" name="location" placeholder="e.g. Board room, Head office"></div>
                 <div class="form-group"><label for="si-link">Meeting link</label><input id="si-link" type="url" name="meeting_link" placeholder="https://meet..."></div>
                 <div class="form-group" style="grid-column:1/-1"><label for="si-msg">Message to candidates</label><textarea id="si-msg" name="candidate_message" rows="2" placeholder="e.g. Please bring originals of your academic documents."></textarea></div>
+            </div>
+            </x-form-tab>
+            <x-form-tab name="panel">
+            <div class="modal-grid">
                 <div class="form-group" style="grid-column:1/-1"><label>Interview panel (staff) *</label>@include('admin.hr.partials.staff-checklist', ['name' => 'panel_ids', 'staff' => $staff])</div>
                 <div class="form-group"><label for="si-chair">Panel chair</label><select id="si-chair" name="chair_id"><option value="">None</option>@foreach($staff as $s)<option value="{{ $s->id }}">{{ $s->name }}</option>@endforeach</select></div>
                 <div class="form-group"><label style="display:flex;gap:8px;align-items:center;margin-top:24px"><input type="checkbox" name="notify_candidate" value="1" checked style="width:auto"> Email invitations to candidates</label></div>
             </div>
+            </x-form-tab>
+            </x-form-tabs>
         </div>
         <div class="eh-modal-footer"><button type="button" class="btn btn-outline" data-modal-close>Cancel</button><button class="btn btn-primary">Schedule &amp; invite</button></div>
     </form>

@@ -69,24 +69,36 @@ $bulkTableId = 'indicatorsTable';
 <div class="eh-modal" id="createIndicatorModal" aria-hidden="true"><div class="eh-modal-dialog eh-modal-lg">
 <div class="eh-modal-header"><div><h2>New Indicator</h2><p>Create an impact, outcome, output or activity indicator.</p></div><button type="button" class="eh-modal-close" data-modal-close><i class="fas fa-xmark"></i></button></div>
 <form method="POST" action="{{ route('admin.indicators.store') }}">@csrf
-<div class="eh-modal-body"><div class="modal-grid">
+<div class="eh-modal-body">
+<x-form-tabs id="createIndicatorModal-tabs" label="Indicator details" :tabs="[
+    'details' => ['label' => 'Details', 'icon' => 'fa-circle-info', 'fields' => ['name', 'code', 'result_level', 'indicator_type', 'unit_of_measure', 'status', 'definition']],
+    'measurement' => ['label' => 'Baseline & Measurement', 'icon' => 'fa-ruler', 'fields' => ['baseline_numeric', 'baseline_text', 'frequency', 'calculation_key', 'data_source', 'means_of_verification']],
+    'links' => ['label' => 'Links & Ownership', 'icon' => 'fa-diagram-project', 'fields' => ['programme_id', 'project_id', 'responsible_user_id']],
+]">
+<x-form-tab name="details"><div class="modal-grid">
 <div class="form-group full"><label>Name *</label><input name="name" required></div>
 <div class="form-group"><label>Code</label><input name="code"></div>
 <div class="form-group"><label>Result Level *</label><select name="result_level">@foreach(['impact','outcome','output','activity'] as $x)<option value="{{ $x }}">{{ ucfirst($x) }}</option>@endforeach</select></div>
 <div class="form-group"><label>Indicator Type *</label><select name="indicator_type">@foreach(['number','percentage','rate','ratio','currency','binary','text'] as $x)<option value="{{ $x }}">{{ ucfirst($x) }}</option>@endforeach</select></div>
 <div class="form-group"><label>Unit of Measure</label><input name="unit_of_measure"></div>
-<div class="form-group"><label>Programme</label><select name="programme_id"><option value="">None</option>@foreach($programmes as $x)<option value="{{ $x->id }}">{{ $x->name }}</option>@endforeach</select></div>
-<div class="form-group"><label>Project</label><select name="project_id"><option value="">None</option>@foreach($projects as $x)<option value="{{ $x->id }}">{{ $x->name }}</option>@endforeach</select></div>
-<div class="form-group"><label>Responsible Staff</label><select name="responsible_user_id"><option value="">None</option>@foreach($users as $x)<option value="{{ $x->id }}">{{ $x->name }}</option>@endforeach</select></div>
+<div class="form-group"><label>Status *</label><select name="status">@foreach(['draft','active','inactive','closed'] as $x)<option value="{{ $x }}">{{ ucfirst($x) }}</option>@endforeach</select></div>
+<div class="form-group full"><label>Definition</label><textarea name="definition"></textarea></div>
+</div></x-form-tab>
+<x-form-tab name="measurement"><div class="modal-grid">
 <div class="form-group"><label>Baseline Numeric</label><input type="number" step=".0001" name="baseline_numeric"></div>
 <div class="form-group"><label>Baseline Text</label><input name="baseline_text"></div>
 <div class="form-group"><label>Frequency</label><input name="frequency" placeholder="Monthly, Quarterly..."></div>
 <div class="form-group"><label>Calculation Key</label><input name="calculation_key"></div>
-<div class="form-group"><label>Status *</label><select name="status">@foreach(['draft','active','inactive','closed'] as $x)<option value="{{ $x }}">{{ ucfirst($x) }}</option>@endforeach</select></div>
-<div class="form-group full"><label>Definition</label><textarea name="definition"></textarea></div>
 <div class="form-group full"><label>Data Source</label><textarea name="data_source"></textarea></div>
 <div class="form-group full"><label>Means of Verification</label><textarea name="means_of_verification"></textarea></div>
-</div></div>
+</div></x-form-tab>
+<x-form-tab name="links"><div class="modal-grid">
+<div class="form-group"><label>Programme</label><select name="programme_id"><option value="">None</option>@foreach($programmes as $x)<option value="{{ $x->id }}">{{ $x->name }}</option>@endforeach</select></div>
+<div class="form-group"><label>Project</label><select name="project_id"><option value="">None</option>@foreach($projects as $x)<option value="{{ $x->id }}">{{ $x->name }}</option>@endforeach</select></div>
+<div class="form-group"><label>Responsible Staff</label><select name="responsible_user_id"><option value="">None</option>@foreach($users as $x)<option value="{{ $x->id }}">{{ $x->name }}</option>@endforeach</select></div>
+</div></x-form-tab>
+</x-form-tabs>
+</div>
 <div class="eh-modal-footer"><button type="button" class="btn btn-outline" data-modal-close>Cancel</button><button class="btn btn-primary">Create Indicator</button></div>
 </form></div></div>
 

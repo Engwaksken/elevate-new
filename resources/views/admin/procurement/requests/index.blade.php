@@ -54,19 +54,26 @@
 <div class="eh-modal-header"><div><h2>New Purchase Request</h2><p>Add one or more requested items or services.</p></div><button type="button" class="eh-modal-close" data-modal-close><i class="fas fa-xmark"></i></button></div>
 <form method="POST" action="{{ route('admin.procurement.requests.store') }}">@csrf
 <div class="eh-modal-body">
-<div class="modal-grid">
+<x-form-tabs id="createRequestModal-tabs" label="Purchase request details" :tabs="[
+    'request' => ['label' => 'Request', 'icon' => 'fa-file-circle-plus', 'fields' => ['department', 'required_date', 'currency', 'justification']],
+    'funding' => ['label' => 'Funding & Links', 'icon' => 'fa-diagram-project', 'fields' => ['programme_id', 'project_id', 'workplan_id', 'activity_id', 'budget_line_id', 'funding_source']],
+    'items' => ['label' => 'Items', 'icon' => 'fa-list-check', 'fields' => ['items', 'items.*']],
+]">
+<x-form-tab name="request"><div class="modal-grid">
+<div class="form-group"><label for="pr-department">Department</label><x-list-select id="pr-department" name="department" :options="$departmentOptions" :selected="old('department')" placeholder="Select department" :manage-url="\App\Support\MasterListAccess::departmentsUrl(auth()->user())" manage-label="Manage departments" empty-hint="No departments have been set up yet." /></div>
+<div class="form-group"><label>Required Date</label><input type="date" name="required_date"></div>
+<div class="form-group"><label>Currency</label><input name="currency" value="UGX" maxlength="3"></div>
+<div class="form-group full"><label>Justification</label><textarea name="justification"></textarea></div>
+</div></x-form-tab>
+<x-form-tab name="funding"><div class="modal-grid">
 <div class="form-group"><label>Programme</label><select name="programme_id"><option value="">None</option>@foreach($programmes as $x)<option value="{{ $x->id }}">{{ $x->name }}</option>@endforeach</select></div>
 <div class="form-group"><label>Project</label><select name="project_id"><option value="">None</option>@foreach($projects as $x)<option value="{{ $x->id }}">{{ $x->name }}</option>@endforeach</select></div>
 <div class="form-group"><label>Workplan</label><select name="workplan_id"><option value="">None</option>@foreach($workplans as $x)<option value="{{ $x->id }}">{{ $x->title }}</option>@endforeach</select></div>
 <div class="form-group"><label>Activity</label><select name="activity_id"><option value="">None</option>@foreach($activities as $x)<option value="{{ $x->id }}">{{ $x->title }}</option>@endforeach</select></div>
 <div class="form-group"><label for="pr-budget-line">Budget line</label>@include('finance.partials.budget-line-select', ['id' => 'pr-budget-line', 'selected' => old('budget_line_id')])</div>
-<div class="form-group"><label for="pr-department">Department</label><x-list-select id="pr-department" name="department" :options="$departmentOptions" :selected="old('department')" placeholder="Select department" :manage-url="\App\Support\MasterListAccess::departmentsUrl(auth()->user())" manage-label="Manage departments" empty-hint="No departments have been set up yet." /></div>
-<div class="form-group"><label>Required Date</label><input type="date" name="required_date"></div>
 <div class="form-group"><label for="pr-funding">Funding Source</label><x-list-select id="pr-funding" name="funding_source" :options="$fundingSourceOptions" :selected="old('funding_source')" placeholder="Select funding source" :manage-url="\App\Support\MasterListAccess::fundingSourcesUrl(auth()->user())" manage-label="Manage funding sources" empty-hint="No funding sources have been set up yet." /></div>
-<div class="form-group"><label>Currency</label><input name="currency" value="UGX" maxlength="3"></div>
-<div class="form-group full"><label>Justification</label><textarea name="justification"></textarea></div>
-</div>
-
+</div></x-form-tab>
+<x-form-tab name="items">
 <div class="admin-panel-head" style="margin-top:14px"><div><h2>Items</h2><p>Add all items required under this request.</p></div><button type="button" class="btn btn-outline btn-sm" id="addProcurementItem"><i class="fas fa-plus"></i> Add Item</button></div>
 <div id="procurementItems">
 <div class="procurement-item-row" data-item-index="0">
@@ -79,6 +86,8 @@
 <div class="form-group full"><label class="modal-check"><input type="checkbox" name="items[0][is_asset]" value="1"><span>Capital asset</span></label></div>
 </div></div>
 </div>
+</x-form-tab>
+</x-form-tabs>
 </div>
 <div class="eh-modal-footer"><button type="button" class="btn btn-outline" data-modal-close>Cancel</button><button class="btn btn-primary">Create Request</button></div>
 </form></div></div>
