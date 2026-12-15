@@ -74,6 +74,7 @@ class StaffConceptNoteController extends Controller
     {
         $this->ensureOwn($request, $conceptNote);
         abort_unless($conceptNote->status === 'approved', 403, 'Only approved concept notes can be turned into a requisition.');
+        \App\Support\FinanceCodes::resolveOther($request);
         $data = $request->validate([
             'budget_line_id' => ['required', 'exists:budget_lines,id'],
             'type' => ['required', Rule::in(array_keys(FinanceRequisition::TYPES))],

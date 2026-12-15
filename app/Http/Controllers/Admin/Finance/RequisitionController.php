@@ -54,6 +54,7 @@ class RequisitionController extends Controller
     /** Finance can also raise a requisition on someone's behalf (e.g. a walk-in request). */
     public function store(Request $request, RequisitionService $service)
     {
+        \App\Support\FinanceCodes::resolveOther($request);
         $data = $request->validate(RequisitionService::rules());
         $requisition = $service->create($data, $request->user(), true);
 

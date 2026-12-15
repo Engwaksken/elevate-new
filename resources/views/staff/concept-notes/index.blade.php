@@ -40,9 +40,7 @@
         <div class="form-group full"><label for="cnr-line{{ $note->id }}">Budget line *</label>@include('finance.partials.budget-line-select', ['id' => 'cnr-line'.$note->id, 'required' => true, 'selected' => \App\Models\BudgetLine::where('activity_id', $note->activity_id)->value('id')])</div>
         <div class="form-group"><label for="cnr-type{{ $note->id }}">Type *</label><select id="cnr-type{{ $note->id }}" name="type">@foreach(\App\Models\FinanceRequisition::TYPES as $k => $label)<option value="{{ $k }}" @selected($k === 'cash_advance')>{{ $label }}</option>@endforeach</select></div>
         <div class="form-group"><label for="cnr-need{{ $note->id }}">Needed by</label><input id="cnr-need{{ $note->id }}" type="date" name="needed_by" value="{{ $note->start_date?->format('Y-m-d') }}"></div>
-        <div class="form-group"><label for="cnr-proj{{ $note->id }}">Project code</label><input id="cnr-proj{{ $note->id }}" name="project_code"></div>
-        <div class="form-group"><label for="cnr-donor{{ $note->id }}">Donor code(s)</label><input id="cnr-donor{{ $note->id }}" name="donor_code"></div>
-        <div class="form-group"><label for="cnr-gl{{ $note->id }}">GL code(s)</label><input id="cnr-gl{{ $note->id }}" name="gl_code"></div>
+        @include('finance.partials.code-fields', ['prefix' => 'cnr'.$note->id])
     </div></div>
     <div class="eh-modal-footer"><button type="button" class="btn btn-outline" data-modal-close>Cancel</button><button class="btn btn-outline" name="submit_now" value="0">Save as draft</button><button class="btn btn-primary" name="submit_now" value="1">Submit</button></div></form>
     </div></div>

@@ -28,6 +28,7 @@ class StaffRequisitionController extends Controller
 
     public function store(Request $request, RequisitionService $service)
     {
+        \App\Support\FinanceCodes::resolveOther($request);
         $data = $request->validate(RequisitionService::rules() + ['submit_now' => ['nullable', 'boolean']]);
         $requisition = $service->create($data, $request->user(), false);
 

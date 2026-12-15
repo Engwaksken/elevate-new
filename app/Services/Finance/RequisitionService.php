@@ -6,6 +6,7 @@ use App\Models\BudgetLine;
 use App\Models\FinanceRequisition;
 use App\Models\User;
 use App\Services\NotificationDispatcher;
+use App\Support\FinanceCodes;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -47,9 +48,9 @@ class RequisitionService
                 'type' => $data['type'],
                 'purpose' => $data['purpose'],
                 'payee_name' => $data['payee_name'] ?? null,
-                // Project code defaults to the activity's project.
-                'project_code' => ($data['project_code'] ?? null) ?: $line->activity?->project?->code,
-                'donor_code' => ($data['donor_code'] ?? null) ?: $line->funding_source,
+                // Blank codes: the activity's project (or programme) and the budget line's donor code.
+                'project_code' => ($data['project_code'] ?? null) ?: FinanceCodes::projectCodeFor($line->activity),
+                'donor_code' => ($data['donor_code'] ?? null) ?: FinanceCodes::donorCodeFor($line->funding_source ?: $line->activity?->funding_source),
                 'gl_code' => ($data['gl_code'] ?? null) ?: $line->code,
                 'concept_note_id' => $data['concept_note_id'] ?? null,
                 'needed_by' => $data['needed_by'] ?? null,

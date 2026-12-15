@@ -40,6 +40,43 @@ class FinanceDocumentsTest extends TestCase
         $this->line = BudgetLine::create(['activity_id' => $this->activity->id, 'code' => '7.1', 'description' => 'Field costs', 'quantity' => 1, 'unit_cost' => 5000000, 'frequency' => 1, 'currency' => 'UGX', 'funding_source' => 'Mastercard Foundation']);
     }
 
+    public function test_requisition_codes_come_from_projects_programmes_and_donors(): void
+    {
+        $programme = \App\Models\Programme::create(['name' => 'Elevate Her', 'code' => 'PRG-EH', 'status' => 'active']);
+        $project = \App\Models\Project::create(['programme_id' => $programme->id, 'name' => 'Digital Skills', 'code' => 'PRJ-DS', 'status' => 'active']);
+        \App\Models\Project::create(['name' => 'Old', 'code' => 'PRJ-OLD', 'status' => 'cancelled']);
+        \App\Models\FundingSource::create(['name' => 'Mastercard Foundation', 'code' => 'MCF', 'is_active' => true]);
+        \App\Models\FundingSource::create(['name' => 'USAID', 'code' => 'USAID', 'is_active' => true]);
+
+        $this->actingAs($this->staff)->get(route('staff.requisitions.index'))->assertOk()
+            ->assertSee('PRG-EH - Elevate Her')->assertSee('PRJ-DS - Digital Skills')->assertDontSee('PRJ-OLD')
+            ->assertSee('MCF - Mastercard Foundation')->assertSee('Other code...');
+
+        $form = ['type' => 'payment', 'budget_line_id' => $this->line->id, 'purpose' => 'Venue', 'items' => [['description' => 'Hall', 'quantity' => 1, 'unit_cost' => 1000]]];
+        $type = array_key_first(\App\Models\FinanceRequisition::TYPES);
+        $form['type'] = $type;
+
+        // Picked from the lists.
+        $this->post(route('staff.requisitions.store'), $form + ['project_code' => 'PRJ-DS', 'donor_code' => 'USAID'])->assertSessionHasNoErrors();
+        $req = \App\Models\FinanceRequisition::latest('id')->first();
+        $this->assertSame(['PRJ-DS', 'USAID'], [$req->project_code, $req->donor_code]);
+
+        // Typed with "Other code...".
+        $this->post(route('staff.requisitions.store'), $form + ['project_code' => '__other', 'project_code_other' => ' X-99 ', 'donor_code' => '__other', 'donor_code_other' => 'MCF, USAID'])->assertSessionHasNoErrors();
+        $req = \App\Models\FinanceRequisition::latest('id')->first();
+        $this->assertSame(['X-99', 'MCF, USAID'], [$req->project_code, $req->donor_code]);
+
+        // Automatic: the activity's programme code and the funding source's code (not its name).
+        $this->activity->update(['programme_id' => $programme->id]);
+        $this->post(route('staff.requisitions.store'), $form)->assertSessionHasNoErrors();
+        $req = \App\Models\FinanceRequisition::latest('id')->first();
+        $this->assertSame(['PRG-EH', 'MCF'], [$req->project_code, $req->donor_code]);
+
+        $this->activity->update(['project_id' => $project->id]);
+        $this->post(route('staff.requisitions.store'), $form)->assertSessionHasNoErrors();
+        $this->assertSame('PRJ-DS', \App\Models\FinanceRequisition::latest('id')->first()->project_code);
+    }
+
     public function test_requisition_and_concept_note_forms_use_tabs(): void
     {
         $this->actingAs($this->staff)->get(route('staff.requisitions.index'))->assertOk()
