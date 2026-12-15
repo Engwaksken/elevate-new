@@ -20,11 +20,13 @@ return new class extends Migration
             $table->foreignId('document_file_id')->constrained('document_files')->cascadeOnDelete();
             $table->foreignId('user_id')->constrained()->cascadeOnDelete();
             $table->string('lock_token', 80)->nullable();
-            $table->timestamp('locked_until')->nullable();
+            $table->dateTime('locked_until')->nullable();
             $table->unsignedInteger('saves')->default(0);
             $table->unsignedInteger('last_version')->nullable();
-            $table->timestamp('last_saved_at')->nullable();
-            $table->timestamp('expires_at');
+            $table->dateTime('last_saved_at')->nullable();
+            // dateTime, not timestamp: MySQL without explicit_defaults_for_timestamp gives a
+            // NOT NULL timestamp an invalid zero default and refuses the table.
+            $table->dateTime('expires_at');
             $table->timestamps();
             $table->index(['document_file_id', 'locked_until']);
         });
