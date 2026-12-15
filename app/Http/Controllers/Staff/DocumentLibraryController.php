@@ -565,6 +565,23 @@ class DocumentLibraryController extends Controller
         return Storage::disk(self::DISK)->download($file->path, $file->name);
     }
 
+    /** Open the file in Word, Excel or PowerPoint on this computer; saving there saves back here. */
+    public function openInDesktop(Request $request, DocumentFile $file, \App\Services\Documents\DesktopEditing $editing): View
+    {
+        $this->authorizeRole($this->access()->fileRole($request->user(), $file), DocumentShare::EDIT);
+        abort_unless(\App\Services\Documents\DesktopEditing::supports($file), 404, 'This type of file cannot be opened in a desktop app.');
+
+        $link = $editing->start($file, $request->user());
+
+        return view('staff.documents.desktop', [
+            'file' => $file,
+            'app' => \App\Services\Documents\DesktopEditing::appName($file),
+            'officeUrl' => $link['office'],
+            'davUrl' => $link['url'],
+            'hours' => \App\Services\Documents\DesktopEditing::HOURS,
+        ]);
+    }
+
     public function uploadVersion(Request $request, DocumentFile $file): RedirectResponse
     {
         $user = $request->user();

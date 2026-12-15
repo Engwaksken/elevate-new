@@ -40,6 +40,7 @@
         </header>
 
         <main class="eh-admin-content" data-eh-admin-content>
+            @include('partials.page-back')
             @if(session('success'))
                 <div class="flash-message form-alert form-alert-success" data-auto-dismiss>
                     {{ session('success') }}

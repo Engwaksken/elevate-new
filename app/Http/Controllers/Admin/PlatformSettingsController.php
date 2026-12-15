@@ -110,7 +110,13 @@ class PlatformSettingsController extends Controller
             'google_client_id' => ['nullable', 'string', 'max:255', 'regex:/^[A-Za-z0-9._-]+$/'],
             'google_api_key' => ['nullable', 'string', 'max:190', 'regex:/^[A-Za-z0-9_-]+$/'],
             'google_app_id' => ['nullable', 'string', 'max:40', 'regex:/^[0-9]+$/'],
+            'microsoft_tenant' => ['nullable', 'string', 'max:190', 'regex:/^[A-Za-z0-9.-]+$/'],
+            'google_client_secret' => ['nullable', 'string', 'max:255'],
+            'microsoft_client_secret' => ['nullable', 'string', 'max:255'],
+            'remove_secrets' => ['nullable', 'array'],
+            'remove_secrets.*' => [\Illuminate\Validation\Rule::in(\App\Support\FilePickers::SECRET_KEYS)],
         ], [], [
+            'microsoft_tenant' => 'Microsoft directory (tenant)',
             'onedrive_client_id' => 'OneDrive application (client) ID',
             'google_client_id' => 'Google OAuth client ID',
             'google_api_key' => 'Google API key',
@@ -119,6 +125,14 @@ class PlatformSettingsController extends Controller
 
         foreach (\App\Support\FilePickers::KEYS as $key) {
             $settings->set('file_pickers.'.$key, trim((string) ($data[$key] ?? '')), 'string', 'file_pickers');
+        }
+        // Secrets are write-only: a blank field keeps the saved value.
+        foreach (\App\Support\FilePickers::SECRET_KEYS as $key) {
+            if (in_array($key, $data['remove_secrets'] ?? [], true)) {
+                $settings->set('file_pickers.'.$key, '', 'string', 'file_pickers', false, true);
+            } elseif (filled($data[$key] ?? null)) {
+                $settings->set('file_pickers.'.$key, trim($data[$key]), 'string', 'file_pickers', false, true);
+            }
         }
         \App\Support\FilePickers::forget();
 

@@ -35,6 +35,9 @@
             $a['download'] = ['Download as zip', 'fa-file-zipper', $key, 'zip'];
         } else {
             $a['open'] = ['Open', 'fa-up-right-from-square', route('staff.documents.open', $item), 'blank'];
+            if (Access::allows($r, DocumentShare::EDIT) && \App\Services\Documents\DesktopEditing::supports($item)) {
+                $a['desktop'] = ['Open in '.\App\Services\Documents\DesktopEditing::appName($item), 'fa-laptop-file', route('staff.documents.desktop', $item), 'blank'];
+            }
             $a['download'] = ['Download', 'fa-download', route('staff.documents.download', $item), 'link'];
         }
         if (Access::allows($r, DocumentShare::FULL)) $a['share'] = ['Share', 'fa-share-nodes', $panelUrl('access', $key).'#grant', 'link'];

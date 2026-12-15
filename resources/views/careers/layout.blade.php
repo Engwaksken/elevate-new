@@ -59,6 +59,9 @@ textarea{min-height:120px;resize:vertical}
 <header class="c-top"><div class="c-wrap"><img src="{{ $careersLogo }}" alt="" onerror="this.style.display='none'"><strong>{{ $careersOrg }} Careers</strong></div></header>
 @endunless
 <main class="c-wrap">
+@unless(request()->routeIs('careers.index', 'careers.embed'))
+@include('partials.page-back', ['pageBackHome' => $embed ? route('careers.embed') : route('careers.index')])
+@endunless
 @yield('content')
 @if($embed)<p class="c-foot">Powered by {{ $careersOrg }}</p>@endif
 </main>

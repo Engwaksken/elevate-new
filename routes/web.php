@@ -248,6 +248,8 @@ Route::middleware('guest')->group(function () {
 
     Route::get('/admin/login', [StaffAuthController::class, 'showLogin'])->name('admin.login');
     Route::post('/admin/login', [StaffAuthController::class, 'login'])->name('admin.login.attempt');
+    Route::get('/auth/{provider}/redirect', [\App\Http\Controllers\Auth\CloudSignInController::class, 'redirect'])->whereIn('provider', ['google', 'microsoft'])->middleware('throttle:20,1')->name('auth.cloud.redirect');
+    Route::get('/auth/{provider}/callback', [\App\Http\Controllers\Auth\CloudSignInController::class, 'callback'])->whereIn('provider', ['google', 'microsoft'])->middleware('throttle:20,1')->name('auth.cloud.callback');
 
     Route::get('/forgot-password', [PasswordResetController::class, 'requestForm'])
     ->name('password.request');

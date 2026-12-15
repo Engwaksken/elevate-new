@@ -235,7 +235,7 @@
 @php($fp = \App\Support\FilePickers::settings())
 <div class="admin-panel">
 <h2>Attach files from</h2>
-<p>Every file upload in the platform offers <strong>This device</strong>, and staff also get <strong>Document libraries</strong>. Add the IDs below to also offer <strong>OneDrive</strong> and <strong>Google Drive</strong>. Leave a section empty to hide that option.</p>
+<p>Every file upload in the platform offers <strong>This device</strong>, and staff also get <strong>Document libraries</strong>. Add the IDs below to also offer <strong>OneDrive</strong> and <strong>Google Drive</strong> on every upload, and add a client secret to let staff <strong>sign in with Microsoft or Google</strong>. Leave a section empty to hide that option.</p>
 @if($errors->hasAny(['onedrive_client_id','google_client_id','google_api_key','google_app_id']))<div class="alert alert-danger" role="alert">{{ $errors->first() }}</div>@endif
 <form method="POST" action="{{ route('admin.platform-settings.file-pickers') }}">
 @csrf
@@ -244,15 +244,23 @@
 <div class="eh-form-grid">
     <div class="full"><label for="fp-onedrive">Application (client) ID</label><input id="fp-onedrive" name="onedrive_client_id" value="{{ old('onedrive_client_id', $fp['onedrive_client_id']) }}" placeholder="e.g. 3f2504e0-4f89-11d3-9a0c-0305e82c3301" maxlength="190"></div>
 </div>
-<p class="admin-cell-hint">In the Microsoft Entra admin centre, register an app (any organisational directory and personal Microsoft accounts), add a <em>Single-page application</em> platform with redirect URI <code>{{ route('file-pickers.onedrive-callback') }}</code>, and grant the delegated Microsoft Graph permission <code>Files.Read.All</code>. Paste the Application (client) ID here.</p>
+<div class="eh-form-grid" style="margin-top:10px">
+    <div><label for="fp-mssecret">Client secret (for "Sign in with Microsoft")</label><input id="fp-mssecret" type="password" name="microsoft_client_secret" autocomplete="new-password" maxlength="255" placeholder="{{ \App\Support\FilePickers::secret('microsoft_client_secret') !== '' ? 'Saved - leave blank to keep' : 'Not set' }}">
+        @if(\App\Support\FilePickers::secret('microsoft_client_secret') !== '')<label style="font-weight:400"><input type="checkbox" name="remove_secrets[]" value="microsoft_client_secret"> Remove saved secret</label>@endif</div>
+    <div><label for="fp-tenant">Directory (tenant) ID or domain</label><input id="fp-tenant" name="microsoft_tenant" value="{{ old('microsoft_tenant', $fp['microsoft_tenant']) }}" maxlength="190" placeholder="e.g. witu.org - blank allows any Microsoft account"></div>
+</div>
+<p class="admin-cell-hint">In the Microsoft Entra admin centre, register an app (any organisational directory and personal Microsoft accounts), add a <em>Single-page application</em> platform with redirect URI <code>{{ route('file-pickers.onedrive-callback') }}</code>, and grant the delegated Microsoft Graph permission <code>Files.Read.All</code>. Paste the Application (client) ID here.<br><strong>Sign in with Microsoft:</strong> in the same app add a <em>Web</em> platform with redirect URI <code>{{ route('auth.cloud.callback', 'microsoft') }}</code>, create a client secret under <em>Certificates &amp; secrets</em> and paste it above. Enter your directory (tenant) ID or domain so only your organisation's accounts can sign in; staff are matched by their work email (user principal name).</p>
 
 <h3 style="margin:18px 0 6px">Google Drive <span class="status-chip {{ \App\Support\FilePickers::googleEnabled() ? 'active' : 'inactive' }}">{{ \App\Support\FilePickers::googleEnabled() ? 'On' : 'Off' }}</span></h3>
 <div class="eh-form-grid">
     <div class="full"><label for="fp-gclient">OAuth client ID</label><input id="fp-gclient" name="google_client_id" value="{{ old('google_client_id', $fp['google_client_id']) }}" placeholder="1234567890-abc.apps.googleusercontent.com" maxlength="255"></div>
     <div><label for="fp-gkey">API key</label><input id="fp-gkey" name="google_api_key" value="{{ old('google_api_key', $fp['google_api_key']) }}" maxlength="190"></div>
+    <div><label for="fp-gsecret">Client secret (for "Sign in with Google")</label><input id="fp-gsecret" type="password" name="google_client_secret" autocomplete="new-password" maxlength="255" placeholder="{{ \App\Support\FilePickers::secret('google_client_secret') !== '' ? 'Saved - leave blank to keep' : 'Not set' }}">
+        @if(\App\Support\FilePickers::secret('google_client_secret') !== '')<label style="font-weight:400"><input type="checkbox" name="remove_secrets[]" value="google_client_secret"> Remove saved secret</label>@endif</div>
     <div><label for="fp-gapp">Project number (App ID)</label><input id="fp-gapp" name="google_app_id" value="{{ old('google_app_id', $fp['google_app_id']) }}" inputmode="numeric" maxlength="40"></div>
 </div>
-<p class="admin-cell-hint">In Google Cloud Console, enable the <em>Google Picker API</em> and <em>Google Drive API</em>, create an OAuth client ID (Web application, authorised JavaScript origin <code>{{ rtrim(url('/'), '/') }}</code>) and an API key restricted to the Picker API and this site. The project number is on the project dashboard. The scope used is <code>drive.file</code>, so the platform only sees files the user picks.</p>
+<p class="admin-cell-hint">In Google Cloud Console, enable the <em>Google Picker API</em> and <em>Google Drive API</em>, create an OAuth client ID (Web application, authorised JavaScript origin <code>{{ rtrim(url('/'), '/') }}</code>) and an API key restricted to the Picker API and this site. The project number is on the project dashboard. The scope used is <code>drive.file</code>, so the platform only sees files the user picks.<br><strong>Sign in with Google:</strong> on the same OAuth client add the authorised redirect URI <code>{{ route('auth.cloud.callback', 'google') }}</code> and paste the client secret above. For Google Workspace, set the OAuth consent screen to <em>Internal</em> so only your organisation's accounts can use it.</p>
+<p class="admin-cell-hint">With sign-in on, the staff login page shows <em>Sign in with Microsoft / Google</em>. It signs in the existing staff account with the same email; it never creates accounts. The pickers also pre-select that account.</p>
 
 <button class="btn btn-primary"><i class="fas fa-floppy-disk"></i> Save file attachment settings</button>
 </form>

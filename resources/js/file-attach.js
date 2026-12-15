@@ -177,7 +177,7 @@ class AttachField {
                 clientId: cfg.clientId,
                 action: 'download',
                 multiSelect: this.multiple,
-                advanced: { redirectUri: cfg.redirectUri },
+                advanced: cfg.loginHint ? { redirectUri: cfg.redirectUri, loginHint: cfg.loginHint } : { redirectUri: cfg.redirectUri },
                 success: async (result) => {
                     try {
                         const files = [];
@@ -198,7 +198,7 @@ class AttachField {
         const cfg = CONFIG().google;
         await Promise.all([loadScript('https://apis.google.com/js/api.js'), loadScript('https://accounts.google.com/gsi/client')]);
         await new Promise((resolve) => window.gapi.load('picker', resolve));
-        const token = await googleToken(cfg.clientId);
+        const token = await googleToken(cfg.clientId, cfg.loginHint);
 
         await new Promise((resolve, reject) => {
             const view = new window.google.picker.DocsView(window.google.picker.ViewId.DOCS).setIncludeFolders(true).setSelectFolderEnabled(false);
@@ -237,11 +237,13 @@ class AttachField {
 }
 
 let googleAccessToken = null;
-const googleToken = (clientId) => new Promise((resolve, reject) => {
+const googleToken = (clientId, hint) => new Promise((resolve, reject) => {
     if (googleAccessToken && googleAccessToken.expires > Date.now()) { resolve(googleAccessToken.value); return; }
     const client = window.google.accounts.oauth2.initTokenClient({
         client_id: clientId,
         scope: 'https://www.googleapis.com/auth/drive.file',
+        // Pre-select the Google account that uses the same email as this platform.
+        ...(hint ? { hint } : {}),
         callback: (response) => {
             if (response.error) { reject(new Error('Google Drive: ' + response.error)); return; }
             googleAccessToken = { value: response.access_token, expires: Date.now() + (Number(response.expires_in || 3000) - 60) * 1000 };

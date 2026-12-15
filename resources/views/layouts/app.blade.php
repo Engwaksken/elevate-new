@@ -99,6 +99,7 @@ $brandLogoUrl = $brandLogoPath && \Illuminate\Support\Facades\Route::has('brandi
 </header>
 <x-role-topbar :role="$roleShell" />
 <main id="main-content" class="site-main participant-site-main">
+@include('partials.page-back')
 @if(session('success'))<div class="flash-message success-box" data-auto-dismiss><i class="fas fa-circle-check"></i><span>{{ session('success') }}</span></div>@endif
 @if(session('error'))<div class="flash-message error-box" data-auto-dismiss><i class="fas fa-circle-exclamation"></i><span>{{ session('error') }}</span></div>@endif
 @if(session('warning'))<div class="flash-message warning-box" data-auto-dismiss><i class="fas fa-triangle-exclamation"></i><span>{{ session('warning') }}</span></div>@endif
@@ -182,6 +183,9 @@ $brandLogoUrl = $brandLogoPath && \Illuminate\Support\Facades\Route::has('brandi
 @if(request()->routeIs('login', 'register', 'partners.*', 'public.partners.*', 'password.*', 'verification.*') && ! View::hasSection('auth_back_inline'))
 <div class="eh-auth-back"><x-back-to-website /></div>
 @endif
+@unless(request()->routeIs('home') || View::hasSection('full_bleed'))
+@include('partials.page-back')
+@endunless
 @unless($inlineAuthFeedback)
 @if(session('success'))<div class="{{ request()->routeIs('home')?'container global-messages':'global-messages' }}"><div class="flash-message success-box" data-auto-dismiss><i class="fas fa-circle-check"></i><span>{{ session('success') }}</span></div></div>@endif
 @if(session('error'))<div class="{{ request()->routeIs('home')?'container global-messages':'global-messages' }}"><div class="flash-message error-box" data-auto-dismiss><i class="fas fa-circle-exclamation"></i><span>{{ session('error') }}</span></div></div>@endif

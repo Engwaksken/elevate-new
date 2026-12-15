@@ -171,6 +171,7 @@ Route::middleware(['auth', 'staff'])
         Route::delete('/recycle-bin/{type}/{id}', 'purge')->whereIn('type', ['folder', 'file'])->whereNumber('id')->name('recycle-bin.purge');
         Route::get('/files/{file}', 'open')->name('open');
         Route::get('/files/{file}/download', 'download')->name('download');
+        Route::get('/files/{file}/desktop', 'openInDesktop')->name('desktop');
         Route::post('/files/{file}/versions', 'uploadVersion')->name('versions.store');
         Route::get('/versions/{version}/download', 'downloadVersion')->name('versions.download');
         Route::post('/versions/{version}/restore', 'restoreVersion')->name('versions.restore');
