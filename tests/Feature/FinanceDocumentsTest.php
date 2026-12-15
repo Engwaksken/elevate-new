@@ -77,6 +77,37 @@ class FinanceDocumentsTest extends TestCase
         $this->assertSame('PRJ-DS', \App\Models\FinanceRequisition::latest('id')->first()->project_code);
     }
 
+    public function test_finance_manages_gl_codes_and_staff_pick_them_on_requisitions(): void
+    {
+        $this->actingAs($this->finance)->get(route('admin.gl-accounts.index'))->assertOk()->assertSee('No GL codes yet');
+        $this->post(route('admin.gl-accounts.store'), ['code' => '5010', 'name' => 'Travel and transport', 'category' => 'Programme costs', 'is_active' => 1])->assertSessionHasNoErrors();
+        $this->post(route('admin.gl-accounts.store'), ['code' => '5010', 'name' => 'Duplicate'])->assertSessionHasErrors('code');
+
+        // Bulk upload: all or nothing.
+        $csv = fn (string $body) => \Illuminate\Http\UploadedFile::fake()->createWithContent('gl.csv', "code,name,category\n".$body);
+        $this->post(route('admin.gl-accounts.import'), ['file' => $csv("6100,Salaries,Staff costs\n5010,Again,\n")])->assertSessionHas('import_errors');
+        $this->assertSame(1, \App\Models\GlAccount::count());
+        $this->post(route('admin.gl-accounts.import'), ['file' => $csv("6100,Salaries,Staff costs\n6200,Old account,\n")])->assertSessionHas('success', '2 GL code(s) added.');
+        \App\Models\GlAccount::where('code', '6200')->update(['is_active' => false]);
+
+        $this->get(route('admin.gl-accounts.index'))->assertSee('Travel and transport')->assertSee('Salaries');
+        $this->actingAs($this->staff)->get(route('admin.gl-accounts.index'))->assertForbidden();
+
+        $page = $this->actingAs($this->staff)->get(route('staff.requisitions.index'))->assertOk()
+            ->assertSee('<optgroup label="Programme costs">', false)->assertSee('5010 - Travel and transport')->assertSee('6100 - Salaries')->assertDontSee('Old account');
+
+        $form = ['type' => array_key_first(\App\Models\FinanceRequisition::TYPES), 'budget_line_id' => $this->line->id, 'purpose' => 'Venue', 'items' => [['description' => 'Hall', 'quantity' => 1, 'unit_cost' => 1000]]];
+        $this->post(route('staff.requisitions.store'), $form + ['gl_code' => '5010'])->assertSessionHasNoErrors();
+        $this->assertSame('5010', \App\Models\FinanceRequisition::latest('id')->first()->gl_code);
+        $this->post(route('staff.requisitions.store'), $form + ['gl_code' => '__other', 'gl_code_other' => '5010, 6100'])->assertSessionHasNoErrors();
+        $this->assertSame('5010, 6100', \App\Models\FinanceRequisition::latest('id')->first()->gl_code);
+
+        // A code used on a requisition cannot be deleted.
+        $used = \App\Models\GlAccount::where('code', '5010')->first();
+        $this->actingAs($this->finance)->delete(route('admin.gl-accounts.destroy', $used))->assertSessionHas('error');
+        $this->assertModelExists($used);
+    }
+
     public function test_requisition_and_concept_note_forms_use_tabs(): void
     {
         $this->actingAs($this->staff)->get(route('staff.requisitions.index'))->assertOk()

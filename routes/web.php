@@ -128,6 +128,7 @@ use App\Http\Controllers\Admin\HR\StaffExitController;
 use App\Http\Controllers\Admin\Procurement\SupplierController;
 use App\Http\Controllers\Admin\MasterLists\DepartmentController as MasterListDepartmentController;
 use App\Http\Controllers\Admin\MasterLists\FundingSourceController as MasterListFundingSourceController;
+use App\Http\Controllers\Admin\MasterLists\GlAccountController as MasterListGlAccountController;
 use App\Http\Controllers\Admin\SurveyController;
 use App\Http\Controllers\Participant\SurveyResponseController;
 use App\Http\Controllers\Admin\ProgrammeManagement\TaskController;
@@ -1189,7 +1190,9 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff'])->group(fun
     // Managed pick-lists. Access is checked in the controllers
     // (App\Support\MasterListAccess): HR for departments, procurement /
     // finance for funding sources, administrators for both.
-    foreach (['departments' => [MasterListDepartmentController::class, 'department'], 'funding-sources' => [MasterListFundingSourceController::class, 'fundingSource']] as $listPath => [$listController, $listParam]) {
+    Route::get('/gl-accounts/import-template',[MasterListGlAccountController::class,'importTemplate'])->name('gl-accounts.import-template');
+    Route::post('/gl-accounts/import',[MasterListGlAccountController::class,'import'])->name('gl-accounts.import');
+    foreach (['departments' => [MasterListDepartmentController::class, 'department'], 'funding-sources' => [MasterListFundingSourceController::class, 'fundingSource'], 'gl-accounts' => [MasterListGlAccountController::class, 'glAccount']] as $listPath => [$listController, $listParam]) {
         Route::get("/{$listPath}",[$listController,'index'])->name("{$listPath}.index");
         Route::post("/{$listPath}",[$listController,'store'])->name("{$listPath}.store");
         Route::delete("/{$listPath}/bulk-delete",[$listController,'bulkDestroy'])->name("{$listPath}.bulk-destroy");

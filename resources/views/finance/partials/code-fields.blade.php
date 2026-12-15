@@ -1,6 +1,7 @@
 {{--
     Project / donor / GL code fields for requisitions. Expects $prefix (id prefix).
-    Project codes come from programmes and projects, donor codes from Funding Sources.
+    Project codes come from programmes and projects, donor codes from Funding Sources,
+    GL codes from the GL Codes list.
     "Automatic" (blank) uses the budget line's activity and funding source.
 --}}
 @php
@@ -15,6 +16,9 @@
     };
     [$projectValue, $projectTyped] = $codeField('project_code');
     [$donorValue, $donorTyped] = $codeField('donor_code');
+    [$glValue, $glTyped] = $codeField('gl_code');
+    $codeGl = \App\Support\FinanceCodes::glOptions();
+    $glKnown = $glValue === '' || $glValue === $codeOther || $codeGl->contains(fn ($group) => $group->has($glValue));
     $projectKnown = $projectValue === '' || $projectValue === $codeOther || $codeProjects['programmes']->has($projectValue) || $codeProjects['projects']->has($projectValue);
     $donorKnown = $donorValue === '' || $donorValue === $codeOther || $codeDonors->has($donorValue);
 @endphp
@@ -39,7 +43,16 @@
     <input name="donor_code_other" value="{{ $donorTyped }}" maxlength="100" placeholder="e.g. MCF, USAID" aria-label="Other donor code(s)" data-code-other style="margin-top:6px;{{ $donorValue === $codeOther ? '' : 'display:none' }}">
     <small class="form-hint">Donors from Funding Sources.@if(\App\Support\MasterListAccess::canManageFundingSources(auth()->user())) <a href="{{ route('admin.funding-sources.index') }}">Add or edit donor codes</a>@endif</small>
 </div>
-<div class="form-group"><label for="{{ $prefix }}-gl">General ledger code(s)</label><input id="{{ $prefix }}-gl" name="gl_code" value="{{ old('gl_code') }}" maxlength="100"><small class="form-hint">Blank = the budget line code.</small></div>
+<div class="form-group" data-code-field><label for="{{ $prefix }}-gl">General ledger (GL) code</label>
+    <select id="{{ $prefix }}-gl" name="gl_code" data-code-select>
+        <option value="">Automatic (the budget line code)</option>
+        @foreach($codeGl as $category => $codes)<optgroup label="{{ $category }}">@foreach($codes as $code => $label)<option value="{{ $code }}" @selected($glValue === (string) $code)>{{ $label }}</option>@endforeach</optgroup>@endforeach
+        @unless($glKnown)<option value="{{ $glValue }}" selected>{{ $glValue }}</option>@endunless
+        <option value="{{ $codeOther }}" @selected($glValue === $codeOther)>Other code(s)...</option>
+    </select>
+    <input name="gl_code_other" value="{{ $glTyped }}" maxlength="100" placeholder="e.g. 5010, 5020" aria-label="Other GL code(s)" data-code-other style="margin-top:6px;{{ $glValue === $codeOther ? '' : 'display:none' }}">
+    <small class="form-hint">From the GL Codes list.@if(\App\Support\MasterListAccess::canManageGlAccounts(auth()->user())) <a href="{{ route('admin.gl-accounts.index') }}">Manage GL codes</a>@endif</small>
+</div>
 @once
 <script>
 document.addEventListener('change', (event) => {

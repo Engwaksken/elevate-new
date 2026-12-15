@@ -2,7 +2,7 @@
 <x-form-tabs :id="$prefix.'-tabs'" label="Requisition details" :tabs="[
     'details' => ['label' => 'Details', 'icon' => 'fa-file-lines', 'fields' => ['type', 'needed_by', 'budget_line_id', 'purpose', 'payee_name']],
     'items' => ['label' => 'Items', 'icon' => 'fa-list', 'fields' => ['items', 'items.*', 'items.*.description', 'items.*.quantity', 'items.*.unit_cost']],
-    'codes' => ['label' => 'Codes', 'icon' => 'fa-hashtag', 'fields' => ['project_code', 'project_code_other', 'donor_code', 'donor_code_other', 'gl_code']],
+    'codes' => ['label' => 'Codes', 'icon' => 'fa-hashtag', 'fields' => ['project_code', 'project_code_other', 'donor_code', 'donor_code_other', 'gl_code', 'gl_code_other']],
 ]">
 <x-form-tab name="details"><div class="modal-grid">
     <div class="form-group"><label for="{{ $prefix }}-type">Type *</label><select id="{{ $prefix }}-type" name="type" required>@foreach(\App\Models\FinanceRequisition::TYPES as $value => $label)<option value="{{ $value }}" @selected(old('type') === $value)>{{ $label }}</option>@endforeach</select></div>

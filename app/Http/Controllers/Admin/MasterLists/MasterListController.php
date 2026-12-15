@@ -55,6 +55,12 @@ abstract class MasterListController extends Controller implements HasMiddleware
         return [];
     }
 
+    /** Column the list is sorted by. */
+    protected function orderColumn(): string
+    {
+        return 'name';
+    }
+
     protected function indexQuery(): Builder
     {
         return static::model()::query();
@@ -102,7 +108,7 @@ abstract class MasterListController extends Controller implements HasMiddleware
             $query->where('is_active', $status === 'active');
         }
 
-        $query->orderBy('name');
+        $query->orderBy($this->orderColumn());
 
         if ($format = $this->exportFormat($request)) {
             return $this->exportTable($format, str($this->label())->plural()->toString(), $query, $this->exportColumns());

@@ -4,15 +4,16 @@ namespace App\Support;
 
 use App\Models\Activity;
 use App\Models\FundingSource;
+use App\Models\GlAccount;
 use App\Models\Programme;
 use App\Models\Project;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 
 /**
- * Project / programme codes and donor codes offered on requisition forms.
+ * Project / programme, donor and GL codes offered on requisition forms.
  * Project codes come from programmes and projects, donor codes from the
- * Funding Sources list. "Other code..." keeps free typing for anything else.
+ * Funding Sources list, GL codes from the GL Codes list. "Other code..." keeps free typing for anything else.
  */
 class FinanceCodes
 {
@@ -36,6 +37,14 @@ class FinanceCodes
             ->mapWithKeys(fn ($r) => [$r->code => $r->code.' - '.$r->name]);
     }
 
+    /** @return Collection category => (code => label), active GL codes */
+    public static function glOptions(): Collection
+    {
+        return GlAccount::where('is_active', true)->orderBy('category')->orderBy('code')->get(['code', 'name', 'category'])
+            ->groupBy(fn ($g) => $g->category ?: 'Other accounts')
+            ->map(fn ($group) => $group->mapWithKeys(fn ($g) => [$g->code => $g->code.' - '.$g->name]));
+    }
+
     /** Donor code for a funding source name stored on a budget line or activity (its code if it has one). */
     public static function donorCodeFor(?string $fundingSource): ?string
     {
@@ -55,7 +64,7 @@ class FinanceCodes
     /** Turn "Other code..." choices into the typed code before validation. */
     public static function resolveOther(Request $request): void
     {
-        foreach (['project_code', 'donor_code'] as $field) {
+        foreach (['project_code', 'donor_code', 'gl_code'] as $field) {
             if ($request->input($field) === self::OTHER) {
                 $request->merge([$field => trim((string) $request->input($field.'_other')) ?: null]);
             }

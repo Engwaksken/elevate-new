@@ -338,6 +338,8 @@
                 ['route' => 'admin.funding-sources.index', 'label' => 'Funding Sources', 'icon' => 'fa-hand-holding-dollar', 'permissions' => [],
                     // Procurement, finance and administrators.
                     'visible' => \App\Support\MasterListAccess::canManageFundingSources($sidebarUser), 'keywords' => 'donors grants'],
+                ['route' => 'admin.gl-accounts.index', 'label' => 'GL Codes', 'icon' => 'fa-book', 'permissions' => [],
+                    'visible' => \App\Support\MasterListAccess::canManageGlAccounts($sidebarUser), 'keywords' => 'general ledger chart of accounts account codes'],
             ],
         ],
         [

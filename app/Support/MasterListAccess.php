@@ -34,6 +34,12 @@ final class MasterListAccess
         );
     }
 
+    /** Finance (and administrators) manage the GL codes used on requisitions. */
+    public static function canManageGlAccounts(?User $user): bool
+    {
+        return $user !== null && $user->isActive() && ($user->isSuperAdmin() || $user->hasPermission('finance.manage'));
+    }
+
     /** Link to the departments page for people who may manage it (for form hints). */
     public static function departmentsUrl(?User $user): ?string
     {
