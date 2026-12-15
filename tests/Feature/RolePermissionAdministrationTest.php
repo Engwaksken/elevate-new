@@ -27,17 +27,16 @@ class RolePermissionAdministrationTest extends TestCase
     {
         $admin = $this->administrator();
         $itLead = Role::with('permissions')->where('slug', 'it-lead')->firstOrFail();
-        $itAssistant = Role::with('permissions')->where('slug', 'it-assistant')->firstOrFail();
 
-        $this->assertSame('IT Lead', $itLead->name);
-        $this->assertSame('IT Assistant', $itAssistant->name);
+        // IT Lead and IT Assistant were merged into one role (2026_12_18 migration).
+        $this->assertSame('IT Support', $itLead->name);
+        $this->assertNull(Role::where('slug', 'it-assistant')->first());
         $this->assertTrue($itLead->permissions->contains('slug', 'it_support_tickets.manage'));
-        $this->assertTrue($itAssistant->permissions->contains('slug', 'it_support_tickets.view'));
+        $this->assertTrue($itLead->permissions->contains('slug', 'it_support_tickets.view'));
 
         $this->actingAs($admin)->get(route('admin.roles.index'))
             ->assertOk()
-            ->assertSee('IT Lead')
-            ->assertSee('IT Assistant')
+            ->assertSee('IT Support')
             ->assertSee('Add Role')
             ->assertSee('Add Permission');
 

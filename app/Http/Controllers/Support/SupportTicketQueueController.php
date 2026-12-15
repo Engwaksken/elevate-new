@@ -123,7 +123,7 @@ class SupportTicketQueueController extends Controller
         if ($assigneeId !== null) {
             $assignee = User::findOrFail($assigneeId);
             Gate::authorize('eligibleAssignee', [ItSupportTicket::class, $assignee]);
-            abort_unless($assignee->isActive() && $assignee->hasRole(['it-lead', 'it-assistant', 'IT Lead', 'IT Assistant']), 422, 'Assignee must be an active IT Lead or IT Assistant.');
+            abort_unless($assignee->isActive() && $assignee->hasRole(['it-lead', 'it-assistant', 'IT Lead', 'IT Assistant']), 422, 'Assignee must be an active IT Support team member.');
         }
 
         if ($assigneeId === null) {

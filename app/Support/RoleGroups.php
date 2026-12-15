@@ -16,7 +16,7 @@ final class RoleGroups
         'Programmes & learning' => ['programs-lead', 'program-manager', 'program-officer', 'instructor', 'mentorship-coordinator', 'career-coach', 'placement-officer', 'library-administrator'],
         'Monitoring & evaluation' => ['meal-lead', 'me-officer'],
         'Operations, HR & finance' => ['operations-lead', 'operations-officer', 'hr', 'finance', 'procurement-officer', 'asset-stores-officer', 'consultant'],
-        'Communications & IT' => ['communications-lead', 'it-lead', 'it-assistant'],
+        'Communications & IT' => ['communications-lead', 'it-lead'],
     ];
 
     public const PARTNER_GROUP = 'Participants & partners';
@@ -38,8 +38,7 @@ final class RoleGroups
         'finance' => 'Approves purchases and budgets',
         'procurement-officer' => 'Raises and processes purchases',
         'asset-stores-officer' => 'Manages assets and stores',
-        'it-lead' => 'IT support queue and settings',
-        'it-assistant' => 'Works the IT support queue',
+        'it-lead' => 'Works the IT support queue',
         'student' => 'Learner on a course',
         'alumni' => 'Graduate of a programme',
         'job-seeker' => 'Uses the job board',

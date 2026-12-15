@@ -69,7 +69,7 @@
             </div>
             <button class="btn btn-outline" type="submit"><i class="fas fa-user-gear"></i> Save assignment</button>
         </form>
-        @if($assignees->isEmpty())<p class="admin-cell-hint">No active IT Lead or IT Assistant accounts yet, so tickets can't be assigned.</p>@endif
+        @if($assignees->isEmpty())<p class="admin-cell-hint">No active IT Support accounts yet, so tickets can't be assigned.</p>@endif
     </aside>
     @endif
 </div>
