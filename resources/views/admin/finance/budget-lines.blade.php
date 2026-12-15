@@ -66,7 +66,7 @@
             @foreach($lines as $line)
                 @php $p = $positions[$line->id] ?? ['committed' => 0, 'spent' => 0, 'available' => (float) $line->amount]; @endphp
                 <tr>
-                    <td>{{ $line->code ?: '-' }}</td>
+                    <td>{{ $line->code ?: '-' }}@if($line->gl_code)<small class="admin-cell-hint" title="GL code">GL {{ $line->gl_code }}</small>@endif</td>
                     <td>{{ $line->description }}@if($line->funding_source)<small class="admin-cell-hint">{{ $line->funding_source }}</small>@endif</td>
                     <td>{{ $line->category ?: '-' }}</td>
                     <td class="bl-num">{{ (float) $line->quantity }} {{ $line->unit }} × {{ $fmt($line->unit_cost) }} × {{ (float) $line->frequency }}</td>
@@ -100,6 +100,7 @@
         <form method="POST" action="{{ $line ? route('admin.finance.budget-lines.update', $line) : route('admin.finance.budget-lines.store') }}" data-line-form>@csrf @if($line) @method('PUT') @else <input type="hidden" name="activity_id" value="{{ $activity->id }}"> @endif
         <div class="eh-modal-body"><div class="modal-grid">
             <div class="form-group"><label for="{{ $mid }}-code">Code</label><input id="{{ $mid }}-code" name="code" value="{{ $line?->code }}" maxlength="50" placeholder="e.g. 1.1.3"></div>
+            <div class="form-group"><label for="{{ $mid }}-gl">GL code</label>@include('finance.partials.gl-select', ['id' => $mid.'-gl', 'name' => 'gl_code', 'selected' => $line?->gl_code])</div>
             <div class="form-group"><label for="{{ $mid }}-cat">Category</label><select id="{{ $mid }}-cat" name="category"><option value="">Choose...</option>@foreach(\App\Models\BudgetLine::CATEGORIES as $c)<option @selected($line?->category === $c)>{{ $c }}</option>@endforeach</select></div>
             <div class="form-group full"><label for="{{ $mid }}-desc">Description *</label><input id="{{ $mid }}-desc" name="description" value="{{ $line?->description }}" required maxlength="255" placeholder="e.g. Participant transport refund"></div>
             <div class="form-group"><label for="{{ $mid }}-qty">Quantity *</label><input id="{{ $mid }}-qty" type="number" step="any" min="0" name="quantity" value="{{ $line ? (float) $line->quantity : 1 }}" required data-calc></div>

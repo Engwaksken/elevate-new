@@ -40,9 +40,16 @@ class FinanceCodes
     /** @return Collection category => (code => label), active GL codes */
     public static function glOptions(): Collection
     {
-        return GlAccount::where('is_active', true)->orderBy('category')->orderBy('code')->get(['code', 'name', 'category'])
+        // Memoised: budget line pages draw this picker once per line.
+        return once(fn () => GlAccount::where('is_active', true)->orderBy('category')->orderBy('code')->get(['code', 'name', 'category'])
             ->groupBy(fn ($g) => $g->category ?: 'Other accounts')
-            ->map(fn ($group) => $group->mapWithKeys(fn ($g) => [$g->code => $g->code.' - '.$g->name]));
+            ->map(fn ($group) => $group->mapWithKeys(fn ($g) => [$g->code => $g->code.' - '.$g->name])));
+    }
+
+    /** Validation for a GL code picked from the list; $keep is the record's current code, still allowed if deactivated. */
+    public static function glRule(?string $keep = null): array
+    {
+        return ['nullable', 'string', 'max:50', \Illuminate\Validation\Rule::in(array_values(array_filter([...GlAccount::where('is_active', true)->pluck('code')->all(), $keep])))];
     }
 
     /** Donor code for a funding source name stored on a budget line or activity (its code if it has one). */

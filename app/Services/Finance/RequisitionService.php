@@ -51,7 +51,8 @@ class RequisitionService
                 // Blank codes: the activity's project (or programme) and the budget line's donor code.
                 'project_code' => ($data['project_code'] ?? null) ?: FinanceCodes::projectCodeFor($line->activity),
                 'donor_code' => ($data['donor_code'] ?? null) ?: FinanceCodes::donorCodeFor($line->funding_source ?: $line->activity?->funding_source),
-                'gl_code' => ($data['gl_code'] ?? null) ?: $line->code,
+                // Blank GL: the budget line's GL code, else its line code.
+                'gl_code' => ($data['gl_code'] ?? null) ?: ($line->gl_code ?: $line->code),
                 'concept_note_id' => $data['concept_note_id'] ?? null,
                 'needed_by' => $data['needed_by'] ?? null,
                 'currency' => $line->currency,

@@ -12,6 +12,7 @@ use App\Services\AuditService;
 use App\Services\Finance\BudgetBalance;
 use App\Services\Finance\BudgetLineImporter;
 use App\Support\FinanceAccess;
+use App\Support\FinanceCodes;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
@@ -42,6 +43,7 @@ class BudgetLineController extends Controller
             return $this->exportTable($format, 'Activity budget lines', BudgetLine::with('activity:id,title,activity_code')->whereIn('id', $lines->pluck('id'))->orderBy('activity_id'), [
                 'Activity' => fn ($l) => trim(($l->activity?->activity_code ? $l->activity->activity_code.' ' : '').$l->activity?->title),
                 'Code' => 'code',
+                'GL code' => 'gl_code',
                 'Budget line' => 'description',
                 'Category' => 'category',
                 'Qty' => fn ($l) => (float) $l->quantity,
@@ -93,6 +95,7 @@ class BudgetLineController extends Controller
             'activity_id' => ['required', 'exists:activities,id'],
             'lines' => ['required', 'array', 'min:1', 'max:100'],
             'lines.*.code' => ['nullable', 'string', 'max:50'],
+            'lines.*.gl_code' => FinanceCodes::glRule(),
             'lines.*.description' => ['nullable', 'string', 'max:255'],
             'lines.*.category' => ['nullable', Rule::in(BudgetLine::CATEGORIES)],
             'lines.*.unit' => ['nullable', 'string', 'max:50'],
@@ -114,6 +117,7 @@ class BudgetLineController extends Controller
             }
             $lines[] = [
                 'code' => $line['code'] ?? null,
+                'gl_code' => ($line['gl_code'] ?? null) ?: null,
                 'description' => $line['description'],
                 'category' => $line['category'] ?? null,
                 'unit' => $line['unit'] ?? null,
@@ -187,6 +191,7 @@ class BudgetLineController extends Controller
         $data = $request->validate([
             'activity_id' => [$line ? 'prohibited' : 'required', 'exists:activities,id'],
             'code' => ['nullable', 'string', 'max:50'],
+            'gl_code' => FinanceCodes::glRule($line?->gl_code),
             'description' => ['required', 'string', 'max:255'],
             'category' => ['nullable', Rule::in(BudgetLine::CATEGORIES)],
             'unit' => ['nullable', 'string', 'max:50'],

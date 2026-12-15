@@ -108,6 +108,38 @@ class FinanceDocumentsTest extends TestCase
         $this->assertModelExists($used);
     }
 
+    public function test_budget_lines_carry_a_gl_code_used_by_requisitions(): void
+    {
+        \App\Models\GlAccount::create(['code' => '5010', 'name' => 'Travel', 'is_active' => true]);
+        \App\Models\GlAccount::create(['code' => '5020', 'name' => 'Venue', 'is_active' => true]);
+        \App\Models\GlAccount::create(['code' => '9999', 'name' => 'Retired', 'is_active' => false]);
+
+        $this->actingAs($this->finance)->get(route('admin.finance.budget-lines.index'))->assertOk()->assertSee('5010 - Travel')->assertDontSee('9999 - Retired');
+
+        $edit = ['description' => 'Field costs', 'quantity' => 1, 'unit_cost' => 5000000, 'frequency' => 1, 'currency' => 'UGX'];
+        $this->put(route('admin.finance.budget-lines.update', $this->line), $edit + ['gl_code' => '9999'])->assertSessionHasErrors('gl_code');
+        $this->put(route('admin.finance.budget-lines.update', $this->line), $edit + ['gl_code' => '5010'])->assertSessionHasNoErrors();
+        $this->assertSame('5010', $this->line->fresh()->gl_code);
+
+        // Several lines at once, each with its own GL code.
+        $this->post(route('admin.finance.budget-lines.store-many'), ['activity_id' => $this->activity->id, 'currency' => 'UGX', 'lines' => [
+            ['description' => 'Hall hire', 'unit_cost' => 100, 'gl_code' => '5020'],
+            ['description' => 'Fuel', 'unit_cost' => 50, 'gl_code' => ''],
+        ]])->assertSessionHasNoErrors();
+        $this->assertSame('5020', BudgetLine::where('description', 'Hall hire')->value('gl_code'));
+        $this->assertNull(BudgetLine::where('description', 'Fuel')->value('gl_code'));
+
+        // Bulk upload checks the GL code against the list.
+        $csv = fn (string $body) => \Illuminate\Http\UploadedFile::fake()->createWithContent('lines.csv', "activity,description,unit_cost,gl_code\n".$body);
+        $this->post(route('admin.finance.budget-lines.import'), ['file' => $csv("A7,Snacks,10,9999\n")])->assertSessionHas('import_errors');
+        $this->post(route('admin.finance.budget-lines.import'), ['file' => $csv("A7,Snacks,10,5020\n")])->assertSessionHasNoErrors();
+        $this->assertSame('5020', BudgetLine::where('description', 'Snacks')->value('gl_code'));
+
+        // A requisition left on Automatic takes the line's GL code.
+        $this->actingAs($this->staff)->post(route('staff.requisitions.store'), ['type' => array_key_first(\App\Models\FinanceRequisition::TYPES), 'budget_line_id' => $this->line->id, 'purpose' => 'Trip', 'items' => [['description' => 'Fuel', 'quantity' => 1, 'unit_cost' => 100]]])->assertSessionHasNoErrors();
+        $this->assertSame('5010', \App\Models\FinanceRequisition::latest('id')->first()->gl_code);
+    }
+
     public function test_requisition_and_concept_note_forms_use_tabs(): void
     {
         $this->actingAs($this->staff)->get(route('staff.requisitions.index'))->assertOk()

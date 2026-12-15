@@ -15,7 +15,7 @@ class BudgetLine extends Model
 {
     public const CATEGORIES = ['Personnel', 'Travel & transport', 'Meetings & workshops', 'Supplies & materials', 'Equipment', 'Services & consultants', 'Communication', 'Other'];
 
-    protected $fillable = ['activity_id', 'code', 'description', 'category', 'unit', 'quantity', 'unit_cost', 'frequency', 'amount', 'currency', 'funding_source', 'notes', 'created_by'];
+    protected $fillable = ['activity_id', 'code', 'gl_code', 'description', 'category', 'unit', 'quantity', 'unit_cost', 'frequency', 'amount', 'currency', 'funding_source', 'notes', 'created_by'];
 
     protected $attributes = ['quantity' => 1, 'unit_cost' => 0, 'frequency' => 1, 'amount' => 0, 'currency' => 'UGX'];
 

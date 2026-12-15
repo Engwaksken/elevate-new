@@ -45,7 +45,7 @@
 </div>
 <div class="form-group" data-code-field><label for="{{ $prefix }}-gl">General ledger (GL) code</label>
     <select id="{{ $prefix }}-gl" name="gl_code" data-code-select>
-        <option value="">Automatic (the budget line code)</option>
+        <option value="">Automatic (the budget line's GL code)</option>
         @foreach($codeGl as $category => $codes)<optgroup label="{{ $category }}">@foreach($codes as $code => $label)<option value="{{ $code }}" @selected($glValue === (string) $code)>{{ $label }}</option>@endforeach</optgroup>@endforeach
         @unless($glKnown)<option value="{{ $glValue }}" selected>{{ $glValue }}</option>@endunless
         <option value="{{ $codeOther }}" @selected($glValue === $codeOther)>Other code(s)...</option>

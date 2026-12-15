@@ -28,11 +28,12 @@
     </div>
     <div class="table-responsive" style="margin-top:10px">
     <table class="admin-table ml-table">
-        <thead><tr><th style="width:80px">Code</th><th>Description *</th><th style="width:150px">Category</th><th style="width:90px">Unit</th><th style="width:80px">Qty</th><th style="width:120px">Unit cost *</th><th style="width:70px">Freq.</th><th class="bl-num" style="width:110px">Amount</th><th style="width:36px"></th></tr></thead>
+        <thead><tr><th style="width:80px">Code</th><th style="width:150px">GL code</th><th>Description *</th><th style="width:150px">Category</th><th style="width:90px">Unit</th><th style="width:80px">Qty</th><th style="width:120px">Unit cost *</th><th style="width:70px">Freq.</th><th class="bl-num" style="width:110px">Amount</th><th style="width:36px"></th></tr></thead>
         <tbody data-ml-rows>
         @foreach($mlRows as $i => $row)
             <tr data-ml-row>
                 <td><input name="lines[{{ $i }}][code]" value="{{ $row['code'] ?? '' }}" maxlength="50" aria-label="Code"></td>
+                <td>@include('finance.partials.gl-select', ['name' => 'lines['.$i.'][gl_code]', 'selected' => $row['gl_code'] ?? null, 'label' => 'GL code', 'placeholder' => '-'])</td>
                 <td><input name="lines[{{ $i }}][description]" value="{{ $row['description'] ?? '' }}" maxlength="255" aria-label="Description"></td>
                 <td><select name="lines[{{ $i }}][category]" aria-label="Category"><option value="">-</option>@foreach(\App\Models\BudgetLine::CATEGORIES as $c)<option @selected(($row['category'] ?? null) === $c)>{{ $c }}</option>@endforeach</select></td>
                 <td><input name="lines[{{ $i }}][unit]" value="{{ $row['unit'] ?? '' }}" maxlength="50" aria-label="Unit"></td>
@@ -44,7 +45,7 @@
             </tr>
         @endforeach
         </tbody>
-        <tfoot><tr><td colspan="7"><button type="button" class="btn btn-outline btn-sm" data-ml-add><i class="fas fa-plus" aria-hidden="true"></i> Add row</button></td><td class="bl-num"><strong data-ml-total>0</strong></td><td></td></tr></tfoot>
+        <tfoot><tr><td colspan="8"><button type="button" class="btn btn-outline btn-sm" data-ml-add><i class="fas fa-plus" aria-hidden="true"></i> Add row</button></td><td class="bl-num"><strong data-ml-total>0</strong></td><td></td></tr></tfoot>
     </table>
     </div>
 </div>

@@ -16,6 +16,7 @@ class BudgetLineImporter extends SpreadsheetImport
         return [
             'activity' => [true, 'A7', 'Activity code (or exact activity title)'],
             'code' => [false, '7.1', 'Budget line code'],
+            'gl_code' => [false, '5010', 'Active code from the GL Codes list'],
             'description' => [true, 'Per diem for field staff', 'What the money is for'],
             'category' => [false, 'Travel & transport', implode(', ', BudgetLine::CATEGORIES)],
             'unit' => [false, 'days', 'e.g. days, people, trips'],
@@ -58,6 +59,7 @@ class BudgetLineImporter extends SpreadsheetImport
         $byCode = $activities->filter(fn ($a) => filled($a->activity_code))->groupBy(fn ($a) => mb_strtolower(trim($a->activity_code)));
         $byTitle = $activities->groupBy(fn ($a) => mb_strtolower(trim($a->title)));
         $categories = collect(BudgetLine::CATEGORIES)->mapWithKeys(fn ($c) => [mb_strtolower($c) => $c]);
+        $glCodes = \App\Models\GlAccount::where('is_active', true)->pluck('code')->mapWithKeys(fn ($c) => [mb_strtolower($c) => $c]);
         $funding = collect(FundingSource::activeNames())->mapWithKeys(fn ($n) => [mb_strtolower($n) => $n]);
         $records = [];
 
@@ -86,6 +88,9 @@ class BudgetLineImporter extends SpreadsheetImport
                 $problems[] = 'description is longer than 255 characters';
             }
             $record['code'] = $value('code');
+            if ($gl = $value('gl_code')) {
+                $glCodes->has(mb_strtolower($gl)) ? $record['gl_code'] = $glCodes[mb_strtolower($gl)] : $problems[] = "unknown or inactive GL code \"{$gl}\"";
+            }
             $record['unit'] = $value('unit');
             $record['notes'] = $value('notes');
             foreach (['code' => 50, 'unit' => 50, 'notes' => 2000] as $column => $max) {
