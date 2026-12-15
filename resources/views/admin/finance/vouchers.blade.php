@@ -39,7 +39,7 @@
     <tr>
         <td><strong>{{ $voucher->voucher_number }}</strong><small class="admin-cell-hint">{{ optional($voucher->voucher_date)->format('d M Y') }} · {{ $voucher->requisition?->requisition_number ?? $voucher->purchaseOrder?->po_number ?? 'Direct' }}</small></td>
         <td>{{ $voucher->payee_name }}<small class="admin-cell-hint">{{ \Illuminate\Support\Str::limit($voucher->description, 60) }}</small></td>
-        <td>{{ $voucher->budgetLine?->activity?->title ?? '-' }}<small class="admin-cell-hint">{{ $voucher->budgetLine?->label() }}</small></td>
+        <td>{{ $voucher->budgetLine?->activity?->title ?? '-' }}<small class="admin-cell-hint">{{ $voucher->budgetLine?->label() }}{{ $voucher->gl_code ? ' · GL '.$voucher->gl_code : '' }}</small></td>
         <td>{{ $voucher->currency }} {{ number_format((float) $voucher->amount, 2) }}<small class="admin-cell-hint">{{ \App\Models\PaymentVoucher::METHODS[$voucher->payment_method] ?? '' }}{{ $voucher->payment_reference ? ' · '.$voucher->payment_reference : '' }}</small></td>
         <td><span class="status-chip {{ $chips[$voucher->status] ?? $voucher->status }}">{{ ucfirst($voucher->status) }}</span><small class="admin-cell-hint">Prepared by {{ $voucher->preparer?->name }}@if($voucher->approver) · approved by {{ $voucher->approver->name }}@endif</small></td>
         <td class="table-actions"><div class="action-group">
@@ -96,6 +96,7 @@
     <div class="form-group full" data-source="direct"><label for="v-line">Budget line</label>@include('finance.partials.budget-line-select', ['id' => 'v-line', 'selected' => old('budget_line_id')])</div>
     <div class="form-group" data-source="direct"><label for="v-payee">Payee</label><input id="v-payee" name="payee_name" value="{{ old('payee_name') }}" maxlength="190"></div>
     <div class="form-group" data-source="direct"><label for="v-amount">Amount</label><input id="v-amount" type="number" step=".01" min="0.01" name="amount" value="{{ old('amount') }}"></div>
+    @include('finance.partials.gl-code-field', ['prefix' => 'v', 'automatic' => 'Automatic (from the requisition or budget line)'])
     <div class="form-group"><label for="v-method">Payment method *</label><select id="v-method" name="payment_method" required>@foreach(\App\Models\PaymentVoucher::METHODS as $k => $label)<option value="{{ $k }}" @selected(old('payment_method') === $k)>{{ $label }}</option>@endforeach</select></div>
     <div class="form-group"><label for="v-date">Voucher date *</label><input id="v-date" type="date" name="voucher_date" value="{{ old('voucher_date', now()->format('Y-m-d')) }}" required></div>
     <div class="form-group full"><label for="v-desc">Description</label><input id="v-desc" name="description" value="{{ old('description') }}" maxlength="2000" placeholder="Filled from the requisition or order if left blank"></div>

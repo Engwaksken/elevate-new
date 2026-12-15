@@ -20,6 +20,7 @@ th{background:#f2f4f7;width:24%}
     <tr><th>Voucher date</th><td>{{ optional($voucher->voucher_date)->format('d M Y') }}</td><th>Payment method</th><td>{{ \App\Models\PaymentVoucher::METHODS[$voucher->payment_method] ?? $voucher->payment_method }}</td></tr>
     <tr><th>Pay to</th><td>{{ $voucher->payee_name }}</td><th>Payment reference</th><td>{{ $voucher->payment_reference ?: '-' }}</td></tr>
     <tr><th>Activity</th><td>{{ $voucher->budgetLine?->activity?->title ?? '-' }}</td><th>Budget line</th><td>{{ $voucher->budgetLine?->label() ?? '-' }}</td></tr>
+    <tr><th>GL code</th><td colspan="3">{{ $voucher->gl_code ?: '-' }}</td></tr>
     <tr><th>Source</th><td colspan="3">{{ $voucher->requisition ? 'Requisition '.$voucher->requisition->requisition_number : ($voucher->purchaseOrder ? 'Purchase order '.$voucher->purchaseOrder->po_number : 'Direct payment') }}</td></tr>
     <tr><th>Description</th><td colspan="3">{{ $voucher->description }}</td></tr>
     <tr><th>Amount</th><td colspan="3" class="amount">{{ $voucher->currency }} {{ number_format((float) $voucher->amount, 2) }}</td></tr>

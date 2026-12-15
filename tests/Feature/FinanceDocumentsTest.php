@@ -143,6 +143,34 @@ class FinanceDocumentsTest extends TestCase
         $this->actingAs($this->finance)->delete(route('admin.gl-accounts.destroy', \App\Models\GlAccount::where('code', '5020')->first()))->assertSessionHas('error');
     }
 
+    public function test_payment_vouchers_carry_a_gl_code(): void
+    {
+        \App\Models\GlAccount::create(['code' => '5010', 'name' => 'Travel', 'category' => 'Programme costs', 'is_active' => true]);
+        $this->line->update(['gl_code' => '5010']);
+
+        $this->actingAs($this->finance)->get(route('admin.finance.vouchers.index'))->assertOk()
+            ->assertSee('Automatic (from the requisition or budget line)')->assertSee('5010 - Travel');
+
+        $direct = ['source' => 'direct', 'budget_line_id' => $this->line->id, 'payee_name' => 'Hotel Ltd', 'amount' => 1000, 'payment_method' => array_key_first(\App\Models\PaymentVoucher::METHODS), 'voucher_date' => now()->toDateString()];
+
+        // Automatic: the budget line's GL code.
+        $this->post(route('admin.finance.vouchers.store'), $direct)->assertSessionHasNoErrors();
+        $this->assertSame('5010', \App\Models\PaymentVoucher::latest('id')->first()->gl_code);
+
+        // Typed with "Other code(s)...".
+        $this->post(route('admin.finance.vouchers.store'), $direct + ['gl_code' => '__other', 'gl_code_other' => '5010, 6100'])->assertSessionHasNoErrors();
+        $voucher = \App\Models\PaymentVoucher::latest('id')->first();
+        $this->assertSame('5010, 6100', $voucher->gl_code);
+
+        $this->get(route('admin.finance.vouchers.index'))->assertSee('GL 5010, 6100');
+
+        // Used on a voucher: cannot be deleted.
+        $this->line->update(['gl_code' => null]);
+        \App\Models\FinanceRequisition::query()->update(['gl_code' => null]);
+        \App\Models\PaymentVoucher::whereKeyNot($voucher->id)->update(['gl_code' => '5010']);
+        $this->delete(route('admin.gl-accounts.destroy', \App\Models\GlAccount::where('code', '5010')->first()))->assertSessionHas('error');
+    }
+
     public function test_requisition_and_concept_note_forms_use_tabs(): void
     {
         $this->actingAs($this->staff)->get(route('staff.requisitions.index'))->assertOk()

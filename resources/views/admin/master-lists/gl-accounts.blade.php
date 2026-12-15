@@ -35,7 +35,7 @@
     <td><strong>{{ $gl->code }}</strong></td>
     <td>{{ $gl->name }}@if($gl->description)<small class="admin-cell-hint">{{ \Illuminate\Support\Str::limit($gl->description, 80) }}</small>@endif</td>
     <td>{{ $gl->category ?: '-' }}</td>
-    <td>{{ $gl->usage_count ? number_format($gl->usage_count).' budget line(s) / requisition(s)' : 'Not used yet' }}</td>
+    <td>{{ $gl->usage_count ? number_format($gl->usage_count).' record(s)' : 'Not used yet' }}</td>
     <td><span class="status-chip {{ $gl->is_active ? 'active' : 'inactive' }}">{{ $gl->is_active ? 'Active' : 'Inactive' }}</span></td>
     <td class="table-actions"><div class="action-group">
         <button class="btn-icon" type="button" data-modal-open="gl{{ $gl->id }}" aria-label="Edit {{ $gl->code }}" title="Edit"><i class="fas fa-pen" aria-hidden="true"></i></button>
@@ -43,7 +43,7 @@
             <button class="btn-icon" type="submit" aria-label="{{ $gl->is_active ? 'Deactivate' : 'Activate' }} {{ $gl->code }}" title="{{ $gl->is_active ? 'Deactivate' : 'Activate' }}"><i class="fas {{ $gl->is_active ? 'fa-circle-pause' : 'fa-circle-play' }}" aria-hidden="true"></i></button>
         </form>
         @if($gl->usage_count > 0)
-        <button class="btn-icon danger" type="button" disabled aria-label="{{ $gl->code }} is in use and cannot be deleted" title="Used on budget lines or requisitions - deactivate instead"><i class="fas fa-trash" aria-hidden="true"></i></button>
+        <button class="btn-icon danger" type="button" disabled aria-label="{{ $gl->code }} is in use and cannot be deleted" title="Used on budget lines, requisitions or vouchers - deactivate instead"><i class="fas fa-trash" aria-hidden="true"></i></button>
         @else
         <form method="POST" action="{{ route('admin.gl-accounts.destroy', $gl) }}" onsubmit="return confirm('Delete GL code {{ addslashes($gl->code) }}?')">@csrf @method('DELETE')<button class="btn-icon danger" type="submit" aria-label="Delete {{ $gl->code }}" title="Delete"><i class="fas fa-trash" aria-hidden="true"></i></button></form>
         @endif

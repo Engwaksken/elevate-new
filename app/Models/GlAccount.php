@@ -24,6 +24,7 @@ class GlAccount extends Model
     public function usageCount(): int
     {
         return DB::table('finance_requisitions')->where('gl_code', $this->code)->count()
-            + DB::table('budget_lines')->where('gl_code', $this->code)->count();
+            + DB::table('budget_lines')->where('gl_code', $this->code)->count()
+            + DB::table('payment_vouchers')->where('gl_code', $this->code)->count();
     }
 }

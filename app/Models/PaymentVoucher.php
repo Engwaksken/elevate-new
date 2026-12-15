@@ -12,7 +12,7 @@ class PaymentVoucher extends Model
 
     public const METHODS = ['bank_transfer' => 'Bank transfer', 'cheque' => 'Cheque', 'mobile_money' => 'Mobile money', 'cash' => 'Cash'];
 
-    protected $fillable = ['voucher_number', 'payee_type', 'supplier_id', 'payee_name', 'finance_requisition_id', 'purchase_order_id', 'activity_id', 'budget_line_id', 'description', 'amount', 'currency', 'payment_method', 'payment_reference', 'voucher_date', 'status', 'prepared_by', 'approved_by', 'approved_at', 'paid_by', 'paid_at', 'notes'];
+    protected $fillable = ['voucher_number', 'payee_type', 'supplier_id', 'payee_name', 'finance_requisition_id', 'purchase_order_id', 'activity_id', 'budget_line_id', 'gl_code', 'description', 'amount', 'currency', 'payment_method', 'payment_reference', 'voucher_date', 'status', 'prepared_by', 'approved_by', 'approved_at', 'paid_by', 'paid_at', 'notes'];
 
     protected $attributes = ['status' => 'draft', 'payee_type' => 'supplier', 'currency' => 'UGX', 'payment_method' => 'bank_transfer'];
 

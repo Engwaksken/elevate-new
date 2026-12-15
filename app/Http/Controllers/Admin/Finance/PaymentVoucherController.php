@@ -51,6 +51,7 @@ class PaymentVoucherController extends Controller
 
     public function store(Request $request, FinanceNumbers $numbers, BudgetBalance $balance, AuditService $audit)
     {
+        \App\Support\FinanceCodes::resolveOther($request);
         $data = $request->validate([
             'source' => ['required', Rule::in(['requisition', 'purchase_order', 'direct'])],
             'finance_requisition_id' => ['required_if:source,requisition', 'nullable', 'exists:finance_requisitions,id'],
@@ -62,6 +63,7 @@ class PaymentVoucherController extends Controller
             'payment_method' => ['required', Rule::in(array_keys(PaymentVoucher::METHODS))],
             'voucher_date' => ['required', 'date'],
             'notes' => ['nullable', 'string', 'max:2000'],
+            'gl_code' => ['nullable', 'string', 'max:100'],
         ]);
 
         $voucher = ['payment_method' => $data['payment_method'], 'voucher_date' => $data['voucher_date'], 'notes' => $data['notes'] ?? null];
@@ -100,6 +102,10 @@ class PaymentVoucherController extends Controller
                 'description' => ($data['description'] ?? null) ?: 'Payment',
             ];
         }
+
+        // Blank GL: the requisition's GL code, else the budget line's (its GL code, then its line code).
+        $sourceLine = isset($voucher['budget_line_id']) ? BudgetLine::find($voucher['budget_line_id']) : null;
+        $voucher['gl_code'] = ($data['gl_code'] ?? null) ?: (isset($req) ? $req->gl_code : null) ?: ($sourceLine?->gl_code ?: $sourceLine?->code);
 
         $created = DB::transaction(fn () => PaymentVoucher::create($voucher + [
             'voucher_number' => $numbers->voucher(), 'status' => 'draft', 'prepared_by' => $request->user()->id,

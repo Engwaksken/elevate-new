@@ -124,6 +124,7 @@ class FinanceModuleTest extends TestCase
         $voucher = PaymentVoucher::sole();
         $this->assertEquals(400000, $voucher->amount);
         $this->assertSame($line->id, $voucher->budget_line_id);
+        $this->assertSame($req->fresh()->gl_code, $voucher->gl_code, 'a requisition voucher takes the requisition GL code');
 
         $this->actingAs($this->finance)->post(route('admin.finance.vouchers.approve', $voucher))->assertSessionHas('error');
         $this->assertSame('draft', $voucher->fresh()->status);
