@@ -6,6 +6,23 @@
     $budget = old('budget', $note->exists ? $note->budgetItems->map(fn ($r) => ['item' => $r->item, 'days' => (float) $r->days, 'rate' => (float) $r->rate, 'quantity' => (float) $r->quantity, 'remarks' => $r->remarks])->all() : []);
     $schedule = $schedule ?: [['date' => null, 'activity' => '', 'location' => '', 'focus' => '']];
     $budget = $budget ?: [['item' => '', 'days' => 1, 'rate' => '', 'quantity' => 1, 'remarks' => '']];
+    // Tabs group the WITU sections; the printed note keeps its own order.
+    $cnTabs = [
+        'basics' => ['label' => 'Basics', 'icon' => 'fa-circle-info', 'sections' => []],
+        'background' => ['label' => 'Background', 'icon' => 'fa-book-open', 'sections' => ['background', 'rationale', 'purpose']],
+        'objectives' => ['label' => 'Objectives & Outputs', 'icon' => 'fa-bullseye', 'sections' => ['objectives', 'questions', 'outputs', 'contribution']],
+        'activities' => ['label' => 'Activities', 'icon' => 'fa-calendar-days', 'sections' => ['schedule', 'approach', 'duration']],
+        'budget' => ['label' => 'Budget', 'icon' => 'fa-coins', 'sections' => ['budget', 'considerations']],
+    ];
+    $cnTabFields = ['basics' => ['title', 'location', 'activity_id', 'start_date', 'end_date', 'currency']];
+    foreach ($cnTabs as $tabKey => $tab) {
+        foreach ($tab['sections'] as $section) {
+            $cnTabFields[$tabKey][] = 'sections.'.$section;
+        }
+    }
+    $cnTabFields['activities'] = array_merge($cnTabFields['activities'], ['schedule', 'schedule.*', 'schedule.*.date', 'schedule.*.activity', 'schedule.*.location', 'schedule.*.focus']);
+    $cnTabFields['budget'] = array_merge($cnTabFields['budget'], ['budget', 'budget.*', 'budget.*.item', 'budget.*.days', 'budget.*.rate', 'budget.*.quantity', 'budget.*.remarks']);
+    $cnTabList = collect($cnTabs)->map(fn ($t, $k) => ['label' => $t['label'], 'icon' => $t['icon'], 'fields' => $cnTabFields[$k]])->all();
 @endphp
 <style>
 .cn-grid{display:grid;gap:6px;align-items:start}
@@ -13,6 +30,7 @@
 .cn-budget{grid-template-columns:2.2fr 80px 130px 80px 120px 1.2fr 34px}
 @media(max-width:900px){.cn-sched,.cn-budget{grid-template-columns:1fr}}
 .cn-section{border-top:1px solid var(--ad-border,#e4e7ec);padding-top:12px;margin-top:12px}
+.form-tabs__panels .cn-section:first-child{border-top:0;padding-top:0;margin-top:0}
 .cn-section h3{margin:0 0 2px;font-size:1rem;color:#4a6fa5}
 .cn-section textarea{width:100%}
 </style>
@@ -25,6 +43,8 @@
 
 <form method="POST" action="{{ $note->exists ? route('staff.concept-notes.update', $note) : route('staff.concept-notes.store') }}" data-cn-form>@csrf @if($note->exists) @method('PUT') @endif
 <div class="admin-panel">
+<x-form-tabs id="concept-note-tabs" label="Concept note sections" :tabs="$cnTabList">
+<x-form-tab name="basics">
     <div class="modal-grid">
         <div class="form-group full"><label for="cn-title">Title *</label><input id="cn-title" name="title" value="{{ old('title', $note->title) }}" required maxlength="255" placeholder="e.g. WITU Participation in the 10X Learning Visit"></div>
         <div class="form-group"><label for="cn-location">Location</label><input id="cn-location" name="location" value="{{ old('location', $note->location) }}" maxlength="190" placeholder="e.g. Western Uganda"></div>
@@ -33,8 +53,12 @@
         <div class="form-group"><label for="cn-end">End date</label><input id="cn-end" type="date" name="end_date" value="{{ old('end_date', $note->end_date?->format('Y-m-d')) }}"></div>
         <div class="form-group"><label for="cn-currency">Currency *</label><input id="cn-currency" name="currency" value="{{ old('currency', $note->currency ?: 'UGX') }}" maxlength="3" required></div>
     </div>
+    <p class="form-hint">Fill in the other tabs in any order. Empty sections are left out of the printed note.</p>
+</x-form-tab>
 
-    @foreach(\App\Models\ConceptNote::SECTIONS as $key => [$heading, $hint, $style])
+    @foreach(collect($cnTabs)->except('basics') as $tabKey => $tab)
+    <x-form-tab :name="$tabKey">
+    @foreach(collect(\App\Models\ConceptNote::SECTIONS)->only($tab['sections']) as $key => [$heading, $hint, $style])
         <div class="cn-section">
             <h3>{{ $heading }}</h3>
             @if($style === 'schedule')
@@ -76,6 +100,9 @@
             @endif
         </div>
     @endforeach
+    </x-form-tab>
+    @endforeach
+</x-form-tabs>
 
     <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px">
         <a class="btn btn-outline" href="{{ route('staff.concept-notes.index') }}">Cancel</a>

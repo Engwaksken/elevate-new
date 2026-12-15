@@ -40,6 +40,28 @@ class FinanceDocumentsTest extends TestCase
         $this->line = BudgetLine::create(['activity_id' => $this->activity->id, 'code' => '7.1', 'description' => 'Field costs', 'quantity' => 1, 'unit_cost' => 5000000, 'frequency' => 1, 'currency' => 'UGX', 'funding_source' => 'Mastercard Foundation']);
     }
 
+    public function test_requisition_and_concept_note_forms_use_tabs(): void
+    {
+        $this->actingAs($this->staff)->get(route('staff.requisitions.index'))->assertOk()
+            ->assertSee('id="my-req-tabs"', false)->assertSee('id="my-req-tabs-items"', false)->assertSee('id="my-req-tabs-codes"', false);
+        $this->actingAs($this->finance)->get(route('admin.finance.requisitions.index'))->assertOk()
+            ->assertSee('id="fin-req-tabs"', false);
+
+        $page = $this->actingAs($this->staff)->get(route('staff.concept-notes.create'))->assertOk()
+            ->assertSee('id="concept-note-tabs"', false)->assertSee('Objectives &amp; Outputs', false);
+        // Every WITU section is still on the form, once.
+        foreach (array_keys(\App\Models\ConceptNote::SECTIONS) as $key) {
+            if (! in_array($key, ['schedule'], true)) {
+                $this->assertSame(1, substr_count($page->getContent(), 'name="sections['.$key.']"'), $key);
+            }
+        }
+        $page->assertSee('name="schedule[0][activity]"', false)->assertSee('name="budget[0][item]"', false);
+
+        // A budget error opens the Budget tab.
+        $this->withSession(['errors' => (new \Illuminate\Support\ViewErrorBag)->put('default', new \Illuminate\Support\MessageBag(['budget.0.rate' => 'Rate is wrong.']))])
+            ->get(route('staff.concept-notes.create'))->assertSee('data-error-tab="budget"', false);
+    }
+
     private function user(?string $role = null): User
     {
         $user = User::factory()->create(['user_type' => 'staff', 'status' => 'active']);
