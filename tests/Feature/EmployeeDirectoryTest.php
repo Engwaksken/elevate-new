@@ -77,6 +77,40 @@ class EmployeeDirectoryTest extends TestCase
         }
     }
 
+    public function test_hr_manages_job_titles(): void
+    {
+        $hr = $this->lead('hr');
+        $this->actingAs($hr)->get(route('admin.hr.job-titles.index'))->assertOk()->assertSee('No job titles found');
+
+        $this->post(route('admin.hr.job-titles.store'), ['title' => '  Programme   Officer ', 'grade' => 'G5'])->assertSessionHasNoErrors();
+        $keep = \App\Models\Position::where('title', 'Programme Officer')->firstOrFail();
+        $this->post(route('admin.hr.job-titles.store'), ['title' => 'programme officer'])->assertSessionHasErrors('title');
+
+        $this->post(route('admin.hr.job-titles.store'), ['title' => 'Prog. Officer']);
+        $dup = \App\Models\Position::where('title', 'Prog. Officer')->firstOrFail();
+        $employee = $this->employee($this->user(), ['position_id' => $dup->id]);
+
+        $this->get(route('admin.hr.job-titles.index'))->assertOk()->assertSee('Programme Officer')->assertSee('Prog. Officer');
+
+        // Held titles cannot be deleted; deactivating keeps them on the record.
+        $this->delete(route('admin.hr.job-titles.destroy', $dup))->assertSessionHas('error');
+        $this->patch(route('admin.hr.job-titles.toggle', $dup));
+        $this->assertFalse($dup->fresh()->is_active);
+        $this->get(route('admin.hr.employees.index'))->assertSee('Prog. Officer (inactive)');
+
+        $this->put(route('admin.hr.job-titles.update', $keep), ['title' => 'Programme Officer', 'grade' => 'G6', 'is_active' => 1])->assertSessionHasNoErrors();
+        $this->assertSame('G6', $keep->fresh()->grade);
+
+        $this->post(route('admin.hr.job-titles.merge', $dup), ['target_id' => $keep->id])->assertSessionHas('success');
+        $this->assertSame($keep->id, $employee->fresh()->position_id);
+        $this->assertModelMissing($dup);
+
+        $this->post(route('admin.hr.job-titles.store'), ['title' => 'Unused']);
+        $this->delete(route('admin.hr.job-titles.destroy', \App\Models\Position::where('title', 'Unused')->first()))->assertSessionHas('success');
+
+        $this->actingAs($this->user())->get(route('admin.hr.job-titles.index'))->assertForbidden();
+    }
+
     public function test_edit_form_offers_employment_types_and_new_job_titles(): void
     {
         $lead = $this->lead('hr');

@@ -10,6 +10,9 @@
     $efTypes = \App\Support\HrOptions::EMPLOYMENT_TYPES;
     $efPosition = $employee ? $employee->position_id : old('position_id');
     $efNew = (string) $efPosition === 'new';
+    // A deactivated title someone still holds stays selectable, so saving keeps it.
+    $efInactive = $employee?->position_id && ! $positions->contains('id', $employee->position_id)
+        ? \App\Models\Position::find($employee->position_id) : null;
 @endphp
 <div class="form-group"><label for="{{ $efId }}-type">Employment type</label>
     <select id="{{ $efId }}-type" name="employment_type">
@@ -22,10 +25,11 @@
     <select id="{{ $efId }}-position" name="position_id" data-position-select>
         <option value="">None</option>
         @foreach($positions as $p)<option value="{{ $p->id }}" @selected((string) $efPosition === (string) $p->id)>{{ $p->title }}</option>@endforeach
+        @if($efInactive)<option value="{{ $efInactive->id }}" selected>{{ $efInactive->title }} (inactive)</option>@endif
         <option value="new" @selected($efNew)>+ New job title...</option>
     </select>
     <input name="new_position_title" value="{{ $employee ? '' : old('new_position_title') }}" maxlength="150" placeholder="e.g. M&amp;E Officer" aria-label="New job title" data-position-new style="margin-top:8px;{{ $efNew ? '' : 'display:none' }}" @if($efNew) required @endif>
-    <small class="form-hint">The person's post, e.g. Programme Officer. A new title is added to the list for everyone.</small>
+    <small class="form-hint">The person's post, e.g. Programme Officer. A new title is added to the list for everyone.@if(auth()->user()?->hasAnyPermission(['hr.manage', 'employees.manage'])) <a href="{{ route('admin.hr.job-titles.index') }}">Manage job titles</a>@endif</small>
 </div>
 @once
 <script>

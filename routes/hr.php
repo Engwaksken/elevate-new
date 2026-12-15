@@ -35,6 +35,17 @@ Route::prefix('admin/hr')->name('admin.hr.')->middleware(['auth', 'staff'])->gro
     Route::put('/employees/{employee}', [EmployeeController::class, 'update'])->whereNumber('employee')->middleware('permission:hr.manage|employees.manage')->name('employees.update');
     Route::delete('/employees/{employee}', [EmployeeController::class, 'destroy'])->whereNumber('employee')->middleware('permission:hr.manage|employees.manage')->name('employees.destroy');
 
+    // Job titles staff hold on their employee record (positions).
+    Route::middleware('permission:hr.manage|employees.manage')->prefix('job-titles')->name('job-titles.')
+        ->controller(\App\Http\Controllers\Admin\HR\JobTitleController::class)->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::post('/', 'store')->name('store');
+            Route::put('/{position}', 'update')->name('update');
+            Route::patch('/{position}/toggle', 'toggle')->name('toggle');
+            Route::post('/{position}/merge', 'merge')->name('merge');
+            Route::delete('/{position}', 'destroy')->name('destroy');
+        });
+
     // Recruitment
     Route::middleware('permission:hr.view')->group(function () {
         Route::get('/recruitment', [RecruitmentController::class, 'index'])->name('recruitment.index');
