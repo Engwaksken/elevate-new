@@ -214,4 +214,14 @@ class EmployeeDirectoryTest extends TestCase
         $this->post(route('admin.users.bulk-department'), ['ids' => [$withRecord->id], 'department_id' => 'none'])->assertSessionHas('success');
         $this->assertNull($withRecord->employee()->value('department_id'));
     }
+
+    public function test_user_form_groups_roles_by_area(): void
+    {
+        $this->seed(\Database\Seeders\RolePermissionSeeder::class);
+        $admin = $this->user('staff', 'super-administrator');
+
+        $this->actingAs($admin)->get(route('admin.users.index'))->assertOk()
+            ->assertSeeInOrder(['Leadership &amp; administration', 'Programmes &amp; learning', 'Monitoring &amp; evaluation', 'Operations, HR &amp; finance', 'Communications &amp; IT', 'Participants &amp; partners'], false)
+            ->assertSee('data-role-audience="partner"', false);
+    }
 }

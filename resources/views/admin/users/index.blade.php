@@ -336,6 +336,7 @@
 
 @if($canEditUsers)
 @php
+    $roleGroups = \App\Support\RoleGroups::group($roles);
     $userFormTabs = [
         'account' => ['label' => 'Account', 'icon' => 'fa-id-card', 'fields' => ['name', 'email', 'phone']],
         'access' => ['label' => 'Roles & Access', 'icon' => 'fa-user-shield', 'fields' => ['user_type', 'status', 'roles', 'roles.*']],
@@ -383,17 +384,7 @@
         </select>
     </div>
 
-    <div class="form-group full">
-        <label>Roles</label>
-        <div class="permission-check-grid">
-            @foreach($roles as $role)
-            <label class="permission-check">
-                <input type="checkbox" name="roles[]" value="{{ $role->id }}" @checked(in_array($role->id,old('roles',[])))>
-                <span>{{ $role->name }}</span>
-            </label>
-            @endforeach
-        </div>
-    </div>
+    @include('admin.users._roles', ['selectedRoles' => old('roles', []), 'prefix' => 'create'])
 </div>
 </x-form-tab>
 
@@ -461,17 +452,7 @@
         </select>
     </div>
 
-    <div class="form-group full">
-        <label>Roles</label>
-        <div class="permission-check-grid">
-            @foreach($roles as $role)
-            <label class="permission-check">
-                <input type="checkbox" name="roles[]" value="{{ $role->id }}" @checked($user->roles->contains('id', (int) $role->id))>
-                <span>{{ $role->name }}</span>
-            </label>
-            @endforeach
-        </div>
-    </div>
+    @include('admin.users._roles', ['selectedRoles' => $user->roles->modelKeys(), 'prefix' => 'edit-'.$user->id])
 </div>
 </x-form-tab>
 
@@ -515,6 +496,27 @@ document.addEventListener('change', function (event) {
     if (userType?.value !== 'participant') return;
     form.querySelectorAll('input[name="branches[]"]').forEach(input => { if (input !== branch) input.checked = false; });
 });
+// Roles: show the groups that fit the account type (others are disabled so they are not sent) and keep the count current.
+(function () {
+    function refresh(form) {
+        const picker = form?.querySelector('[data-role-picker]');
+        if (!picker) return;
+        const type = form.querySelector('select[name="user_type"]')?.value;
+        const audience = type === 'staff' ? 'staff' : 'partner';
+        picker.querySelectorAll('[data-role-audience]').forEach(group => {
+            const show = group.dataset.roleAudience === audience;
+            group.hidden = !show;
+            group.querySelectorAll('input').forEach(input => { input.disabled = !show; });
+        });
+        picker.querySelector('[data-role-help-staff]').hidden = audience !== 'staff';
+        picker.querySelector('[data-role-help-partner]').hidden = audience === 'staff';
+        picker.querySelector('[data-role-count]').textContent = '(' + picker.querySelectorAll('input:checked:not(:disabled)').length + ' selected)';
+    }
+    document.addEventListener('change', event => {
+        if (event.target.matches('select[name="user_type"], [data-role-picker] input')) refresh(event.target.closest('form'));
+    });
+    document.addEventListener('DOMContentLoaded', () => document.querySelectorAll('[data-role-picker]').forEach(p => refresh(p.closest('form'))));
+})();
 // Department applies to staff only; say which roles the chosen department brings.
 (function () {
     const defaultHint = 'Staff get an employee record with an automatic number, and the roles of their department.';
