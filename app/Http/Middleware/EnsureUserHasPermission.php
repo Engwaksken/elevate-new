@@ -19,8 +19,9 @@ class EnsureUserHasPermission
             return $next($request);
         }
 
+        // "a.view|b.view": any one of the listed permissions is enough.
         abort_unless(
-            $user->hasPermission($permission),
+            $user->hasAnyPermission(explode('|', $permission)),
             403,
             'You do not have permission to access this page.'
         );

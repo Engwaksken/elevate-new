@@ -12,7 +12,10 @@ use App\Models\HrDocumentRequirement;
 use App\Models\HrPolicyAssignment;
 use App\Models\Position;
 use App\Models\User;
+use App\Services\AuditService;
+use App\Services\HR\EmployeeProvisioner;
 use App\Services\HR\HrComplianceService;
+use App\Support\EmployeeNumber;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
@@ -28,7 +31,13 @@ class EmployeeController extends Controller
 
     public function index(Request $request)
     {
+        // Staff accounts are the employees; "All records" also shows older records
+        // whose account is no longer a staff account.
+        $showAll=$request->get('people')==='all';
+        $staffOnly=fn($q)=>$q->whereHas('user',fn($u)=>$u->where('user_type','staff'));
+
         $query=Employee::with(['user','supervisor'])->latest();
+        if(! $showAll) $staffOnly($query);
         if($department=$request->get('department')) $query->where('department_id',$department);
 
         if($search=trim((string)$request->get('search'))){
@@ -71,37 +80,74 @@ class EmployeeController extends Controller
         $compliance=app(HrComplianceService::class)->summary($employees->getCollection()->pluck('user')->filter()->values())
             ->keyBy(fn($row)=>$row['user']->id);
 
+        $base=fn()=>$showAll ? Employee::query() : $staffOnly(Employee::query());
+        $provisioner=app(EmployeeProvisioner::class);
+
         return view('admin.hr.employees.index',[
             'employees'=>$employees,
             'compliance'=>$compliance,
             'departmentNames'=>Department::pluck('name','id'),
             'positionNames'=>Position::pluck('title','id'),
-            'users'=>User::where('user_type','staff')->orderBy('name')->get(),
+            // Staff without a record yet (for "New employee"); any staff member may supervise.
+            'users'=>$provisioner->missingStaffQuery()->orderBy('name')->get(['id','name','email']),
+            'supervisors'=>User::where('user_type','staff')->orderBy('name')->get(['id','name']),
+            'missingStaff'=>$provisioner->missingStaffQuery()->count(),
+            'nextNumber'=>EmployeeNumber::next(),
             'departments'=>Department::where('is_active',true)->orderBy('name')->get(),
             'positions'=>Position::where('is_active',true)->orderBy('title')->get(),
+            'showAll'=>$showAll,
             'stats'=>[
-                'total'=>Employee::count(),
-                'active'=>Employee::where('status','active')->count(),
-                'probation'=>Employee::where('status','probation')->count(),
-                'on_leave'=>Employee::where('status','on_leave')->count(),
+                'total'=>$base()->count(),
+                'active'=>$base()->where('status','active')->count(),
+                'probation'=>$base()->where('status','probation')->count(),
+                'on_leave'=>$base()->where('status','on_leave')->count(),
             ],
         ]);
     }
 
-    public function store(Request $request, HrComplianceService $compliance)
+    public function store(Request $request, HrComplianceService $compliance, AuditService $audit)
     {
-        $employee=Employee::create($this->validated($request));
+        $data=$this->validated($request);
+        $data['employee_number']=$data['employee_number'] ?? EmployeeNumber::next();
+        $employee=Employee::create($data);
+        $audit->log('employees','created',$employee,[],$employee->toArray());
 
         $shared=$employee->user ? $compliance->onboard($employee->user,$request->user()) : 0;
 
-        return back()->with('success','Employee record created.'.($shared ? " {$shared} onboarding polic".($shared===1?'y':'ies')." shared with them." : ''));
+        return back()->with('success',"Employee {$employee->employee_number} created.".($shared ? " {$shared} onboarding polic".($shared===1?'y':'ies')." shared with them." : ''));
     }
 
-    public function update(Request $request, Employee $employee)
+    public function update(Request $request, Employee $employee, AuditService $audit)
     {
+        $old=$employee->toArray();
+        // A record always stays with its own account.
+        $request->merge(['user_id'=>$employee->user_id]);
         $employee->update($this->validated($request,$employee));
+        $audit->log('employees','updated',$employee,$old,$employee->fresh()->toArray());
 
         return back()->with('success','Employee record updated.');
+    }
+
+    /**
+     * Remove a record from the directory. Contracts, leave, appraisals and KPIs
+     * recorded against it go too; the person's user account is kept.
+     */
+    public function destroy(Employee $employee, AuditService $audit)
+    {
+        $name=$employee->user?->name ?? $employee->employee_number;
+        $old=$employee->toArray();
+        $employee->delete();
+        $audit->log('employees','deleted',null,$old,[]);
+
+        return redirect()->route('admin.hr.employees.index')->with('success',"{$name} was removed from the employee directory. Their user account was not changed.");
+    }
+
+    /** Add every staff account that has no employee record yet. */
+    public function syncStaff(EmployeeProvisioner $provisioner)
+    {
+        $added=$provisioner->syncAllStaff();
+
+        return back()->with('success',$added ? "{$added} staff member(s) added to the directory with automatic employee numbers." : 'Every staff member already has an employee record.');
     }
 
     public function show(Employee $employee, HrComplianceService $compliance)
@@ -117,7 +163,7 @@ class EmployeeController extends Controller
             'missing'=>$user ? $compliance->missingDocuments($user) : collect(),
             'policies'=>$user ? HrPolicyAssignment::with('policy')->where('user_id',$user->id)->latest()->get() : collect(),
             'requirements'=>HrDocumentRequirement::where('is_active',true)->orderBy('position')->get(),
-            'users'=>User::where('user_type','staff')->orderBy('name')->get(),
+            'supervisors'=>User::where('user_type','staff')->orderBy('name')->get(['id','name']),
             'departments'=>Department::where('is_active',true)->orderBy('name')->get(),
             'positions'=>Position::where('is_active',true)->orderBy('title')->get(),
         ]);
@@ -132,8 +178,11 @@ class EmployeeController extends Controller
         }
 
         return $request->validate([
-            'user_id'=>['required',Rule::unique('employees','user_id')->ignore($employee?->id),'exists:users,id'],
-            'employee_number'=>['required',Rule::unique('employees','employee_number')->ignore($employee?->id)],
+            // New records are for staff accounts; an edit keeps whichever account the record has.
+            'user_id'=>['required',Rule::unique('employees','user_id')->ignore($employee?->id),
+                $employee ? Rule::exists('users','id') : Rule::exists('users','id')->where('user_type','staff')],
+            // Blank on a new record: the next automatic number (EmployeeNumber) is used.
+            'employee_number'=>[$employee ? 'required' : 'nullable','string','max:50',Rule::unique('employees','employee_number')->ignore($employee?->id)],
             // New placements need an active department; an edit may keep the current (since deactivated) one.
             'department_id'=>['nullable',Rule::exists('departments','id')->where(fn($q)=>$q->where('is_active',true)
                 ->when($employee?->department_id,fn($w,$current)=>$w->orWhere('id',$current)))],

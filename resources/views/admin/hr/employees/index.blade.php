@@ -1,8 +1,16 @@
 @extends('layouts.admin')
 @section('title','Employees | ElevateHer360 Administration')
 @section('content')
-<div class="admin-page-header"><div><span class="admin-eyebrow">Human Resources</span><h1>Employee Directory</h1><p>Manage employee records, placement, contracts and each person's HR documents and policy acknowledgements.</p></div><div class="admin-page-actions"><x-export-buttons />@if(auth()->user()->hasPermission('hr.manage'))<button type="button" class="btn btn-primary" data-modal-open="createEmployeeModal"><i class="fas fa-plus"></i> New Employee</button>@endif</div></div>
+@php $canManageEmployees = \App\Support\EmployeeDirectoryAccess::canManage(auth()->user()); @endphp
+<div class="admin-page-header"><div><span class="admin-eyebrow">Human Resources</span><h1>Employee Directory</h1><p>Every staff account is an employee here, with an automatic employee number. Open a record for contracts, HR documents and policy acknowledgements.</p></div><div class="admin-page-actions"><x-export-buttons />@if($canManageEmployees && $users->isNotEmpty())<button type="button" class="btn btn-primary" data-modal-open="createEmployeeModal"><i class="fas fa-plus"></i> New Employee</button>@endif</div></div>
 @include('admin.hr.partials.nav')
+
+@if($canManageEmployees && $missingStaff > 0)
+<div class="alert alert-warning" role="status" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+    <span><i class="fas fa-user-plus" aria-hidden="true"></i> {{ $missingStaff }} staff {{ $missingStaff === 1 ? 'account has' : 'accounts have' }} no employee record yet.</span>
+    <form method="POST" action="{{ route('admin.hr.employees.sync-staff') }}">@csrf<button class="btn btn-primary btn-sm">Add {{ $missingStaff === 1 ? 'them' : 'all '.$missingStaff }} with automatic numbers</button></form>
+</div>
+@endif
 
 <div class="admin-stats-grid compact">
 @foreach([['total','Total Employees','fa-users'],['active','Active','fa-circle-check'],['probation','Probation','fa-hourglass-half'],['on_leave','On Leave','fa-plane-departure']] as [$key,$label,$icon])
@@ -14,7 +22,8 @@
 <form method="GET" class="admin-toolbar" data-auto-filter>
 <div class="search-box"><i class="fas fa-magnifying-glass"></i><input name="search" value="{{ request('search') }}" placeholder="Search name, email, number, department, position or location..."></div>
 <select name="department" aria-label="Department"><option value="">All departments</option>@foreach($departments as $d)<option value="{{ $d->id }}" @selected((int) request('department') === $d->id)>{{ $d->name }}</option>@endforeach</select>
-<select name="status"><option value="">All statuses</option>@foreach(['active','probation','on_leave','suspended','exiting','exited'] as $s)<option value="{{ $s }}" @selected(request('status')===$s)>{{ ucfirst(str_replace('_',' ',$s)) }}</option>@endforeach</select>
+<select name="people" aria-label="Who to show"><option value="">Staff only</option><option value="all" @selected($showAll)>All records</option></select>
+<select name="status" aria-label="Status"><option value="">All statuses</option>@foreach(['active','probation','on_leave','suspended','exiting','exited'] as $s)<option value="{{ $s }}" @selected(request('status')===$s)>{{ ucfirst(str_replace('_',' ',$s)) }}</option>@endforeach</select>
 <select name="per_page">@foreach([10,25,50,100] as $n)<option value="{{ $n }}" @selected((int)request('per_page',25)===$n)>{{ $n }}/page</option>@endforeach</select>
 <button class="btn btn-primary btn-sm">Apply</button><a href="{{ route('admin.hr.employees.index') }}" class="btn btn-outline btn-sm">Reset</a>
 </form>
@@ -23,6 +32,7 @@
 $bulkRoute = route('admin.hr.employees.bulk-destroy');
 $bulkTableId = 'employeesGrid';
 $canManageHr = auth()->user()->hasPermission('hr.manage');
+$tableData = ['compliance' => $compliance, 'positionNames' => $positionNames, 'canManageHr' => $canManageHr, 'canManageEmployees' => $canManageEmployees];
 $groups = $employees->getCollection()->toBase()->groupBy(fn ($e) => $departmentNames[$e->department_id] ?? 'No department')->sortKeys();
 if ($groups->has('No department')) { $groups = $groups->except('No department')->put('No department', $groups['No department']); }
 @endphp
@@ -38,13 +48,13 @@ if ($groups->has('No department')) { $groups = $groups->except('No department')-
 </div>
 <div id="{{ $bulkTableId }}" data-employee-tables>
     <div class="admin-tab-pane active" role="tabpanel" id="employees-pane-all" aria-labelledby="employees-tab-all" tabindex="0" data-employee-pane="all">
-        @include('admin.hr.employees.partials.table', ['members' => $employees, 'compliance' => $compliance, 'positionNames' => $positionNames, 'canManageHr' => $canManageHr, 'selectable' => true])
+        @include('admin.hr.employees.partials.table', ['members' => $employees, 'selectable' => true] + $tableData)
     </div>
     @foreach($groups as $groupName => $members)
         @php $tabId = 'department-'.$loop->index; @endphp
         <div class="admin-tab-pane" role="tabpanel" id="employees-pane-{{ $tabId }}" aria-labelledby="employees-tab-{{ $tabId }}" tabindex="0" data-employee-pane="{{ $tabId }}" hidden>
             <h2 style="font-size:1rem">{{ $groupName }}</h2>
-            @include('admin.hr.employees.partials.table', ['members' => $members, 'compliance' => $compliance, 'positionNames' => $positionNames, 'canManageHr' => $canManageHr, 'selectable' => false])
+            @include('admin.hr.employees.partials.table', ['members' => $members, 'selectable' => false] + $tableData)
         </div>
     @endforeach
 </div>
@@ -88,8 +98,9 @@ document.addEventListener('DOMContentLoaded', function () {
 });
 </script>
 
+@if($canManageEmployees)
 <div class="eh-modal" id="createEmployeeModal" aria-hidden="true"><div class="eh-modal-dialog eh-modal-lg">
-<div class="eh-modal-header"><div><h2>New Employee</h2><p>Create an employee record for an existing staff user.</p></div><button type="button" class="eh-modal-close" data-modal-close><i class="fas fa-xmark"></i></button></div>
+<div class="eh-modal-header"><div><h2>New Employee</h2><p>Staff accounts usually get a record automatically. Use this for a staff account that does not have one yet.</p></div><button type="button" class="eh-modal-close" data-modal-close><i class="fas fa-xmark"></i></button></div>
 <form method="POST" action="{{ route('admin.hr.employees.store') }}">@csrf
 @php
 $employeeFormTabs = [
@@ -101,15 +112,15 @@ $employeeFormTabs = [
 <div class="eh-modal-body">
 <x-form-tabs id="employee-create" label="Employee details" :tabs="$employeeFormTabs">
 <x-form-tab name="employee"><div class="modal-grid">
-<div class="form-group"><label>Staff User *</label><select name="user_id" required><option value="">Select staff user</option>@foreach($users as $u)<option value="{{ $u->id }}">{{ $u->name }} - {{ $u->email }}</option>@endforeach</select></div>
-<div class="form-group"><label>Employee Number *</label><input name="employee_number" required></div>
+<div class="form-group"><label for="employee-user">Staff User *</label><select id="employee-user" name="user_id" required><option value="">Select staff user</option>@foreach($users as $u)<option value="{{ $u->id }}" @selected((int) old('user_id') === $u->id)>{{ $u->name }} - {{ $u->email }}</option>@endforeach</select><small class="form-hint">Only staff accounts without an employee record are listed.</small></div>
+<div class="form-group"><label for="employee-number">Employee Number</label><input id="employee-number" name="employee_number" value="{{ old('employee_number') }}" maxlength="50" placeholder="{{ $nextNumber }}"><small class="form-hint">Leave blank to use the next number ({{ $nextNumber }}).</small></div>
 <div class="form-group"><label>Employment Type</label><input name="employment_type" placeholder="Permanent, Contract, Consultant..."></div>
 <div class="form-group"><label>Status *</label><select name="status">@foreach(['active','probation','on_leave','suspended'] as $s)<option value="{{ $s }}">{{ ucfirst(str_replace('_',' ',$s)) }}</option>@endforeach</select></div>
 </div></x-form-tab>
 <x-form-tab name="placement"><div class="modal-grid">
 <div class="form-group"><label for="employee-department">Department</label><select id="employee-department" name="department_id"><option value="">None</option>@foreach($departments as $x)<option value="{{ $x->id }}" @selected((int) old('department_id') === $x->id)>{{ $x->name }}</option>@endforeach</select>@if(\App\Support\MasterListAccess::canManageDepartments(auth()->user()))<small class="form-hint">@if($departments->isEmpty())No departments yet. @endif<a href="{{ route('admin.departments.index') }}">Manage departments</a></small>@endif</div>
 <div class="form-group"><label>Position</label><select name="position_id"><option value="">None</option>@foreach($positions as $x)<option value="{{ $x->id }}">{{ $x->title }}</option>@endforeach</select></div>
-<div class="form-group"><label>Supervisor</label><select name="supervisor_user_id"><option value="">None</option>@foreach($users as $u)<option value="{{ $u->id }}">{{ $u->name }}</option>@endforeach</select></div>
+<div class="form-group"><label>Supervisor</label><select name="supervisor_user_id"><option value="">None</option>@foreach($supervisors as $u)<option value="{{ $u->id }}">{{ $u->name }}</option>@endforeach</select></div>
 @include('admin.hr.partials.work-location', ['value' => old('work_location') === \App\Support\HrOptions::OTHER ? old('work_location_other') : old('work_location'), 'id' => 'employee-work-location'])
 </div></x-form-tab>
 <x-form-tab name="dates"><div class="modal-grid">
@@ -121,6 +132,13 @@ $employeeFormTabs = [
 <div class="eh-modal-footer"><button type="button" class="btn btn-outline" data-modal-close>Cancel</button><button class="btn btn-primary">Create Employee</button></div>
 </form></div></div>
 
+@foreach($employees as $employee)
+@include('admin.hr.employees.partials.edit-modal')
+@include('admin.hr.employees.partials.delete-modal')
+@endforeach
+@endif
+
+@if($canManageHr)
 @foreach($employees as $employee)
 <div class="eh-modal" id="contract{{ $employee->id }}" aria-hidden="true"><div class="eh-modal-dialog">
 <div class="eh-modal-header"><div><h2>Add Contract</h2><p>{{ data_get($employee,'user.name','Employee') }}</p></div><button type="button" class="eh-modal-close" data-modal-close><i class="fas fa-xmark"></i></button></div>
@@ -136,4 +154,5 @@ $employeeFormTabs = [
 </div></div><div class="eh-modal-footer"><button type="button" class="btn btn-outline" data-modal-close>Cancel</button><button class="btn btn-primary">Add Contract</button></div>
 </form></div></div>
 @endforeach
+@endif
 @endsection

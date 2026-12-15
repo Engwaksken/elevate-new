@@ -31,8 +31,9 @@ Route::prefix('admin/hr')->name('admin.hr.')->middleware(['auth', 'staff'])->gro
     Route::get('/', HrDashboardController::class)->middleware('permission:hr.view')->name('dashboard');
 
     // Employee directory
-    Route::get('/employees/{employee}', [EmployeeController::class, 'show'])->whereNumber('employee')->middleware('permission:hr.view')->name('employees.show');
-    Route::put('/employees/{employee}', [EmployeeController::class, 'update'])->whereNumber('employee')->middleware('permission:hr.manage')->name('employees.update');
+    Route::get('/employees/{employee}', [EmployeeController::class, 'show'])->whereNumber('employee')->middleware('permission:hr.view|hr.manage|employees.view|employees.manage')->name('employees.show');
+    Route::put('/employees/{employee}', [EmployeeController::class, 'update'])->whereNumber('employee')->middleware('permission:hr.manage|employees.manage')->name('employees.update');
+    Route::delete('/employees/{employee}', [EmployeeController::class, 'destroy'])->whereNumber('employee')->middleware('permission:hr.manage|employees.manage')->name('employees.destroy');
 
     // Recruitment
     Route::middleware('permission:hr.view')->group(function () {

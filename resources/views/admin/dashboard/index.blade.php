@@ -47,7 +47,7 @@
         ['admin.indicators.index', 'Indicators', 'fa-chart-line', ['indicators.view', 'indicators.manage', 'indicators.verify']],
         ['admin.purchase-requests.index', 'Procurement', 'fa-cart-shopping', ['procurement.view', 'procurement.create', 'procurement.approve', 'procurement.receive']],
         ['admin.assets.index', 'Assets', 'fa-boxes-stacked', ['assets.view', 'assets.manage', 'assets.dispose']],
-        ['admin.hr.employees.index', 'Employees', 'fa-users-gear', ['hr.view', 'hr.manage']],
+        ['admin.hr.employees.index', 'Employees', 'fa-users-gear', ['hr.view', 'hr.manage', 'employees.view', 'employees.manage']],
         ['admin.settings.index', 'Settings', 'fa-gears', ['settings.manage']],
     ];
 

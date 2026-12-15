@@ -304,7 +304,7 @@
                 ['route' => 'admin.hr.dashboard', 'label' => 'HR Operations', 'icon' => 'fa-people-roof', 'permissions' => ['hr.view', 'hr.manage'],
                     'active' => ['admin.hr.dashboard', 'admin.hr.policies.*', 'admin.hr.compliance.*', 'admin.hr.appraisals.*', 'admin.hr.kpi-templates.*', 'admin.hr.exits.*'],
                     'keywords' => 'policies compliance staff documents reminders appraisals exits'],
-                ['route' => 'admin.hr.employees.index', 'label' => 'Employee Directory', 'icon' => 'fa-id-badge', 'permissions' => ['hr.view', 'hr.manage'], 'active' => ['admin.hr.employees.*'], 'keywords' => 'staff list contracts'],
+                ['route' => 'admin.hr.employees.index', 'label' => 'Employee Directory', 'icon' => 'fa-id-badge', 'permissions' => ['hr.view', 'hr.manage', 'employees.view', 'employees.manage'], 'active' => ['admin.hr.employees.*'], 'keywords' => 'staff list contracts'],
                 ['route' => 'admin.hr.recruitment.index', 'label' => 'Recruitment', 'icon' => 'fa-user-plus', 'permissions' => ['hr.view', 'hr.manage'], 'active' => ['admin.hr.recruitment.*'], 'keywords' => 'vacancies hiring applicants shortlist interviews careers embed'],
                 ['route' => 'admin.hr.leave-settings.index', 'label' => 'Leave Settings', 'icon' => 'fa-sliders', 'permissions' => [],
                     'visible' => \App\Support\LeaveApprovalAccess::isHr($sidebarUser), 'active' => ['admin.hr.leave-settings.*'], 'keywords' => 'leave types holidays balances working days annual sick'],

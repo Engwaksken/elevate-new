@@ -1,6 +1,21 @@
 {{-- Staff branch and course assignments. Expects $branches, $courses, $assignedBranches, $assignedCourses, $prefix. --}}
 <p class="form-hint" style="margin-top:0">@if(($isParticipant ?? false))Select the participant's branch and course enrolments.@else Select the branches and courses associated with this user. @endif</p>
 <div class="modal-grid">
+    @isset($departments)
+    <div class="form-group full" data-staff-only>
+        <label for="{{ $prefix }}-department">Department <span class="admin-cell-hint" style="display:inline">(staff)</span></label>
+        <select id="{{ $prefix }}-department" name="department_id" data-department-select>
+            <option value="">No department</option>
+            @foreach($departments as $department)
+            <option value="{{ $department->id }}" data-roles="{{ $department->roles->pluck('name')->implode(', ') }}" @selected((int) ($assignedDepartment ?? 0) === $department->id)>{{ $department->name }}</option>
+            @endforeach
+            @if(($assignedDepartment ?? null) && ! $departments->contains('id', (int) $assignedDepartment))
+            <option value="{{ $assignedDepartment }}" selected>Current department (inactive)</option>
+            @endif
+        </select>
+        <small class="form-hint" data-department-hint>Staff get an employee record with an automatic number, and the roles of their department.</small>
+    </div>
+    @endisset
     <div class="form-group full">
         <label>{{ ($isParticipant ?? false) ? 'Branch' : 'Branches' }}</label>
         @if($branches->isEmpty())

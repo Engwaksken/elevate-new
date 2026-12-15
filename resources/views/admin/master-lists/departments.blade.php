@@ -7,7 +7,7 @@
     $blank = new \App\Models\Department(['is_active' => true]);
 @endphp
 <div class="admin-page-header">
-    <div><span class="admin-eyebrow">Administration</span><h1>Departments</h1><p>The department list staff choose from on employee records and purchase requests.</p></div>
+    <div><span class="admin-eyebrow">Administration</span><h1>Departments</h1><p>Departments group staff on employee records and purchase requests.@if($canManageAccess) Give a department roles and its staff get that access automatically.@endif</p></div>
     <div class="admin-page-actions"><x-export-buttons /><button type="button" class="btn btn-primary" data-modal-open="departmentCreate"><i class="fas fa-plus"></i> Add Department</button></div>
 </div>
 
@@ -27,13 +27,15 @@
 
 @include('partials.admin-bulk-bar', ['bulkRoute' => $bulkRoute, 'bulkTableId' => $bulkTableId])
 <div class="admin-table-wrap"><table class="admin-table" id="{{ $bulkTableId }}">
-<thead><tr><th style="width:34px"><input type="checkbox" data-select-all data-bulk-target="#{{ $bulkTableId }}-bar" aria-label="Select all"></th><th>Department</th><th>Head</th><th>Used by</th><th>Status</th><th class="table-actions">Actions</th></tr></thead>
+<thead><tr><th style="width:34px"><input type="checkbox" data-select-all data-bulk-target="#{{ $bulkTableId }}-bar" aria-label="Select all"></th><th>Department</th><th>Head</th><th>Staff</th><th>Access</th><th>Used by</th><th>Status</th><th class="table-actions">Actions</th></tr></thead>
 <tbody>
 @forelse($records as $department)
 <tr>
     <td>@if($department->usage_count > 0)<input type="checkbox" disabled aria-label="{{ $department->name }} is in use and cannot be deleted" title="In use - cannot be deleted">@else<input type="checkbox" data-row-select value="{{ $department->id }}" aria-label="Select {{ $department->name }}">@endif</td>
     <td><strong>{{ $department->name }}</strong><small class="admin-cell-hint">{{ $department->code ?: 'No code' }}</small></td>
     <td>{{ $department->head?->name ?: '-' }}</td>
+    <td><a href="{{ route('admin.hr.employees.index', ['department' => $department->id]) }}">{{ number_format($department->members_count) }}</a></td>
+    <td>@if($department->roles->isEmpty() && $department->permissions->isEmpty())<span class="admin-cell-hint">No roles</span>@else{{ $department->roles->pluck('name')->implode(', ') ?: '-' }}@if($department->permissions->isNotEmpty())<small class="admin-cell-hint">+ {{ $department->permissions->count() }} extra permission(s)</small>@endif @endif</td>
     <td>{{ $department->usage_count ? number_format($department->usage_count).' record(s)' : 'Not used yet' }}</td>
     <td><span class="status-chip {{ $department->is_active ? 'active' : 'inactive' }}">{{ $department->is_active ? 'Active' : 'Inactive' }}</span></td>
     <td class="table-actions"><div class="action-group">
@@ -49,7 +51,7 @@
     </div></td>
 </tr>
 @empty
-<tr><td colspan="6"><div class="admin-empty">No departments found. Use “Add Department” to create one.</div></td></tr>
+<tr><td colspan="8"><div class="admin-empty">No departments found. Use “Add Department” to create one.</div></td></tr>
 @endforelse
 </tbody></table></div>
 <div class="admin-pagination">{{ $records->links() }}</div>

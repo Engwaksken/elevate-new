@@ -66,15 +66,49 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->belongsToMany(Role::class, 'role_user')->withTimestamps();
     }
 
+    public function employee(): HasOne
+    {
+        return $this->hasOne(Employee::class);
+    }
+
+    /**
+     * Staff inherit the roles and permissions of their (active) department,
+     * on top of the roles on their own account.
+     */
+    private function departmentAccessScope(): \Closure
+    {
+        $userId = $this->getKey();
+
+        return fn ($departments) => $departments->where('departments.is_active', true)
+            ->whereHas('employees', fn ($employees) => $employees->where('employees.user_id', $userId));
+    }
+
+    /** Roles on the account plus, for staff, the roles of their department. */
+    public function effectiveRolesQuery(): \Illuminate\Database\Eloquent\Builder
+    {
+        $userId = $this->getKey();
+
+        return Role::query()->where(function ($query) use ($userId) {
+            $query->whereHas('users', fn ($users) => $users->where('users.id', $userId));
+            if ($this->isStaff()) {
+                $query->orWhereHas('departments', $this->departmentAccessScope());
+            }
+        });
+    }
+
+    private static function matchingRoles($query, array $roles)
+    {
+        return $query->where(function ($query) use ($roles) {
+            $query->whereIn('slug', $roles)->orWhereIn('name', $roles);
+        });
+    }
+
     public function hasRole(string|array $roles): bool
     {
         $roles = array_values(array_filter((array) $roles));
         if ($roles === []) return false;
 
-        return $this->roles()
-            ->where(function ($query) use ($roles) {
-                $query->whereIn('slug', $roles)->orWhereIn('name', $roles);
-            })->exists();
+        return self::matchingRoles($this->effectiveRolesQuery(), $roles)->exists();
     }
 
     public function hasAnyRole(string|array ...$roles): bool
@@ -82,12 +116,28 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->hasRole(collect($roles)->flatten()->filter()->values()->all());
     }
 
+    /** Administrator access only ever comes from the account itself, never from a department. */
     public function isSuperAdmin(): bool
     {
-        return $this->hasRole([
+        return self::matchingRoles($this->roles(), [
             'super-administrator','super-admin','administrator',
             'Super Administrator','Super Admin','Administrator',
-        ]);
+        ])->exists();
+    }
+
+    /** Permissions through the user's roles, their department's roles, or given to their department. */
+    private function permissionQuery(array $permissions)
+    {
+        $roleIds = $this->effectiveRolesQuery()->select('roles.id');
+
+        return Permission::query()
+            ->where(fn ($query) => $query->whereIn('slug', $permissions)->orWhereIn('name', $permissions))
+            ->where(function ($query) use ($roleIds) {
+                $query->whereHas('roles', fn ($roles) => $roles->whereIn('roles.id', $roleIds));
+                if ($this->isStaff()) {
+                    $query->orWhereHas('departments', $this->departmentAccessScope());
+                }
+            });
     }
 
     public function hasPermission(string $permission): bool
@@ -95,10 +145,7 @@ class User extends Authenticatable implements MustVerifyEmail
         if (! $this->isActive()) return false;
         if ($this->isSuperAdmin()) return true;
 
-        return $this->roles()
-            ->whereHas('permissions', function ($query) use ($permission) {
-                $query->where('slug', $permission)->orWhere('name', $permission);
-            })->exists();
+        return $this->permissionQuery([$permission])->exists();
     }
 
     public function hasAnyPermission(string|array ...$permissions): bool
@@ -108,11 +155,7 @@ class User extends Authenticatable implements MustVerifyEmail
         if ($flattened->isEmpty() || ! $this->isActive()) return false;
         if ($this->isSuperAdmin()) return true;
 
-        return $this->roles()
-            ->whereHas('permissions', function ($query) use ($flattened) {
-                $query->whereIn('slug', $flattened->all())
-                    ->orWhereIn('name', $flattened->all());
-            })->exists();
+        return $this->permissionQuery($flattened->all())->exists();
     }
 
     /**

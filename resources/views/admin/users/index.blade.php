@@ -310,7 +310,7 @@
     $userFormTabs = [
         'account' => ['label' => 'Account', 'icon' => 'fa-id-card', 'fields' => ['name', 'email', 'phone']],
         'access' => ['label' => 'Roles & Access', 'icon' => 'fa-user-shield', 'fields' => ['user_type', 'status', 'roles', 'roles.*']],
-        'assignments' => ['label' => 'Branches & Courses', 'icon' => 'fa-building', 'fields' => ['branches', 'branches.*', 'courses', 'courses.*']],
+        'assignments' => ['label' => 'Department & Branches', 'icon' => 'fa-building', 'fields' => ['department_id', 'branches', 'branches.*', 'courses', 'courses.*']],
         'security' => ['label' => 'Security', 'icon' => 'fa-lock', 'fields' => ['password', 'password_confirmation']],
     ];
 @endphp
@@ -369,7 +369,7 @@
 </x-form-tab>
 
 <x-form-tab name="assignments">
-@include('admin.users._assignments', ['assignedBranches' => old('branches', []), 'assignedCourses' => old('courses', []), 'prefix' => 'create', 'isParticipant' => old('user_type', 'participant') === 'participant'])
+@include('admin.users._assignments', ['assignedBranches' => old('branches', []), 'assignedCourses' => old('courses', []), 'prefix' => 'create', 'isParticipant' => old('user_type', 'participant') === 'participant', 'assignedDepartment' => old('department_id')])
 </x-form-tab>
 
 <x-form-tab name="security">
@@ -447,7 +447,7 @@
 </x-form-tab>
 
 <x-form-tab name="assignments">
-@include('admin.users._assignments', ['assignedBranches' => $user->isParticipant() ? ($user->profile?->branch_id ? [$user->profile->branch_id] : []) : $user->branches->pluck('id')->all(), 'assignedCourses' => $user->isParticipant() ? $user->enrolments->pluck('course_id')->all() : $user->instructedCourses->pluck('id')->all(), 'prefix' => 'edit-'.$user->id, 'isParticipant' => $user->isParticipant()])
+@include('admin.users._assignments', ['assignedBranches' => $user->isParticipant() ? ($user->profile?->branch_id ? [$user->profile->branch_id] : []) : $user->branches->pluck('id')->all(), 'assignedCourses' => $user->isParticipant() ? $user->enrolments->pluck('course_id')->all() : $user->instructedCourses->pluck('id')->all(), 'prefix' => 'edit-'.$user->id, 'isParticipant' => $user->isParticipant(), 'assignedDepartment' => $user->employee?->department_id])
 </x-form-tab>
 
 <x-form-tab name="security">
@@ -486,5 +486,22 @@ document.addEventListener('change', function (event) {
     if (userType?.value !== 'participant') return;
     form.querySelectorAll('input[name="branches[]"]').forEach(input => { if (input !== branch) input.checked = false; });
 });
+// Department applies to staff only; say which roles the chosen department brings.
+(function () {
+    const defaultHint = 'Staff get an employee record with an automatic number, and the roles of their department.';
+    function refresh(form) {
+        const type = form.querySelector('select[name="user_type"]')?.value;
+        form.querySelectorAll('[data-staff-only]').forEach(el => { el.hidden = type !== 'staff'; });
+        const select = form.querySelector('[data-department-select]');
+        const hint = form.querySelector('[data-department-hint]');
+        if (!select || !hint) return;
+        const roles = select.selectedOptions[0]?.dataset.roles;
+        hint.textContent = roles ? 'Also gets: ' + roles + ' (from the department).' : defaultHint;
+    }
+    document.addEventListener('change', function (event) {
+        if (event.target.matches('select[name="user_type"], [data-department-select]')) refresh(event.target.closest('form'));
+    });
+    document.addEventListener('DOMContentLoaded', () => document.querySelectorAll('[data-department-select]').forEach(s => refresh(s.closest('form'))));
+})();
 </script>
 @endsection

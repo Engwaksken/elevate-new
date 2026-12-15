@@ -79,7 +79,7 @@ class AuthController extends Controller
             'participant_code' => $user->participant_code,
             'audience' => $audiences[0] ?? null,
             'audiences' => $audiences,
-            'roles' => $user->roles()->pluck('name')->values()->all(),
+            'roles' => $user->effectiveRolesQuery()->pluck('name')->values()->all(),
             'email_verified' => $user->hasVerifiedEmail(),
             'must_change_password' => (bool) $user->must_change_password,
         ];

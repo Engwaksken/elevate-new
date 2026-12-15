@@ -7,4 +7,5 @@ class Role extends Model {
     protected $casts=['is_system'=>'boolean'];
     public function users(): BelongsToMany { return $this->belongsToMany(User::class)->withTimestamps(); }
     public function permissions(): BelongsToMany { return $this->belongsToMany(Permission::class)->withTimestamps(); }
+    public function departments(): BelongsToMany { return $this->belongsToMany(Department::class)->withTimestamps(); }
 }

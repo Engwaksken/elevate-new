@@ -5,4 +5,5 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 class Permission extends Model {
     protected $fillable=['name','slug','module','description'];
     public function roles(): BelongsToMany { return $this->belongsToMany(Role::class)->withTimestamps(); }
+    public function departments(): BelongsToMany { return $this->belongsToMany(Department::class)->withTimestamps(); }
 }

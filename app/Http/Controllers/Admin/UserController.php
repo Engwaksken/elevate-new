@@ -8,10 +8,12 @@ use App\Mail\SystemMail;
 use App\Models\Branch;
 use App\Models\Cohort;
 use App\Models\Course;
+use App\Models\Department;
 use App\Models\Role;
 use App\Models\User;
 use App\Services\AuditService;
 use App\Services\EnrolmentService;
+use App\Services\HR\EmployeeProvisioner;
 use App\Support\BranchScope;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -24,7 +26,7 @@ use Illuminate\Validation\ValidationException;
 class UserController extends Controller
 {
     use ExportsTables;
-    private const PARTICIPANT_ROLE_SLUGS = [
+    public const PARTICIPANT_ROLE_SLUGS = [
         'student',
         'alumni',
         'job-seeker',
@@ -35,7 +37,7 @@ class UserController extends Controller
     public function index(Request $request)
     {
         $query = User::with([
-            'roles', 'branches', 'instructedCourses:id,title',
+            'roles', 'branches', 'instructedCourses:id,title', 'employee:id,user_id,department_id,employee_number',
             // Participants: branch lives on the profile, cohorts/courses on enrolments.
             'profile.branch:id,name', 'enrolments.course:id,title',
             'enrolments.course.compulsoryFor:id,title', 'enrolments.course.compulsoryCourses:id,title',
@@ -139,6 +141,8 @@ class UserController extends Controller
             'forcedType' => $forcedType,
             'users' => $query->paginate($perPage)->withQueryString(),
             'roles' => Role::orderBy('name')->get(),
+            // Staff are placed in a department here; a department's roles come with it.
+            'departments' => Department::where('is_active', true)->with('roles:id,name')->orderBy('name')->get(['id', 'name']),
             'branches' => $branches,
             'courses' => Course::orderBy('title')->get(['id','title','code']),
             'cohorts' => BranchScope::scopeCohorts(Cohort::query(), $request->user())->orderBy('name')->get(['id','name']),
@@ -496,6 +500,7 @@ class UserController extends Controller
 
         $user->roles()->sync($roleIds);
         $this->syncAssignments($user, $data, $request->boolean('sync_assignments'), $enrolments);
+        $this->syncEmployee($user, $request, $data);
 
         $emailed = $this->sendLoginDetails($user, $password);
 
@@ -670,6 +675,7 @@ class UserController extends Controller
 
         $user->roles()->sync($roleIds);
         $this->syncAssignments($user, $data, $request->boolean('sync_assignments'), $enrolments);
+        $this->syncEmployee($user, $request, $data);
 
         if ($oldRoleIds !== $newRoleIds) {
             app(\App\Services\NotificationDispatcher::class)->notify(
@@ -772,6 +778,9 @@ class UserController extends Controller
             'branches.*' => ['integer','exists:branches,id'],
             'courses' => ['nullable','array'],
             'courses.*' => ['integer','exists:courses,id'],
+            // New placements need an active department; an edit may keep the current one.
+            'department_id' => ['nullable', 'integer', Rule::exists('departments', 'id')->where(fn ($q) => $q->where('is_active', true)
+                ->when($user?->employee?->department_id, fn ($w, $current) => $w->orWhere('id', $current)))],
         ]);
 
         if ($data['user_type'] === 'participant' && count($data['branches'] ?? []) > 1) {
@@ -819,6 +828,20 @@ class UserController extends Controller
                 $enrolments->enrol($user, $course, ['cohort_id' => $cohort?->id]);
             }
         }
+    }
+
+    /**
+     * Every staff account is an employee: make sure the directory record exists
+     * (automatic employee number) and apply the department chosen on the form.
+     */
+    private function syncEmployee(User $user, Request $request, array $data): void
+    {
+        if (! $user->isStaff() || BranchScope::isLimited(auth()->user())) {
+            return;
+        }
+
+        $departmentId = isset($data['department_id']) ? (int) $data['department_id'] : null;
+        app(EmployeeProvisioner::class)->ensureFor($user, $departmentId, $request->has('department_id'));
     }
 
     private function validatedRoleIds(string $userType, array $roleIds): array

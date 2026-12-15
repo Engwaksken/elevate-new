@@ -39,6 +39,18 @@ class Department extends Model
         return $this->hasMany(Employee::class);
     }
 
+    /** Roles every staff member in this department gets (see User::hasPermission). */
+    public function roles(): BelongsToMany
+    {
+        return $this->belongsToMany(Role::class)->withTimestamps();
+    }
+
+    /** Extra permissions for everyone in this department, besides those of its roles. */
+    public function permissions(): BelongsToMany
+    {
+        return $this->belongsToMany(Permission::class)->withTimestamps();
+    }
+
     public function documentFolders(): HasMany
     {
         return $this->hasMany(DocumentFolder::class);

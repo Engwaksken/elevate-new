@@ -56,7 +56,7 @@ final class StaffWorkspaceService
     /** Workspace keys for the user, in a stable order. */
     public function keysFor(User $user): array
     {
-        $slugs = $user->roles()->pluck('slug')->all();
+        $slugs = $user->effectiveRolesQuery()->pluck('slug')->all();
         $keys = [];
         foreach (self::ROLE_WORKSPACES as $slug => $key) {
             if (in_array($slug, $slugs, true) && ! in_array($key, $keys, true)) {

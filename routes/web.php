@@ -1070,9 +1070,11 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff'])->group(fun
         Route::post('/jobs/{job}/publish',[JobAdminController::class,'publish'])->middleware('permission:hr.manage')->name('jobs.publish');
         Route::post('/jobs/{job}/reject',[JobAdminController::class,'reject'])->middleware('permission:hr.manage')->name('jobs.reject');
 
-        Route::get('/employees',[EmployeeController::class,'index'])->middleware('permission:hr.view')->name('employees.index');
-        Route::delete('/employees/bulk-delete',[EmployeeController::class,'bulkDestroy'])->middleware('permission:hr.manage')->name('employees.bulk-destroy');
-        Route::post('/employees',[EmployeeController::class,'store'])->middleware('permission:hr.manage')->name('employees.store');
+        // Employee directory: see App\Support\EmployeeDirectoryAccess.
+        Route::get('/employees',[EmployeeController::class,'index'])->middleware('permission:hr.view|hr.manage|employees.view|employees.manage')->name('employees.index');
+        Route::delete('/employees/bulk-delete',[EmployeeController::class,'bulkDestroy'])->middleware('permission:hr.manage|employees.manage')->name('employees.bulk-destroy');
+        Route::post('/employees/sync-staff',[EmployeeController::class,'syncStaff'])->middleware('permission:hr.manage|employees.manage')->name('employees.sync-staff');
+        Route::post('/employees',[EmployeeController::class,'store'])->middleware('permission:hr.manage|employees.manage')->name('employees.store');
 
         Route::post('/employees/{employee}/contracts',[ContractController::class,'store'])->middleware('permission:hr.manage')->name('contracts.store');
 
