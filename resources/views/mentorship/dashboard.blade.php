@@ -166,6 +166,10 @@
                 .eh-goal-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
                 .eh-goal-form-grid .full{grid-column:1/-1}
                 .eh-goal-form-grid label{display:block;font-weight:600;color:#344054;margin-bottom:5px;font-size:.82rem}
+                .eh-goal-hint{display:block;margin-top:5px;color:#667085;font-size:.78rem;line-height:1.35}
+                .eh-goal-section{margin-top:6px;padding-top:12px;border-top:1px solid #eadede}
+                .eh-goal-section strong{color:#344054;font-size:.9rem}
+                .eh-goal-section p{margin:3px 0 0;color:#667085;font-size:.8rem}
                 @media(max-width:900px){.eh-goal-list{grid-template-columns:1fr}}
                 @media(max-width:560px){.eh-goal-form-grid{grid-template-columns:1fr}}
                 </style>
@@ -182,17 +186,19 @@
                     <form method="POST" action="{{ route('profile.goals.store') }}" style="margin-top:14px">
                         @csrf
                         <div class="eh-goal-form-grid">
-                            <div class="full"><label>Goal title *</label><input name="title" value="{{ old('title') }}" required maxlength="190" placeholder="e.g. Get a data analyst internship"></div>
-                            <div class="full"><label>Description</label><textarea name="description" rows="3" placeholder="What does success look like?">{{ old('description') }}</textarea></div>
-<div class="full"><label>Track a course (optional)</label><select name="course_id"><option value="">No course: I'll update progress myself</option>@foreach(($goalCourses ?? collect()) as $c)<option value="{{ $c->id }}" @selected((string) old('course_id') === (string) $c->id)>{{ $c->title }}</option>@endforeach</select><small style="color:#667085">Progress then follows your lessons completed in that course.</small></div>
-                            <div><label>Category</label><select name="category">@foreach(['career'=>'Career','learning'=>'Learning','personal'=>'Personal','mentorship'=>'Mentorship','other'=>'Other'] as $v=>$l)<option value="{{ $v }}" @selected(old('category','career')===$v)>{{ $l }}</option>@endforeach</select></div>
-                            <div><label>Priority</label><select name="priority">@foreach(['low'=>'Low','medium'=>'Medium','high'=>'High'] as $v=>$l)<option value="{{ $v }}" @selected(old('priority','medium')===$v)>{{ $l }}</option>@endforeach</select></div>
-                            <div><label>Baseline value</label><input type="number" step="any" name="baseline_value" value="{{ old('baseline_value') }}"></div>
-                            <div><label>Target value</label><input type="number" step="any" min="0" name="target_value" value="{{ old('target_value') }}"></div>
-                            <div><label>Current value</label><input type="number" step="any" min="0" name="current_value" value="{{ old('current_value') }}"></div>
-                            <div><label>Unit</label><input name="unit" value="{{ old('unit') }}" maxlength="40" placeholder="e.g. sessions, applications"></div>
-                            <div><label>Start date</label><input type="date" name="start_date" value="{{ old('start_date') }}"></div>
-                            <div><label>Target date</label><input type="date" name="target_date" value="{{ old('target_date') }}"></div>
+                            <div class="full"><label>Goal title *</label><input name="title" value="{{ old('title') }}" required maxlength="190" placeholder="e.g. Get a data analyst internship"><small class="eh-goal-hint">What do you want to achieve? Keep it short and specific.</small></div>
+                            <div class="full"><label>Description</label><textarea name="description" rows="3" placeholder="e.g. Apply to 3 companies a week and practise interviews with my mentor">{{ old('description') }}</textarea><small class="eh-goal-hint">Optional: what success looks like, and how you will get there.</small></div>
+                            <div class="full"><label>Track a course (optional)</label><select name="course_id"><option value="">No course: I'll update progress myself</option>@foreach(($goalCourses ?? collect()) as $c)<option value="{{ $c->id }}" @selected((string) old('course_id') === (string) $c->id)>{{ $c->title }}</option>@endforeach</select><small class="eh-goal-hint">Progress then follows the lessons you complete in that course.</small></div>
+                            <div><label>Category</label><select name="category">@foreach(['career'=>'Career','learning'=>'Learning','personal'=>'Personal','mentorship'=>'Mentorship','other'=>'Other'] as $v=>$l)<option value="{{ $v }}" @selected(old('category','career')===$v)>{{ $l }}</option>@endforeach</select><small class="eh-goal-hint">The area of your life this goal is about.</small></div>
+                            <div><label>Priority</label><select name="priority">@foreach(['low'=>'Low','medium'=>'Medium','high'=>'High'] as $v=>$l)<option value="{{ $v }}" @selected(old('priority','medium')===$v)>{{ $l }}</option>@endforeach</select><small class="eh-goal-hint">High-priority goals are shown first.</small></div>
+                            <div class="full eh-goal-section"><strong>Measure it (optional)</strong><p>Add numbers if your goal can be counted, and progress is worked out for you. Example: 0 applications now, target 10, unit "applications".</p></div>
+                            <div><label>Baseline value</label><input type="number" step="any" name="baseline_value" value="{{ old('baseline_value') }}" placeholder="e.g. 0"><small class="eh-goal-hint">Where you start</small></div>
+                            <div><label>Target value</label><input type="number" step="any" min="0" name="target_value" value="{{ old('target_value') }}" placeholder="e.g. 10"><small class="eh-goal-hint">Where you want to be</small></div>
+                            <div><label>Current value</label><input type="number" step="any" min="0" name="current_value" value="{{ old('current_value') }}" placeholder="e.g. 2"><small class="eh-goal-hint">Where you are today</small></div>
+                            <div><label>Unit</label><input name="unit" value="{{ old('unit') }}" maxlength="40" placeholder="e.g. applications"><small class="eh-goal-hint">What you count</small></div>
+                            <div class="full eh-goal-section"><strong>Timeline (optional)</strong><p>A target date keeps you on track. Your mentor and the AI Career Mentor plan steps around it.</p></div>
+                            <div><label>Start date</label><input type="date" name="start_date" value="{{ old('start_date') }}"><small class="eh-goal-hint">When you begin</small></div>
+                            <div><label>Target date</label><input type="date" name="target_date" value="{{ old('target_date') }}"><small class="eh-goal-hint">When you want to achieve it</small></div>
                         </div>
                         <div style="margin-top:14px;text-align:right"><button class="btn btn-primary" type="submit"><i class="fas fa-plus"></i> Add goal</button></div>
                     </form>

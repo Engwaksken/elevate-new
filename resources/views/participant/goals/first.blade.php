@@ -33,6 +33,7 @@
                         <i class="fas fa-flag"></i>
                         <input id="goal-title" name="title" value="{{ old('title') }}" maxlength="190" required autofocus placeholder="e.g. Get a data analyst internship">
                     </div>
+                    <small style="color:#667085">What do you want to achieve? Keep it short and specific.</small>
                 </div>
 
                 <div class="eh-auth-field">
@@ -45,6 +46,7 @@
                             @endforeach
                         </select>
                     </div>
+                    <small style="color:#667085">The area of your life this goal is about.</small>
                 </div>
 
                 @if($goalCourses->isNotEmpty())
@@ -59,7 +61,7 @@
                             @endforeach
                         </select>
                     </div>
-                    <small style="color:#667085">Progress then follows the lessons you complete in that course.</small>
+                    <small style="color:#667085">If you pick one, progress follows the lessons you complete in that course.</small>
                 </div>
                 @endif
 
@@ -69,11 +71,12 @@
                         <i class="fas fa-calendar"></i>
                         <input id="goal-target-date" type="date" name="target_date" value="{{ old('target_date') }}" min="{{ now()->toDateString() }}">
                     </div>
+                    <small style="color:#667085">Not required. Your mentor and the AI Career Mentor plan steps around it.</small>
                 </div>
 
                 <div class="eh-auth-field">
                     <label for="goal-description">What does success look like?</label>
-                    <textarea id="goal-description" name="description" rows="3" maxlength="4000" style="width:100%;padding:10px 12px;border:1px solid #d0d5dd;border-radius:10px">{{ old('description') }}</textarea>
+                    <textarea id="goal-description" name="description" rows="3" maxlength="4000" placeholder="e.g. Apply to 3 companies a week and practise interviews with my mentor" style="width:100%;padding:10px 12px;border:1px solid #d0d5dd;border-radius:10px">{{ old('description') }}</textarea>
                 </div>
 
                 <button type="submit" class="eh-auth-submit"><i class="fas fa-floppy-disk"></i> Save goal and continue</button>
