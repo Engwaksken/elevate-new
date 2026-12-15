@@ -29,6 +29,7 @@ class LessonController extends Controller
             404
         );
         abort_unless(Enrolment::active()->where('course_id', $course->id)->where('user_id', auth()->id())->exists(), 403);
+        abort_unless($lesson->isVisibleTo(auth()->user()), 404);
         abort_unless($accessService->canAccessLesson($lesson, auth()->user()), 403, 'This module is locked.');
 
         $result = $progress->saveProgress(auth()->user(), $lesson, null, (int) $data['seconds']);
@@ -56,6 +57,9 @@ class LessonController extends Controller
                 ->exists(),
             403
         );
+
+        // Another group's or another branch's lesson is not hers: not found, rather than "locked".
+        abort_unless($lesson->isVisibleTo(auth()->user()), 404);
 
         abort_unless(
             $accessService->canAccessLesson($lesson,auth()->user()),
@@ -100,6 +104,9 @@ class LessonController extends Controller
                 ->exists(),
             403
         );
+
+        // Another group's or another branch's lesson is not hers: not found, rather than "locked".
+        abort_unless($lesson->isVisibleTo(auth()->user()), 404);
 
         abort_unless(
             $accessService->canAccessLesson($lesson,auth()->user()),

@@ -42,6 +42,15 @@ class ProgressController extends Controller
                 $join->on('en.course_id', '=', 'cm.course_id')->where('en.user_id', '=', $user->id);
             })
             ->where(fn ($q) => $q->whereNull('l.cohort_id')->orWhereColumn('l.cohort_id', 'en.cohort_id'))
+            // Only lessons from instructors of the cohort's branch (or staff with no branch / no recorded author).
+            ->where(fn ($q) => $q->whereNull('l.created_by')->orWhereNull('en.cohort_id')
+                ->orWhereNotExists(fn ($e) => $e->from('branch_user as ab')->whereColumn('ab.user_id', 'l.created_by'))
+                ->orWhere(fn ($none) => $none
+                    ->whereNotExists(fn ($e) => $e->from('cohorts as c')->whereColumn('c.id', 'en.cohort_id')->whereNotNull('c.branch_id'))
+                    ->whereNotExists(fn ($e) => $e->from('branch_cohort as bc')->whereColumn('bc.cohort_id', 'en.cohort_id')))
+                ->orWhereExists(fn ($e) => $e->from('branch_user as ab')->whereColumn('ab.user_id', 'l.created_by')
+                    ->where(fn ($b) => $b->whereIn('ab.branch_id', fn ($s) => $s->from('cohorts as c2')->whereColumn('c2.id', 'en.cohort_id')->select('c2.branch_id'))
+                        ->orWhereIn('ab.branch_id', fn ($s) => $s->from('branch_cohort as bc2')->whereColumn('bc2.cohort_id', 'en.cohort_id')->select('bc2.branch_id')))))
             ->leftJoin('lesson_progress as lp', function ($join) use ($user) {
                 $join->on('lp.lesson_id', '=', 'l.id')->where('lp.user_id', '=', $user->id);
             })

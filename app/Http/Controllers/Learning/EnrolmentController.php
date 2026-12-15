@@ -41,7 +41,8 @@ class EnrolmentController extends Controller
     }
     public function myCourses(Request $request)
     {
-        $base=Enrolment::query()->where('user_id',auth()->id())->whereHas('course');
+        // Withdrawn courses are no longer hers to follow, so they are left out (progress is kept).
+        $base=Enrolment::query()->active()->where('user_id',auth()->id())->whereHas('course');
         if($format=$this->exportFormat($request)){
             return $this->exportTable($format,'My Learning',(clone $base)->with('course')->latest(),[
                 'Course'=>'course.title',

@@ -19,7 +19,7 @@ class CourseProgressService
         // Only lessons meant for this participant count (shared + their cohort's extra material).
         $cohortId = $enrolment->cohort_id ? (int) $enrolment->cohort_id : null;
         $lessonIds = $course->modules()
-            ->with('lessons:id,course_module_id,is_published,cohort_id')
+            ->with('lessons:id,course_module_id,is_published,cohort_id,created_by')
             ->get()
             ->flatMap(fn ($module) => $module->lessons
                 ->where('is_published', true)

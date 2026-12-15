@@ -42,6 +42,9 @@ class CourseLearningController extends Controller
             'accessible'=>$access->canAccess($module, $request->user()),
             'complete'=>$access->moduleComplete($module, $request->user()),
         ]]);
+        // Only modules she can open now are listed; the rest appear as they open.
+        $lockedModules = $course->modules->filter(fn ($module) => ! $moduleAccess[$module->id]['accessible'])->count();
+        $course->setRelation('modules', $course->modules->filter(fn ($module) => $moduleAccess[$module->id]['accessible'])->values());
         // Attempts per assessment, so the list offers only what she can still
         // open: one with every attempt used is shown as completed, not linked
         // (opening it would be refused).
@@ -59,7 +62,7 @@ class CourseLearningController extends Controller
             'due' => $assignments->effectiveDueAt($assessment, $dueContext),
             'extension' => $dueContext['latest'][$assessment->id] ?? null,
         ]]);
-        return view('learning.course-dashboard', ['course'=>$course,'enrolment'=>$enrolment,'moduleAccess'=>$moduleAccess,'assessmentAttempts'=>$attempts,'assessmentDue'=>$assessmentDue,'announcements'=>$announcements,
+        return view('learning.course-dashboard', ['course'=>$course,'enrolment'=>$enrolment,'moduleAccess'=>$moduleAccess,'assessmentAttempts'=>$attempts,'assessmentDue'=>$assessmentDue,'announcements'=>$announcements,'lockedModules'=>$lockedModules,
             'canViewTimetable'=>true,'timetable'=>app(CourseTimetableService::class)->forParticipant($course, $enrolment->cohort_id ? (int) $enrolment->cohort_id : null)]);
     }
 }

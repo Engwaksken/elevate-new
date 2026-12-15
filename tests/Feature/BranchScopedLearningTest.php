@@ -214,7 +214,7 @@ class BranchScopedLearningTest extends TestCase
         $this->assertSame(['Shared lesson'], $titles->all());
         $this->getJson(self::API."/lessons/{$this->kampalaLesson->id}")->assertNotFound();
 
-        $this->actingAs($this->guluLearner)->get(route('learning.lesson.show', $this->kampalaLesson))->assertForbidden();
+        $this->actingAs($this->guluLearner)->get(route('learning.lesson.show', $this->kampalaLesson))->assertNotFound(); // same as the app: another group's lesson is not hers
         $this->actingAs($this->guluLearner)->get(route('learning.course.dashboard', $this->course))->assertDontSee('Kampala market visit');
 
         Sanctum::actingAs($this->kampalaLearner, ['participant']);

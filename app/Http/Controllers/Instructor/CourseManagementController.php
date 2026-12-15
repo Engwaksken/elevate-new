@@ -394,6 +394,7 @@ class CourseManagementController extends Controller
                     'estimated_minutes' => $item['estimated_minutes'] ?? null,
                     'position' => ++$position, 'is_published' => $request->boolean('is_published'),
                     'cohort_id' => $cohortId,
+                    'created_by' => $request->user()->id,
                 ]);
                 if ($uploads !== []) {
                     $this->files()->storeMaterials($uploads, $course->id, $lesson, null, $request->user());
@@ -415,6 +416,7 @@ class CourseManagementController extends Controller
             'position' => $data['position'] ?? (($module->lessons()->max('position') ?? 0) + 1),
             'is_published' => $request->boolean('is_published'),
             'cohort_id' => $cohortId,
+            'created_by' => $request->user()->id,
         ]);
 
         $stored = $this->files()->storeMaterials(
@@ -1262,7 +1264,7 @@ class CourseManagementController extends Controller
             })
             ->where('cm.course_id', $course->id)
             // Shared lessons plus this participant's own group's extra material.
-            ->where(fn ($q) => $q->whereNull('l.cohort_id')->when($enrolment->cohort_id, fn ($q) => $q->orWhere('l.cohort_id', $enrolment->cohort_id)))
+            ->where(fn ($q) => \App\Models\Lesson::applyCohortVisibility($q, $enrolment->cohort_id ? (int) $enrolment->cohort_id : null, 'l'))
             ->select(
                 'l.id',
                 'l.title',
@@ -1530,14 +1532,15 @@ class CourseManagementController extends Controller
             ->join('course_modules as cm', 'cm.id', '=', 'l.course_module_id')
             ->where('cm.course_id', $course->id)
             ->where('l.is_published', true)
-            ->select('l.id', 'l.course_module_id', 'l.cohort_id')
+            ->select('l.id', 'l.course_module_id', 'l.cohort_id', 'l.created_by')
             ->get();
 
         $lessonIds = $courseLessons->pluck('id');
 
         // Each participant is measured on the lessons meant for them: shared + their group's.
         $lessonsFor = fn (?int $cohortId) => $courseLessons->filter(
-            fn ($lesson) => $lesson->cohort_id === null || ($cohortId !== null && (int) $lesson->cohort_id === $cohortId)
+            fn ($lesson) => ($lesson->cohort_id === null || ($cohortId !== null && (int) $lesson->cohort_id === $cohortId))
+                && \App\Models\Lesson::creatorReachesCohort($lesson->created_by ? (int) $lesson->created_by : null, $cohortId)
         );
 
         $completedProgress = $lessonIds->isEmpty()

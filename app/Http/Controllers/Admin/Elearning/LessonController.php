@@ -12,7 +12,7 @@ class LessonController extends Controller
 {
     public function store(Request $request, CourseModule $module)
     {
-        $lesson=$module->lessons()->create($this->validated($request));
+        $lesson=$module->lessons()->create($this->validated($request)+['created_by'=>$request->user()->id]);
         $this->storeFiles($request,$module,$lesson);
 
         return back()->with('success','Lesson added.');

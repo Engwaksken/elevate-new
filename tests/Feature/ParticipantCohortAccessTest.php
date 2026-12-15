@@ -127,9 +127,9 @@ class ParticipantCohortAccessTest extends TestCase
 
         $this->assertSame('withdrawn', Enrolment::where('user_id', $this->participant->id)->value('status'));
 
-        // My Learning lists it without a link; enrolling again is refused with a message.
+        // My Learning no longer lists it; enrolling again is refused with a message.
         $this->actingAs($this->participant)->get(route('learning.my-courses'))->assertOk()
-            ->assertSee('No longer enrolled')->assertDontSee(route('learning.course.dashboard', $this->course));
+            ->assertDontSee('Skills')->assertDontSee(route('learning.course.dashboard', $this->course));
         $this->course->update(['self_enrolment_enabled' => true]);
         $this->actingAs($this->participant)->post(route('learning.enrol', $this->course))
             ->assertRedirect(route('learning.course.show', $this->course))->assertSessionHas('error');
@@ -183,5 +183,50 @@ class ParticipantCohortAccessTest extends TestCase
 
         $stranger = Cohort::create(['name' => 'Elsewhere', 'code' => 'X', 'branch_id' => $this->mine->branch_id, 'programme_id' => $this->mine->programme_id]);
         $post($stranger->id)->assertSessionHasErrors('cohort_id');
+    }
+
+    public function test_participant_sees_only_lessons_from_their_branch_instructors(): void
+    {
+        $kampala = User::factory()->create(['user_type' => 'staff', 'status' => 'active']);
+        $kampala->branches()->attach($this->mine->branch_id);
+        $nairobi = User::factory()->create(['user_type' => 'staff', 'status' => 'active']);
+        $nairobi->branches()->attach(Branch::create(['name' => 'Nairobi', 'code' => 'NRB'])->id);
+        $head = User::factory()->create(['user_type' => 'staff', 'status' => 'active']); // no branch
+
+        $module = CourseModule::create(['course_id' => $this->course->id, 'title' => 'Week 1', 'position' => 1, 'is_published' => true]);
+        $lesson = fn (string $title, ?int $by) => $module->lessons()->create(['title' => $title, 'content_type' => 'text', 'position' => 1, 'is_published' => true, 'created_by' => $by]);
+        $lesson('Kampala lesson', $kampala->id);
+        $foreign = $lesson('Nairobi lesson', $nairobi->id);
+        $lesson('Head office lesson', $head->id);
+        $lesson('Older lesson', null);
+
+        $page = $this->actingAs($this->participant)->get(route('learning.course.dashboard', $this->course))->assertOk();
+        $page->assertSee('Kampala lesson')->assertSee('Head office lesson')->assertSee('Older lesson')->assertDontSee('Nairobi lesson');
+
+        Sanctum::actingAs($this->participant);
+        $titles = collect($this->getJson('/api/v1/participant/courses/'.$this->course->id)->assertOk()->json('course.modules.0.lessons'))->pluck('title');
+        $this->assertEqualsCanonicalizing(['Kampala lesson', 'Head office lesson', 'Older lesson'], $titles->all());
+        $this->actingAs($this->participant)->get(route('learning.lesson.show', $foreign))->assertNotFound();
+
+        // Progress is measured on the three lessons she can see.
+        $this->assertSame(3, \App\Models\Lesson::query()->visibleToCohort($this->mine->id)->count());
+    }
+
+    public function test_only_open_modules_are_listed(): void
+    {
+        \App\Models\CourseCohortLearningSetting::create(['course_id' => $this->course->id, 'cohort_id' => $this->mine->id, 'sequential_modules' => true, 'instructor_release_required' => false]);
+        $first = CourseModule::create(['course_id' => $this->course->id, 'title' => 'Week one', 'position' => 1, 'is_published' => true]);
+        $second = CourseModule::create(['course_id' => $this->course->id, 'title' => 'Week two', 'position' => 2, 'is_published' => true]);
+        $first->lessons()->create(['title' => 'Opening lesson', 'content_type' => 'text', 'position' => 1, 'is_published' => true]);
+        $second->lessons()->create(['title' => 'Later lesson', 'content_type' => 'text', 'position' => 1, 'is_published' => true]);
+
+        $this->actingAs($this->participant)->get(route('learning.course.dashboard', $this->course))->assertOk()
+            ->assertSee('Opening lesson')->assertDontSee('Later lesson')->assertDontSee('Week two')
+            ->assertSee('1 more module will open');
+
+        Sanctum::actingAs($this->participant);
+        $course = $this->getJson('/api/v1/participant/courses/'.$this->course->id)->assertOk()->json('course');
+        $this->assertSame(['Week one'], collect($course['modules'])->pluck('title')->all());
+        $this->assertSame(1, $course['locked_modules_count']);
     }
 }

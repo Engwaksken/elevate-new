@@ -192,5 +192,10 @@
 @endif
 </div></details>
 @endforeach
+@if(($lockedModules ?? 0) > 0)
+<div class="learning-lock-note"><i class="fas fa-lock"></i> {{ $lockedModules }} more {{ \Illuminate\Support\Str::plural('module', $lockedModules) }} will open as you finish the earlier ones or when your instructor releases {{ $lockedModules === 1 ? 'it' : 'them' }}.</div>
+@elseif($course->modules->isEmpty())
+<div class="admin-empty">No lessons are open yet.</div>
+@endif
 </div></section>
 @endsection

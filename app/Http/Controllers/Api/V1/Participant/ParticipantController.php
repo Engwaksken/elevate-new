@@ -169,8 +169,11 @@ class ParticipantController extends Controller
 
         // Lessons are serialised through the shared presenter so the app gets an
         // authenticated resource_url (API download route) instead of a public /storage URL.
-        $payload['modules'] = $course->modules->map(function ($module) use ($user, $learningFiles, $progressRows) {
-            $locked = ! $this->moduleAccess->canAccess($module, $user);
+        // Only modules she can open now are sent; locked_modules_count says how many more will open.
+        $openModules = $course->modules->filter(fn ($module) => $this->moduleAccess->canAccess($module, $user))->values();
+        $payload['locked_modules_count'] = $course->modules->count() - $openModules->count();
+        $payload['modules'] = $openModules->map(function ($module) use ($user, $learningFiles, $progressRows) {
+            $locked = false;
             $moduleData = $module->withoutRelations()->toArray();
             $moduleData['is_locked'] = $locked;
             $moduleData['lessons'] = $module->lessons->map(fn ($lesson) => $this->lessonService->present(
