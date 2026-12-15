@@ -71,6 +71,95 @@ class SoftBlobsPainter extends CustomPainter {
       old.colors != colors || old.opacity != opacity || old.seed != seed;
 }
 
+/// Light line graphics for page backgrounds: a dot grid at the top right
+/// and concentric arcs rising from the opposite bottom corner. Drawn faintly
+/// so text on top stays fully readable.
+class LinePatternPainter extends CustomPainter {
+  const LinePatternPainter({required this.color, this.opacity = 0.07, this.seed = 0});
+
+  final Color color;
+  final double opacity;
+  final int seed;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+    final w = size.width;
+    final h = size.height;
+    final mirror = seed.isOdd;
+    double x(double v) => mirror ? w - v : v;
+
+    // Dot grid, top corner, fading out away from the edge.
+    final dot = Paint()..style = PaintingStyle.fill;
+    const gap = 18.0;
+    for (var row = 0; row < 6; row++) {
+      for (var col = 0; col < 5; col++) {
+        final fade = 1 - (row + col) / 10;
+        if (fade <= 0) continue;
+        dot.color = color.withValues(alpha: opacity * 1.6 * fade);
+        // Always on the right: headings are left-aligned, so dots never sit behind text.
+        canvas.drawCircle(Offset(w - 20 - col * gap, 96 + row * gap), 2.0, dot);
+      }
+    }
+
+    // Concentric arcs, opposite bottom corner.
+    final arc = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.2;
+    final centre = Offset(x(0), h);
+    final base = math.min(w, h) * 0.22;
+    for (var i = 0; i < 4; i++) {
+      arc.color = color.withValues(alpha: opacity * (1 - i * 0.18));
+      canvas.drawCircle(centre, base + i * 22, arc);
+    }
+
+    // One soft wave across the middle-right.
+    final wave = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.4
+      ..color = color.withValues(alpha: opacity * 0.8);
+    final y = h * 0.42;
+    final path = Path()..moveTo(x(w * 0.55), y);
+    path.cubicTo(x(w * 0.70), y - 28, x(w * 0.82), y + 28, x(w + 4), y - 6);
+    canvas.drawPath(path, wave);
+  }
+
+  @override
+  bool shouldRepaint(LinePatternPainter old) =>
+      old.color != color || old.opacity != opacity || old.seed != seed;
+}
+
+/// Gives every full page the [SoftBackground]: wraps the platform's own page
+/// transition, so scaffolds can stay transparent and still move with their page.
+class BackgroundPageTransitionsBuilder extends PageTransitionsBuilder {
+  const BackgroundPageTransitionsBuilder(this.inner);
+
+  final PageTransitionsBuilder inner;
+
+  @override
+  DelegatedTransitionBuilder? get delegatedTransition => inner.delegatedTransition;
+
+  @override
+  Duration get transitionDuration => inner.transitionDuration;
+
+  @override
+  Duration get reverseTransitionDuration => inner.reverseTransitionDuration;
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    final page = route.opaque
+        ? SoftBackground(seed: route.hashCode % 4, child: child)
+        : child;
+    return inner.buildTransitions(route, context, animation, secondaryAnimation, page);
+  }
+}
+
 /// Warm brand gradient with soft blobs and a gentle curved bottom edge.
 /// Text placed in [child] should use [BrandColors.onHeader].
 class GradientHeader extends StatelessWidget {
@@ -152,6 +241,11 @@ class SoftBackground extends StatelessWidget {
                   painter: SoftBlobsPainter(
                     colors: [brand.blobC, brand.blobB, brand.blobC],
                     opacity: dark ? 0.25 : 0.55,
+                    seed: seed,
+                  ),
+                  foregroundPainter: LinePatternPainter(
+                    color: Theme.of(context).colorScheme.primary,
+                    opacity: dark ? 0.16 : 0.13,
                     seed: seed,
                   ),
                 ),

@@ -22,6 +22,7 @@ import 'cached_list_screen.dart';
 import 'career_documents_screen.dart';
 import 'dashboard_screen.dart';
 import 'downloads_screen.dart';
+import 'goals_screen.dart';
 import 'help_support_screen.dart';
 import 'course_detail_screen.dart';
 import 'jobs_screen.dart';
@@ -153,6 +154,8 @@ class _HomeScreenState extends State<HomeScreen> {
         _push(const AssignmentsScreen());
       case AppDestination.progress:
         _push(ProgressScreen(onOpen: _openFromProgress));
+      case AppDestination.goals:
+        _push(const GoalsScreen());
       case AppDestination.certificates:
         _push(const CertificatesScreen());
       case AppDestination.events:

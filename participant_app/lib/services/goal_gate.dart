@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/logger.dart';
 import '../screens/goals_screen.dart';
 import '../widgets/feedback.dart';
+import '../widgets/first_goal_prompt.dart';
 import 'api_service.dart';
 import 'sync_service.dart';
 
@@ -19,8 +20,7 @@ abstract final class GoalGate {
 
   /// Returns true when the participant may open lessons. When they have no
   /// goal, explains why and opens Goals; returns true only once one is saved.
-  /// [onSignIn] words the prompt for the check made right after signing in.
-  static Future<bool> ensure(BuildContext context, {bool onSignIn = false}) async {
+  static Future<bool> ensure(BuildContext context) async {
     if (_confirmed) return true;
 
     // Offline the answer can't be checked; the server still refuses lesson
@@ -37,21 +37,10 @@ abstract final class GoalGate {
     if (!required) return _confirmed = true;
     if (!context.mounted) return false;
 
-    final setNow = await confirmDialog(
-      context,
-      title: 'Set your first goal',
-      message: onSignIn
-          ? 'Welcome! Before you start your course lessons, set at least one goal. '
-              'Your mentor and the AI Career Mentor use it to guide you.'
-          : 'You need at least one goal before you can open course lessons. '
-              'It only takes a minute.',
-      confirmLabel: 'Set a goal',
-    );
+    final setNow = await showFirstGoalPrompt(context, mandatory: false);
     if (!setNow || !context.mounted) return false;
 
-    await Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => const GoalsScreen()),
-    );
+    await _openGoalForm(context);
 
     try {
       required = await _goalRequired();
@@ -94,44 +83,22 @@ abstract final class GoalGate {
       }
       if (!context.mounted) return;
 
-      final setGoal = await showDialog<bool>(
-        context: context,
-        barrierDismissible: false,
-        builder: (dialogContext) => PopScope(
-          canPop: false,
-          child: AlertDialog(
-            title: const Text('Set your first goal'),
-            content: Text(
-              first
-                  ? 'Before you start your course lessons, set at least one goal. '
-                      'Your mentor and the AI Career Mentor use it to guide you.'
-                  : "You haven't added a goal yet. Add one to continue.",
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(dialogContext).pop(false),
-                child: const Text('Sign out'),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.of(dialogContext).pop(true),
-                child: const Text('Set a goal'),
-              ),
-            ],
-          ),
-        ),
-      );
+      final setGoal = await showFirstGoalPrompt(context, mandatory: true, reminder: !first);
       if (!context.mounted) return;
-      if (setGoal != true) {
+      if (!setGoal) {
         await onSignOut();
         return;
       }
 
-      await Navigator.of(context).push(
-        MaterialPageRoute(builder: (_) => const GoalsScreen()),
-      );
+      await _openGoalForm(context);
       first = false;
     }
   }
+
+  /// Goals, with the "add a goal" form already open; closes itself once saved.
+  static Future<void> _openGoalForm(BuildContext context) => Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => const GoalsScreen(firstGoal: true)),
+      );
 
   static Future<bool> _goalRequired() async {
     final data = await ApiService.instance.goals();

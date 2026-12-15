@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../widgets/decorations.dart';
+
 /// Brand palette, built around the WitU / ElevateHer360 logo.
 ///
 /// Contrast (WCAG 2.x, measured against the surface each colour is used on):
@@ -278,9 +280,17 @@ abstract final class AppTheme {
     return base.copyWith(
       textTheme: text,
       extensions: [brand],
-      scaffoldBackgroundColor: scheme.surface,
+      // Pages paint SoftBackground (see BackgroundPageTransitionsBuilder).
+      scaffoldBackgroundColor: Colors.transparent,
+      pageTransitionsTheme: PageTransitionsTheme(builders: {
+        for (final entry in const PageTransitionsTheme().builders.entries)
+          entry.key: BackgroundPageTransitionsBuilder(entry.value),
+      }),
       appBarTheme: AppBarTheme(
-        backgroundColor: scheme.surface,
+        // Clear over the page graphics; solid once content scrolls under it.
+        backgroundColor: WidgetStateColor.resolveWith(
+          (states) => states.contains(WidgetState.scrolledUnder) ? scheme.surface : Colors.transparent,
+        ),
         foregroundColor: scheme.onSurface,
         surfaceTintColor: scheme.surfaceTint,
         scrolledUnderElevation: 2,

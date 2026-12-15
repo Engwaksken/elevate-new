@@ -44,6 +44,8 @@ void main() {
     )));
     for (final label in ['Lessons completed', 'Overdue', 'Sessions attended', 'Events attended']) {
       await tester.scrollUntilVisible(find.text(label), 200);
+      await tester.ensureVisible(find.text(label));
+      await tester.pumpAndSettle();
       await tester.tap(find.text(label));
     }
     expect(opened, [AppDestination.learning, AppDestination.assignments, AppDestination.mentorship, AppDestination.events]);

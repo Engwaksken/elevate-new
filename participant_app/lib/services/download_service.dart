@@ -2,7 +2,9 @@ import 'dart:io';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:dio/dio.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:open_filex/open_filex.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -237,7 +239,24 @@ class DownloadService {
     return null;
   }
 
-  Future<void> open(String key) async {
+  /// MIME type for a saved file, so Android lists every app that can open it
+  /// (WPS Office, Excel, Google Sheets, file managers…).
+  static String? mimeTypeFor(String path) => switch (p.extension(path).toLowerCase()) {
+        '.xlsx' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        '.xls' => 'application/vnd.ms-excel',
+        '.csv' => 'text/csv',
+        '.zip' => 'application/zip',
+        '.pdf' => 'application/pdf',
+        '.docx' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        '.doc' => 'application/msword',
+        '.pptx' => 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+        '.txt' => 'text/plain',
+        '.png' => 'image/png',
+        '.jpg' || '.jpeg' => 'image/jpeg',
+        _ => null,
+      };
+
+  Future<String> _requirePath(String key) async {
     final path = await localPath(key);
     if (path == null) {
       throw const AppException(
@@ -245,14 +264,53 @@ class DownloadService {
         'The offline copy is no longer on this device. Download it again.',
       );
     }
+    return path;
+  }
 
-    final result = await OpenFilex.open(path);
+  /// The file's original name (as the course gave it), for saved/shared copies.
+  Future<String> _displayName(String key, String path) async {
+    final row = (await _db.downloads()).where((r) => r['download_key'] == key).firstOrNull;
+    final name = row?['file_name']?.toString().trim() ?? '';
+    if (name.isEmpty) return p.basename(path);
+    return p.extension(name).isEmpty ? '$name${p.extension(path)}' : name;
+  }
+
+  /// Sends the file to another app through the share sheet (WPS, Excel,
+  /// Drive, WhatsApp, email…).
+  Future<void> share(String key) async {
+    final path = await _requirePath(key);
+    final name = await _displayName(key, path);
+    await Share.shareXFiles([XFile(path, mimeType: mimeTypeFor(path), name: name)], subject: name);
+  }
+
+  /// Saves a copy where she chooses (Downloads, Documents, an SD card…) with
+  /// Android's own "Save as" screen. Returns false when she cancels.
+  Future<bool> saveCopy(String key) async {
+    final path = await _requirePath(key);
+    final name = await _displayName(key, path);
+    final ext = p.extension(name).replaceFirst('.', '');
+    final saved = await FilePicker.platform.saveFile(
+      dialogTitle: 'Save $name',
+      fileName: name,
+      bytes: await File(path).readAsBytes(),
+      type: ext.isEmpty ? FileType.any : FileType.custom,
+      allowedExtensions: ext.isEmpty ? null : [ext],
+    );
+    return saved != null;
+  }
+
+  Future<void> open(String key) async {
+    final path = await _requirePath(key);
+
+    // With the type given, Android offers every app that handles it.
+    final result = await OpenFilex.open(path, type: mimeTypeFor(path));
     if (result.type != ResultType.done) {
       appLog('OpenFilex failed: ${result.type} ${result.message}');
       throw AppException(
         AppErrorKind.unknown,
         result.type == ResultType.noAppToOpen
-            ? 'No app on this device can open this file type.'
+            ? 'No app on this phone opens this file type. Install WPS Office, Microsoft Excel or '
+                'Google Sheets, or use Share to send it to another app.'
             : "The file couldn't be opened.",
       );
     }

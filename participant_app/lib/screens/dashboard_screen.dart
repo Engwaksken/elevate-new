@@ -9,6 +9,7 @@ import '../services/local_database.dart';
 import '../services/participant_data_service.dart';
 import '../services/reading_time_service.dart';
 import '../services/sync_service.dart';
+import '../widgets/goals_progress_card.dart';
 import '../widgets/app_drawer.dart';
 import '../widgets/cached_data.dart';
 import '../widgets/course_card.dart';
@@ -231,6 +232,8 @@ class _DashboardScreenState extends State<DashboardScreen>
             const SizedBox(height: AppSpacing.md),
             // The AI career mentor is the first thing she sees after signing in.
             const AiMentorDashboardCard(),
+            const SizedBox(height: AppSpacing.md),
+            const GoalsProgressCard(),
             const SizedBox(height: AppSpacing.md),
             ProgressSummaryRow(
               summary: d.summary,

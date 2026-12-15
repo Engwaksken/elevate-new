@@ -12,7 +12,8 @@ import 'state_views.dart';
 ///
 /// View-only files only get a "View" action (in-app viewer, nothing saved).
 /// Downloadable files (spreadsheets, CSV, ZIP and her own submissions) keep
-/// Download → Open / Remove offline copy.
+/// Download → Open (any app on the phone), plus Share, Save to phone and
+/// Remove offline copy.
 class LearningFileTile extends StatefulWidget {
   const LearningFileTile({
     super.key,
@@ -171,6 +172,27 @@ class _LearningFileTileState extends State<LearningFileTile> {
     }
   }
 
+  Future<void> _share() async {
+    final key = _availableKey ?? widget.downloadKey;
+    if (key == null) return;
+    try {
+      await DownloadService.instance.share(key);
+    } catch (error) {
+      if (mounted) showErrorSnackBar(context, error);
+    }
+  }
+
+  Future<void> _saveCopy() async {
+    final key = _availableKey ?? widget.downloadKey;
+    if (key == null) return;
+    try {
+      final saved = await DownloadService.instance.saveCopy(key);
+      if (saved && mounted) showAppSnackBar(context, 'Saved to your phone.');
+    } catch (error) {
+      if (mounted) showErrorSnackBar(context, error);
+    }
+  }
+
   Future<void> _remove() async {
     final key = _availableKey ?? widget.downloadKey;
     if (key == null) return;
@@ -261,17 +283,44 @@ class _LearningFileTileState extends State<LearningFileTile> {
                 icon: const Icon(Icons.open_in_new),
                 label: Text('Open', semanticsLabel: 'Open $name'),
               ),
-        compact
-            ? IconButton(
-                tooltip: 'Remove offline copy of $name',
-                onPressed: _remove,
-                icon: const Icon(Icons.delete_outline),
-              )
-            : OutlinedButton.icon(
-                onPressed: _remove,
-                icon: const Icon(Icons.delete_outline),
-                label: const Text('Remove offline copy'),
+        // Open with another app, save to the phone, or remove the copy.
+        PopupMenuButton<String>(
+          tooltip: 'More options for $name',
+          icon: const Icon(Icons.more_vert),
+          onSelected: (value) => switch (value) {
+            'share' => _share(),
+            'save' => _saveCopy(),
+            _ => _remove(),
+          },
+          itemBuilder: (_) => const [
+            PopupMenuItem(
+              value: 'share',
+              child: ListTile(
+                leading: Icon(Icons.ios_share_rounded),
+                title: Text('Share / send to app'),
+                subtitle: Text('WPS, Excel, Drive, WhatsApp…'),
+                contentPadding: EdgeInsets.zero,
               ),
+            ),
+            PopupMenuItem(
+              value: 'save',
+              child: ListTile(
+                leading: Icon(Icons.save_alt_rounded),
+                title: Text('Save to phone'),
+                subtitle: Text('Choose a folder, e.g. Downloads'),
+                contentPadding: EdgeInsets.zero,
+              ),
+            ),
+            PopupMenuItem(
+              value: 'remove',
+              child: ListTile(
+                leading: Icon(Icons.delete_outline),
+                title: Text('Remove offline copy'),
+                contentPadding: EdgeInsets.zero,
+              ),
+            ),
+          ],
+        ),
       ];
     }
 

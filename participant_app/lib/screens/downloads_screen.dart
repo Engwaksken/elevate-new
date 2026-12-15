@@ -85,6 +85,26 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
     }
   }
 
+  Future<void> _action(String value, Map<String, dynamic> item) async {
+    final key = item['download_key'].toString();
+    try {
+      switch (value) {
+        case 'open':
+          await _open(item);
+        case 'share':
+          await DownloadService.instance.share(key);
+        case 'save':
+          if (await DownloadService.instance.saveCopy(key) && mounted) {
+            showAppSnackBar(context, 'Saved to your phone.');
+          }
+        default:
+          await _remove(item);
+      }
+    } catch (error) {
+      if (mounted) showErrorSnackBar(context, error);
+    }
+  }
+
   Future<void> _remove(Map<String, dynamic> item) async {
     final ok = await confirmDialog(
       context,
@@ -174,10 +194,27 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
         subtitle: Text(subtitle),
         onTap: () => _open(item),
         trailing: removable
-            ? IconButton(
-                tooltip: 'Remove $name',
-                icon: const Icon(Icons.delete_outline),
-                onPressed: () => _remove(item),
+            ? PopupMenuButton<String>(
+                tooltip: 'More options for $name',
+                onSelected: (value) => _action(value, item),
+                itemBuilder: (_) => const [
+                  PopupMenuItem(
+                    value: 'open',
+                    child: ListTile(leading: Icon(Icons.open_in_new), title: Text('Open with…'), contentPadding: EdgeInsets.zero),
+                  ),
+                  PopupMenuItem(
+                    value: 'share',
+                    child: ListTile(leading: Icon(Icons.ios_share_rounded), title: Text('Share / send to app'), contentPadding: EdgeInsets.zero),
+                  ),
+                  PopupMenuItem(
+                    value: 'save',
+                    child: ListTile(leading: Icon(Icons.save_alt_rounded), title: Text('Save to phone'), contentPadding: EdgeInsets.zero),
+                  ),
+                  PopupMenuItem(
+                    value: 'remove',
+                    child: ListTile(leading: Icon(Icons.delete_outline), title: Text('Remove offline copy'), contentPadding: EdgeInsets.zero),
+                  ),
+                ],
               )
             : const Icon(Icons.chevron_right),
       ),

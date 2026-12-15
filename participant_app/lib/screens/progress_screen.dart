@@ -6,6 +6,7 @@ import '../core/theme/app_theme.dart';
 import '../services/participant_data_service.dart';
 import '../services/reading_time_service.dart';
 import '../services/sync_service.dart';
+import '../widgets/goals_progress_card.dart';
 import '../widgets/app_drawer.dart' show AppDestination;
 import '../widgets/decorations.dart';
 import '../widgets/feedback.dart';
@@ -289,6 +290,8 @@ class ProgressView extends StatelessWidget {
           coursesCompleted: data.n('courses_completed'),
           coursesEnrolled: data.n('courses_enrolled'),
         ),
+        const SectionHeader(title: 'Your goals'),
+        const GoalsProgressCard(maxGoals: 3),
         const SectionHeader(title: 'Highlights'),
         ResponsiveGrid(minTileWidth: 140, children: stats),
         const SectionHeader(title: 'Your courses'),

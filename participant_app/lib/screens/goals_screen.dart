@@ -15,9 +15,13 @@ typedef GoalsLoader = Future<Map<String, dynamic>> Function();
 
 /// Personal goals with progress tracking (GET/POST/PUT/DELETE /goals).
 class GoalsScreen extends StatefulWidget {
-  const GoalsScreen({super.key, this.loadGoals});
+  const GoalsScreen({super.key, this.loadGoals, this.firstGoal = false});
 
   final GoalsLoader? loadGoals;
+
+  /// Opened from the "set your first goal" prompt: the add form opens at once,
+  /// and the screen closes itself as soon as the goal is saved.
+  final bool firstGoal;
 
   @override
   State<GoalsScreen> createState() => _GoalsScreenState();
@@ -29,6 +33,7 @@ class _GoalsScreenState extends State<GoalsScreen> {
   GoalSummary _summary = const GoalSummary(total: 0, inProgress: 0, completed: 0, averageProgress: 0);
   bool _loading = true;
   bool _online = true;
+  bool _formOpened = false;
   Object? _error;
 
   Future<Map<String, dynamic>> _fetch() =>
@@ -70,6 +75,12 @@ class _GoalsScreenState extends State<GoalsScreen> {
         _loading = false;
         _error = null;
       });
+      if (widget.firstGoal && !_formOpened) {
+        _formOpened = true;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _addGoal();
+        });
+      }
     } catch (error) {
       if (!mounted) return;
       setState(() {
@@ -101,11 +112,16 @@ class _GoalsScreenState extends State<GoalsScreen> {
     final fields = await showModalBottomSheet<Map<String, dynamic>>(
       context: context,
       isScrollControlled: true,
-      builder: (_) => _GoalFormSheet(courses: _courses),
+      builder: (_) => _GoalFormSheet(courses: _courses, firstGoal: widget.firstGoal),
     );
     if (fields == null || !mounted) return;
     try {
       await ApiService.instance.createGoal(fields);
+      if (widget.firstGoal && mounted) {
+        showAppSnackBar(context, 'Goal saved. Your course lessons are now open.');
+        Navigator.of(context).pop();
+        return;
+      }
       if (mounted) showAppSnackBar(context, 'Goal added. Keep going!');
       await _load();
     } catch (error) {
@@ -524,7 +540,9 @@ class _ProgressSheetState extends State<_ProgressSheet> {
 
 /// Bottom sheet to create a new goal.
 class _GoalFormSheet extends StatefulWidget {
-  const _GoalFormSheet({this.courses = const []});
+  const _GoalFormSheet({this.courses = const [], this.firstGoal = false});
+
+  final bool firstGoal;
 
   /// Courses the goal can track: `{id, title}` maps from GET /goals.
   final List<Map<String, dynamic>> courses;
@@ -620,13 +638,28 @@ class _GoalFormSheetState extends State<_GoalFormSheet> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Add a goal', style: Theme.of(context).textTheme.titleLarge),
+              Text(widget.firstGoal ? 'Your first goal' : 'Add a goal',
+                  style: Theme.of(context).textTheme.titleLarge),
+              if (widget.firstGoal) ...[
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  'Only the title is needed. You can add details later.',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ],
               const SizedBox(height: AppSpacing.lg),
               TextFormField(
                 controller: _title,
                 textCapitalization: TextCapitalization.sentences,
                 maxLength: 190,
-                decoration: const InputDecoration(labelText: 'Goal title *', counterText: ''),
+                decoration: const InputDecoration(
+                  labelText: 'Goal title *',
+                  hintText: 'e.g. Get a data analyst internship',
+                  helperText: 'What do you want to achieve? Keep it short and specific.',
+                  helperMaxLines: 2,
+                  floatingLabelBehavior: FloatingLabelBehavior.always,
+                  counterText: '',
+                ),
                 validator: (value) =>
                     (value?.trim().isEmpty ?? true) ? 'Give your goal a title' : null,
               ),
@@ -635,7 +668,15 @@ class _GoalFormSheetState extends State<_GoalFormSheet> {
                 controller: _description,
                 maxLines: 3,
                 maxLength: 4000,
-                decoration: const InputDecoration(labelText: 'Description', counterText: ''),
+                decoration: const InputDecoration(
+                  labelText: 'Description',
+                  hintText: 'e.g. Apply to 3 companies a week and practise interviews with my mentor',
+                  hintMaxLines: 2,
+                  helperText: 'Optional: what success looks like, and how you will get there.',
+                  helperMaxLines: 2,
+                  floatingLabelBehavior: FloatingLabelBehavior.always,
+                  counterText: '',
+                ),
               ),
               const SizedBox(height: AppSpacing.md),
               if (widget.courses.isNotEmpty) ...[
@@ -664,7 +705,10 @@ class _GoalFormSheetState extends State<_GoalFormSheet> {
               DropdownButtonFormField<String>(
                 key: ValueKey(_category),
                 initialValue: _category,
-                decoration: const InputDecoration(labelText: 'Category'),
+                decoration: const InputDecoration(
+                  labelText: 'Category',
+                  helperText: 'The area of your life this goal is about.',
+                ),
                 items: const [
                   DropdownMenuItem(value: 'career', child: Text('Career')),
                   DropdownMenuItem(value: 'learning', child: Text('Learning')),
@@ -677,13 +721,24 @@ class _GoalFormSheetState extends State<_GoalFormSheet> {
               const SizedBox(height: AppSpacing.md),
               DropdownButtonFormField<String>(
                 initialValue: _priority,
-                decoration: const InputDecoration(labelText: 'Priority'),
+                decoration: const InputDecoration(
+                  labelText: 'Priority',
+                  helperText: 'High-priority goals are shown first.',
+                ),
                 items: const [
                   DropdownMenuItem(value: 'low', child: Text('Low')),
                   DropdownMenuItem(value: 'medium', child: Text('Medium')),
                   DropdownMenuItem(value: 'high', child: Text('High')),
                 ],
                 onChanged: (value) => setState(() => _priority = value ?? _priority),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              Text('Measure it (optional)', style: Theme.of(context).textTheme.titleSmall),
+              const SizedBox(height: AppSpacing.xxs),
+              Text(
+                'Add numbers if your goal can be counted, and progress is worked out for you. '
+                'Example: 0 applications now, target 10, unit "applications".',
+                style: Theme.of(context).textTheme.bodySmall,
               ),
               const SizedBox(height: AppSpacing.md),
               Row(
@@ -692,7 +747,12 @@ class _GoalFormSheetState extends State<_GoalFormSheet> {
                     child: TextFormField(
                       controller: _baseline,
                       keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                      decoration: const InputDecoration(labelText: 'Baseline'),
+                      decoration: const InputDecoration(
+                        labelText: 'Baseline',
+                        hintText: 'e.g. 0',
+                        helperText: 'Where you start',
+                        floatingLabelBehavior: FloatingLabelBehavior.always,
+                      ),
                     ),
                   ),
                   const SizedBox(width: AppSpacing.md),
@@ -700,7 +760,12 @@ class _GoalFormSheetState extends State<_GoalFormSheet> {
                     child: TextFormField(
                       controller: _target,
                       keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                      decoration: const InputDecoration(labelText: 'Target'),
+                      decoration: const InputDecoration(
+                        labelText: 'Target',
+                        hintText: 'e.g. 10',
+                        helperText: 'Where you want to be',
+                        floatingLabelBehavior: FloatingLabelBehavior.always,
+                      ),
                     ),
                   ),
                 ],
@@ -712,7 +777,12 @@ class _GoalFormSheetState extends State<_GoalFormSheet> {
                     child: TextFormField(
                       controller: _current,
                       keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                      decoration: const InputDecoration(labelText: 'Current'),
+                      decoration: const InputDecoration(
+                        labelText: 'Current',
+                        hintText: 'e.g. 2',
+                        helperText: 'Where you are today',
+                        floatingLabelBehavior: FloatingLabelBehavior.always,
+                      ),
                     ),
                   ),
                   const SizedBox(width: AppSpacing.md),
@@ -720,10 +790,23 @@ class _GoalFormSheetState extends State<_GoalFormSheet> {
                     child: TextFormField(
                       controller: _unit,
                       maxLength: 40,
-                      decoration: const InputDecoration(labelText: 'Unit', counterText: ''),
+                      decoration: const InputDecoration(
+                        labelText: 'Unit',
+                        hintText: 'e.g. applications',
+                        helperText: 'What you count',
+                        floatingLabelBehavior: FloatingLabelBehavior.always,
+                        counterText: '',
+                      ),
                     ),
                   ),
                 ],
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              Text('Timeline (optional)', style: Theme.of(context).textTheme.titleSmall),
+              const SizedBox(height: AppSpacing.xxs),
+              Text(
+                'A target date keeps you on track. Your mentor and the AI Career Mentor plan steps around it.',
+                style: Theme.of(context).textTheme.bodySmall,
               ),
               const SizedBox(height: AppSpacing.sm),
               Row(
