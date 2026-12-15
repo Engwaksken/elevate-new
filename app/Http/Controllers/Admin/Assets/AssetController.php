@@ -119,4 +119,29 @@ class AssetController extends Controller
 
         return back()->with('success','Asset registered.');
     }
+
+    /** CSV template for bulk upload (UTF-8 with BOM so Excel opens it cleanly). */
+    public function template(\App\Services\Assets\AssetImporter $importer)
+    {
+        return response()->streamDownload(
+            fn () => print("\xEF\xBB\xBF".$importer->templateCsv()),
+            'asset_upload_template.csv',
+            ['Content-Type' => 'text/csv; charset=UTF-8']
+        );
+    }
+
+    public function import(Request $request, \App\Services\Assets\AssetImporter $importer)
+    {
+        $request->validate(['file' => ['required', 'file', 'mimes:csv,txt,xls,xlsx', 'max:10240']]);
+
+        $rows = \Maatwebsite\Excel\Facades\Excel::toArray([], $request->file('file'))[0] ?? [];
+        $result = $importer->import($rows);
+
+        if ($result['errors']) {
+            return back()->with('error', 'Nothing was imported. Fix these rows and upload the file again.')
+                ->with('import_errors', $result['errors']);
+        }
+
+        return back()->with('success', $result['created'].' asset(s) imported with new asset codes.');
+    }
 }

@@ -1,0 +1,124 @@
+<?php
+
+namespace App\Services\Finance;
+
+use App\Models\BudgetLine;
+use App\Models\FinanceRequisition;
+use App\Models\User;
+use App\Services\NotificationDispatcher;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+
+/** Creates, submits and decides finance requisitions for the staff and finance pages. */
+class RequisitionService
+{
+    public function __construct(private FinanceNumbers $numbers, private BudgetBalance $balance, private NotificationDispatcher $notifications) {}
+
+    public static function rules(): array
+    {
+        return [
+            'type' => ['required', Rule::in(array_keys(FinanceRequisition::TYPES))],
+            'budget_line_id' => ['required', 'exists:budget_lines,id'],
+            'purpose' => ['required', 'string', 'max:5000'],
+            'payee_name' => ['nullable', 'string', 'max:190'],
+            'needed_by' => ['nullable', 'date'],
+            'items' => ['required', 'array', 'min:1', 'max:50'],
+            'items.*.description' => ['required', 'string', 'max:255'],
+            'items.*.quantity' => ['required', 'numeric', 'min:0.01'],
+            'items.*.unit_cost' => ['required', 'numeric', 'min:0'],
+        ];
+    }
+
+    public function create(array $data, User $requester, bool $submit): FinanceRequisition
+    {
+        $line = BudgetLine::findOrFail($data['budget_line_id']);
+
+        $requisition = DB::transaction(function () use ($data, $requester, $line) {
+            $requisition = FinanceRequisition::create([
+                'requisition_number' => $this->numbers->requisition(),
+                'requester_user_id' => $requester->id,
+                'activity_id' => $line->activity_id,
+                'budget_line_id' => $line->id,
+                'type' => $data['type'],
+                'purpose' => $data['purpose'],
+                'payee_name' => $data['payee_name'] ?? null,
+                'needed_by' => $data['needed_by'] ?? null,
+                'currency' => $line->currency,
+                'status' => 'draft',
+            ]);
+            $total = 0;
+            foreach ($data['items'] as $item) {
+                $amount = round((float) $item['quantity'] * (float) $item['unit_cost'], 2);
+                $requisition->items()->create($item + ['amount' => $amount]);
+                $total += $amount;
+            }
+            $requisition->update(['amount' => $total]);
+
+            return $requisition;
+        });
+
+        if ($submit) {
+            $this->submit($requisition);
+        }
+
+        return $requisition->fresh();
+    }
+
+    /** Send for approval; the amount must fit in what is left on the budget line. */
+    public function submit(FinanceRequisition $requisition): void
+    {
+        if ($requisition->status !== 'draft') {
+            throw ValidationException::withMessages(['requisition' => 'Only a draft can be submitted.']);
+        }
+        $this->ensureWithinBudget($requisition);
+
+        $requisition->update(['status' => 'submitted', 'submitted_at' => now()]);
+
+        $approvers = User::where('user_type', 'staff')->where('status', 'active')
+            ->whereKeyNot($requisition->requester_user_id)
+            ->get()->filter(fn (User $u) => $u->hasPermission('finance.approve'));
+        $this->notifications->notifyMany($approvers, 'finance_requisition', 'Requisition awaiting approval',
+            "{$requisition->requisition_number}: {$requisition->currency} ".number_format((float) $requisition->amount, 2),
+            route('admin.finance.requisitions.index', ['status' => 'submitted']), ['finance_requisition_id' => $requisition->id]);
+    }
+
+    public function decide(FinanceRequisition $requisition, User $reviewer, string $decision, ?string $notes): void
+    {
+        if ($requisition->status !== 'submitted') {
+            throw ValidationException::withMessages(['decision' => 'Only submitted requisitions can be approved or rejected.']);
+        }
+        if (! \App\Support\FinanceAccess::isIndependent($reviewer, $requisition->requester_user_id)) {
+            throw ValidationException::withMessages(['decision' => 'You cannot approve your own requisition.']);
+        }
+        if ($decision === 'approved') {
+            $this->ensureWithinBudget($requisition);
+        } elseif (blank($notes)) {
+            throw ValidationException::withMessages(['review_notes' => 'Give a reason when rejecting.']);
+        }
+
+        $requisition->update(['status' => $decision, 'reviewed_by' => $reviewer->id, 'reviewed_at' => now(), 'review_notes' => $notes]);
+
+        if ($requisition->requester) {
+            $this->notifications->notify($requisition->requester, 'finance_requisition',
+                "Requisition {$requisition->requisition_number} {$decision}", $notes,
+                route('staff.requisitions.index'), ['finance_requisition_id' => $requisition->id]);
+        }
+    }
+
+    private function ensureWithinBudget(FinanceRequisition $requisition): void
+    {
+        $line = $requisition->budgetLine;
+        if (! $line) {
+            return;
+        }
+        // An approved requisition is already counted as committed: only check new money.
+        $available = $this->balance->line($line)['available'] + ($requisition->status === 'approved' ? (float) $requisition->amount : 0);
+        if ((float) $requisition->amount > $available + 0.001) {
+            throw ValidationException::withMessages(['budget_line_id' => sprintf(
+                'This needs %s %s but only %s is left on budget line "%s". Ask finance to revise the budget.',
+                $requisition->currency, number_format((float) $requisition->amount, 2), number_format(max($available, 0), 2), $line->label()
+            )]);
+        }
+    }
+}

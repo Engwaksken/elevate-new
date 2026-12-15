@@ -6,6 +6,7 @@
 <div class="admin-page-actions"><x-export-buttons /><button type="button" class="btn btn-primary" data-modal-open="createPOModal"><i class="fas fa-plus"></i> New Purchase Order</button></div>
 </div>
 
+@include('admin.procurement.partials.nav')
 <div class="admin-stats-grid compact">
 <div class="admin-stat"><span class="admin-stat-icon"><i class="fas fa-file-invoice"></i></span><div><small>Total Orders</small><strong>{{ number_format($stats['total'] ?? 0) }}</strong></div></div>
 <div class="admin-stat"><span class="admin-stat-icon"><i class="fas fa-paper-plane"></i></span><div><small>Issued</small><strong>{{ number_format($stats['issued'] ?? 0) }}</strong></div></div>

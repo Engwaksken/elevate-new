@@ -19,7 +19,7 @@ class PurchaseRequestController extends Controller
     use ExportsTables;
     public function index(Request $request)
     {
-        $query=PurchaseRequest::with(['items','approvals'])->latest();
+        $query=PurchaseRequest::with(['items','approvals','evaluation:id,purchase_request_id,status'])->latest();
 
         if($search=trim((string)$request->get('search'))){
             $query->where(function($q) use($search){

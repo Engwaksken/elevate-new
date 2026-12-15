@@ -28,6 +28,7 @@ class PurchaseRequestService
             'project_id'=>['nullable','exists:projects,id'],
             'workplan_id'=>['nullable','exists:workplans,id'],
             'activity_id'=>['nullable','exists:activities,id'],
+            'budget_line_id'=>['nullable','exists:budget_lines,id'],
             'department'=>Department::nameRules($existing?->department),
             'required_date'=>['nullable','date'],
             'funding_source'=>FundingSource::nameRules($existing?->funding_source),
@@ -52,7 +53,9 @@ class PurchaseRequestService
                 'programme_id'=>$data['programme_id'] ?? null,
                 'project_id'=>$data['project_id'] ?? null,
                 'workplan_id'=>$data['workplan_id'] ?? null,
-                'activity_id'=>$data['activity_id'] ?? null,
+                // A budget line belongs to one activity: charge the request to it.
+                'activity_id'=>($data['activity_id'] ?? null) ?: (isset($data['budget_line_id']) ? \App\Models\BudgetLine::whereKey($data['budget_line_id'])->value('activity_id') : null),
+                'budget_line_id'=>$data['budget_line_id'] ?? null,
                 'requester_user_id'=>$requesterId,
                 'department'=>$data['department'] ?? null,
                 'required_date'=>$data['required_date'] ?? null,

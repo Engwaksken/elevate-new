@@ -185,10 +185,18 @@
             'visible' => ! \App\Support\MealAccess::canView($sidebarUser), 'keywords' => 'stories of change testimonials case studies impact participant'],
     ];
 
+    // Quotation evaluations waiting for this person's scores.
+    $evaluationsPending = $sidebarUser && \Illuminate\Support\Facades\Schema::hasTable('procurement_evaluators')
+        ? \App\Models\ProcurementEvaluator::where('user_id', $sidebarUser->id)->whereNull('submitted_at')
+            ->whereHas('evaluation', fn ($e) => $e->where('status', 'open'))->count()
+        : 0;
+
     $selfServiceItems = [
         ['route' => 'hr.leave.index', 'label' => 'My Leave', 'icon' => 'fa-umbrella-beach', 'permissions' => [], 'active' => ['hr.leave.*'], 'keywords' => 'holiday time off annual sick absence'],
         ['route' => 'staff.hr.index', 'label' => 'My HR', 'icon' => 'fa-file-shield', 'permissions' => [], 'active' => ['staff.hr.*'], 'badge' => $hrPolicyPending, 'keywords' => 'policies acknowledge my documents national id certificates upload'],
         ['route' => 'staff.purchase-requests.index', 'label' => 'My Purchase Requests', 'icon' => 'fa-cart-plus', 'permissions' => [], 'active' => ['staff.purchase-requests.*'], 'keywords' => 'procurement buy requisition order'],
+        ['route' => 'staff.requisitions.index', 'label' => 'My Requisitions', 'icon' => 'fa-money-check-dollar', 'permissions' => [], 'active' => ['staff.requisitions.*'], 'keywords' => 'finance cash advance reimbursement payment request money'],
+        ['route' => 'staff.evaluations.index', 'label' => 'My Evaluations', 'icon' => 'fa-scale-balanced', 'permissions' => [], 'active' => ['staff.evaluations.*'], 'badge' => $evaluationsPending, 'keywords' => 'quotation evaluation committee score procurement'],
         ['route' => 'staff.complaints.index', 'label' => 'My Complaints', 'icon' => 'fa-comment-dots', 'permissions' => [], 'active' => ['staff.complaints.index'], 'keywords' => 'grievance complaint concern hr executive director report'],
         ['route' => 'staff.support.index', 'label' => 'Help & Support', 'icon' => 'fa-life-ring', 'permissions' => [], 'active' => ['staff.support.*'], 'keywords' => 'it ticket laptop problem request helpdesk'],
     ];
@@ -319,6 +327,9 @@
             'section' => 'Organisation',
             'items' => [
                 ['route' => 'admin.procurement.requests.index', 'label' => 'Procurement', 'icon' => 'fa-cart-shopping', 'permissions' => ['procurement.view'], 'active' => ['admin.procurement.*'], 'keywords' => 'purchase requests suppliers quotations orders receipts'],
+                ['route' => 'admin.finance.budget-lines.index', 'label' => 'Budget Lines', 'icon' => 'fa-scale-unbalanced', 'permissions' => ['finance.view', 'finance.manage', 'finance.approve'], 'active' => ['admin.finance.budget-lines.*'], 'keywords' => 'activity budget workplan costing available spent committed'],
+                ['route' => 'admin.finance.requisitions.index', 'label' => 'Requisitions', 'icon' => 'fa-file-invoice-dollar', 'permissions' => ['finance.view', 'finance.manage', 'finance.approve'], 'active' => ['admin.finance.requisitions.*'], 'keywords' => 'finance cash advance reimbursement payment request approve'],
+                ['route' => 'admin.finance.vouchers.index', 'label' => 'Payment Vouchers', 'icon' => 'fa-receipt', 'permissions' => ['finance.view', 'finance.manage', 'finance.approve'], 'active' => ['admin.finance.vouchers.*'], 'keywords' => 'finance pay payment voucher pv cheque bank'],
                 ['route' => 'admin.assets.index', 'label' => 'Assets', 'icon' => 'fa-laptop-file', 'permissions' => ['assets.view', 'assets.manage', 'assets.dispose'], 'keywords' => 'equipment inventory laptops maintenance'],
                 ['route' => 'admin.funding-sources.index', 'label' => 'Funding Sources', 'icon' => 'fa-hand-holding-dollar', 'permissions' => [],
                     // Procurement, finance and administrators.

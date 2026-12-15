@@ -6,6 +6,7 @@
 <div class="admin-page-actions"><x-export-buttons />@if(auth()->user()->hasPermission('procurement.create'))<button type="button" class="btn btn-primary" data-modal-open="createRequestModal"><i class="fas fa-plus"></i> New Request</button>@elseif(Route::has('staff.purchase-requests.index'))<a href="{{ route('staff.purchase-requests.index') }}" class="btn btn-primary"><i class="fas fa-cart-plus"></i> Raise my own request</a>@endif</div>
 </div>
 
+@include('admin.procurement.partials.nav')
 <div class="admin-stats-grid compact">
 @foreach([['total','Total Requests','fa-file-circle-plus'],['draft','Draft','fa-pen'],['submitted','Submitted','fa-paper-plane'],['approved','Approved','fa-circle-check']] as [$key,$label,$icon])
 <div class="admin-stat"><span class="admin-stat-icon"><i class="fas {{ $icon }}"></i></span><div><small>{{ $label }}</small><strong>{{ number_format($stats[$key] ?? 0) }}</strong></div></div>
@@ -28,11 +29,11 @@
 <td>{{ optional($pr->required_date)->format('d M Y') ?: '-' }}</td>
 <td>{{ $pr->items->count() }}</td>
 <td>{{ $pr->currency ?: 'UGX' }} {{ number_format((float)$pr->estimated_total,2) }}</td>
-<td><span class="status-chip {{ $pr->status }}">{{ ucfirst(str_replace('_',' ',$pr->status)) }}</span></td>
+<td><span class="status-chip {{ $pr->status }}">{{ ucfirst(str_replace('_',' ',$pr->status)) }}</span>@if($pr->evaluation)<small class="admin-cell-hint">Evaluation {{ $pr->evaluation->status }}</small>@endif</td>
 <td class="table-actions"><div class="action-group">
 @if($pr->status==='draft' && auth()->user()->hasPermission('procurement.create'))<button type="button" class="btn-icon" title="Submit" data-modal-open="submitPR{{ $pr->id }}"><i class="fas fa-paper-plane"></i></button>@endif
 @if(in_array($pr->status,['submitted','manager_approved','finance_approved','procurement_review'],true) && auth()->user()->hasPermission('procurement.approve'))<button type="button" class="btn-icon" title="Approval action" data-modal-open="approvePR{{ $pr->id }}"><i class="fas fa-check-double"></i></button>@endif
-@if(auth()->user()->hasPermission('procurement.view'))<a class="btn-icon" title="Quotations" href="{{ route('admin.procurement.quotations.index',$pr) }}"><i class="fas fa-file-invoice-dollar"></i></a>@endif
+@if(auth()->user()->hasPermission('procurement.view'))<a class="btn btn-outline btn-sm" href="{{ route('admin.procurement.quotations.index',$pr) }}"><i class="fas fa-scale-balanced" aria-hidden="true"></i> Sourcing &amp; evaluation</a><a class="btn-icon" title="Process report" aria-label="Process report for {{ $pr->request_number }}" href="{{ route('admin.procurement.report',$pr) }}"><i class="fas fa-file-lines" aria-hidden="true"></i></a>@endif
 </div></td>
 </tr>
 @if($pr->items->count())
@@ -58,6 +59,7 @@
 <div class="form-group"><label>Project</label><select name="project_id"><option value="">None</option>@foreach($projects as $x)<option value="{{ $x->id }}">{{ $x->name }}</option>@endforeach</select></div>
 <div class="form-group"><label>Workplan</label><select name="workplan_id"><option value="">None</option>@foreach($workplans as $x)<option value="{{ $x->id }}">{{ $x->title }}</option>@endforeach</select></div>
 <div class="form-group"><label>Activity</label><select name="activity_id"><option value="">None</option>@foreach($activities as $x)<option value="{{ $x->id }}">{{ $x->title }}</option>@endforeach</select></div>
+<div class="form-group"><label for="pr-budget-line">Budget line</label>@include('finance.partials.budget-line-select', ['id' => 'pr-budget-line', 'selected' => old('budget_line_id')])</div>
 <div class="form-group"><label for="pr-department">Department</label><x-list-select id="pr-department" name="department" :options="$departmentOptions" :selected="old('department')" placeholder="Select department" :manage-url="\App\Support\MasterListAccess::departmentsUrl(auth()->user())" manage-label="Manage departments" empty-hint="No departments have been set up yet." /></div>
 <div class="form-group"><label>Required Date</label><input type="date" name="required_date"></div>
 <div class="form-group"><label for="pr-funding">Funding Source</label><x-list-select id="pr-funding" name="funding_source" :options="$fundingSourceOptions" :selected="old('funding_source')" placeholder="Select funding source" :manage-url="\App\Support\MasterListAccess::fundingSourcesUrl(auth()->user())" manage-label="Manage funding sources" empty-hint="No funding sources have been set up yet." /></div>

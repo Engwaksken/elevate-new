@@ -1,0 +1,28 @@
+<?php
+
+namespace App\Services\Finance;
+
+use Illuminate\Support\Facades\DB;
+
+/** Yearly running numbers: REQ-2026-0001 for requisitions, PV-2026-0001 for vouchers. */
+class FinanceNumbers
+{
+    public function requisition(): string
+    {
+        return $this->next('finance_requisitions', 'requisition_number', 'REQ');
+    }
+
+    public function voucher(): string
+    {
+        return $this->next('payment_vouchers', 'voucher_number', 'PV');
+    }
+
+    private function next(string $table, string $column, string $prefix): string
+    {
+        $stem = $prefix.'-'.now()->format('Y').'-';
+        $highest = DB::table($table)->where($column, 'like', $stem.'%')->pluck($column)
+            ->map(fn ($n) => (int) substr((string) $n, strlen($stem)))->max() ?? 0;
+
+        return $stem.str_pad((string) ($highest + 1), 4, '0', STR_PAD_LEFT);
+    }
+}

@@ -1141,8 +1141,11 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff'])->group(fun
     Route::prefix('procurement')->name('procurement.')->group(function () {
         Route::get('/suppliers',[SupplierController::class,'index'])->middleware('permission:procurement.view')->name('suppliers.index');
         Route::delete('/suppliers/bulk-delete',[SupplierController::class,'bulkDestroy'])->middleware('permission:procurement.create')->name('suppliers.bulk-destroy');
-        Route::post('/suppliers',[SupplierController::class,'store'])->middleware('permission:procurement.create')->name('suppliers.store');
+        // Administrators and procurement officers add and edit suppliers; pre-qualifying needs procurement.approve.
+        Route::post('/suppliers',[SupplierController::class,'store'])->middleware('permission:procurement.create|procurement.approve')->name('suppliers.store');
+        Route::put('/suppliers/{supplier}',[SupplierController::class,'update'])->middleware('permission:procurement.create|procurement.approve')->name('suppliers.update');
         Route::post('/suppliers/{supplier}/approve',[SupplierController::class,'approve'])->middleware('permission:procurement.approve')->name('suppliers.approve');
+        Route::post('/suppliers/{supplier}/status',[SupplierController::class,'status'])->middleware('permission:procurement.approve')->name('suppliers.status');
 
         // Procurement Admin: procurement officers, finance, management and admins
         // (procurement.view). Other staff use My Purchase Requests.
@@ -1153,7 +1156,19 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff'])->group(fun
 
         Route::get('/requests/{purchaseRequest}/quotations',[QuotationController::class,'index'])->middleware('permission:procurement.view')->name('quotations.index');
         Route::post('/requests/{purchaseRequest}/quotations',[QuotationController::class,'store'])->middleware('permission:procurement.create')->name('quotations.store');
-        Route::post('/quotations/{quotation}/evaluate',[QuotationController::class,'evaluate'])->middleware('permission:procurement.approve')->name('quotations.evaluate');
+        Route::delete('/quotations/{quotation}',[QuotationController::class,'destroy'])->middleware('permission:procurement.create')->name('quotations.destroy');
+        // Procurement staff or an invited evaluator (checked in the controller).
+        Route::get('/quotations/{quotation}/document',[QuotationController::class,'document'])->name('quotations.document');
+
+        // Quotation evaluation committees and the full process report.
+        Route::controller(\App\Http\Controllers\Admin\Procurement\ProcurementEvaluationController::class)->group(function () {
+            Route::post('/requests/{purchaseRequest}/evaluation','saveForm')->middleware('permission:procurement.create')->name('evaluations.save');
+            Route::post('/requests/{purchaseRequest}/evaluation/invite','invite')->middleware('permission:procurement.create')->name('evaluations.invite');
+            Route::post('/requests/{purchaseRequest}/evaluation/close','close')->middleware('permission:procurement.create')->name('evaluations.close');
+            Route::post('/requests/{purchaseRequest}/evaluation/award','award')->middleware('permission:procurement.approve')->name('evaluations.award');
+            Route::delete('/evaluators/{evaluator}','removeEvaluator')->middleware('permission:procurement.create')->name('evaluations.evaluators.destroy');
+            Route::get('/requests/{purchaseRequest}/report','report')->middleware('permission:procurement.view')->name('report');
+        });
 
         Route::get('/purchase-orders',[PurchaseOrderController::class,'index'])->middleware('permission:procurement.view')->name('purchase-orders.index');
         Route::post('/purchase-orders',[PurchaseOrderController::class,'store'])->middleware('permission:procurement.approve')->name('purchase-orders.store');
@@ -1177,6 +1192,8 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff'])->group(fun
         Route::get('/',[AssetController::class,'index'])->middleware('permission:assets.view')->name('index');
         Route::delete('/bulk-delete',[AssetController::class,'bulkDestroy'])->middleware('permission:assets.manage')->name('bulk-destroy');
         Route::post('/',[AssetController::class,'store'])->middleware('permission:assets.manage')->name('store');
+        Route::get('/import-template',[AssetController::class,'template'])->middleware('permission:assets.manage')->name('import-template');
+        Route::post('/import',[AssetController::class,'import'])->middleware('permission:assets.manage')->name('import');
 
         Route::post('/{asset}/assign',[AssetAssignmentController::class,'assign'])->middleware('permission:assets.manage')->name('assign');
         Route::post('/assignments/{assignment}/return',[AssetAssignmentController::class,'return'])->middleware('permission:assets.manage')->name('return');
@@ -1804,3 +1821,27 @@ Route::middleware(['auth'])->group(function () {
 Route::get('/mobile/handoff', \App\Http\Controllers\Auth\MobileHandoffController::class)
     ->middleware('throttle:30,1')
     ->name('mobile.handoff');
+
+// Finance: budget lines for every activity, requisitions and payment vouchers.
+Route::prefix('admin/finance')->name('admin.finance.')->middleware(['auth', 'staff'])->group(function () {
+    $view = 'permission:finance.view|finance.manage|finance.approve';
+    Route::controller(\App\Http\Controllers\Admin\Finance\BudgetLineController::class)->prefix('budget-lines')->name('budget-lines.')->group(function () use ($view) {
+        Route::get('/', 'index')->middleware($view)->name('index');
+        Route::post('/', 'store')->middleware('permission:finance.manage')->name('store');
+        Route::put('/{budgetLine}', 'update')->middleware('permission:finance.manage')->name('update');
+        Route::delete('/{budgetLine}', 'destroy')->middleware('permission:finance.manage')->name('destroy');
+    });
+    Route::controller(\App\Http\Controllers\Admin\Finance\RequisitionController::class)->prefix('requisitions')->name('requisitions.')->group(function () use ($view) {
+        Route::get('/', 'index')->middleware($view)->name('index');
+        Route::post('/', 'store')->middleware('permission:finance.manage')->name('store');
+        Route::post('/{requisition}/decide', 'decide')->middleware('permission:finance.approve')->name('decide');
+    });
+    Route::controller(\App\Http\Controllers\Admin\Finance\PaymentVoucherController::class)->prefix('vouchers')->name('vouchers.')->group(function () use ($view) {
+        Route::get('/', 'index')->middleware($view)->name('index');
+        Route::post('/', 'store')->middleware('permission:finance.manage')->name('store');
+        Route::post('/{voucher}/approve', 'approve')->middleware('permission:finance.approve')->name('approve');
+        Route::post('/{voucher}/pay', 'pay')->middleware('permission:finance.manage')->name('pay');
+        Route::post('/{voucher}/cancel', 'cancel')->middleware('permission:finance.manage|finance.approve')->name('cancel');
+        Route::get('/{voucher}/pdf', 'pdf')->middleware($view)->name('pdf');
+    });
+});

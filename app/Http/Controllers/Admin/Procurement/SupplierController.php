@@ -44,6 +44,7 @@ class SupplierController extends Controller
                 'Email'=>'email',
                 'Address'=>'address',
                 'Performance Score'=>'performance_score',
+                'Pre-qualified Until'=>fn($s)=>$s->status==='approved' ? ($s->prequalification_expires_on?->format('Y-m-d') ?? 'No expiry') : '',
                 'Status'=>fn($s)=>str_replace('_',' ',(string)$s->status),
             ]);
         }
@@ -56,27 +57,16 @@ class SupplierController extends Controller
             'stats'=>[
                 'total'=>Supplier::count(),
                 'pending'=>Supplier::where('status','pending')->count(),
-                'approved'=>Supplier::where('status','approved')->count(),
-                'inactive'=>Supplier::where('status','inactive')->count(),
+                'approved'=>Supplier::prequalified()->count(),
+                'inactive'=>Supplier::whereIn('status',['inactive','suspended'])->count(),
+                'expiring'=>Supplier::where('status','approved')->whereBetween('prequalification_expires_on',[today(),today()->addDays(30)])->count(),
             ],
         ]);
     }
 
     public function store(Request $request)
     {
-        $data=$request->validate([
-            'name'=>['required','string','max:190'],
-            'category'=>['nullable','string','max:150'],
-            'registration_number'=>['nullable','string','max:100'],
-            'tin'=>['nullable','string','max:100'],
-            'contact_person'=>['nullable','string','max:190'],
-            'phone'=>['nullable','string','max:30'],
-            'email'=>['nullable','email'],
-            'address'=>['nullable','string','max:255'],
-            'bank_name'=>['nullable','string','max:190'],
-            'bank_account_name'=>['nullable','string','max:190'],
-            'bank_account_number'=>['nullable','string','max:100'],
-        ]);
+        $data=$this->validated($request);
 
         Supplier::create([
             ...collect($data)->except('bank_account_number')->all(),
@@ -84,13 +74,59 @@ class SupplierController extends Controller
             'status'=>'pending',
         ]);
 
-        return back()->with('success','Supplier created.');
+        return back()->with('success','Supplier added. Pre-qualify it before it can quote.');
     }
 
-    public function approve(Supplier $supplier)
+    public function update(Request $request, Supplier $supplier)
     {
-        $supplier->update(['status'=>'approved']);
+        $data=$this->validated($request,$supplier);
+        $changes=collect($data)->except('bank_account_number')->all();
+        // A blank account number keeps the one on file.
+        if(filled($data['bank_account_number'] ?? null)) $changes['bank_account_number_encrypted']=$data['bank_account_number'];
+        $supplier->update($changes);
 
-        return back()->with('success','Supplier approved.');
+        return back()->with('success','Supplier updated.');
+    }
+
+    /** Pre-qualify (approve) a supplier, optionally until a date; only pre-qualified suppliers can quote. */
+    public function approve(Request $request, Supplier $supplier)
+    {
+        $data=$request->validate([
+            'prequalification_expires_on'=>['nullable','date','after:today'],
+            'prequalification_notes'=>['nullable','string','max:2000'],
+        ]);
+
+        $supplier->update($data+[
+            'status'=>'approved',
+            'prequalified_at'=>now(),
+            'prequalified_by'=>$request->user()->id,
+        ]);
+
+        return back()->with('success',"{$supplier->name} is pre-qualified".($supplier->prequalification_expires_on ? ' until '.$supplier->prequalification_expires_on->format('d M Y') : '').'.');
+    }
+
+    public function status(Request $request, Supplier $supplier)
+    {
+        $data=$request->validate(['status'=>['required','in:suspended,inactive,pending']]);
+        $supplier->update($data);
+
+        return back()->with('success',"{$supplier->name} is now ".$data['status'].'. It cannot quote until pre-qualified again.');
+    }
+
+    private function validated(Request $request, ?Supplier $supplier=null): array
+    {
+        return $request->validate([
+            'name'=>['required','string','max:190',\Illuminate\Validation\Rule::unique('suppliers','name')->ignore($supplier?->id)],
+            'category'=>['nullable','string','max:150'],
+            'registration_number'=>['nullable','string','max:100'],
+            'tin'=>['nullable','string','max:100'],
+            'contact_person'=>['nullable','string','max:190'],
+            'phone'=>['nullable','string','max:30'],
+            'email'=>['nullable','email','max:190'],
+            'address'=>['nullable','string','max:255'],
+            'bank_name'=>['nullable','string','max:190'],
+            'bank_account_name'=>['nullable','string','max:190'],
+            'bank_account_number'=>['nullable','string','max:100'],
+        ]);
     }
 }

@@ -112,6 +112,29 @@ Route::middleware(['auth', 'staff'])
         Route::delete('/{purchaseRequest}', [\App\Http\Controllers\Staff\StaffPurchaseRequestController::class, 'destroy'])->name('destroy');
     });
 
+// Quotation evaluation committees: staff score the quotations they were invited to evaluate.
+Route::middleware(['auth', 'staff'])
+    ->prefix('staff/evaluations')
+    ->name('staff.evaluations.')
+    ->controller(\App\Http\Controllers\Staff\StaffEvaluationController::class)
+    ->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::get('/{evaluator}', 'show')->name('show');
+        Route::post('/{evaluator}', 'save')->name('save');
+    });
+
+// Staff self-service finance requisitions.
+Route::middleware(['auth', 'staff'])
+    ->prefix('staff/requisitions')
+    ->name('staff.requisitions.')
+    ->controller(\App\Http\Controllers\Staff\StaffRequisitionController::class)
+    ->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::post('/', 'store')->name('store');
+        Route::post('/{requisition}/submit', 'submit')->name('submit');
+        Route::delete('/{requisition}', 'destroy')->name('destroy');
+    });
+
 // Department document libraries (SharePoint-style): sites, folders, versions and sharing.
 // Access is checked per item in the controller (membership, headship, shares).
 Route::middleware(['auth', 'staff'])

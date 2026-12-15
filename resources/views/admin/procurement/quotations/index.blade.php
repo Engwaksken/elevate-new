@@ -1,64 +1,260 @@
 @extends('layouts.admin')
-@section('title','Quotations | ElevateHer360 Administration')
+@section('title','Sourcing '.$purchaseRequest->request_number.' | ElevateHer360 Administration')
 @section('content')
+@php
+    $user = auth()->user();
+    $canCreate = $user->hasPermission('procurement.create');
+    $canApprove = $user->hasPermission('procurement.approve');
+    $status = $evaluation?->status;
+    $editable = ! $evaluation || $evaluation->isEditable();
+    $awarded = $status === 'awarded' ? $evaluation->awardedQuotation : null;
+    $po = $purchaseRequest->purchaseOrders->first();
+    $steps = [
+        ['Quotations', $purchaseRequest->quotations->isNotEmpty()],
+        ['Evaluation form', (bool) $evaluation],
+        ['Committee scoring', in_array($status, ['open', 'closed', 'awarded'], true)],
+        ['Award', $status === 'awarded'],
+        ['Purchase order', (bool) $po],
+    ];
+    $criteriaRows = old('criteria', $evaluation?->criteria->map->only(['name', 'description', 'weight'])->all() ?: $defaultCriteria);
+    $money = fn ($q) => $q->currency.' '.number_format((float) $q->total_amount, 2);
+@endphp
+<style>
+.src-steps{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 16px;padding:0;list-style:none}
+.src-steps li{flex:1 1 150px;border:1px solid var(--ad-border,#e4e7ec);border-radius:10px;padding:8px 12px;font-weight:600;background:#fff}
+.src-steps li.done{border-color:#12b76a;background:#ecfdf3}
+.src-steps small{display:block;font-weight:400;color:#667085}
+.src-section{margin-bottom:16px}
+.src-section h2{margin:0 0 4px;font-size:1.05rem}
+.crit-row{display:grid;grid-template-columns:2fr 3fr 90px 40px;gap:8px;align-items:start;margin-bottom:8px}
+@media(max-width:800px){.crit-row{grid-template-columns:1fr}}
+.score-matrix th,.score-matrix td{text-align:center}
+.score-matrix td:first-child,.score-matrix th:first-child{text-align:left}
+.rank-1{background:#ecfdf3}
+</style>
+
 <div class="admin-page-header">
-<div><span class="admin-eyebrow">Procurement</span><h1>Quotations - {{ $purchaseRequest->request_number }}</h1><p>Record supplier quotations and evaluation scores.</p></div>
-<div class="admin-page-actions"><x-export-buttons /><a href="{{ route('admin.procurement.requests.index') }}" class="btn btn-outline"><i class="fas fa-arrow-left"></i> Requests</a><button type="button" class="btn btn-primary" data-modal-open="addQuotationModal"><i class="fas fa-plus"></i> Add Quotation</button></div>
+    <div><span class="admin-eyebrow">Procurement · Sourcing &amp; evaluation</span><h1>{{ $purchaseRequest->request_number }}</h1>
+        <p>{{ \Illuminate\Support\Str::limit($purchaseRequest->justification ?: 'No justification given.', 160) }} · Estimate {{ $purchaseRequest->currency }} {{ number_format((float) $purchaseRequest->estimated_total, 2) }} · <span class="status-chip {{ $purchaseRequest->status }}">{{ ucfirst(str_replace('_', ' ', $purchaseRequest->status)) }}</span></p></div>
+    <div class="admin-page-actions">
+        <a href="{{ route('admin.procurement.report', $purchaseRequest) }}" class="btn btn-outline"><i class="fas fa-file-lines" aria-hidden="true"></i> Process report</a>
+        <a href="{{ route('admin.procurement.report', [$purchaseRequest, 'format' => 'pdf']) }}" class="btn btn-outline"><i class="fas fa-file-pdf" aria-hidden="true"></i> Report PDF</a>
+    </div>
 </div>
+@include('admin.procurement.partials.nav')
 
-<div class="admin-stats-grid compact">
-<div class="admin-stat"><span class="admin-stat-icon"><i class="fas fa-file-invoice-dollar"></i></span><div><small>Quotations</small><strong>{{ $purchaseRequest->quotations->count() }}</strong></div></div>
-<div class="admin-stat"><span class="admin-stat-icon"><i class="fas fa-building"></i></span><div><small>Suppliers Available</small><strong>{{ $suppliers->count() }}</strong></div></div>
-<div class="admin-stat"><span class="admin-stat-icon"><i class="fas fa-coins"></i></span><div><small>Request Estimate</small><strong style="font-size:.8rem">{{ $purchaseRequest->currency }} {{ number_format((float)$purchaseRequest->estimated_total,0) }}</strong></div></div>
-<div class="admin-stat"><span class="admin-stat-icon"><i class="fas fa-star"></i></span><div><small>Evaluated</small><strong>{{ $purchaseRequest->quotations->where('status','evaluated')->count() }}</strong></div></div>
-</div>
+<ol class="src-steps">
+    @foreach($steps as $i => [$label, $done])
+        <li class="{{ $done ? 'done' : '' }}"><small>Step {{ $i + 1 }}</small>@if($done)<i class="fas fa-circle-check" aria-hidden="true"></i> @endif{{ $label }}</li>
+    @endforeach
+</ol>
 
-<div class="admin-panel">
-<div class="admin-table-wrap"><table class="admin-table">
-<thead><tr><th>Supplier</th><th>Quotation No.</th><th>Date</th><th>Valid Until</th><th>Total</th><th>Status</th><th class="table-actions">Actions</th></tr></thead>
-<tbody>
-@forelse($purchaseRequest->quotations as $quotation)
-<tr>
-<td><strong>{{ data_get($quotation,'supplier.name','-') }}</strong></td>
-<td>{{ $quotation->quotation_number ?: '-' }}</td>
-<td>{{ optional($quotation->quotation_date)->format('d M Y') ?: '-' }}</td>
-<td>{{ optional($quotation->valid_until)->format('d M Y') ?: '-' }}</td>
-<td>{{ $quotation->currency }} {{ number_format((float)$quotation->total_amount,2) }}</td>
-<td><span class="status-chip {{ $quotation->status }}">{{ ucfirst(str_replace('_',' ',$quotation->status)) }}</span></td>
-<td class="table-actions"><button type="button" class="btn btn-outline btn-sm" data-modal-open="evaluateQuotation{{ $quotation->id }}"><i class="fas fa-star"></i> Evaluate</button></td>
-</tr>
-@empty<tr><td colspan="7"><div class="admin-empty">No quotations recorded for this request.</div></td></tr>@endforelse
-</tbody></table></div>
-</div>
+{{-- 1. Quotations --}}
+<section class="admin-panel src-section">
+    <div class="admin-panel-head"><div><h2>1. Quotations from pre-qualified suppliers</h2><p>{{ $purchaseRequest->quotations->count() }} received. Attach each supplier's quotation so evaluators can read it.</p></div>
+        @if($canCreate && $editable)<button type="button" class="btn btn-primary btn-sm" data-modal-open="addQuotationModal" @disabled($suppliers->isEmpty())><i class="fas fa-plus" aria-hidden="true"></i> Add quotation</button>@endif</div>
+    @if($suppliers->isEmpty() && $editable)<div class="alert alert-warning" role="status">No pre-qualified suppliers yet. <a href="{{ route('admin.procurement.suppliers.index') }}">Pre-qualify suppliers</a> first.</div>@endif
+    <div class="admin-table-wrap"><table class="admin-table">
+        <thead><tr><th>Supplier</th><th>Quotation no.</th><th>Date / valid until</th><th>Total</th><th>Document</th><th>Status</th>@if($canCreate && $editable)<th class="table-actions"></th>@endif</tr></thead>
+        <tbody>
+        @forelse($purchaseRequest->quotations as $quotation)
+            <tr>
+                <td><strong>{{ data_get($quotation, 'supplier.name', '-') }}</strong></td>
+                <td>{{ $quotation->quotation_number ?: '-' }}</td>
+                <td>{{ optional($quotation->quotation_date)->format('d M Y') ?: '-' }}<small class="admin-cell-hint">valid until {{ optional($quotation->valid_until)->format('d M Y') ?: '-' }}</small></td>
+                <td>{{ $money($quotation) }}<small class="admin-cell-hint">tax {{ number_format((float) $quotation->tax_amount, 2) }}</small></td>
+                <td>@if($quotation->document_path)<a href="{{ route('admin.procurement.quotations.document', $quotation) }}"><i class="fas fa-paperclip" aria-hidden="true"></i> Download</a>@else<span class="admin-cell-hint">None</span>@endif</td>
+                <td><span class="status-chip {{ $quotation->status }}">{{ ucfirst(str_replace('_', ' ', $quotation->status)) }}</span></td>
+                @if($canCreate && $editable)<td class="table-actions"><form method="POST" action="{{ route('admin.procurement.quotations.destroy', $quotation) }}" onsubmit="return confirm('Remove this quotation?')">@csrf @method('DELETE')<button class="btn-icon danger" aria-label="Remove quotation" title="Remove"><i class="fas fa-trash" aria-hidden="true"></i></button></form></td>@endif
+            </tr>
+        @empty
+            <tr><td colspan="7"><div class="admin-empty">No quotations recorded yet.</div></td></tr>
+        @endforelse
+        </tbody>
+    </table></div>
+</section>
 
+{{-- 2. Evaluation form --}}
+<section class="admin-panel src-section">
+    <div class="admin-panel-head"><div><h2>2. Evaluation form</h2><p>Evaluators score every quotation from 0 to 100 on each criterion. Weights decide how much each criterion counts and must add up to 100.</p></div>
+        @if($evaluation)<span class="status-chip {{ $status === 'open' ? 'submitted' : ($status === 'awarded' ? 'approved' : $status) }}">{{ ucfirst($status) }}</span>@endif</div>
+    @if($canCreate && $editable)
+        <form method="POST" action="{{ route('admin.procurement.evaluations.save', $purchaseRequest) }}" data-criteria-form>@csrf
+            <div class="modal-grid">
+                <div class="form-group"><label for="ev-title">Title *</label><input id="ev-title" name="title" value="{{ old('title', $evaluation?->title ?? 'Evaluation of quotations for '.$purchaseRequest->request_number) }}" required maxlength="190"></div>
+                <div class="form-group"><label for="ev-due">Scores due by</label><input id="ev-due" type="date" name="due_date" value="{{ old('due_date', optional($evaluation?->due_date)->format('Y-m-d')) }}"></div>
+                <div class="form-group full"><label for="ev-instructions">Instructions for evaluators</label><textarea id="ev-instructions" name="instructions" rows="2" placeholder="e.g. Read each quotation against the specifications. Score independently; do not discuss scores before submitting.">{{ old('instructions', $evaluation?->instructions) }}</textarea></div>
+            </div>
+            <div class="crit-row" style="font-weight:600"><span>Criterion</span><span>What evaluators should look for</span><span>Weight %</span><span></span></div>
+            <div data-criteria-rows>
+                @foreach($criteriaRows as $i => $criterion)
+                    <div class="crit-row" data-criterion-row>
+                        <input name="criteria[{{ $i }}][name]" value="{{ $criterion['name'] ?? '' }}" required maxlength="190" aria-label="Criterion name">
+                        <input name="criteria[{{ $i }}][description]" value="{{ $criterion['description'] ?? '' }}" maxlength="500" aria-label="Criterion description">
+                        <input type="number" name="criteria[{{ $i }}][weight]" value="{{ (float) ($criterion['weight'] ?? 0) }}" min="1" max="100" step="0.5" required aria-label="Weight" data-weight>
+                        <button type="button" class="btn-icon danger" data-remove-criterion aria-label="Remove criterion"><i class="fas fa-xmark" aria-hidden="true"></i></button>
+                    </div>
+                @endforeach
+            </div>
+            <p style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+                <button type="button" class="btn btn-outline btn-sm" data-add-criterion><i class="fas fa-plus" aria-hidden="true"></i> Add criterion</button>
+                <strong>Total weight: <span data-weight-total>0</span>%</strong>
+                <button class="btn btn-primary btn-sm">Save evaluation form</button>
+            </p>
+        </form>
+    @elseif($evaluation)
+        <p><strong>{{ $evaluation->title }}</strong>@if($evaluation->due_date) · due {{ $evaluation->due_date->format('d M Y') }}@endif</p>
+        @if($evaluation->instructions)<p class="form-hint" style="white-space:pre-line">{{ $evaluation->instructions }}</p>@endif
+        <div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Criterion</th><th>Guidance</th><th>Weight</th></tr></thead><tbody>
+            @foreach($evaluation->criteria as $criterion)<tr><td>{{ $criterion->name }}</td><td>{{ $criterion->description ?: '-' }}</td><td>{{ (float) $criterion->weight }}%</td></tr>@endforeach
+        </tbody></table></div>
+        <p class="form-hint">The form is locked because evaluators have been invited.</p>
+    @else
+        <div class="admin-empty">No evaluation form yet.</div>
+    @endif
+</section>
+
+{{-- 3. Committee --}}
+<section class="admin-panel src-section">
+    <div class="admin-panel-head"><div><h2>3. Evaluation committee</h2><p>Invited staff get a notification and score the quotations under <em>My Evaluations</em>.@if($results) {{ $results['submitted'] }} of {{ $results['invited'] }} have submitted.@endif</p></div>
+        @if($canCreate && $status === 'open')<form method="POST" action="{{ route('admin.procurement.evaluations.close', $purchaseRequest) }}" onsubmit="return confirm('Close the evaluation? Evaluators who have not submitted can no longer score.')">@csrf<button class="btn btn-outline btn-sm" @disabled(($results['submitted'] ?? 0) < 1)><i class="fas fa-lock" aria-hidden="true"></i> Close evaluation</button></form>@endif</div>
+    @if($evaluation && $evaluation->evaluators->isNotEmpty())
+        <div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Evaluator</th><th>Invited</th><th>Status</th><th>Recommends</th>@if($canCreate && in_array($status, ['draft', 'open'], true))<th></th>@endif</tr></thead><tbody>
+        @foreach($evaluation->evaluators as $evaluator)
+            <tr>
+                <td>{{ $evaluator->user?->name }}<small class="admin-cell-hint">{{ $evaluator->user?->email }}</small></td>
+                <td>{{ optional($evaluator->invited_at)->format('d M Y') }}</td>
+                <td>@if($evaluator->hasSubmitted())<span class="status-chip active">Submitted {{ $evaluator->submitted_at->format('d M') }}</span>@else<span class="status-chip draft">Pending</span>@endif</td>
+                <td>{{ $evaluator->hasSubmitted() ? ($purchaseRequest->quotations->firstWhere('id', $evaluator->recommended_quotation_id)?->supplier?->name ?? '-') : '-' }}</td>
+                @if($canCreate && in_array($status, ['draft', 'open'], true))<td>@unless($evaluator->hasSubmitted())<form method="POST" action="{{ route('admin.procurement.evaluations.evaluators.destroy', $evaluator) }}">@csrf @method('DELETE')<button class="btn-icon danger" aria-label="Remove {{ $evaluator->user?->name }}" title="Remove"><i class="fas fa-user-minus" aria-hidden="true"></i></button></form>@endunless</td>@endif
+            </tr>
+        @endforeach
+        </tbody></table></div>
+    @endif
+    @if($canCreate && in_array($status, ['draft', 'open'], true))
+        @php $invitedIds = $evaluation->evaluators->pluck("user_id")->all(); @endphp
+        <form method="POST" action="{{ route('admin.procurement.evaluations.invite', $purchaseRequest) }}" style="margin-top:12px">@csrf
+            <label for="staff-filter"><strong>Invite staff</strong></label>
+            <input id="staff-filter" type="search" placeholder="Filter staff by name..." data-staff-filter style="max-width:320px;display:block;margin:6px 0">
+            <div class="permission-check-grid" style="max-height:220px;overflow:auto">
+                @foreach($staff as $member)
+                    @continue(in_array($member->id, $invitedIds))
+                    <label class="permission-check" data-staff-option="{{ strtolower($member->name.' '.$member->email) }}"><input type="checkbox" name="user_ids[]" value="{{ $member->id }}"><span>{{ $member->name }}<small class="admin-cell-hint">{{ $member->email }}</small></span></label>
+                @endforeach
+            </div>
+            <button class="btn btn-primary btn-sm" style="margin-top:8px"><i class="fas fa-paper-plane" aria-hidden="true"></i> {{ $status === 'draft' ? 'Invite and open the evaluation' : 'Invite' }}</button>
+            @if($status === 'draft')<small class="form-hint">Inviting locks the form and the quotation list.</small>@endif
+        </form>
+    @elseif(! $evaluation)
+        <div class="admin-empty">Save the evaluation form first.</div>
+    @endif
+</section>
+
+{{-- 4. Results and award --}}
+@if($results && $results['submitted'] > 0)
+<section class="admin-panel src-section">
+    <div class="admin-panel-head"><div><h2>4. Results and award</h2><p>Averages of the {{ $results['submitted'] }} submitted score sheet(s), weighted by the form. Highest total ranks first.</p></div></div>
+    <div class="admin-table-wrap"><table class="admin-table score-matrix">
+        <thead><tr><th>Supplier</th>@foreach($evaluation->criteria as $c)<th title="{{ $c->name }}">{{ \Illuminate\Support\Str::limit($c->name, 22) }}<small class="admin-cell-hint">{{ (float) $c->weight }}%</small></th>@endforeach<th>Weighted total</th><th>Recommended by</th><th>Price</th><th>Rank</th></tr></thead>
+        <tbody>
+        @foreach($results['rows'] as $row)
+            <tr class="{{ $row['rank'] === 1 ? 'rank-1' : '' }}">
+                <td><strong>{{ $row['quotation']->supplier?->name }}</strong>@if($row['quotation']->status === 'selected') <span class="status-chip approved">Awarded</span>@endif</td>
+                @foreach($evaluation->criteria as $c)<td>{{ $row['criteria'][$c->id] ?? '-' }}</td>@endforeach
+                <td><strong>{{ $row['total'] ?? '-' }}</strong></td>
+                <td>{{ $row['recommendations'] }}</td>
+                <td>{{ $money($row['quotation']) }}</td>
+                <td>{{ $row['rank'] ?? '-' }}</td>
+            </tr>
+        @endforeach
+        </tbody>
+    </table></div>
+    <details style="margin-top:8px"><summary>Totals by evaluator</summary>
+        <div class="admin-table-wrap"><table class="admin-table score-matrix"><thead><tr><th>Evaluator</th>@foreach($purchaseRequest->quotations as $q)<th>{{ $q->supplier?->name }}</th>@endforeach<th>Comments</th></tr></thead><tbody>
+            @foreach($results['by_evaluator'] as $line)<tr><td>{{ $line['evaluator']->user?->name }}</td>@foreach($purchaseRequest->quotations as $q)<td>{{ $line['totals'][$q->id] }}</td>@endforeach<td style="text-align:left">{{ $line['evaluator']->comments ?: '-' }}</td></tr>@endforeach
+        </tbody></table></div>
+    </details>
+
+    @if($canApprove && in_array($status, ['closed', 'awarded'], true) && ! $po)
+        <form method="POST" action="{{ route('admin.procurement.evaluations.award', $purchaseRequest) }}" style="margin-top:14px">@csrf
+            <div class="modal-grid">
+                <div class="form-group"><label for="award-quotation">Award to *</label><select id="award-quotation" name="quotation_id" required>
+                    @foreach($results['rows'] as $row)<option value="{{ $row['quotation']->id }}" @selected($awarded ? $awarded->id === $row['quotation']->id : $row['rank'] === 1)>{{ $row['quotation']->supplier?->name }} - {{ $money($row['quotation']) }}{{ $row['rank'] ? ' (rank '.$row['rank'].')' : '' }}</option>@endforeach
+                </select></div>
+                <div class="form-group full"><label for="award-why">Justification *</label><textarea id="award-why" name="award_justification" rows="2" required placeholder="Why this supplier, especially if it is not the top-ranked one.">{{ old('award_justification', $evaluation->award_justification) }}</textarea></div>
+            </div>
+            <button class="btn btn-primary btn-sm"><i class="fas fa-award" aria-hidden="true"></i> {{ $awarded ? 'Change award' : 'Award contract' }}</button>
+        </form>
+    @elseif($status === 'open')
+        <p class="form-hint">Close the evaluation to award the contract.</p>
+    @endif
+</section>
+@endif
+
+{{-- 5. Purchase order --}}
+@if($awarded || $po)
+<section class="admin-panel src-section">
+    <div class="admin-panel-head"><div><h2>5. Purchase order</h2>@if($awarded)<p>Awarded to <strong>{{ $awarded->supplier?->name }}</strong> for {{ $money($awarded) }}@if($evaluation->awarder) by {{ $evaluation->awarder->name }}@endif.</p>@endif</div></div>
+    @if($po)
+        <p>Purchase order <strong>{{ $po->po_number }}</strong> issued {{ optional($po->order_date)->format('d M Y') }} · <span class="status-chip {{ $po->status }}">{{ ucfirst($po->status) }}</span> · <a href="{{ route('admin.procurement.purchase-orders.index', ['search' => $po->po_number]) }}">Open purchase orders</a></p>
+    @elseif($canApprove)
+        <form method="POST" action="{{ route('admin.procurement.purchase-orders.store') }}" class="admin-toolbar" style="padding:0">@csrf
+            <input type="hidden" name="purchase_request_id" value="{{ $purchaseRequest->id }}">
+            <input type="hidden" name="supplier_id" value="{{ $awarded->supplier_id }}">
+            <input type="hidden" name="currency" value="{{ $awarded->currency }}">
+            <label>Order date <input type="date" name="order_date" value="{{ now()->format('Y-m-d') }}" required></label>
+            <label>Expected delivery <input type="date" name="expected_delivery_date"></label>
+            <button class="btn btn-primary btn-sm"><i class="fas fa-file-invoice" aria-hidden="true"></i> Raise purchase order</button>
+        </form>
+    @endif
+</section>
+@endif
+
+@if($canCreate && $editable)
 <div class="eh-modal" id="addQuotationModal" aria-hidden="true"><div class="eh-modal-dialog">
-<div class="eh-modal-header"><div><h2>Add Quotation</h2><p>{{ $purchaseRequest->request_number }}</p></div><button type="button" class="eh-modal-close" data-modal-close><i class="fas fa-xmark"></i></button></div>
-<form method="POST" action="{{ route('admin.procurement.quotations.store',$purchaseRequest) }}">@csrf
+<div class="eh-modal-header"><div><h2>Add quotation</h2><p>{{ $purchaseRequest->request_number }} · pre-qualified suppliers only</p></div><button type="button" class="eh-modal-close" data-modal-close aria-label="Close"><i class="fas fa-xmark" aria-hidden="true"></i></button></div>
+<form method="POST" action="{{ route('admin.procurement.quotations.store', $purchaseRequest) }}" enctype="multipart/form-data">@csrf
 <div class="eh-modal-body"><div class="modal-grid">
-<div class="form-group full"><label>Supplier *</label><select name="supplier_id" required><option value="">Select approved supplier</option>@foreach($suppliers as $supplier)<option value="{{ $supplier->id }}">{{ $supplier->name }}</option>@endforeach</select></div>
-<div class="form-group"><label>Quotation Number</label><input name="quotation_number"></div>
-<div class="form-group"><label>Quotation Date</label><input type="date" name="quotation_date"></div>
-<div class="form-group"><label>Valid Until</label><input type="date" name="valid_until"></div>
-<div class="form-group"><label>Currency *</label><input name="currency" value="{{ $purchaseRequest->currency ?: 'UGX' }}" maxlength="3" required></div>
-<div class="form-group"><label>Subtotal *</label><input type="number" step=".01" min="0" name="subtotal" value="0" required></div>
-<div class="form-group"><label>Tax</label><input type="number" step=".01" min="0" name="tax_amount" value="0"></div>
-<div class="form-group"><label>Total *</label><input type="number" step=".01" min="0" name="total_amount" required></div>
+<div class="form-group full"><label for="q-supplier">Supplier *</label><select id="q-supplier" name="supplier_id" required><option value="">Select pre-qualified supplier</option>@foreach($suppliers as $supplier)@continue($purchaseRequest->quotations->contains('supplier_id', $supplier->id))<option value="{{ $supplier->id }}">{{ $supplier->name }}{{ $supplier->category ? ' · '.$supplier->category : '' }}</option>@endforeach</select></div>
+<div class="form-group"><label for="q-number">Quotation number</label><input id="q-number" name="quotation_number"></div>
+<div class="form-group"><label for="q-currency">Currency *</label><input id="q-currency" name="currency" value="{{ $purchaseRequest->currency ?: 'UGX' }}" maxlength="3" required></div>
+<div class="form-group"><label for="q-date">Quotation date</label><input id="q-date" type="date" name="quotation_date"></div>
+<div class="form-group"><label for="q-valid">Valid until</label><input id="q-valid" type="date" name="valid_until"></div>
+<div class="form-group"><label for="q-subtotal">Subtotal *</label><input id="q-subtotal" type="number" step=".01" min="0" name="subtotal" value="0" required data-q-subtotal></div>
+<div class="form-group"><label for="q-tax">Tax</label><input id="q-tax" type="number" step=".01" min="0" name="tax_amount" value="0" data-q-tax></div>
+<div class="form-group"><label for="q-total">Total *</label><input id="q-total" type="number" step=".01" min="0" name="total_amount" required data-q-total><small class="form-hint">Filled from subtotal + tax; change it if the quotation differs.</small></div>
+<div class="form-group full"><label for="q-doc">Quotation document</label><input id="q-doc" type="file" name="document" accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png"><small class="form-hint">PDF, Word, Excel or image, up to 10 MB. Evaluators can download it.</small></div>
 </div></div>
-<div class="eh-modal-footer"><button type="button" class="btn btn-outline" data-modal-close>Cancel</button><button class="btn btn-primary">Add Quotation</button></div>
+<div class="eh-modal-footer"><button type="button" class="btn btn-outline" data-modal-close>Cancel</button><button class="btn btn-primary">Add quotation</button></div>
 </form></div></div>
+@endif
 
-@foreach($purchaseRequest->quotations as $quotation)
-<div class="eh-modal" id="evaluateQuotation{{ $quotation->id }}" aria-hidden="true"><div class="eh-modal-dialog">
-<div class="eh-modal-header"><div><h2>Evaluate Quotation</h2><p>{{ data_get($quotation,'supplier.name','Supplier') }}</p></div><button type="button" class="eh-modal-close" data-modal-close><i class="fas fa-xmark"></i></button></div>
-<form method="POST" action="{{ route('admin.procurement.quotations.evaluate',$quotation) }}">@csrf
-<div class="eh-modal-body"><div class="modal-grid">
-<div class="form-group"><label>Technical Score</label><input type="number" step=".01" min="0" max="100" name="technical_score"></div>
-<div class="form-group"><label>Financial Score</label><input type="number" step=".01" min="0" max="100" name="financial_score"></div>
-<div class="form-group"><label>Overall Score</label><input type="number" step=".01" min="0" max="100" name="overall_score"></div>
-<div class="form-group"><label class="modal-check"><input type="checkbox" name="recommended" value="1"><span>Recommended supplier</span></label></div>
-<div class="form-group full"><label>Comments</label><textarea name="comments"></textarea></div>
-</div></div>
-<div class="eh-modal-footer"><button type="button" class="btn btn-outline" data-modal-close>Cancel</button><button class="btn btn-primary">Save Evaluation</button></div>
-</form></div></div>
-@endforeach
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const form = document.querySelector('[data-criteria-form]');
+    if (form) {
+        const rows = form.querySelector('[data-criteria-rows]');
+        const total = form.querySelector('[data-weight-total]');
+        let next = rows.children.length;
+        const sum = () => {
+            const value = [...rows.querySelectorAll('[data-weight]')].reduce((t, i) => t + (parseFloat(i.value) || 0), 0);
+            total.textContent = Math.round(value * 100) / 100;
+            total.style.color = Math.abs(value - 100) < 0.01 ? '#027a48' : '#b42318';
+        };
+        form.querySelector('[data-add-criterion]').addEventListener('click', () => {
+            const row = rows.querySelector('[data-criterion-row]').cloneNode(true);
+            row.querySelectorAll('input').forEach(input => { input.name = input.name.replace(/criteria\[\d+\]/, 'criteria[' + next + ']'); input.value = input.dataset.weight !== undefined ? 0 : ''; });
+            rows.appendChild(row); next++; sum();
+        });
+        rows.addEventListener('click', e => { const b = e.target.closest('[data-remove-criterion]'); if (b && rows.children.length > 1) { b.closest('[data-criterion-row]').remove(); sum(); } });
+        rows.addEventListener('input', sum);
+        sum();
+    }
+    const filter = document.querySelector('[data-staff-filter]');
+    filter?.addEventListener('input', () => document.querySelectorAll('[data-staff-option]').forEach(o => { o.hidden = !o.dataset.staffOption.includes(filter.value.toLowerCase()); }));
+    const sub = document.querySelector('[data-q-subtotal]'), tax = document.querySelector('[data-q-tax]'), tot = document.querySelector('[data-q-total]');
+    const fill = () => { tot.value = ((parseFloat(sub.value) || 0) + (parseFloat(tax.value) || 0)).toFixed(2); };
+    sub?.addEventListener('input', fill); tax?.addEventListener('input', fill);
+});
+</script>
 @endsection

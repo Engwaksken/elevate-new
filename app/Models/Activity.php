@@ -9,5 +9,6 @@ class Activity extends Model
     public function milestone(){ return $this->belongsTo(Milestone::class); }
     public function indicators(){ return $this->belongsToMany(Indicator::class)->withPivot('contribution_type')->withTimestamps(); }
     public function tasks(){ return $this->hasMany(Task::class); }
+    public function budgetLines(){ return $this->hasMany(BudgetLine::class)->orderBy('code')->orderBy('id'); }
     public function responsible(){ return $this->belongsTo(User::class, 'responsible_user_id'); }
 }

@@ -47,10 +47,10 @@ class PurchaseOrderController extends Controller
 
         return view('admin.procurement.purchase-orders.index',[
             'orders'=>$query->paginate($perPage)->withQueryString(),
-            'requests'=>PurchaseRequest::with('items')
-                ->whereIn('status',['approved','procurement_review'])
+            'requests'=>PurchaseRequest::with(['items','evaluation.awardedQuotation.supplier'])
+                ->whereIn('status',['approved','procurement_review','sourcing'])
                 ->latest()->get(),
-            'suppliers'=>Supplier::where('status','approved')->orderBy('name')->get(),
+            'suppliers'=>Supplier::prequalified()->orderBy('name')->get(),
             'stats'=>[
                 'total'=>PurchaseOrder::count(),
                 'issued'=>PurchaseOrder::where('status','issued')->count(),
@@ -70,15 +70,24 @@ class PurchaseOrderController extends Controller
             'currency'=>['required','string','size:3'],
         ]);
 
-        $pr=PurchaseRequest::with('items')->findOrFail($data['purchase_request_id']);
+        $pr=PurchaseRequest::with(['items','evaluation.awardedQuotation'])->findOrFail($data['purchase_request_id']);
 
-        DB::transaction(function() use($data,$pr,$numbers){
+        // After an evaluation, the order goes to the awarded supplier at the quoted price.
+        $awarded=$pr->evaluation?->status==='awarded' ? $pr->evaluation->awardedQuotation : null;
+        if($pr->evaluation && ! $awarded){
+            return back()->with('error','This request is being evaluated: award the contract before raising the purchase order.');
+        }
+        if($awarded && (int)$awarded->supplier_id!==(int)$data['supplier_id']){
+            return back()->with('error','The purchase order must go to the awarded supplier.');
+        }
+
+        DB::transaction(function() use($data,$pr,$numbers,$awarded){
             $po=PurchaseOrder::create([
                 ...$data,
                 'po_number'=>$numbers->next(),
-                'subtotal'=>$pr->estimated_total,
-                'tax_amount'=>0,
-                'total_amount'=>$pr->estimated_total,
+                'subtotal'=>$awarded ? $awarded->subtotal : $pr->estimated_total,
+                'tax_amount'=>$awarded ? $awarded->tax_amount : 0,
+                'total_amount'=>$awarded ? $awarded->total_amount : $pr->estimated_total,
                 'status'=>'issued',
                 'created_by'=>auth()->id(),
             ]);

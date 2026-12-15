@@ -1,0 +1,236 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\ProcurementEvaluation;
+use App\Models\ProcurementEvaluator;
+use App\Models\PurchaseOrder;
+use App\Models\PurchaseRequest;
+use App\Models\Quotation;
+use App\Models\Role;
+use App\Models\Supplier;
+use App\Models\User;
+use Database\Seeders\RolePermissionSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Tests\TestCase;
+
+/** Quotations from pre-qualified suppliers, staff evaluation committee, award, purchase order and report. */
+class ProcurementEvaluationFlowTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private User $officer;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(RolePermissionSeeder::class);
+        $this->officer = $this->staff('procurement-officer');
+    }
+
+    private function staff(?string $role = null): User
+    {
+        $user = User::factory()->create(['user_type' => 'staff', 'status' => 'active']);
+        if ($role) {
+            $user->roles()->attach(Role::where('slug', $role)->firstOrFail());
+        }
+
+        return $user;
+    }
+
+    private function supplier(string $name, string $status = 'approved', ?string $expires = null): Supplier
+    {
+        return Supplier::create(['name' => $name, 'status' => $status, 'prequalified_at' => $status === 'approved' ? now() : null, 'prequalification_expires_on' => $expires]);
+    }
+
+    private function request(): PurchaseRequest
+    {
+        $pr = PurchaseRequest::create([
+            'request_number' => 'PR-TEST-0001', 'requester_user_id' => $this->staff()->id, 'status' => 'approved',
+            'estimated_total' => 1000000, 'currency' => 'UGX', 'justification' => 'Laptops for field officers',
+        ]);
+        $pr->items()->create(['item_name' => 'Laptop', 'quantity' => 2, 'unit' => 'pcs', 'estimated_unit_cost' => 500000, 'estimated_total' => 1000000]);
+
+        return $pr;
+    }
+
+    private function quote(PurchaseRequest $pr, Supplier $supplier, float $total): Quotation
+    {
+        return Quotation::create(['purchase_request_id' => $pr->id, 'supplier_id' => $supplier->id, 'subtotal' => $total, 'total_amount' => $total, 'currency' => 'UGX', 'status' => 'received']);
+    }
+
+    private function criteria(): array
+    {
+        return [
+            ['name' => 'Technical compliance', 'weight' => 60],
+            ['name' => 'Price', 'weight' => 40],
+        ];
+    }
+
+    public function test_only_prequalified_suppliers_can_quote(): void
+    {
+        Storage::fake('local');
+        $pr = $this->request();
+        $pending = $this->supplier('Pending Ltd', 'pending');
+        $expired = $this->supplier('Expired Ltd', 'approved', now()->subDay()->toDateString());
+        $good = $this->supplier('Good Ltd');
+
+        foreach ([$pending, $expired] as $supplier) {
+            $this->actingAs($this->officer)->post(route('admin.procurement.quotations.store', $pr), [
+                'supplier_id' => $supplier->id, 'subtotal' => 100, 'total_amount' => 100, 'currency' => 'UGX',
+            ])->assertSessionHasErrors('supplier_id');
+        }
+
+        $this->actingAs($this->officer)->post(route('admin.procurement.quotations.store', $pr), [
+            'supplier_id' => $good->id, 'subtotal' => 100, 'total_amount' => 100, 'currency' => 'UGX',
+            'document' => UploadedFile::fake()->create('quote.pdf', 20, 'application/pdf'),
+        ])->assertSessionHasNoErrors();
+
+        $quotation = $pr->quotations()->sole();
+        $this->assertNotNull($quotation->document_path);
+        $this->assertSame('sourcing', $pr->fresh()->status);
+        $this->actingAs($this->officer)->get(route('admin.procurement.quotations.document', $quotation))->assertOk();
+        $this->actingAs($this->staff())->get(route('admin.procurement.quotations.document', $quotation))->assertForbidden();
+    }
+
+    public function test_form_weights_must_total_100(): void
+    {
+        $pr = $this->request();
+
+        $this->actingAs($this->officer)->post(route('admin.procurement.evaluations.save', $pr), [
+            'title' => 'Evaluation', 'criteria' => [['name' => 'A', 'weight' => 50], ['name' => 'B', 'weight' => 30]],
+        ])->assertSessionHasErrors();
+        $this->assertNull($pr->evaluation()->first());
+
+        $this->actingAs($this->officer)->post(route('admin.procurement.evaluations.save', $pr), [
+            'title' => 'Evaluation', 'criteria' => $this->criteria(),
+        ])->assertSessionHasNoErrors();
+        $this->assertSame(2, $pr->evaluation()->first()->criteria()->count());
+    }
+
+    public function test_full_flow_from_invitation_to_report(): void
+    {
+        $pr = $this->request();
+        $cheap = $this->quote($pr, $this->supplier('Cheap Ltd'), 900000);
+        $strong = $this->quote($pr, $this->supplier('Strong Ltd'), 1100000);
+        $evaluatorA = $this->staff();
+        $evaluatorB = $this->staff();
+        $outsider = $this->staff();
+
+        $this->actingAs($this->officer)->post(route('admin.procurement.evaluations.save', $pr), ['title' => 'Laptop evaluation', 'criteria' => $this->criteria()]);
+        $this->actingAs($this->officer)->post(route('admin.procurement.evaluations.invite', $pr), ['user_ids' => [$evaluatorA->id, $evaluatorB->id]])
+            ->assertSessionHasNoErrors();
+
+        $evaluation = ProcurementEvaluation::where('purchase_request_id', $pr->id)->sole();
+        $this->assertSame('open', $evaluation->status);
+        $this->assertDatabaseHas('user_notifications', ['user_id' => $evaluatorA->id]);
+
+        // Form and quotations are locked once evaluators are invited.
+        $this->actingAs($this->officer)->post(route('admin.procurement.evaluations.save', $pr), ['title' => 'x', 'criteria' => $this->criteria()])->assertSessionHas('error');
+        $this->actingAs($this->officer)->delete(route('admin.procurement.quotations.destroy', $cheap))->assertSessionHas('error');
+        $this->assertNotNull($cheap->fresh());
+
+        [$technical, $price] = $evaluation->criteria->sortBy('position')->values()->all();
+        $sheetA = ProcurementEvaluator::where('user_id', $evaluatorA->id)->sole();
+        $sheetB = ProcurementEvaluator::where('user_id', $evaluatorB->id)->sole();
+
+        // Only the invited evaluator can open a score sheet; they see it in My Evaluations.
+        $this->actingAs($outsider)->get(route('staff.evaluations.show', $sheetA))->assertForbidden();
+        $this->actingAs($evaluatorA)->get(route('staff.evaluations.index'))->assertOk()->assertSee('Laptop evaluation');
+        $this->actingAs($evaluatorA)->get(route('staff.evaluations.show', $sheetA))->assertOk()->assertSee('Cheap Ltd')->assertSee('Technical compliance');
+
+        $scores = fn ($techCheap, $priceCheap, $techStrong, $priceStrong) => [
+            $cheap->id => [$technical->id => $techCheap, $price->id => $priceCheap],
+            $strong->id => [$technical->id => $techStrong, $price->id => $priceStrong],
+        ];
+
+        // Submitting needs every score, a recommendation and the conflict declaration.
+        $this->actingAs($evaluatorA)->post(route('staff.evaluations.save', $sheetA), ['action' => 'submit', 'scores' => $scores(50, 90, null, 60), 'recommended_quotation_id' => $strong->id, 'no_conflict_declared' => 1])
+            ->assertSessionHasErrors();
+        $this->actingAs($evaluatorA)->post(route('staff.evaluations.save', $sheetA), ['action' => 'submit', 'scores' => $scores(50, 90, 90, 60), 'recommended_quotation_id' => $strong->id])
+            ->assertSessionHasErrors();
+        $this->assertNull($sheetA->fresh()->submitted_at);
+
+        // Drafts save partial work.
+        $this->actingAs($evaluatorB)->post(route('staff.evaluations.save', $sheetB), ['action' => 'draft', 'scores' => $scores(70, null, null, null)])->assertSessionHasNoErrors();
+        $this->assertNull($sheetB->fresh()->submitted_at);
+
+        $this->actingAs($evaluatorA)->post(route('staff.evaluations.save', $sheetA), ['action' => 'submit', 'scores' => $scores(50, 90, 90, 60), 'recommended_quotation_id' => $strong->id, 'no_conflict_declared' => 1])
+            ->assertSessionHasNoErrors();
+        $this->assertNotNull($sheetA->fresh()->submitted_at);
+
+        // Submitted sheets are locked.
+        $this->actingAs($evaluatorA)->post(route('staff.evaluations.save', $sheetA), ['action' => 'submit', 'scores' => $scores(100, 100, 0, 0), 'recommended_quotation_id' => $cheap->id, 'no_conflict_declared' => 1]);
+        $this->assertEquals(90, $sheetA->scores()->where('quotation_id', $strong->id)->where('procurement_evaluation_criterion_id', $technical->id)->value('score'));
+
+        // A purchase order cannot be raised before the award.
+        $this->actingAs($this->officer)->post(route('admin.procurement.purchase-orders.store'), ['purchase_request_id' => $pr->id, 'supplier_id' => $strong->supplier_id, 'order_date' => now()->toDateString(), 'currency' => 'UGX']);
+        $this->assertSame(0, PurchaseOrder::count());
+
+        $this->actingAs($this->officer)->post(route('admin.procurement.evaluations.close', $pr))->assertSessionHasNoErrors();
+        $this->assertSame('closed', $evaluation->fresh()->status);
+
+        // Late submissions are refused once closed.
+        $this->actingAs($evaluatorB)->post(route('staff.evaluations.save', $sheetB), ['action' => 'submit', 'scores' => $scores(70, 70, 70, 70), 'recommended_quotation_id' => $cheap->id, 'no_conflict_declared' => 1]);
+        $this->assertNull($sheetB->fresh()->submitted_at);
+
+        // Strong: 90*0.6 + 60*0.4 = 78 beats Cheap: 50*0.6 + 90*0.4 = 66.
+        $this->actingAs($this->officer)->get(route('admin.procurement.quotations.index', $pr))->assertOk()->assertSeeInOrder(['Strong Ltd', '78', 'Cheap Ltd', '66']);
+
+        $this->actingAs($this->officer)->post(route('admin.procurement.evaluations.award', $pr), ['quotation_id' => $strong->id])->assertSessionHasErrors('award_justification');
+        $this->actingAs($this->officer)->post(route('admin.procurement.evaluations.award', $pr), ['quotation_id' => $strong->id, 'award_justification' => 'Highest weighted score.'])
+            ->assertSessionHasNoErrors();
+        $this->assertSame('awarded', $evaluation->fresh()->status);
+        $this->assertSame('selected', $strong->fresh()->status);
+        $this->assertSame('not_selected', $cheap->fresh()->status);
+
+        // The order must go to the awarded supplier, at the quoted price.
+        $this->actingAs($this->officer)->post(route('admin.procurement.purchase-orders.store'), ['purchase_request_id' => $pr->id, 'supplier_id' => $cheap->supplier_id, 'order_date' => now()->toDateString(), 'currency' => 'UGX']);
+        $this->assertSame(0, PurchaseOrder::count());
+        $this->actingAs($this->officer)->post(route('admin.procurement.purchase-orders.store'), ['purchase_request_id' => $pr->id, 'supplier_id' => $strong->supplier_id, 'order_date' => now()->toDateString(), 'currency' => 'UGX']);
+        $this->assertEquals(1100000, PurchaseOrder::sole()->total_amount);
+
+        $this->actingAs($this->officer)->get(route('admin.procurement.report', $pr))->assertOk()
+            ->assertSee('Procurement process report')->assertSee('Highest weighted score.')->assertSee(PurchaseOrder::sole()->po_number);
+        $pdf = $this->actingAs($this->officer)->get(route('admin.procurement.report', [$pr, 'format' => 'pdf']));
+        $pdf->assertOk();
+        $this->assertStringContainsString('application/pdf', $pdf->headers->get('Content-Type'));
+    }
+
+    public function test_plain_staff_cannot_run_evaluations_or_award(): void
+    {
+        $pr = $this->request();
+        $staff = $this->staff();
+
+        $this->actingAs($staff)->post(route('admin.procurement.evaluations.save', $pr), ['title' => 'x', 'criteria' => $this->criteria()])->assertForbidden();
+        $this->actingAs($staff)->get(route('admin.procurement.report', $pr))->assertForbidden();
+        $this->actingAs($this->staff('finance'))->post(route('admin.procurement.evaluations.invite', $pr), ['user_ids' => [$staff->id]])->assertForbidden();
+    }
+
+    public function test_procurement_officer_adds_and_prequalifies_suppliers(): void
+    {
+        $this->actingAs($this->officer)->post(route('admin.procurement.suppliers.store'), ['name' => 'New Supplies Ltd', 'bank_account_number' => '0123456789'])
+            ->assertSessionHasNoErrors();
+        $supplier = Supplier::where('name', 'New Supplies Ltd')->sole();
+        $this->assertSame('pending', $supplier->status);
+        $this->assertFalse($supplier->isPrequalified());
+
+        $this->actingAs($this->officer)->post(route('admin.procurement.suppliers.store'), ['name' => 'New Supplies Ltd'])->assertSessionHasErrors('name');
+
+        $this->actingAs($this->officer)->put(route('admin.procurement.suppliers.update', $supplier), ['name' => 'New Supplies Ltd', 'phone' => '0700000000', 'bank_account_number' => ''])
+            ->assertSessionHasNoErrors();
+        $this->assertSame('0123456789', $supplier->fresh()->bank_account_number_encrypted);
+
+        $this->actingAs($this->officer)->post(route('admin.procurement.suppliers.approve', $supplier), ['prequalification_expires_on' => now()->addYear()->toDateString(), 'prequalification_notes' => 'Documents checked'])
+            ->assertSessionHasNoErrors();
+        $this->assertTrue($supplier->fresh()->isPrequalified());
+
+        $this->actingAs($this->officer)->post(route('admin.procurement.suppliers.status', $supplier), ['status' => 'suspended']);
+        $this->assertFalse($supplier->fresh()->isPrequalified());
+
+        $this->actingAs($this->staff())->post(route('admin.procurement.suppliers.store'), ['name' => 'Other'])->assertForbidden();
+        $this->actingAs($this->officer)->get(route('admin.procurement.suppliers.index'))->assertOk()->assertSee('New Supplies Ltd');
+    }
+}

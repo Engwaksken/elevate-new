@@ -10,11 +10,18 @@
     </div>
     <div class="admin-page-actions">
         <x-export-buttons />
+        @if(auth()->user()->hasPermission('assets.manage'))
+        <button type="button" class="btn btn-outline" data-modal-open="importAssetsModal"><i class="fas fa-file-arrow-up" aria-hidden="true"></i> Bulk upload</button>
+        @endif
         <button type="button" class="btn btn-primary" data-modal-open="createAssetModal">
             <i class="fas fa-plus"></i> Register Asset
         </button>
     </div>
 </div>
+
+@if(session('import_errors'))
+<div class="alert alert-danger" role="alert"><strong>The upload was not imported:</strong><ul style="margin:6px 0 0 18px">@foreach(session('import_errors') as $importError)<li>{{ $importError }}</li>@endforeach</ul></div>
+@endif
 
 <div class="admin-stats-grid compact">
 @foreach([
@@ -353,4 +360,28 @@ $bulkTableId = 'assetsTable';
 @endif
 @endforeach
 
+@if(auth()->user()->hasPermission('assets.manage'))
+<div class="eh-modal" id="importAssetsModal" aria-hidden="true"><div class="eh-modal-dialog">
+<div class="eh-modal-header"><div><h2>Bulk upload assets</h2><p>Register many assets at once from a spreadsheet.</p></div><button type="button" class="eh-modal-close" data-modal-close aria-label="Close"><i class="fas fa-xmark" aria-hidden="true"></i></button></div>
+<form method="POST" action="{{ route('admin.assets.import') }}" enctype="multipart/form-data">@csrf
+<div class="eh-modal-body">
+    <ol style="margin:0 0 12px 18px;line-height:1.7">
+        <li><a href="{{ route('admin.assets.import-template') }}"><i class="fas fa-download" aria-hidden="true"></i> Download the template</a> and open it in Excel.</li>
+        <li>Replace the example row with your assets, one per row. Only <strong>description</strong> is required.</li>
+        <li>Save as CSV or Excel and upload it here. Every row is checked first; nothing is saved if a row has a problem.</li>
+    </ol>
+    <details style="margin-bottom:12px"><summary>Column guide</summary>
+        <table class="admin-table" style="margin-top:6px"><tbody>
+        @foreach(\App\Services\Assets\AssetImporter::COLUMNS as $column => [$required, $example, $hint])
+            <tr><td><code>{{ $column }}</code>{{ $required ? ' *' : '' }}</td><td>{{ $hint ?: '-' }}</td></tr>
+        @endforeach
+        </tbody></table>
+        @if($categories->isNotEmpty())<p class="form-hint">Categories: {{ $categories->pluck('name')->join(', ') }}.</p>@endif
+    </details>
+    <div class="form-group"><label for="asset-import-file">File (CSV, XLS or XLSX, up to 10 MB) *</label><input id="asset-import-file" type="file" name="file" accept=".csv,.xls,.xlsx" required></div>
+    <small class="form-hint">Asset codes are created automatically and every asset starts as Available.</small>
+</div>
+<div class="eh-modal-footer"><button type="button" class="btn btn-outline" data-modal-close>Cancel</button><button class="btn btn-primary"><i class="fas fa-file-arrow-up" aria-hidden="true"></i> Upload</button></div>
+</form></div></div>
+@endif
 @endsection

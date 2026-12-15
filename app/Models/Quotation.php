@@ -7,4 +7,5 @@ class Quotation extends Model
     protected $casts=['quotation_date'=>'date','valid_until'=>'date','subtotal'=>'decimal:2','tax_amount'=>'decimal:2','total_amount'=>'decimal:2'];
     public function supplier(){ return $this->belongsTo(Supplier::class); }
     public function items(){ return $this->hasMany(QuotationItem::class); }
+    public function purchaseRequest(){ return $this->belongsTo(PurchaseRequest::class); }
 }

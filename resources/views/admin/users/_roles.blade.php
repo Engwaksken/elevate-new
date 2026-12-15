@@ -12,7 +12,7 @@
                 @foreach($group['roles'] as $role)
                     @php($hint = \App\Support\RoleGroups::hint($role))
                     <label class="permission-check" for="{{ $prefix }}-role-{{ $role->id }}" @if($hint) title="{{ $hint }}" @endif>
-                        <input id="{{ $prefix }}-role-{{ $role->id }}" type="checkbox" name="roles[]" value="{{ $role->id }}" @checked(in_array((int) $role->id, $selectedRoles, true))>
+                        <input type="checkbox" name="roles[]" value="{{ $role->id }}" @checked(in_array((int) $role->id, $selectedRoles, true)) id="{{ $prefix }}-role-{{ $role->id }}">
                         <span>{{ $role->name }}@if($hint)<small class="admin-cell-hint">{{ $hint }}</small>@endif</span>
                     </label>
                 @endforeach
