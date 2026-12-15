@@ -17,6 +17,16 @@ class FinanceNumbers
         return $this->next('payment_vouchers', 'voucher_number', 'PV');
     }
 
+    public function conceptNote(): string
+    {
+        return $this->next('concept_notes', 'reference_number', 'CN');
+    }
+
+    public function acknowledgement(): string
+    {
+        return $this->next('payment_acknowledgements', 'reference_number', 'ACK');
+    }
+
     private function next(string $table, string $column, string $prefix): string
     {
         $stem = $prefix.'-'.now()->format('Y').'-';

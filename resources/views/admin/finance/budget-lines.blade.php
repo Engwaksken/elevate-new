@@ -21,7 +21,7 @@
 
 <div class="admin-stats-grid compact">
     @foreach([['activities', 'Activities', 'fa-list-check'], ['without', 'Activities without a budget', 'fa-triangle-exclamation'], ['lines', 'Budget lines', 'fa-bars'], ['budget', 'Total budgeted', 'fa-coins']] as [$k, $label, $icon])
-        <div class="admin-stat"><span class="admin-stat-icon"><i class="fas {{ $icon }}" aria-hidden="true"></i></span><div><small>{{ $label }}</small><strong>{{ $k === 'budget' ? $fmt($stats[$k]) : number_format($stats[$k]) }}</strong></div></div>
+        <div class="admin-stat"><span class="admin-stat-icon"><i class="fas {{ $icon }}" aria-hidden="true"></i></span><div><small>{{ $label }}</small><strong @if($k === 'budget') title="{{ $fmt($stats[$k]) }}" @endif>{{ $k === 'budget' ? \App\Support\FinanceAccess::compact($stats[$k]) : number_format($stats[$k]) }}</strong></div></div>
     @endforeach
 </div>
 

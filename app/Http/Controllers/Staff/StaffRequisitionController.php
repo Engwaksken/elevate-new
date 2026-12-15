@@ -16,10 +16,10 @@ class StaffRequisitionController extends Controller
         $mine = FinanceRequisition::where('requester_user_id', $request->user()->id);
 
         return view('staff.requisitions.index', [
-            'requisitions' => (clone $mine)->with(['budgetLine.activity:id,title,activity_code', 'items', 'reviewer:id,name'])->latest()->paginate(15),
+            'requisitions' => (clone $mine)->with(['budgetLine.activity:id,title,activity_code', 'items', 'reviewer:id,name', 'approver:id,name', 'requester:id,name', 'acknowledgements', 'conceptNote:id,reference_number,title,location,start_date', 'activity:id,title'])->latest()->paginate(15),
             'stats' => [
                 'draft' => (clone $mine)->where('status', 'draft')->count(),
-                'submitted' => (clone $mine)->where('status', 'submitted')->count(),
+                'submitted' => (clone $mine)->whereIn('status', ['submitted', 'reviewed'])->count(),
                 'approved' => (clone $mine)->whereIn('status', ['approved', 'paid'])->count(),
                 'rejected' => (clone $mine)->where('status', 'rejected')->count(),
             ],

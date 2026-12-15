@@ -93,14 +93,25 @@ class FinanceModuleTest extends TestCase
         $req = $this->requisition($staff, $line, 400000);
         $this->assertSame('submitted', $req->status);
         $this->assertStringStartsWith('REQ-', $req->requisition_number);
-        $this->assertDatabaseHas('user_notifications', ['user_id' => $this->approver->id]);
+        // Finance is asked to review first; the approver is asked after the review.
+        $this->assertDatabaseHas('user_notifications', ['user_id' => $this->finance->id]);
+        $this->assertDatabaseMissing('user_notifications', ['user_id' => $this->approver->id]);
 
         // Nobody approves their own requisition; rejection needs a reason.
         $own = $this->requisition($this->approver, $line, 1000);
         $this->actingAs($this->approver)->post(route('admin.finance.requisitions.decide', $own), ['decision' => 'approved'])->assertSessionHasErrors();
-        $this->actingAs($this->approver)->post(route('admin.finance.requisitions.decide', $req), ['decision' => 'rejected'])->assertSessionHasErrors('review_notes');
+        $this->actingAs($this->finance)->post(route('admin.finance.requisitions.decide', $req), ['decision' => 'rejected'])->assertSessionHasErrors('review_notes');
+
+        // Prepared -> reviewed (finance) -> approved (an approver other than the reviewer).
+        $this->actingAs($this->approver)->post(route('admin.finance.requisitions.decide', $req), ['decision' => 'approved'])->assertSessionHasErrors('decision');
         $this->actingAs($this->finance)->post(route('admin.finance.requisitions.decide', $req), ['decision' => 'approved'])->assertSessionHasNoErrors();
+        $this->assertSame('reviewed', $req->fresh()->status);
+        $this->assertSame($this->finance->id, $req->fresh()->reviewed_by);
+        $this->assertDatabaseHas('user_notifications', ['user_id' => $this->approver->id]);
+        $this->actingAs($this->finance)->post(route('admin.finance.requisitions.decide', $req), ['decision' => 'approved'])->assertSessionHasErrors('decision');
+        $this->actingAs($this->approver)->post(route('admin.finance.requisitions.decide', $req), ['decision' => 'approved'])->assertSessionHasNoErrors();
         $this->assertSame('approved', $req->fresh()->status);
+        $this->assertSame($this->approver->id, $req->fresh()->approved_by);
 
         $balance = app(BudgetBalance::class)->line($line);
         $this->assertEquals(400000, $balance['committed']);

@@ -1834,7 +1834,9 @@ Route::prefix('admin/finance')->name('admin.finance.')->middleware(['auth', 'sta
     Route::controller(\App\Http\Controllers\Admin\Finance\RequisitionController::class)->prefix('requisitions')->name('requisitions.')->group(function () use ($view) {
         Route::get('/', 'index')->middleware($view)->name('index');
         Route::post('/', 'store')->middleware('permission:finance.manage')->name('store');
-        Route::post('/{requisition}/decide', 'decide')->middleware('permission:finance.approve')->name('decide');
+        Route::post('/{requisition}/decide', 'decide')->middleware('permission:finance.manage|finance.approve')->name('decide');
+        // The requester or finance viewers (checked in the controller).
+        Route::get('/{requisition}/pdf', 'pdf')->name('pdf');
     });
     Route::controller(\App\Http\Controllers\Admin\Finance\PaymentVoucherController::class)->prefix('vouchers')->name('vouchers.')->group(function () use ($view) {
         Route::get('/', 'index')->middleware($view)->name('index');
@@ -1843,5 +1845,26 @@ Route::prefix('admin/finance')->name('admin.finance.')->middleware(['auth', 'sta
         Route::post('/{voucher}/pay', 'pay')->middleware('permission:finance.manage')->name('pay');
         Route::post('/{voucher}/cancel', 'cancel')->middleware('permission:finance.manage|finance.approve')->name('cancel');
         Route::get('/{voucher}/pdf', 'pdf')->middleware($view)->name('pdf');
+    });
+    Route::get('/reports/budget-vs-actual', [\App\Http\Controllers\Admin\Finance\FinanceReportController::class, 'budgetVsActual'])->middleware($view)->name('reports.budget-vs-actual');
+    Route::controller(\App\Http\Controllers\Admin\Finance\ConceptNoteController::class)->prefix('concept-notes')->name('concept-notes.')->group(function () {
+        $see = 'permission:concept_notes.approve|finance.view|finance.manage|finance.approve';
+        Route::get('/', 'index')->middleware($see)->name('index');
+        Route::get('/{conceptNote}', 'show')->middleware($see)->name('show');
+        Route::get('/{conceptNote}/pdf', 'pdf')->middleware($see)->name('pdf');
+        Route::post('/{conceptNote}/decide', 'decide')->middleware('permission:concept_notes.approve')->name('decide');
+        Route::post('/{conceptNote}/add-to-budget', 'addToBudget')->middleware('permission:finance.manage')->name('add-to-budget');
+    });
+    // Acknowledgement forms: finance, or the staff member who received the advance (checked in the controller).
+    Route::controller(\App\Http\Controllers\Admin\Finance\AcknowledgementController::class)->prefix('acknowledgements')->name('acknowledgements.')->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::get('/blank-form', 'blank')->name('blank');
+        Route::post('/', 'store')->name('store');
+        Route::get('/requisition/{requisition}/forms', 'batch')->name('batch');
+        Route::post('/{acknowledgement}/upload', 'upload')->name('upload');
+        Route::post('/{acknowledgement}/check', 'check')->name('check');
+        Route::get('/{acknowledgement}/pdf', 'pdf')->name('pdf');
+        Route::get('/{acknowledgement}/signed', 'document')->name('document');
+        Route::delete('/{acknowledgement}', 'destroy')->name('destroy');
     });
 });

@@ -22,6 +22,10 @@ class RequisitionService
             'budget_line_id' => ['required', 'exists:budget_lines,id'],
             'purpose' => ['required', 'string', 'max:5000'],
             'payee_name' => ['nullable', 'string', 'max:190'],
+            'project_code' => ['nullable', 'string', 'max:50'],
+            'donor_code' => ['nullable', 'string', 'max:100'],
+            'gl_code' => ['nullable', 'string', 'max:100'],
+            'concept_note_id' => ['nullable', 'exists:concept_notes,id'],
             'needed_by' => ['nullable', 'date'],
             'items' => ['required', 'array', 'min:1', 'max:50'],
             'items.*.description' => ['required', 'string', 'max:255'],
@@ -43,6 +47,11 @@ class RequisitionService
                 'type' => $data['type'],
                 'purpose' => $data['purpose'],
                 'payee_name' => $data['payee_name'] ?? null,
+                // Project code defaults to the activity's project.
+                'project_code' => ($data['project_code'] ?? null) ?: $line->activity?->project?->code,
+                'donor_code' => ($data['donor_code'] ?? null) ?: $line->funding_source,
+                'gl_code' => ($data['gl_code'] ?? null) ?: $line->code,
+                'concept_note_id' => $data['concept_note_id'] ?? null,
                 'needed_by' => $data['needed_by'] ?? null,
                 'currency' => $line->currency,
                 'status' => 'draft',
@@ -75,35 +84,69 @@ class RequisitionService
 
         $requisition->update(['status' => 'submitted', 'submitted_at' => now()]);
 
-        $approvers = User::where('user_type', 'staff')->where('status', 'active')
-            ->whereKeyNot($requisition->requester_user_id)
-            ->get()->filter(fn (User $u) => $u->hasPermission('finance.approve'));
-        $this->notifications->notifyMany($approvers, 'finance_requisition', 'Requisition awaiting approval',
-            "{$requisition->requisition_number}: {$requisition->currency} ".number_format((float) $requisition->amount, 2),
-            route('admin.finance.requisitions.index', ['status' => 'submitted']), ['finance_requisition_id' => $requisition->id]);
+        $this->notifyStage($requisition, 'finance.manage', 'Requisition awaiting review', 'submitted');
     }
 
-    public function decide(FinanceRequisition $requisition, User $reviewer, string $decision, ?string $notes): void
+    /**
+     * Two checks, as on the WITU requisition form:
+     *  - submitted -> reviewed: finance (finance.manage) checks codes, amounts and budget;
+     *  - reviewed  -> approved: an approver (finance.approve) who is neither the requester nor the reviewer.
+     * Either check can reject (with a reason).
+     */
+    public function decide(FinanceRequisition $requisition, User $user, string $decision, ?string $notes): void
     {
-        if ($requisition->status !== 'submitted') {
-            throw ValidationException::withMessages(['decision' => 'Only submitted requisitions can be approved or rejected.']);
+        $stage = $requisition->status;
+        if (! in_array($stage, ['submitted', 'reviewed'], true)) {
+            throw ValidationException::withMessages(['decision' => 'This requisition is not waiting for a decision.']);
         }
-        if (! \App\Support\FinanceAccess::isIndependent($reviewer, $requisition->requester_user_id)) {
-            throw ValidationException::withMessages(['decision' => 'You cannot approve your own requisition.']);
+        if (! \App\Support\FinanceAccess::isIndependent($user, $requisition->requester_user_id)) {
+            throw ValidationException::withMessages(['decision' => 'You cannot review or approve your own requisition.']);
         }
-        if ($decision === 'approved') {
+        if ($stage === 'submitted' && ! $user->hasPermission('finance.manage')) {
+            throw ValidationException::withMessages(['decision' => 'Finance must review this requisition before it is approved.']);
+        }
+        if ($stage === 'reviewed') {
+            if (! $user->hasPermission('finance.approve')) {
+                throw ValidationException::withMessages(['decision' => 'Only an approver can approve a reviewed requisition.']);
+            }
+            if (! \App\Support\FinanceAccess::isIndependent($user, $requisition->reviewed_by)) {
+                throw ValidationException::withMessages(['decision' => 'The person who reviewed a requisition cannot also approve it.']);
+            }
+        }
+        if ($decision === 'rejected') {
+            if (blank($notes)) {
+                throw ValidationException::withMessages(['review_notes' => 'Give a reason when rejecting.']);
+            }
+        } else {
             $this->ensureWithinBudget($requisition);
-        } elseif (blank($notes)) {
-            throw ValidationException::withMessages(['review_notes' => 'Give a reason when rejecting.']);
         }
 
-        $requisition->update(['status' => $decision, 'reviewed_by' => $reviewer->id, 'reviewed_at' => now(), 'review_notes' => $notes]);
+        $outcome = $decision === 'rejected' ? 'rejected' : ($stage === 'submitted' ? 'reviewed' : 'approved');
+        $changes = ['status' => $outcome, 'review_notes' => $notes ?: $requisition->review_notes];
+        $changes += $stage === 'submitted'
+            ? ['reviewed_by' => $user->id, 'reviewed_at' => now()]
+            : ['approved_by' => $user->id, 'approved_at' => now()];
+        $requisition->update($changes);
 
+        if ($outcome === 'reviewed') {
+            $this->notifyStage($requisition, 'finance.approve', 'Requisition awaiting approval', 'reviewed');
+        }
         if ($requisition->requester) {
+            $label = FinanceRequisition::STATUS_LABELS[$outcome] ?? $outcome;
             $this->notifications->notify($requisition->requester, 'finance_requisition',
-                "Requisition {$requisition->requisition_number} {$decision}", $notes,
+                "Requisition {$requisition->requisition_number}: ".strtolower($outcome === 'reviewed' ? 'reviewed by finance' : $label), $notes,
                 route('staff.requisitions.index'), ['finance_requisition_id' => $requisition->id]);
         }
+    }
+
+    private function notifyStage(FinanceRequisition $requisition, string $permission, string $title, string $status): void
+    {
+        $users = User::where('user_type', 'staff')->where('status', 'active')
+            ->whereKeyNot($requisition->requester_user_id)
+            ->get()->filter(fn (User $u) => $u->hasPermission($permission));
+        $this->notifications->notifyMany($users, 'finance_requisition', $title,
+            "{$requisition->requisition_number}: {$requisition->currency} ".number_format((float) $requisition->amount, 2),
+            route('admin.finance.requisitions.index', ['status' => $status]), ['finance_requisition_id' => $requisition->id]);
     }
 
     private function ensureWithinBudget(FinanceRequisition $requisition): void
@@ -113,7 +156,7 @@ class RequisitionService
             return;
         }
         // An approved requisition is already counted as committed: only check new money.
-        $available = $this->balance->line($line)['available'] + ($requisition->status === 'approved' ? (float) $requisition->amount : 0);
+        $available = $this->balance->line($line)['available'];
         if ((float) $requisition->amount > $available + 0.001) {
             throw ValidationException::withMessages(['budget_line_id' => sprintf(
                 'This needs %s %s but only %s is left on budget line "%s". Ask finance to revise the budget.',

@@ -1,0 +1,199 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Activity;
+use App\Models\BudgetLine;
+use App\Models\ConceptNote;
+use App\Models\FinanceRequisition;
+use App\Models\PaymentAcknowledgement;
+use App\Models\PaymentVoucher;
+use App\Models\Role;
+use App\Models\User;
+use App\Models\Workplan;
+use App\Support\AmountInWords;
+use Database\Seeders\RolePermissionSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Tests\TestCase;
+
+/** Concept notes, WITU requisition and acknowledgement forms, and the budget vs actual report. */
+class FinanceDocumentsTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private User $finance;
+    private User $director;
+    private User $staff;
+    private Activity $activity;
+    private BudgetLine $line;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(RolePermissionSeeder::class);
+        $this->finance = $this->user('finance');
+        $this->director = $this->user('executive-director');
+        $this->staff = $this->user();
+        $this->activity = Activity::create(['workplan_id' => Workplan::create(['title' => 'Plan 2027'])->id, 'title' => 'Learning visit', 'activity_code' => 'A7']);
+        $this->line = BudgetLine::create(['activity_id' => $this->activity->id, 'code' => '7.1', 'description' => 'Field costs', 'quantity' => 1, 'unit_cost' => 5000000, 'frequency' => 1, 'currency' => 'UGX', 'funding_source' => 'Mastercard Foundation']);
+    }
+
+    private function user(?string $role = null): User
+    {
+        $user = User::factory()->create(['user_type' => 'staff', 'status' => 'active']);
+        if ($role) {
+            $user->roles()->attach(Role::where('slug', $role)->firstOrFail());
+        }
+
+        return $user;
+    }
+
+    private function assertPdf($response): void
+    {
+        $response->assertOk();
+        $this->assertStringContainsString('application/pdf', $response->headers->get('Content-Type'));
+    }
+
+    public function test_amount_in_words(): void
+    {
+        $this->assertSame('Four million one hundred and ninety thousand Uganda Shillings only', AmountInWords::convert(4190000, 'UGX'));
+        $this->assertSame('One hundred and five US Dollars and fifty cents only', AmountInWords::convert(105.5, 'USD'));
+        $this->assertSame('Twenty-one thousand and seven Uganda Shillings only', AmountInWords::convert(21007));
+    }
+
+    public function test_concept_note_write_approve_and_raise_requisition(): void
+    {
+        $payload = [
+            'title' => 'WITU Participation in the Learning Visit', 'location' => 'Western Uganda', 'start_date' => '2027-10-13', 'end_date' => '2027-10-16',
+            'activity_id' => $this->activity->id, 'currency' => 'UGX',
+            'sections' => ['background' => 'Programme background.', 'purpose' => 'To support the visit.', 'objectives' => "1. Review progress\n2. Validate data"],
+            'schedule' => [['date' => '2027-10-13', 'activity' => 'Travel', 'location' => 'Kampala–Fort Portal', 'focus' => 'Prepare']],
+            'budget' => [
+                ['item' => 'Full day per diem', 'days' => 2, 'rate' => 150000, 'quantity' => 3, 'remarks' => '14–15 October'],
+                ['item' => 'Vehicle hire', 'days' => 4, 'rate' => 300000, 'quantity' => 1],
+                ['item' => '', 'days' => 1, 'rate' => 0, 'quantity' => 1],
+            ],
+            'action' => 'submit',
+        ];
+        $this->actingAs($this->staff)->post(route('staff.concept-notes.store'), $payload)->assertSessionHasNoErrors();
+
+        $note = ConceptNote::sole();
+        $this->assertSame('submitted', $note->status);
+        $this->assertEquals(2100000, $note->total_amount);
+        $this->assertSame('Western Uganda | 13–16 October 2027', $note->subtitle());
+        $this->assertSame(2, $note->budgetItems()->count());
+        $this->assertDatabaseHas('user_notifications', ['user_id' => $this->director->id]);
+
+        // Locked once submitted; only approvers decide; the author sees it in the list.
+        $this->actingAs($this->staff)->get(route('staff.concept-notes.edit', $note))->assertForbidden();
+        $this->actingAs($this->user())->get(route('admin.finance.concept-notes.show', $note))->assertForbidden();
+        $this->actingAs($this->finance)->post(route('admin.finance.concept-notes.decide', $note), ['decision' => 'approved'])->assertForbidden();
+        $this->actingAs($this->director)->get(route('admin.finance.concept-notes.show', $note))->assertOk()->assertSee('CONCEPT NOTE')->assertSee('Specific Objectives')->assertSee('2,100,000');
+        $this->actingAs($this->director)->post(route('admin.finance.concept-notes.decide', $note), ['decision' => 'returned'])->assertSessionHasErrors('review_notes');
+        $this->actingAs($this->director)->post(route('admin.finance.concept-notes.decide', $note), ['decision' => 'approved'])->assertSessionHasNoErrors();
+        $this->assertSame('approved', $note->fresh()->status);
+
+        $this->assertPdf($this->actingAs($this->staff)->get(route('staff.concept-notes.pdf', $note)));
+        $this->actingAs($this->user())->get(route('staff.concept-notes.pdf', $note))->assertForbidden();
+
+        // Requisition from the approved budget: quantity = days x quantity, unit cost = rate.
+        $this->actingAs($this->staff)->post(route('staff.concept-notes.requisition', $note), ['budget_line_id' => $this->line->id, 'type' => 'cash_advance', 'submit_now' => 1])->assertSessionHasNoErrors();
+        $requisition = FinanceRequisition::sole();
+        $this->assertSame('submitted', $requisition->status);
+        $this->assertSame($note->id, $requisition->concept_note_id);
+        $this->assertEquals(2100000, $requisition->amount);
+        $this->assertEquals(6, $requisition->items()->first()->quantity);
+        $this->assertSame('Mastercard Foundation', $requisition->donor_code);
+        $this->assertSame('7.1', $requisition->gl_code);
+
+        // Finance adds the concept note budget to the activity once.
+        $this->actingAs($this->finance)->post(route('admin.finance.concept-notes.add-to-budget', $note))->assertSessionHasNoErrors();
+        $this->assertSame(3, BudgetLine::where('activity_id', $this->activity->id)->count());
+        $this->assertEquals(7100000, $this->activity->fresh()->budget);
+        $this->actingAs($this->finance)->post(route('admin.finance.concept-notes.add-to-budget', $note))->assertSessionHasErrors();
+    }
+
+    public function test_requisition_form_pdf_and_acknowledgement_checking(): void
+    {
+        Storage::fake('local');
+        $this->actingAs($this->staff)->post(route('staff.requisitions.store'), [
+            'type' => 'cash_advance', 'budget_line_id' => $this->line->id, 'purpose' => 'Participant transport refunds', 'project_code' => 'P-10X',
+            'items' => [['description' => 'Transport refunds', 'quantity' => 10, 'unit_cost' => 20000]], 'submit_now' => 1,
+        ]);
+        $req = FinanceRequisition::sole();
+        $this->assertSame('P-10X', $req->project_code);
+
+        // Acknowledgements only once approved.
+        $this->actingAs($this->staff)->post(route('admin.finance.acknowledgements.store'), ['finance_requisition_id' => $req->id, 'event_name' => 'Bootcamp', 'description' => 'Transport', 'payees' => [['name' => 'A', 'unit_price' => 1]]])
+            ->assertSessionHasErrors('finance_requisition_id');
+
+        $this->actingAs($this->finance)->post(route('admin.finance.requisitions.decide', $req), ['decision' => 'approved']);
+        $this->actingAs($this->director)->post(route('admin.finance.requisitions.decide', $req), ['decision' => 'approved']);
+        $this->assertSame('approved', $req->fresh()->status);
+
+        $this->assertPdf($this->actingAs($this->staff)->get(route('admin.finance.requisitions.pdf', $req)));
+        $this->actingAs($this->user())->get(route('admin.finance.requisitions.pdf', $req))->assertForbidden();
+
+        // The requester records one form per payee and uploads signed copies.
+        $this->actingAs($this->staff)->post(route('admin.finance.acknowledgements.store'), [
+            'finance_requisition_id' => $req->id, 'event_name' => 'Bootcamp', 'location' => 'Kampala', 'description' => 'Transport refund',
+            'payees' => [['name' => 'Grace A', 'phone' => '0700', 'quantity' => 1, 'unit_price' => 20000], ['name' => 'Ruth B', 'unit_price' => 20000], ['name' => '']],
+        ])->assertSessionHasNoErrors();
+        $this->assertSame(2, PaymentAcknowledgement::count());
+        $grace = PaymentAcknowledgement::where('payee_name', 'Grace A')->sole();
+        $this->assertSame($this->staff->name, $grace->payer_name);
+
+        $this->assertPdf($this->actingAs($this->staff)->get(route('admin.finance.acknowledgements.pdf', $grace)));
+        $this->assertPdf($this->actingAs($this->staff)->get(route('admin.finance.acknowledgements.batch', $req)));
+        $this->assertPdf($this->actingAs($this->user())->get(route('admin.finance.acknowledgements.blank')));
+        $this->actingAs($this->user())->get(route('admin.finance.acknowledgements.pdf', $grace))->assertForbidden();
+
+        // Cannot check before the signed copy is uploaded.
+        $this->actingAs($this->finance)->post(route('admin.finance.acknowledgements.check', $grace), ['outcome' => 'verified'])->assertSessionHas('error');
+        $this->actingAs($this->staff)->post(route('admin.finance.acknowledgements.upload', $grace), ['signed_document' => UploadedFile::fake()->create('signed.pdf', 30, 'application/pdf')])->assertSessionHasNoErrors();
+        $this->assertSame('received', $grace->fresh()->status);
+
+        // Staff cannot check their own; finance checks; queries need a reason.
+        $this->actingAs($this->staff)->post(route('admin.finance.acknowledgements.check', $grace), ['outcome' => 'verified'])->assertForbidden();
+        $this->actingAs($this->finance)->post(route('admin.finance.acknowledgements.check', $grace), ['outcome' => 'queried'])->assertSessionHas('error');
+        $this->actingAs($this->finance)->post(route('admin.finance.acknowledgements.check', $grace), ['outcome' => 'verified'])->assertSessionHas('success');
+        $this->assertSame('verified', $grace->fresh()->status);
+        $this->assertEquals(20000, $req->fresh()->load('acknowledgements')->accountedAmount());
+
+        $this->actingAs($this->staff)->delete(route('admin.finance.acknowledgements.destroy', $grace))->assertSessionHas('error');
+        $this->actingAs($this->staff)->get(route('staff.requisitions.index'))->assertOk()->assertSee('Grace A');
+        $this->actingAs($this->finance)->get(route('admin.finance.acknowledgements.index'))->assertOk()->assertSee('Grace A')->assertSee('Ruth B');
+        $this->actingAs($this->staff)->get(route('admin.finance.acknowledgements.index'))->assertForbidden();
+    }
+
+    public function test_budget_vs_actual_report(): void
+    {
+        $other = Activity::create(['workplan_id' => $this->activity->workplan_id, 'title' => 'Bootcamp', 'activity_code' => 'A8']);
+        BudgetLine::create(['activity_id' => $other->id, 'description' => 'Venue', 'quantity' => 1, 'unit_cost' => 1000000, 'frequency' => 1, 'currency' => 'UGX']);
+        PaymentVoucher::create(['voucher_number' => 'PV-1', 'payee_type' => 'other', 'payee_name' => 'X', 'description' => 'Test', 'budget_line_id' => $this->line->id, 'activity_id' => $this->activity->id, 'amount' => 1500000, 'currency' => 'UGX', 'payment_method' => 'cash', 'voucher_date' => now(), 'status' => 'paid', 'paid_at' => now()]);
+        PaymentVoucher::create(['voucher_number' => 'PV-2', 'payee_type' => 'other', 'payee_name' => 'Y', 'description' => 'Test', 'budget_line_id' => $this->line->id, 'activity_id' => $this->activity->id, 'amount' => 500000, 'currency' => 'UGX', 'payment_method' => 'cash', 'voucher_date' => now(), 'status' => 'approved']);
+        PaymentVoucher::create(['voucher_number' => 'PV-3', 'payee_type' => 'other', 'payee_name' => 'Z', 'description' => 'Test', 'budget_line_id' => $this->line->id, 'activity_id' => $this->activity->id, 'amount' => 100000, 'currency' => 'UGX', 'payment_method' => 'cash', 'voucher_date' => now(), 'status' => 'paid', 'paid_at' => now()->subYear()]);
+
+        $report = app(\App\Services\Finance\BudgetVsActual::class)->report([]);
+        $visit = $report['activities']->firstWhere('activity.id', $this->activity->id);
+        $this->assertEquals(5000000, $visit['budget']);
+        $this->assertEquals(1600000, $visit['actual']);
+        $this->assertEquals(500000, $visit['pending']);
+        $this->assertEquals(3400000, $visit['variance']);
+        $this->assertEquals(32.0, $visit['burn']);
+        $this->assertEquals(2900000, $visit['available']);
+        $this->assertEquals(6000000, $report['totals']['budget']);
+
+        $period = app(\App\Services\Finance\BudgetVsActual::class)->report(['from' => now()->subMonth()->toDateString()]);
+        $this->assertEquals(1500000, $period['activities']->firstWhere('activity.id', $this->activity->id)['actual']);
+
+        $this->actingAs($this->finance)->get(route('admin.finance.reports.budget-vs-actual'))->assertOk()->assertSee('Learning visit')->assertSee('Bootcamp')->assertSee('32%');
+        $csv = $this->actingAs($this->finance)->get(route('admin.finance.reports.budget-vs-actual', ['format' => 'csv']));
+        $csv->assertOk();
+        $this->assertStringContainsString('Learning visit', $csv->streamedContent());
+        $this->assertPdf($this->actingAs($this->director)->get(route('admin.finance.reports.budget-vs-actual', ['format' => 'pdf'])));
+        $this->actingAs($this->staff)->get(route('admin.finance.reports.budget-vs-actual'))->assertForbidden();
+    }
+}

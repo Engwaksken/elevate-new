@@ -123,6 +123,22 @@ Route::middleware(['auth', 'staff'])
         Route::post('/{evaluator}', 'save')->name('save');
     });
 
+// Concept notes in the WITU format.
+Route::middleware(['auth', 'staff'])
+    ->prefix('staff/concept-notes')
+    ->name('staff.concept-notes.')
+    ->controller(\App\Http\Controllers\Staff\StaffConceptNoteController::class)
+    ->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::get('/create', 'create')->name('create');
+        Route::post('/', 'store')->name('store');
+        Route::get('/{conceptNote}/edit', 'edit')->name('edit');
+        Route::put('/{conceptNote}', 'update')->name('update');
+        Route::delete('/{conceptNote}', 'destroy')->name('destroy');
+        Route::get('/{conceptNote}/pdf', 'pdf')->name('pdf');
+        Route::post('/{conceptNote}/requisition', 'requisition')->name('requisition');
+    });
+
 // Staff self-service finance requisitions.
 Route::middleware(['auth', 'staff'])
     ->prefix('staff/requisitions')

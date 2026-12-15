@@ -4,6 +4,9 @@
     <div class="form-group"><label for="{{ $prefix }}-needed">Needed by</label><input id="{{ $prefix }}-needed" type="date" name="needed_by" value="{{ old('needed_by') }}"></div>
     <div class="form-group full"><label for="{{ $prefix }}-line">Activity budget line *</label>@include('finance.partials.budget-line-select', ['id' => $prefix.'-line', 'selected' => old('budget_line_id'), 'required' => true])</div>
     <div class="form-group full"><label for="{{ $prefix }}-purpose">Purpose *</label><textarea id="{{ $prefix }}-purpose" name="purpose" rows="2" required placeholder="What the money is for">{{ old('purpose') }}</textarea></div>
+    <div class="form-group"><label for="{{ $prefix }}-project">Project code</label><input id="{{ $prefix }}-project" name="project_code" value="{{ old('project_code') }}" maxlength="50"><small class="form-hint">Blank = the activity's project code.</small></div>
+    <div class="form-group"><label for="{{ $prefix }}-donor">Donor code(s)</label><input id="{{ $prefix }}-donor" name="donor_code" value="{{ old('donor_code') }}" maxlength="100"><small class="form-hint">Blank = the budget line's funding source.</small></div>
+    <div class="form-group"><label for="{{ $prefix }}-gl">General ledger code(s)</label><input id="{{ $prefix }}-gl" name="gl_code" value="{{ old('gl_code') }}" maxlength="100"><small class="form-hint">Blank = the budget line code.</small></div>
     <div class="form-group full"><label for="{{ $prefix }}-payee">Pay to</label><input id="{{ $prefix }}-payee" name="payee_name" value="{{ old('payee_name') }}" maxlength="190"><small class="form-hint">Leave blank to pay the requester.</small></div>
 </div>
 <div data-req-items>

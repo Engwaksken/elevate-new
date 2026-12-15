@@ -1,0 +1,65 @@
+<?php
+
+namespace App\Http\Controllers\Admin\Finance;
+
+use App\Http\Controllers\Controller;
+use App\Http\Controllers\Staff\StaffConceptNoteController;
+use App\Models\ConceptNote;
+use App\Services\AuditService;
+use App\Services\Finance\ConceptNoteService;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+
+/** Approvers and finance see every concept note; approvers approve or return them. */
+class ConceptNoteController extends Controller
+{
+    public function index(Request $request)
+    {
+        $query = ConceptNote::with('author:id,name', 'activity:id,title,activity_code', 'reviewer:id,name')->latest();
+        if ($status = $request->get('status')) {
+            $query->where('status', $status);
+        } else {
+            $query->where('status', '!=', 'draft');
+        }
+        if ($search = trim((string) $request->get('search'))) {
+            $query->where(fn ($q) => $q->where('title', 'like', "%{$search}%")->orWhere('reference_number', 'like', "%{$search}%")
+                ->orWhereHas('author', fn ($a) => $a->where('name', 'like', "%{$search}%")));
+        }
+
+        return view('admin.finance.concept-notes', [
+            'notes' => $query->paginate(20)->withQueryString(),
+            'stats' => collect(ConceptNote::STATUS_LABELS)->map(fn ($label, $status) => ConceptNote::where('status', $status)->count()),
+        ]);
+    }
+
+    public function show(ConceptNote $conceptNote)
+    {
+        abort_if($conceptNote->status === 'draft', 404);
+
+        return view('admin.finance.concept-note-show', ['note' => $conceptNote->load('scheduleItems', 'budgetItems', 'author', 'reviewer', 'activity', 'requisitions')]);
+    }
+
+    public function decide(Request $request, ConceptNote $conceptNote, ConceptNoteService $service, AuditService $audit)
+    {
+        $data = $request->validate(['decision' => ['required', Rule::in(['approved', 'returned'])], 'review_notes' => ['nullable', 'string', 'max:3000']]);
+        $old = $conceptNote->toArray();
+        $service->decide($conceptNote, $request->user(), $data['decision'], $data['review_notes'] ?? null);
+        $audit->log('concept_notes', $data['decision'], $conceptNote, $old, $conceptNote->fresh()->toArray());
+
+        return redirect()->route('admin.finance.concept-notes.index')->with('success', "Concept note {$conceptNote->reference_number} ".($data['decision'] === 'approved' ? 'approved.' : 'returned for changes.'));
+    }
+
+    public function addToBudget(Request $request, ConceptNote $conceptNote, ConceptNoteService $service)
+    {
+        $count = $service->addToActivityBudget($conceptNote->load('budgetItems'), $request->user());
+
+        return back()->with('success', "{$count} budget line(s) added to {$conceptNote->activity?->title}.");
+    }
+
+    public function pdf(ConceptNote $conceptNote)
+    {
+        abort_if($conceptNote->status === 'draft', 404);
+
+        return StaffConceptNoteController::renderPdf($conceptNote);
+    }
+}

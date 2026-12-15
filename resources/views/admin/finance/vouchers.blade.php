@@ -19,7 +19,7 @@
     @foreach(['draft' => 'Awaiting approval', 'approved' => 'Approved, to pay', 'paid' => 'Paid', 'cancelled' => 'Cancelled'] as $k => $label)
         <a class="admin-stat" href="{{ route('admin.finance.vouchers.index', ['status' => $k]) }}" style="text-decoration:none;color:inherit"><span class="admin-stat-icon"><i class="fas fa-receipt" aria-hidden="true"></i></span><div><small>{{ $label }}</small><strong>{{ number_format($stats[$k] ?? 0) }}</strong></div></a>
     @endforeach
-    <div class="admin-stat"><span class="admin-stat-icon"><i class="fas fa-coins" aria-hidden="true"></i></span><div><small>Total paid</small><strong>{{ number_format((float) $stats['paid_total'], 0) }}</strong></div></div>
+    <div class="admin-stat" data-no-link><span class="admin-stat-icon"><i class="fas fa-coins" aria-hidden="true"></i></span><div><small>Total paid</small><strong title="{{ number_format((float) $stats['paid_total'], 0) }}">{{ \App\Support\FinanceAccess::compact($stats['paid_total']) }}</strong></div></div>
 </div>
 
 @if($canManage && ($readyRequisitions->isNotEmpty() || $readyOrders->isNotEmpty()))

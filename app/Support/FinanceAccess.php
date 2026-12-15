@@ -22,6 +22,18 @@ final class FinanceAccess
         return $user !== null && $user->hasPermission('finance.approve');
     }
 
+    /** Compact money for stat cards: 9,000,000 -> 9M, 4,190,000 -> 4.19M, 85,000 -> 85K. */
+    public static function compact(float|int|string|null $amount): string
+    {
+        $n = (float) $amount;
+        $abs = abs($n);
+        [$div, $suffix] = match (true) {
+            $abs >= 1e9 => [1e9, 'B'], $abs >= 1e6 => [1e6, 'M'], $abs >= 1e4 => [1e3, 'K'], default => [1, ''],
+        };
+
+        return rtrim(rtrim(number_format($n / $div, $div === 1 ? 0 : 2), '0'), '.').$suffix;
+    }
+
     /**
      * Maker-checker: nobody approves their own requisition or voucher,
      * except administrators (small teams may have only one).

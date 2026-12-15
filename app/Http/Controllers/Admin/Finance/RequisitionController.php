@@ -16,7 +16,7 @@ class RequisitionController extends Controller
 {
     public function index(Request $request, BudgetBalance $balance)
     {
-        $query = FinanceRequisition::with(['requester:id,name', 'activity:id,title,activity_code', 'budgetLine', 'items', 'reviewer:id,name', 'vouchers'])->latest();
+        $query = FinanceRequisition::with(['requester:id,name', 'activity:id,title,activity_code', 'budgetLine', 'items', 'reviewer:id,name', 'approver:id,name', 'vouchers', 'acknowledgements:id,finance_requisition_id,status,amount', 'conceptNote:id,reference_number'])->latest();
 
         if ($status = $request->get('status')) {
             $query->where('status', $status);
@@ -58,5 +58,15 @@ class RequisitionController extends Controller
         $requisition = $service->create($data, $request->user(), true);
 
         return back()->with('success', "Requisition {$requisition->requisition_number} submitted for approval.");
+    }
+
+    /** Requisition form in the WITU layout, for the requester or finance. */
+    public function pdf(Request $request, FinanceRequisition $requisition)
+    {
+        abort_unless((int) $requisition->requester_user_id === (int) $request->user()->id || FinanceAccess::canView($request->user()), 403);
+        $requisition->load('items', 'requester:id,name', 'reviewer:id,name', 'approver:id,name', 'activity:id,title', 'budgetLine', 'conceptNote:id,reference_number,title');
+
+        return \Barryvdh\DomPDF\Facade\Pdf::loadView('finance.documents.requisition', ['requisition' => $requisition])->setPaper('a4')
+            ->download($requisition->requisition_number.'.pdf');
     }
 }
