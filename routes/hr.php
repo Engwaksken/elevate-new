@@ -40,6 +40,7 @@ Route::prefix('admin/hr')->name('admin.hr.')->middleware(['auth', 'staff'])->gro
         ->controller(\App\Http\Controllers\Admin\HR\JobTitleController::class)->group(function () {
             Route::get('/', 'index')->name('index');
             Route::post('/', 'store')->name('store');
+            Route::post('/fill-from-roles', 'fillFromRoles')->name('fill-from-roles');
             Route::put('/{position}', 'update')->name('update');
             Route::patch('/{position}/toggle', 'toggle')->name('toggle');
             Route::post('/{position}/merge', 'merge')->name('merge');

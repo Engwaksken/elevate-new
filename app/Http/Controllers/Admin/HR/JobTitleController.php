@@ -63,7 +63,21 @@ class JobTitleController extends Controller
                 'unused' => Position::doesntHave('employees')->count(),
                 'staff' => Employee::whereNotNull('position_id')->count(),
             ],
+            'blankStaff' => Employee::whereNull('position_id')->whereHas('user', fn ($q) => $q->where('user_type', 'staff'))->count(),
         ]);
+    }
+
+    /** Give staff with no job title the one their role suggests (App\Support\RoleJobTitles). */
+    public function fillFromRoles(\App\Services\HR\EmployeeProvisioner $provisioner, AuditService $audit)
+    {
+        $filled = $provisioner->fillBlankJobTitles();
+        if ($filled) {
+            $audit->log('employees', 'job_titles_filled_from_roles', null, [], ['employees' => $filled]);
+        }
+
+        return back()->with('success', $filled
+            ? "{$filled} staff member(s) given the job title of their role."
+            : 'No blank job titles could be filled. Staff without one have no role that matches a post.');
     }
 
     public function store(Request $request, AuditService $audit)

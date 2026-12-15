@@ -5,6 +5,7 @@ namespace App\Services\HR;
 use App\Models\Employee;
 use App\Models\User;
 use App\Support\EmployeeNumber;
+use App\Support\RoleJobTitles;
 use Illuminate\Database\UniqueConstraintViolationException;
 
 /**
@@ -28,6 +29,7 @@ class EmployeeProvisioner
         if ($setDepartment && (int) $employee->department_id !== (int) $departmentId) {
             $employee->update(['department_id' => $departmentId]);
         }
+        RoleJobTitles::fillBlank($employee);
 
         return $employee;
     }
@@ -43,9 +45,22 @@ class EmployeeProvisioner
     {
         $count = 0;
         $this->missingStaffQuery()->orderBy('id')->each(function (User $user) use (&$count) {
-            $this->create($user, null);
+            RoleJobTitles::fillBlank($this->create($user, null));
             $count++;
         });
+
+        return $count;
+    }
+
+    /** Give every staff employee without a job title the one their role suggests; returns how many were filled. */
+    public function fillBlankJobTitles(): int
+    {
+        $count = 0;
+        Employee::whereNull('position_id')->whereHas('user', fn ($q) => $q->where('user_type', 'staff'))
+            ->with('user')->orderBy('id')
+            ->each(function (Employee $employee) use (&$count) {
+                $count += RoleJobTitles::fillBlank($employee) ? 1 : 0;
+            });
 
         return $count;
     }

@@ -110,7 +110,8 @@ class EmployeeController extends Controller
         $data=$this->validated($request);
         $data['employee_number']=$data['employee_number'] ?? EmployeeNumber::next();
         $employee=Employee::create($data);
-        $audit->log('employees','created',$employee,[],$employee->toArray());
+        \App\Support\RoleJobTitles::fillBlank($employee);
+        $audit->log('employees','created',$employee,[],$employee->fresh()->toArray());
 
         $shared=$employee->user ? $compliance->onboard($employee->user,$request->user()) : 0;
 
@@ -123,6 +124,7 @@ class EmployeeController extends Controller
         // A record always stays with its own account.
         $request->merge(['user_id'=>$employee->user_id]);
         $employee->update($this->validated($request,$employee));
+        \App\Support\RoleJobTitles::fillBlank($employee->fresh());
         $audit->log('employees','updated',$employee,$old,$employee->fresh()->toArray());
 
         return back()->with('success','Employee record updated.');
@@ -146,8 +148,10 @@ class EmployeeController extends Controller
     public function syncStaff(EmployeeProvisioner $provisioner)
     {
         $added=$provisioner->syncAllStaff();
+        $titled=$provisioner->fillBlankJobTitles();
+        $message=$added ? "{$added} staff member(s) added to the directory with automatic employee numbers." : 'Every staff member already has an employee record.';
 
-        return back()->with('success',$added ? "{$added} staff member(s) added to the directory with automatic employee numbers." : 'Every staff member already has an employee record.');
+        return back()->with('success',$message.($titled ? " {$titled} blank job title(s) filled from staff roles." : ''));
     }
 
     public function show(Employee $employee, HrComplianceService $compliance)

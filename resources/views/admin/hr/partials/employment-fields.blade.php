@@ -29,7 +29,7 @@
         <option value="new" @selected($efNew)>+ New job title...</option>
     </select>
     <input name="new_position_title" value="{{ $employee ? '' : old('new_position_title') }}" maxlength="150" placeholder="e.g. M&amp;E Officer" aria-label="New job title" data-position-new style="margin-top:8px;{{ $efNew ? '' : 'display:none' }}" @if($efNew) required @endif>
-    <small class="form-hint">The person's post, e.g. Programme Officer. A new title is added to the list for everyone.@if(auth()->user()?->hasAnyPermission(['hr.manage', 'employees.manage'])) <a href="{{ route('admin.hr.job-titles.index') }}">Manage job titles</a>@endif</small>
+    <small class="form-hint">The person's post, e.g. Programme Officer. Left as None, it is filled from their role (HR gives HR Officer). A new title is added to the list for everyone.@if(auth()->user()?->hasAnyPermission(['hr.manage', 'employees.manage'])) <a href="{{ route('admin.hr.job-titles.index') }}">Manage job titles</a>@endif</small>
 </div>
 @once
 <script>

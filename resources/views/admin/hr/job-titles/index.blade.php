@@ -6,6 +6,12 @@
     <div class="admin-page-actions"><x-export-buttons /><button type="button" class="btn btn-primary" data-modal-open="jobTitleCreate"><i class="fas fa-plus" aria-hidden="true"></i> Add Job Title</button></div>
 </div>
 
+@if($blankStaff)
+<div class="alert alert-info" role="status" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+    <span><strong>{{ number_format($blankStaff) }}</strong> staff member(s) have no job title. Staff with a role that matches a post (HR, Finance, Program Officer...) can be given that title.</span>
+    <form method="POST" action="{{ route('admin.hr.job-titles.fill-from-roles') }}">@csrf<button class="btn btn-primary btn-sm"><i class="fas fa-wand-magic-sparkles" aria-hidden="true"></i> Fill blanks from roles</button></form>
+</div>
+@endif
 <div class="admin-stats-grid compact">
 @foreach([['total','Job titles','fa-user-tie'],['active','Active','fa-circle-check'],['unused','Not held by anyone','fa-user-slash'],['staff','Staff with a job title','fa-id-badge']] as [$key,$label,$icon])
 <div class="admin-stat" data-no-link><span class="admin-stat-icon"><i class="fas {{ $icon }}" aria-hidden="true"></i></span><div><small>{{ $label }}</small><strong>{{ number_format($stats[$key]) }}</strong></div></div>

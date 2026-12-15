@@ -77,6 +77,36 @@ class EmployeeDirectoryTest extends TestCase
         }
     }
 
+    public function test_blank_job_title_is_filled_from_the_role(): void
+    {
+        $hr = $this->lead('hr');
+        $finance = $this->user('staff', 'finance');
+        $both = $this->user('staff', 'program-officer');
+        $both->roles()->attach(Role::firstOrCreate(['slug' => 'executive-director'], ['name' => 'Executive Director']));
+        $plain = $this->user('staff', 'viewer');
+        $chosen = \App\Models\Position::create(['title' => 'Driver', 'is_active' => true]);
+
+        // Adding an employee with no job title uses the role; a chosen title is kept.
+        $this->actingAs($hr)->post(route('admin.hr.employees.store'), ['user_id' => $finance->id, 'status' => 'active'])->assertSessionHasNoErrors();
+        $this->assertSame('Finance Officer', $finance->employee->fresh()->position?->title);
+
+        $employee = $this->employee($both);
+        $this->put(route('admin.hr.employees.update', $employee), ['user_id' => $both->id, 'employee_number' => $employee->employee_number, 'status' => 'active', 'position_id' => $chosen->id]);
+        $this->assertSame($chosen->id, $employee->fresh()->position_id);
+
+        // Existing blanks: the most senior matching role wins; roles that are not posts are skipped.
+        $employee->update(['position_id' => null]);
+        $plainEmployee = $this->employee($plain);
+        $hrEmployee = $this->employee($hr);
+        \App\Models\Position::create(['title' => 'HR Officer', 'is_active' => false]);
+
+        $this->get(route('admin.hr.job-titles.index'))->assertSee('Fill blanks from roles');
+        $this->post(route('admin.hr.job-titles.fill-from-roles'))->assertSessionHas('success', '1 staff member(s) given the job title of their role.');
+        $this->assertSame('Executive Director', $employee->fresh()->position?->title);
+        $this->assertNull($plainEmployee->fresh()->position_id);
+        $this->assertNull($hrEmployee->fresh()->position_id, 'a deactivated title is not given out');
+    }
+
     public function test_hr_manages_job_titles(): void
     {
         $hr = $this->lead('hr');
