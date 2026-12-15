@@ -523,6 +523,7 @@ class CourseManagementController extends Controller
         $assessment = $course->assessments()->create([
             'course_module_id' => $data['course_module_id'] ?? null,
             'cohort_id' => $data['cohort_id'] ?? null,
+            'created_by' => $request->user()->id,
             'title' => $data['title'],
             'type' => $data['type'],
             'instructions' => $data['instructions'] ?? null,

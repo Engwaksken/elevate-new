@@ -147,7 +147,7 @@ class ParticipantController extends Controller
             'branches',
             'modules' => fn ($q) => $q->where('is_published', true)->orderBy('position'),
             'modules.lessons' => fn ($q) => $q->where('is_published', true)->visibleToCohort($cohortId, (int) $user->id)->orderBy('position'),
-            'assessments' => fn ($q) => $q->where('is_published', true)->visibleToCohort($cohortId)->with('cohort:id,name')->orderBy('due_at'),
+            'assessments' => fn ($q) => $q->where('is_published', true)->visibleToCohort($cohortId, (int) $user->id)->with('cohort:id,name')->orderBy('due_at'),
             'announcements' => fn ($q) => $q->current()->visibleToCohort($cohortId)->latest('published_at'),
         ]);
 

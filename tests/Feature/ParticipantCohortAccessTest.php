@@ -257,6 +257,24 @@ class ParticipantCohortAccessTest extends TestCase
         $calendar = app(CalendarFeedService::class)->entries($this->participant, now()->subDay(), now()->addDays(5))->pluck('title')->all();
         $this->assertContains('Kampala session', $calendar);
         $this->assertNotContains('Gulu session', $calendar);
+
+        // Assignments follow the same rule, and only Kampala hears about Kampala's.
+        $this->actingAs($kampalaTrainer); // notifications skip whoever is acting
+        $guluWork = $this->assessment('Gulu assignment', ['created_by' => $guluTrainer->id]);
+        $this->assessment('Kampala assignment', ['created_by' => $kampalaTrainer->id]);
+        $this->assessment('Head office assignment');
+        Sanctum::actingAs($this->participant);
+        $this->assertEqualsCanonicalizing(['Kampala assignment', 'Head office assignment'],
+            collect($this->getJson('/api/v1/participant/assignments')->assertOk()->json('data'))->pluck('title')->all());
+        $this->assertEqualsCanonicalizing(['Kampala assignment', 'Head office assignment'],
+            collect($this->getJson('/api/v1/participant/courses/'.$this->course->id)->json('course.assessments'))->pluck('title')->all());
+        $this->actingAs($this->participant)->get(route('learning.course.dashboard', $this->course))
+            ->assertSee('Kampala assignment')->assertDontSee('Gulu assignment');
+        $this->actingAs($this->participant)->get(route('learning.assessment.show', $guluWork))->assertNotFound();
+        $this->actingAs($this->participant)->post(route('learning.assessment.submit', $guluWork), ['submission_text' => 'x'])->assertNotFound();
+
+        $this->assertSame(1, UserNotification::where('user_id', $this->participant->id)->where('type', 'assignment_published')->where('title', 'like', '%Kampala assignment')->count());
+        $this->assertSame(0, UserNotification::where('user_id', $this->participant->id)->where('type', 'assignment_published')->where('title', 'like', '%Gulu assignment')->count());
     }
 
     public function test_older_lessons_take_their_author_from_the_uploaded_files(): void

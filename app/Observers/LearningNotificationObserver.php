@@ -152,7 +152,7 @@ class LearningNotificationObserver implements ShouldHandleEventsAfterCommit
         }
 
         $this->notifications->sendToMany(
-            self::learnerIds($course, $lesson->cohort_id ? (int) $lesson->cohort_id : null),
+            self::learnerIds($course, $lesson->cohort_id ? (int) $lesson->cohort_id : null, [], $lesson->created_by ? (int) $lesson->created_by : null),
             'lesson_published',
             'New lesson: '.$lesson->title,
             "A new lesson \"{$lesson->title}\" is available in \"{$course->title}\".",
@@ -188,9 +188,13 @@ class LearningNotificationObserver implements ShouldHandleEventsAfterCommit
         $cohortDeadlines = $assessment->cohortDeadlines()->get();
         $ownDeadlineCohorts = $cohortDeadlines->pluck('cohort_id')->map(fn ($id) => (int) $id)->all();
 
+        // Only the assessment's own group (when it is for one) and branch hear about it.
+        $forCohort = $assessment->cohort_id ? (int) $assessment->cohort_id : null;
+        $author = $assessment->created_by ? (int) $assessment->created_by : null;
+
         if ($event === 'created' || $assessment->wasChanged('is_published')) {
             $this->notifications->sendToMany(
-                self::learnerIds($course, null, $ownDeadlineCohorts),
+                self::learnerIds($course, $forCohort, $ownDeadlineCohorts, $author),
                 'assignment_published',
                 "New {$assessment->type}: {$assessment->title}",
                 "{$label} \"{$assessment->title}\" has been published in \"{$course->title}\".{$due}",
@@ -199,8 +203,11 @@ class LearningNotificationObserver implements ShouldHandleEventsAfterCommit
             );
 
             foreach ($cohortDeadlines as $deadline) {
+                if ($forCohort && $forCohort !== (int) $deadline->cohort_id) {
+                    continue;
+                }
                 $this->notifications->sendToMany(
-                    self::learnerIds($course, (int) $deadline->cohort_id),
+                    self::learnerIds($course, (int) $deadline->cohort_id, [], $author),
                     'assignment_published',
                     "New {$assessment->type}: {$assessment->title}",
                     "{$label} \"{$assessment->title}\" has been published in \"{$course->title}\". Due ".$deadline->due_at->format('d M Y H:i').'.',
@@ -214,7 +221,7 @@ class LearningNotificationObserver implements ShouldHandleEventsAfterCommit
 
         if ($assessment->wasChanged('due_at') && $assessment->due_at) {
             $this->notifications->sendToMany(
-                self::learnerIds($course, null, $ownDeadlineCohorts),
+                self::learnerIds($course, $forCohort, $ownDeadlineCohorts, $author),
                 'assignment_due_date_changed',
                 'Due date changed: '.$assessment->title,
                 "The due date for \"{$assessment->title}\" in \"{$course->title}\" is now ".$assessment->due_at->format('d M Y H:i').'.',
@@ -445,14 +452,21 @@ class LearningNotificationObserver implements ShouldHandleEventsAfterCommit
      * Ids of participants actively enrolled in a course: only one cohort's when
      * $cohortId is given, and leaving out the cohorts in $exceptCohortIds.
      */
-    public static function learnerIds(Course $course, ?int $cohortId = null, array $exceptCohortIds = []): array
+    /**
+     * Active participants of the course (optionally one cohort, or all but some).
+     * With an author, only those the author's material reaches (their branch rule).
+     */
+    public static function learnerIds(Course $course, ?int $cohortId = null, array $exceptCohortIds = [], ?int $authorId = null): array
     {
         return Enrolment::query()
             ->where('course_id', $course->id)
             ->where(fn ($q) => $q->whereNull('status')->orWhereNotIn('status', self::INACTIVE_ENROLMENT_STATUSES))
             ->when($cohortId, fn ($q) => $q->where('cohort_id', $cohortId))
             ->when($exceptCohortIds !== [], fn ($q) => $q->where(fn ($q) => $q->whereNull('cohort_id')->orWhereNotIn('cohort_id', $exceptCohortIds)))
+            ->get(['user_id', 'cohort_id'])
+            ->filter(fn ($e) => \App\Support\LearningBranches::reaches($authorId, \App\Support\LearningBranches::forParticipant((int) $e->user_id, $e->cohort_id ? (int) $e->cohort_id : null)))
             ->pluck('user_id')
+            ->values()
             ->all();
     }
 
@@ -476,7 +490,7 @@ class LearningNotificationObserver implements ShouldHandleEventsAfterCommit
             }
 
             $this->notifications->sendToMany(
-                self::learnerIds($course, $cohortId),
+                self::learnerIds($course, $cohortId, [], $assessment->created_by ? (int) $assessment->created_by : null),
                 'assignment_due_date_changed',
                 'Due date changed: '.$assessment->title,
                 "The due date for \"{$assessment->title}\" in \"{$course->title}\" is now ".$due->format('d M Y H:i').'.',

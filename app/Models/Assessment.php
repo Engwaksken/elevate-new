@@ -10,6 +10,7 @@ class Assessment extends Model
     protected $fillable = [
         'course_id',
         'cohort_id',
+        'created_by',
         'course_module_id',
         'title',
         'type',
@@ -95,7 +96,21 @@ class Assessment extends Model
                 ->where(fn ($s) => $s->whereNull('enrolments.status')->orWhereNotIn('enrolments.status', Enrolment::INACTIVE_STATUSES))
                 ->where(fn ($c) => $c->whereNull('assessments.cohort_id')->orWhereColumn('enrolments.cohort_id', 'assessments.cohort_id')))
             ->where(fn ($m) => $m->whereNull('assessments.course_module_id')
-                ->orWhereHas('module', fn ($mm) => $mm->where('is_published', true)));
+                ->orWhereHas('module', fn ($mm) => $mm->where('is_published', true)))
+            // Set by an instructor of her branch, or by staff with no branch.
+            ->tap(fn ($q) => \App\Support\LearningBranches::applyAuthorRule($q, 'assessments.created_by', static::participantBranches($user)));
+    }
+
+    /** Her own branch; when her profile has none, the branches of the groups she is in. */
+    private static function participantBranches(User $user): array
+    {
+        $own = \App\Support\LearningBranches::forParticipant((int) $user->id, null);
+        if ($own !== []) {
+            return $own;
+        }
+
+        return Enrolment::active()->where('user_id', $user->id)->whereNotNull('cohort_id')->pluck('cohort_id')
+            ->flatMap(fn ($cohortId) => \App\Support\LearningBranches::forCohort((int) $cohortId))->unique()->values()->all();
     }
 
     /** Who the assessment is for, as participants see it: "Whole course" or the group's name. */
@@ -105,10 +120,12 @@ class Assessment extends Model
     }
 
     /** Whole-course assessments plus the given cohort's (for one course's list). */
-    public function scopeVisibleToCohort($query, ?int $cohortId)
+    public function scopeVisibleToCohort($query, ?int $cohortId, ?int $userId = null)
     {
-        return $query->where(fn ($q) => $q->whereNull('assessments.cohort_id')
+        $query->where(fn ($q) => $q->whereNull('assessments.cohort_id')
             ->when($cohortId, fn ($q) => $q->orWhere('assessments.cohort_id', $cohortId)));
+
+        return \App\Support\LearningBranches::applyAuthorRule($query, 'assessments.created_by', \App\Support\LearningBranches::forParticipant($userId, $cohortId));
     }
 
     public function course()

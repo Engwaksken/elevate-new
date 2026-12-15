@@ -85,7 +85,7 @@ class AssessmentBuilderController extends Controller
 
         $assessment=$course->assessments()->create(
             collect($data)->except(['publish','submission_formats','max_submission_files','allow_link_submissions'])->all()
-            +['is_published'=>$published]+$settings
+            +['is_published'=>$published,'created_by'=>$request->user()->id]+$settings
         );
 
         return redirect()->route('admin.elearning.assessments.edit',[$course,$assessment])

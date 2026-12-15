@@ -33,6 +33,12 @@ class AssessmentAccess
             return false;
         }
 
+        // Set by an instructor of her branch (or by staff with no branch).
+        if (! \App\Support\LearningBranches::reaches($assessment->created_by ? (int) $assessment->created_by : null,
+            \App\Support\LearningBranches::forParticipant((int) $user->id, $enrolment->cohort_id ? (int) $enrolment->cohort_id : null))) {
+            return false;
+        }
+
         if ($assessment->course_module_id) {
             $module = $assessment->module;
             if (! $module || ! $module->is_published || ! $this->modules->canAccess($module, $user)) {
