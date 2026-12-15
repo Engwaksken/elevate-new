@@ -30,6 +30,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'permission' => \App\Http\Middleware\EnsureUserHasPermission::class,
             'role' => \App\Http\Middleware\EnsureUserHasRole::class,
             'user_type' => \App\Http\Middleware\EnsureUserType::class,
+            'goal.set' => \App\Http\Middleware\EnsureParticipantHasGoal::class,
         ]);
 
         // Job applications posted from the careers widget embedded on other websites:
@@ -41,6 +42,7 @@ return Application::configure(basePath: dirname(__DIR__))
             append: [
                 \App\Http\Middleware\DynamicMaintenanceMode::class,
                 \App\Http\Middleware\EnsurePasswordChanged::class,
+                \App\Http\Middleware\EnsureParticipantHasGoal::class,
             ]
         );
 

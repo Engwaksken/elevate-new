@@ -3,6 +3,7 @@ import 'dart:async';
 import '../core/logger.dart';
 import 'api_service.dart';
 import 'download_service.dart';
+import 'goal_gate.dart';
 import 'local_database.dart';
 import 'notification_service.dart';
 import 'sync_service.dart';
@@ -36,6 +37,7 @@ abstract final class AuthFlow {
   /// Clears the server token (best effort) and all participant data held
   /// on this device, including offline files.
   static Future<void> signOut({bool remote = true}) async {
+    GoalGate.reset();
     await SyncService.instance.stopAutoSync();
     await NotificationService.instance.unregisterDeviceToken();
     try {

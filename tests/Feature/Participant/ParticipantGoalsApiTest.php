@@ -16,7 +16,7 @@ class ParticipantGoalsApiTest extends TestCase
 
     private function participant(): User
     {
-        $user = User::factory()->create(['user_type' => 'participant', 'status' => 'active']);
+        $user = User::factory()->withoutGoal()->create(['user_type' => 'participant', 'status' => 'active']);
         Sanctum::actingAs($user, ['participant']);
 
         return $user;

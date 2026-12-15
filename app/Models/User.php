@@ -176,6 +176,16 @@ class User extends Authenticatable implements MustVerifyEmail
 
     public function isStaff(): bool { return $this->user_type === 'staff'; }
     public function isParticipant(): bool { return $this->user_type === 'participant'; }
+
+    /**
+     * Participants must have at least one goal (not cancelled) before they can
+     * open course lessons; until then every sign-in sends them to set one.
+     */
+    public function needsFirstGoal(): bool
+    {
+        return $this->isParticipant()
+            && ! $this->goals()->where('status', '!=', 'cancelled')->exists();
+    }
     public function isEmployer(): bool { return $this->user_type === 'employer'; }
     public function isMentor(): bool { return $this->user_type === 'mentor'; }
     public function isPartner(): bool { return in_array($this->user_type, ['employer', 'mentor'], true); }

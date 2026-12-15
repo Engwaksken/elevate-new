@@ -1,0 +1,73 @@
+@extends('layouts.app')
+@section('auth_back_inline', '1')
+
+@section('title','Set Your First Goal | '.config('app.name', 'ElevateHer360'))
+
+@section('content')
+<div class="eh-auth-shell">
+    <section class="eh-auth-hero">
+        <div class="eh-auth-hero-inner">
+            <div class="eh-auth-gold-line"></div>
+            <span class="eh-auth-badge"><i class="fas fa-bullseye"></i> BEFORE YOU START</span>
+            <h1>What do you want to achieve?</h1>
+            <p>Set at least one goal to start your course lessons. Your mentor and the AI Career Mentor use it to guide you, and you can add more or change it any time from Mentorship &rsaquo; Goals.</p>
+        </div>
+    </section>
+
+    <section class="eh-auth-form-side">
+        <div class="eh-auth-form-inner">
+            <div class="eh-auth-heading">
+                <h2>Set your first goal</h2>
+                <p>Hi {{ $user->name }}, you need at least one goal before you can open course lessons.</p>
+            </div>
+
+            @include('partials.form-feedback')
+
+            <form method="POST" action="{{ route('profile.goals.store') }}" class="eh-auth-form">
+                @csrf
+                <input type="hidden" name="continue" value="1">
+
+                <div class="eh-auth-field">
+                    <label for="goal-title">Goal <span>*</span></label>
+                    <div class="eh-auth-input-wrap">
+                        <i class="fas fa-flag"></i>
+                        <input id="goal-title" name="title" value="{{ old('title') }}" maxlength="190" required autofocus placeholder="e.g. Get a data analyst internship">
+                    </div>
+                </div>
+
+                <div class="eh-auth-field">
+                    <label for="goal-category">Category</label>
+                    <div class="eh-auth-input-wrap">
+                        <i class="fas fa-layer-group"></i>
+                        <select id="goal-category" name="category">
+                            @foreach(['career'=>'Career','learning'=>'Learning','personal'=>'Personal','mentorship'=>'Mentorship','other'=>'Other'] as $value => $label)
+                                <option value="{{ $value }}" @selected(old('category','career') === $value)>{{ $label }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                </div>
+
+                <div class="eh-auth-field">
+                    <label for="goal-target-date">Target date</label>
+                    <div class="eh-auth-input-wrap">
+                        <i class="fas fa-calendar"></i>
+                        <input id="goal-target-date" type="date" name="target_date" value="{{ old('target_date') }}" min="{{ now()->toDateString() }}">
+                    </div>
+                </div>
+
+                <div class="eh-auth-field">
+                    <label for="goal-description">What does success look like?</label>
+                    <textarea id="goal-description" name="description" rows="3" maxlength="4000" style="width:100%;padding:10px 12px;border:1px solid #d0d5dd;border-radius:10px">{{ old('description') }}</textarea>
+                </div>
+
+                <button type="submit" class="eh-auth-submit"><i class="fas fa-floppy-disk"></i> Save goal and continue</button>
+            </form>
+
+            <form method="POST" action="{{ route('logout') }}" style="margin-top:16px;text-align:center">
+                @csrf
+                <button type="submit" class="btn btn-outline" style="background:none;border:0;color:#667085;text-decoration:underline;cursor:pointer">Sign out instead</button>
+            </form>
+        </div>
+    </section>
+</div>
+@endsection

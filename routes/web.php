@@ -552,17 +552,17 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get(
         '/learning/lessons/{lesson}',
         [LearningLessonController::class, 'show']
-    )->name('learning.lesson.show');
+    )->middleware('goal.set')->name('learning.lesson.show');
 
     Route::post(
         '/learning/lessons/{lesson}/reading-time',
         [LearningLessonController::class, 'recordReadingTime']
-    )->name('learning.lesson.reading-time');
+    )->middleware('goal.set')->name('learning.lesson.reading-time');
 
     Route::post(
         '/learning/lessons/{lesson}/complete',
         [LearningLessonController::class, 'complete']
-    )->name('learning.lesson.complete');
+    )->middleware('goal.set')->name('learning.lesson.complete');
 
     Route::get(
         '/learning/assessments/{assessment}',
@@ -727,6 +727,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/mentorship/goals/{goal}/review',[MentorshipParticipantGoalController::class,'review'])
         ->whereNumber('goal')->middleware('user_type:mentee,mentor')->name('mentorship.participant-goals.review');
 
+    Route::get('/goals/first',[ParticipantGoalController::class,'first'])->name('goals.first');
     Route::post('/profile/goals',[ParticipantGoalController::class,'store'])->name('profile.goals.store');
     Route::put('/profile/goals/{goal}',[ParticipantGoalController::class,'update'])->name('profile.goals.update');
     Route::put('/profile/goals/{goal}/progress',[ParticipantGoalController::class,'progress'])->name('profile.goals.progress');

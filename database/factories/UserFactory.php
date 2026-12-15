@@ -34,6 +34,26 @@ class UserFactory extends Factory
     }
 
     /**
+     * Participants need at least one goal before they can use lessons (see
+     * EnsureParticipantHasGoal), so factory participants start with one.
+     * Use withoutGoal() to test the "set your first goal" gate itself.
+     */
+    public function configure(): static
+    {
+        return $this->afterCreating(function (User $user) {
+            // user_type falls back to the column default ("participant") when not given.
+            if (($user->user_type ?? 'participant') === 'participant') {
+                $user->goals()->create(['title' => 'Starter goal', 'source' => 'self', 'created_by' => $user->id]);
+            }
+        });
+    }
+
+    public function withoutGoal(): static
+    {
+        return $this->afterCreating(fn (User $user) => $user->goals()->delete());
+    }
+
+    /**
      * Indicate that the model's email address should be unverified.
      */
     public function unverified(): static

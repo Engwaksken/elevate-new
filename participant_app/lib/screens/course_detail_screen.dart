@@ -6,6 +6,7 @@ import '../core/network/app_exception.dart';
 import '../core/theme/app_theme.dart';
 import '../services/api_service.dart';
 import '../services/download_service.dart';
+import '../services/goal_gate.dart';
 import '../services/lesson_progress_service.dart';
 import '../services/local_database.dart';
 import '../services/participant_data_service.dart';
@@ -190,6 +191,7 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
       showAppSnackBar(context, _lockedMessage);
       return;
     }
+    if (!await GoalGate.ensure(context) || !mounted) return;
 
     await Navigator.of(context).push(
       MaterialPageRoute(
@@ -207,6 +209,7 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
   Future<void> _toggleComplete(LessonInfo lesson) async {
     final id = lesson.id;
     if (id == null) return;
+    if (!await GoalGate.ensure(context) || !mounted) return;
     final completed = !_completed.contains(id);
 
     final ids = _allLessons.map((l) => l.id).whereType<int>().toSet();

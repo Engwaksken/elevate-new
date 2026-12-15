@@ -26,6 +26,8 @@ class GoalController extends Controller
                 'cancelled' => $goals->where('status', 'cancelled')->count(),
                 'average_progress' => $goals->isEmpty() ? 0.0 : round((float) $goals->avg('progress_percent'), 2),
             ],
+            // True until the participant has a goal that is not cancelled; lessons stay locked until then.
+            'goal_required' => $request->user()->needsFirstGoal(),
         ]);
     }
 

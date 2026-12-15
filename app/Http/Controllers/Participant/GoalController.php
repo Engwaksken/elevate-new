@@ -7,9 +7,23 @@ use App\Models\ParticipantGoal;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Illuminate\View\View;
 
 class GoalController extends Controller
 {
+    /**
+     * "Set your first goal": participants without a goal are sent here at sign-in
+     * and before any course lesson (see EnsureParticipantHasGoal).
+     */
+    public function first(Request $request): View|RedirectResponse
+    {
+        if (! $request->user()->needsFirstGoal()) {
+            return redirect()->intended(route('dashboard'));
+        }
+
+        return view('participant.goals.first', ['user' => $request->user()]);
+    }
+
     public function store(Request $request): RedirectResponse
     {
         $data = $this->validated($request);
@@ -18,6 +32,12 @@ class GoalController extends Controller
             'source' => 'self',
             'created_by' => $request->user()->id,
         ]);
+
+        // Saved from the first-goal page: carry on to the page they were heading for.
+        if ($request->boolean('continue')) {
+            return redirect()->intended(route('dashboard'))
+                ->with('success', 'Goal saved. You can now start your course lessons.');
+        }
 
         return back()->with('success', 'Goal added. Keep going!');
     }

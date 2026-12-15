@@ -7,6 +7,7 @@ import '../core/notifications_off_banner.dart';
 import '../core/logger.dart';
 import '../services/api_service.dart';
 import '../services/auth_flow.dart';
+import '../services/goal_gate.dart';
 import '../services/local_database.dart';
 import '../services/notification_service.dart';
 import '../services/participant_data_service.dart';
@@ -92,6 +93,11 @@ class _HomeScreenState extends State<HomeScreen> {
     _notificationSubscription = NotificationService.instance.destinationStream
         .listen(_openNotificationDestination);
     AppLinkService.instance.attach(_openAppLink);
+
+    // No goal yet: ask for one on sign-in, before any lesson is opened.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(GoalGate.ensure(context, onSignIn: true));
+    });
 
     final pending = NotificationService.instance.consumePendingDestination();
     if (pending != null) {

@@ -94,7 +94,10 @@ class ParticipantWelcomeVerificationTest extends TestCase
         $this->assertAuthenticatedAs($user);
         $this->assertTrue($user->fresh()->hasVerifiedEmail());
         // Fresh copy: the test guard caches the user from before verification.
-        $this->actingAs($user->fresh())->get(route('dashboard'))->assertOk();
+        // New participants set a first goal before the dashboard opens.
+        $this->actingAs($user->fresh())->get(route('dashboard'))->assertRedirect(route('goals.first'));
+        $user->goals()->create(['title' => 'First goal', 'source' => 'self', 'created_by' => $user->id]);
+        $this->get(route('dashboard'))->assertOk();
     }
 
     public function test_the_verify_page_status_reports_verification_for_auto_redirect(): void

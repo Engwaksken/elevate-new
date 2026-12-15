@@ -229,13 +229,13 @@ Route::prefix('v1')->group(function () {
                 Route::put('/notifications/{notification}/read',[ParticipantController::class,'markNotificationRead']);
 
                 Route::get('/lessons/{lesson}',[ParticipantLessonController::class,'show'])
-                    ->name('api.participant.lessons.show');
+                    ->middleware('goal.set')->name('api.participant.lessons.show');
                 Route::get('/lessons/{lesson}/download',[ParticipantLessonController::class,'download'])
-                    ->name('api.participant.lessons.download');
+                    ->middleware('goal.set')->name('api.participant.lessons.download');
                 Route::get('/lessons/{lesson}/files/{file}/download',[ParticipantLessonController::class,'downloadFile'])
-                    ->name('api.participant.lessons.files.download');
+                    ->middleware('goal.set')->name('api.participant.lessons.files.download');
                 Route::match(['put','post'],'/lessons/{lesson}/progress',[ParticipantLessonController::class,'progress'])
-                    ->name('api.participant.lessons.progress');
+                    ->middleware('goal.set')->name('api.participant.lessons.progress');
 
                 Route::get('/assignments/{assessment}/attachment',[ParticipantLessonController::class,'assessmentAttachment'])
                     ->name('api.participant.assignments.attachment');

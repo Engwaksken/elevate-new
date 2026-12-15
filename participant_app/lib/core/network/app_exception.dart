@@ -129,6 +129,7 @@ class AppException implements Exception {
         AppErrorKind.forbidden,
         server ?? "You don't have access to this content.",
         statusCode: 403,
+        code: errorCode(data),
       );
     }
 
