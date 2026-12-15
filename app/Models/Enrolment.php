@@ -17,6 +17,13 @@ class Enrolment extends Model
             // Enrollment IDs remain permanent even when status or cohort is edited.
             $enrolment->enrolment_code = $enrolment->getOriginal('enrolment_code');
         });
+        // Goals tied to this course follow its completion.
+        static::saved(function (Enrolment $enrolment) {
+            if ($enrolment->wasRecentlyCreated || $enrolment->wasChanged(['progress_percent', 'status'])) {
+                ParticipantGoal::refreshForCourse((int) $enrolment->user_id, (int) $enrolment->course_id);
+            }
+        });
+        static::deleted(fn (Enrolment $enrolment) => ParticipantGoal::refreshForCourse((int) $enrolment->user_id, (int) $enrolment->course_id));
     }
 
     protected $fillable = [

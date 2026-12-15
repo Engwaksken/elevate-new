@@ -22,6 +22,17 @@ class CareerActionItem extends Model
 
     protected $casts = ['due_on' => 'date', 'approved_at' => 'datetime', 'completed_at' => 'datetime'];
 
+    protected static function booted(): void
+    {
+        // A goal with approved steps tracks how many of them are done.
+        $refresh = function (CareerActionItem $item) {
+            $ids = array_filter([$item->participant_goal_id, $item->getOriginal('participant_goal_id')]);
+            ParticipantGoal::whereIn('id', array_unique($ids))->get()->each->save();
+        };
+        static::saved($refresh);
+        static::deleted($refresh);
+    }
+
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);

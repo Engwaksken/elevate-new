@@ -30,6 +30,27 @@ class GoalInfo {
     return label.isEmpty ? 'Career' : label;
   }
 
+  /// Where progress comes from: course, measure, steps or manual.
+  String get progressSource {
+    final value = raw['progress_source']?.toString().trim() ?? '';
+    return value.isEmpty ? 'manual' : value;
+  }
+
+  /// True when the % is worked out by the server (course or AI steps).
+  bool get isAutoProgress => progressSource == 'course' || progressSource == 'steps';
+
+  String? get courseTitle {
+    final text = raw['course_title']?.toString().trim() ?? '';
+    return text.isEmpty ? null : text;
+  }
+
+  /// "Tracks (course)" or "Tracks AI Mentor steps", for auto-tracked goals.
+  String? get trackingLabel => switch (progressSource) {
+        'course' => 'Tracks ${courseTitle ?? 'a course'}',
+        'steps' => 'Tracks AI Mentor steps',
+        _ => null,
+      };
+
   String? get unit {
     final text = raw['unit']?.toString().trim() ?? '';
     return text.isEmpty ? null : text;

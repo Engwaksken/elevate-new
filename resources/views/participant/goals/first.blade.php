@@ -47,6 +47,22 @@
                     </div>
                 </div>
 
+                @if($goalCourses->isNotEmpty())
+                <div class="eh-auth-field">
+                    <label for="goal-course">Track a course (optional)</label>
+                    <div class="eh-auth-input-wrap">
+                        <i class="fas fa-graduation-cap"></i>
+                        <select id="goal-course" name="course_id">
+                            <option value="">No course: I'll update progress myself</option>
+                            @foreach($goalCourses as $course)
+                                <option value="{{ $course->id }}" @selected((string) old('course_id') === (string) $course->id)>{{ $course->title }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <small style="color:#667085">Progress then follows the lessons you complete in that course.</small>
+                </div>
+                @endif
+
                 <div class="eh-auth-field">
                     <label for="goal-target-date">Target date</label>
                     <div class="eh-auth-input-wrap">

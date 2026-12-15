@@ -15,7 +15,7 @@ class GoalController extends Controller
 {
     public function index(Request $request)
     {
-        $goals = $request->user()->goals()->latest()->get();
+        $goals = $request->user()->goals()->with('course:id,title')->latest()->get();
 
         return response()->json([
             'goals' => $goals->map(fn (ParticipantGoal $goal) => $this->payload($goal))->values(),
@@ -28,6 +28,8 @@ class GoalController extends Controller
             ],
             // True until the participant has a goal that is not cancelled; lessons stay locked until then.
             'goal_required' => $request->user()->needsFirstGoal(),
+            // Courses a new goal can track (her active enrolments).
+            'courses' => $request->user()->goalCourses()->map(fn ($c) => ['id' => $c->id, 'title' => $c->title])->values(),
         ]);
     }
 
@@ -62,6 +64,12 @@ class GoalController extends Controller
             'status' => ['sometimes', 'nullable', Rule::in(['not_started', 'in_progress', 'completed', 'cancelled'])],
         ]);
 
+        // Course- and step-tracked goals work out their own %; only the status
+        // (cancel / reopen) is taken from her.
+        if (! $goal->isManualProgress()) {
+            unset($data['current_value'], $data['progress_percent']);
+        }
+
         $goal->fill(array_filter($data, fn ($value) => $value !== null));
         $goal->save();
 
@@ -87,6 +95,9 @@ class GoalController extends Controller
             'title' => [$updating ? 'sometimes' : 'required', 'string', 'max:190'],
             'description' => ['sometimes', 'nullable', 'string', 'max:4000'],
             'category' => ['sometimes', 'nullable', Rule::in(['career', 'learning', 'personal', 'mentorship', 'other'])],
+            'course_id' => ['sometimes', 'nullable', 'integer', Rule::exists('enrolments', 'course_id')
+                ->where('user_id', $request->user()->id)
+                ->where(fn ($q) => $q->whereNull('status')->orWhereNotIn('status', \App\Models\Enrolment::INACTIVE_STATUSES))],
             'unit' => ['sometimes', 'nullable', 'string', 'max:40'],
             'baseline_value' => ['sometimes', 'nullable', 'numeric'],
             'target_value' => ['sometimes', 'nullable', 'numeric', 'min:0'],
@@ -110,6 +121,9 @@ class GoalController extends Controller
             'target_value' => $goal->target_value !== null ? (float) $goal->target_value : null,
             'current_value' => $goal->current_value !== null ? (float) $goal->current_value : null,
             'progress_percent' => (float) $goal->progress_percent,
+            'course_id' => $goal->course_id,
+            'course_title' => $goal->course?->title,
+            'progress_source' => $goal->progressSource(),
             'start_date' => $goal->start_date?->format('Y-m-d'),
             'target_date' => $goal->target_date?->format('Y-m-d'),
             'priority' => $goal->priority,

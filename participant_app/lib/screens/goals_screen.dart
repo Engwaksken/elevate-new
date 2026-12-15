@@ -25,6 +25,7 @@ class GoalsScreen extends StatefulWidget {
 
 class _GoalsScreenState extends State<GoalsScreen> {
   List<GoalInfo>? _goals;
+  List<Map<String, dynamic>> _courses = const [];
   GoalSummary _summary = const GoalSummary(total: 0, inProgress: 0, completed: 0, averageProgress: 0);
   bool _loading = true;
   bool _online = true;
@@ -60,6 +61,9 @@ class _GoalsScreenState extends State<GoalsScreen> {
       if (!mounted) return;
       setState(() {
         _goals = _parseGoals(data['goals']);
+        _courses = data['courses'] is List
+            ? (data['courses'] as List).whereType<Map>().map((c) => Map<String, dynamic>.from(c)).toList()
+            : const [];
         _summary = GoalSummary.fromJson(
           data['summary'] is Map ? Map<String, dynamic>.from(data['summary'] as Map) : null,
         );
@@ -97,7 +101,7 @@ class _GoalsScreenState extends State<GoalsScreen> {
     final fields = await showModalBottomSheet<Map<String, dynamic>>(
       context: context,
       isScrollControlled: true,
-      builder: (_) => const _GoalFormSheet(),
+      builder: (_) => _GoalFormSheet(courses: _courses),
     );
     if (fields == null || !mounted) return;
     try {
@@ -368,6 +372,8 @@ class _GoalCard extends StatelessWidget {
               runSpacing: AppSpacing.xs,
               children: [
                 InfoChip(label: goal.categoryLabel, icon: Icons.category_outlined),
+                if (goal.trackingLabel != null)
+                  InfoChip(label: goal.trackingLabel!, icon: Icons.sync_outlined),
                 if (goal.priority == GoalPriority.high)
                   InfoChip(label: goal.priorityLabel, icon: Icons.priority_high),
                 if (goal.valueLabel != null)
@@ -437,6 +443,10 @@ class _ProgressSheetState extends State<_ProgressSheet> {
 
   void _submit() {
     final data = <String, dynamic>{'status': _status};
+    if (widget.goal.isAutoProgress) {
+      Navigator.pop(context, data);
+      return;
+    }
     final value = asDouble(_value.text);
     if (value != null) data['current_value'] = value;
     final percent = asDouble(_percent.text);
@@ -461,7 +471,13 @@ class _ProgressSheetState extends State<_ProgressSheet> {
           const SizedBox(height: AppSpacing.xs),
           Text(widget.goal.title, style: Theme.of(context).textTheme.bodyMedium),
           const SizedBox(height: AppSpacing.lg),
-          if (widget.goal.targetValue != null)
+          if (widget.goal.isAutoProgress)
+            Text(
+              '${widget.goal.trackingLabel}: progress updates automatically. '
+              'You can cancel or reopen this goal.',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          if (widget.goal.targetValue != null && !widget.goal.isAutoProgress)
             TextField(
               controller: _value,
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
@@ -470,6 +486,7 @@ class _ProgressSheetState extends State<_ProgressSheet> {
               ),
             ),
           const SizedBox(height: AppSpacing.md),
+          if (!widget.goal.isAutoProgress)
           TextField(
             controller: _percent,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
@@ -507,7 +524,10 @@ class _ProgressSheetState extends State<_ProgressSheet> {
 
 /// Bottom sheet to create a new goal.
 class _GoalFormSheet extends StatefulWidget {
-  const _GoalFormSheet();
+  const _GoalFormSheet({this.courses = const []});
+
+  /// Courses the goal can track: `{id, title}` maps from GET /goals.
+  final List<Map<String, dynamic>> courses;
 
   @override
   State<_GoalFormSheet> createState() => _GoalFormSheetState();
@@ -523,6 +543,7 @@ class _GoalFormSheetState extends State<_GoalFormSheet> {
   final _current = TextEditingController();
   String _category = 'career';
   String _priority = 'medium';
+  int? _courseId;
   DateTime? _startDate;
   DateTime? _targetDate;
 
@@ -565,6 +586,7 @@ class _GoalFormSheetState extends State<_GoalFormSheet> {
       'category': _category,
       'priority': _priority,
     };
+    if (_courseId != null) data['course_id'] = _courseId;
     if (_description.text.trim().isNotEmpty) data['description'] = _description.text.trim();
     if (_unit.text.trim().isNotEmpty) data['unit'] = _unit.text.trim();
     final baseline = asDouble(_baseline.text);
@@ -616,7 +638,31 @@ class _GoalFormSheetState extends State<_GoalFormSheet> {
                 decoration: const InputDecoration(labelText: 'Description', counterText: ''),
               ),
               const SizedBox(height: AppSpacing.md),
+              if (widget.courses.isNotEmpty) ...[
+                DropdownButtonFormField<int?>(
+                  initialValue: _courseId,
+                  isExpanded: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Track a course (optional)',
+                    helperText: 'Progress then follows the lessons you complete.',
+                  ),
+                  items: [
+                    const DropdownMenuItem<int?>(value: null, child: Text("No course: I'll update it myself")),
+                    for (final course in widget.courses)
+                      DropdownMenuItem<int?>(
+                        value: asInt(course['id']),
+                        child: Text(course['title']?.toString() ?? 'Course', overflow: TextOverflow.ellipsis),
+                      ),
+                  ],
+                  onChanged: (value) => setState(() {
+                    _courseId = value;
+                    if (value != null) _category = 'learning';
+                  }),
+                ),
+                const SizedBox(height: AppSpacing.md),
+              ],
               DropdownButtonFormField<String>(
+                key: ValueKey(_category),
                 initialValue: _category,
                 decoration: const InputDecoration(labelText: 'Category'),
                 items: const [

@@ -181,6 +181,13 @@ class User extends Authenticatable implements MustVerifyEmail
      * Participants must have at least one goal (not cancelled) before they can
      * open course lessons; until then every sign-in sends them to set one.
      */
+    /** Courses a goal can be tied to: her active enrolments, by title. */
+    public function goalCourses()
+    {
+        return Course::whereIn('id', Enrolment::active()->where('user_id', $this->id)->select('course_id'))
+            ->orderBy('title')->get(['id', 'title']);
+    }
+
     public function needsFirstGoal(): bool
     {
         return $this->isParticipant()

@@ -21,7 +21,7 @@ class GoalController extends Controller
             return redirect()->intended(route('dashboard'));
         }
 
-        return view('participant.goals.first', ['user' => $request->user()]);
+        return view('participant.goals.first', ['user' => $request->user(), 'goalCourses' => $request->user()->goalCourses()]);
     }
 
     public function store(Request $request): RedirectResponse
@@ -62,6 +62,12 @@ class GoalController extends Controller
             'note' => ['nullable', 'string', 'max:1000'],
         ]);
 
+        // Course- and step-tracked goals work out their own %; only the status
+        // (cancel / reopen) is taken from her.
+        if (! $goal->isManualProgress()) {
+            unset($data['current_value'], $data['progress_percent']);
+        }
+
         $goal->fill(array_filter([
             'current_value' => $data['current_value'] ?? null,
             'progress_percent' => $data['progress_percent'] ?? null,
@@ -92,6 +98,9 @@ class GoalController extends Controller
             'title' => [$updating ? 'sometimes' : 'required', 'string', 'max:190'],
             'description' => ['nullable', 'string', 'max:4000'],
             'category' => ['nullable', Rule::in(['career', 'learning', 'personal', 'mentorship', 'other'])],
+            'course_id' => ['sometimes', 'nullable', 'integer', Rule::exists('enrolments', 'course_id')
+                ->where('user_id', $request->user()->id)
+                ->where(fn ($q) => $q->whereNull('status')->orWhereNotIn('status', \App\Models\Enrolment::INACTIVE_STATUSES))],
             'unit' => ['nullable', 'string', 'max:40'],
             'baseline_value' => ['nullable', 'numeric'],
             'target_value' => ['nullable', 'numeric', 'min:0'],

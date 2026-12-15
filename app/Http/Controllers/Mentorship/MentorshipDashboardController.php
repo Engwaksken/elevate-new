@@ -31,7 +31,8 @@ class MentorshipDashboardController extends Controller
             })->orderByDesc('id');
         PeriodFilter::apply($menteeGoalsQuery,'target_date',$request,'mg_');
         $menteeGoals=$hasMentees?(clone $menteeGoalsQuery)->paginate(10,['*'],'mg_page')->withQueryString()->fragment('mentee-goals'):collect();
-        $myGoals=ParticipantGoal::where('user_id',$userId)->orderByDesc('id')->get();
+        $myGoals=ParticipantGoal::with('course:id,title')->where('user_id',$userId)->orderByDesc('id')->get();
+        $goalCourses=$request->user()->goalCourses();
         $myGoalStats=[
             'total'=>$myGoals->count(),
             'in_progress'=>$myGoals->where('status','in_progress')->count(),
@@ -89,7 +90,7 @@ class MentorshipDashboardController extends Controller
         $inProgress=$goals->filter(fn($g)=>(float)($g->progress_percent??0)>0&&(float)($g->progress_percent??0)<100&&!in_array(strtolower((string)$g->status),['completed','achieved','cancelled'],true))->count();
         // Mentors see what needs them first: requests, sessions this week, reports and goal reviews.
         $mentorPriorities=($hasMentees||auth()->user()->isMentor())?$this->mentorPriorities($userId,$mentorMatches,$menteeIds):[];
-        return view('mentorship.dashboard',compact('mentorMatches','menteeMatches','sessions','goals','menteeGoals','hasMentees','myGoals','myGoalStats','aiEnabled','aiHistory','aiSaved','actionPlan','mentorPriorities')+['stats'=>['mentors'=>$menteeMatches->count(),'sessions'=>$sessions->count(),'completed_sessions'=>$completedSessions,'upcoming_sessions'=>$upcomingSessions,'goals'=>$goals->count(),'goals_in_progress'=>$inProgress,'goals_achieved'=>$achieved,'goal_progress'=>$goals->count()?round((float)$goals->avg('progress_percent'),1):0]]);
+        return view('mentorship.dashboard',compact('mentorMatches','menteeMatches','sessions','goals','menteeGoals','hasMentees','myGoals','myGoalStats','aiEnabled','aiHistory','aiSaved','actionPlan','mentorPriorities','goalCourses')+['stats'=>['mentors'=>$menteeMatches->count(),'sessions'=>$sessions->count(),'completed_sessions'=>$completedSessions,'upcoming_sessions'=>$upcomingSessions,'goals'=>$goals->count(),'goals_in_progress'=>$inProgress,'goals_achieved'=>$achieved,'goal_progress'=>$goals->count()?round((float)$goals->avg('progress_percent'),1):0]]);
     }
 
     /** The four things a mentor should act on first, most urgent first. */

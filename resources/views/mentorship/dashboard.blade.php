@@ -184,6 +184,7 @@
                         <div class="eh-goal-form-grid">
                             <div class="full"><label>Goal title *</label><input name="title" value="{{ old('title') }}" required maxlength="190" placeholder="e.g. Get a data analyst internship"></div>
                             <div class="full"><label>Description</label><textarea name="description" rows="3" placeholder="What does success look like?">{{ old('description') }}</textarea></div>
+<div class="full"><label>Track a course (optional)</label><select name="course_id"><option value="">No course: I'll update progress myself</option>@foreach(($goalCourses ?? collect()) as $c)<option value="{{ $c->id }}" @selected((string) old('course_id') === (string) $c->id)>{{ $c->title }}</option>@endforeach</select><small style="color:#667085">Progress then follows your lessons completed in that course.</small></div>
                             <div><label>Category</label><select name="category">@foreach(['career'=>'Career','learning'=>'Learning','personal'=>'Personal','mentorship'=>'Mentorship','other'=>'Other'] as $v=>$l)<option value="{{ $v }}" @selected(old('category','career')===$v)>{{ $l }}</option>@endforeach</select></div>
                             <div><label>Priority</label><select name="priority">@foreach(['low'=>'Low','medium'=>'Medium','high'=>'High'] as $v=>$l)<option value="{{ $v }}" @selected(old('priority','medium')===$v)>{{ $l }}</option>@endforeach</select></div>
                             <div><label>Baseline value</label><input type="number" step="any" name="baseline_value" value="{{ old('baseline_value') }}"></div>
@@ -216,6 +217,8 @@
                                     @if($goal->target_value !== null)<span>{{ rtrim(rtrim(number_format((float)$goal->current_value,2),'0'),'.') }} / {{ rtrim(rtrim(number_format((float)$goal->target_value,2),'0'),'.') }} {{ $goal->unit }}</span>@endif
                                     @if($goal->target_date)<span>Due {{ $goal->target_date->format('d M Y') }}</span>@endif
                                     <span>{{ ucfirst($goal->priority) }} priority</span>
+                                    @if($goal->course)<span><i class="fas fa-graduation-cap"></i> Tracks {{ $goal->course->title }}</span>
+                                    @elseif($goal->progressSource() === 'steps')<span><i class="fas fa-list-check"></i> Tracks AI Mentor steps</span>@endif
                                 </div>
                                 <div class="eh-goal-bar"><span style="width:{{ max(0,min(100,(float)$goal->progress_percent)) }}%"></span></div>
                                 <div style="font-size:.85rem;color:#667085"><strong style="color:#101828">{{ number_format((float)$goal->progress_percent,0) }}%</strong> complete</div>
@@ -228,8 +231,12 @@
                                     <summary style="cursor:pointer;font-weight:600;color:#800000">Update progress</summary>
                                     <form method="POST" action="{{ route('profile.goals.progress',$goal) }}" style="margin-top:10px;display:grid;gap:10px">
                                         @csrf @method('PUT')
+                                        @if($goal->isManualProgress())
                                         <label>Current value<input type="number" step="any" min="0" name="current_value" value="{{ $goal->current_value }}"></label>
                                         <label>Progress %<input type="number" min="0" max="100" name="progress_percent" value="{{ number_format((float)$goal->progress_percent,0) }}"></label>
+                                        @else
+                                        <p style="margin:0;font-size:.85rem;color:#667085">Progress updates automatically; you can only cancel or reopen this goal.</p>
+                                        @endif
                                         <label>Status
                                             <select name="status">
                                                 @foreach(['not_started'=>'Not started','in_progress'=>'In progress','completed'=>'Completed','cancelled'=>'Cancelled'] as $v=>$l)
