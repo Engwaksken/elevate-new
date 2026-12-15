@@ -54,7 +54,7 @@
 <form method="POST" action="{{ route('admin.elearning.assessments.store',$course) }}">@csrf
 @php
 $assessmentFormTabs = [
-    'basics' => ['label' => 'Basics', 'icon' => 'fa-clipboard-question', 'fields' => ['title', 'type', 'pass_mark', 'max_attempts', 'instructions']],
+    'basics' => ['label' => 'Basics', 'icon' => 'fa-clipboard-question', 'fields' => ['title', 'cohort_id', 'type', 'pass_mark', 'max_attempts', 'instructions']],
     'window' => ['label' => 'Window & Submissions', 'icon' => 'fa-calendar-days', 'fields' => ['opens_at', 'due_at', 'allow_link_submissions', 'submission_formats', 'submission_formats.*', 'max_submission_files']],
 ];
 @endphp
@@ -62,6 +62,7 @@ $assessmentFormTabs = [
 <x-form-tabs id="create-assessment-tabs" label="Assessment details" :tabs="$assessmentFormTabs">
 <x-form-tab name="basics"><div class="modal-grid">
 <div class="form-group full"><label>Title *</label><input name="title" value="{{ old('title') }}" required></div>
+<div class="form-group full">@include('instructor.partials.slot-cohort-select', ['course' => $course, 'id' => 'assessment-cohort', 'selected' => old('cohort_id')])</div>
 <div class="form-group"><label>Type *</label><select name="type" data-assessment-type>@foreach(['quiz','assignment','exam'] as $type)<option value="{{ $type }}" @selected(old('type')===$type)>{{ ucfirst($type) }}</option>@endforeach</select></div>
 <div class="form-group"><label>Pass Mark % *</label><input type="number" step=".01" min="0" max="100" name="pass_mark" value="{{ old('pass_mark',50) }}" required></div>
 <div class="form-group"><label>Max Attempts *</label><input type="number" min="1" max="20" name="max_attempts" value="{{ old('max_attempts',1) }}" required></div>

@@ -1,6 +1,6 @@
 <section class="icm-panel">
     <div class="icm-panel-head">
-        <div><h2>Course Timetable</h2><p class="icm-muted">Dated sessions for all enrolled participants. Times use the selected timezone. Active sessions cannot overlap.</p></div>
+        <div><h2>Course Timetable</h2><p class="icm-muted">Dated sessions for the whole course or one group (participants see the whole-course sessions and their own group's). Times use the selected timezone. Active sessions cannot overlap.</p></div>
         <button type="button" class="btn btn-primary" data-modal-open="addTimeSlotsModal"><i class="fas fa-calendar-plus"></i> Add time slots</button>
     </div>
     @if(session('success'))<div class="success-box" role="status">{{ session('success') }}</div>@endif
@@ -14,6 +14,7 @@
             @php($session = app(\App\Services\CourseTimetableService::class)->present($timeSlot))
             <article class="icm-card">
                 <span class="status-chip {{ $session['status'] === 'cancelled' ? 'inactive' : 'active' }}">{{ $session['status'] === 'cancelled' ? 'Cancelled' : ($session['is_past'] ? 'Past session' : 'Scheduled') }}</span>
+                @if($session['cohort_id'])<span class="icm-chip icm-audience" title="Only this group sees this session">Only {{ $session['cohort_name'] ?? 'one group' }}</span>@endif
                 <h3>{{ $session['title'] }}</h3>
                 <p><strong>{{ $session['date_label'] }}</strong><br>{{ $session['time_label'] }} · {{ $session['timezone'] }}</p>
                 @if($session['venue'])<p><i class="fas fa-location-dot"></i> {{ $session['venue'] }}</p>@endif

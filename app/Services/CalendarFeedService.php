@@ -18,7 +18,7 @@ class CalendarFeedService
     public function entries(User $user, CarbonInterface $from, CarbonInterface $to, array $filters = []): Collection
     {
         $zone = config('app.timezone', 'UTC');
-        $enrolments = Enrolment::where('user_id', $user->id)->whereIn('status', ['enrolled', 'active', 'in_progress', 'completed'])->get();
+        $enrolments = Enrolment::active()->where('user_id', $user->id)->get();
         $courseIds = $enrolments->pluck('course_id');
         $cohortIds = $enrolments->pluck('cohort_id')->filter();
         $type = $filters['event_type'] ?? null;
@@ -31,7 +31,14 @@ class CalendarFeedService
                 ->whereHas('course', function ($query) use ($user, $courseIds, $programme) {
                     if (! $user->isStaff()) $query->where('status', 'published')->whereIn('id', $courseIds);
                     if ($programme) $query->where('programme_id', $programme);
-                })->get();
+                })
+                // A participant sees whole-course sessions and those for her cohort on that course.
+                ->when(! $user->isStaff(), fn ($query) => $query->where(fn ($q) => $q->whereNull('course_time_slots.cohort_id')
+                    ->orWhereExists(fn ($e) => $e->from('enrolments')->where('enrolments.user_id', $user->id)
+                        ->whereColumn('enrolments.course_id', 'course_time_slots.course_id')
+                        ->whereColumn('enrolments.cohort_id', 'course_time_slots.cohort_id')
+                        ->where(fn ($s) => $s->whereNull('enrolments.status')->orWhereNotIn('enrolments.status', Enrolment::INACTIVE_STATUSES)))))
+                ->get();
             foreach ($slots as $slot) {
                 $entries->push($this->entry('timetable-'.$slot->id, $slot->title, 'course_timetable', $slot->starts_at, $slot->ends_at, $zone, [
                     'course_title' => $slot->course->title, 'venue' => $slot->venue, 'status' => $slot->status,

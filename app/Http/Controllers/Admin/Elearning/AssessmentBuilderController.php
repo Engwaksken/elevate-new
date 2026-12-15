@@ -60,6 +60,8 @@ class AssessmentBuilderController extends Controller
     {
         $data=$request->validate([
             'title'=>['required','string','max:190'],
+            // Blank = the whole course; otherwise one of the course's cohorts.
+            'cohort_id'=>['nullable','integer',\Illuminate\Validation\Rule::in($course->cohorts()->pluck('cohorts.id')->all())],
             'type'=>['required','in:quiz,assignment,exam'],
             'instructions'=>['nullable','string'],
             'pass_mark'=>['required','numeric','min:0','max:100'],

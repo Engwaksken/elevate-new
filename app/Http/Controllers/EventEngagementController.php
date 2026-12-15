@@ -86,7 +86,7 @@ class EventEngagementController extends Controller
 
     public function courseFeedback(Course $course)
     {
-        $enrolment = Enrolment::where('course_id', $course->id)->where('user_id', auth()->id())->firstOrFail();
+        $enrolment = Enrolment::active()->where('course_id', $course->id)->where('user_id', auth()->id())->firstOrFail();
 
         return view('events.course-feedback', [
             'course' => $course,
@@ -96,7 +96,7 @@ class EventEngagementController extends Controller
 
     public function saveCourseFeedback(Request $request, Course $course)
     {
-        $enrolment = Enrolment::where('course_id', $course->id)->where('user_id', auth()->id())->firstOrFail();
+        $enrolment = Enrolment::active()->where('course_id', $course->id)->where('user_id', auth()->id())->firstOrFail();
 
         $data = $request->validate([
             'overall_rating' => ['required', 'integer', 'between:1,5'],

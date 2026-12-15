@@ -162,5 +162,6 @@ class LessonController extends Controller
             403,
             'You are not enrolled in the course for this assessment.'
         );
+        app(\App\Services\Learning\AssessmentAccess::class)->authorize($request->user(), $assessment, false);
     }
 }

@@ -22,8 +22,10 @@ class AssessmentController extends Controller
     {
         $assessment->load(['questions','course']);
         abort_unless($assessment->is_published, 404);
+        // Course published, active enrolment, own cohort, module open (or the entry assessment).
+        app(\App\Services\Learning\AssessmentAccess::class)->authorize(auth()->user(), $assessment);
 
-        $enrolled = Enrolment::where('course_id', $assessment->course_id)
+        $enrolled = Enrolment::active()->where('course_id', $assessment->course_id)
             ->where('user_id', auth()->id())
             ->exists();
 
@@ -72,9 +74,10 @@ class AssessmentController extends Controller
     {
         abort_unless($assessment->is_published, 404);
         abort_unless(
-            Enrolment::where('course_id', $assessment->course_id)->where('user_id', $request->user()->id)->exists(),
+            Enrolment::active()->where('course_id', $assessment->course_id)->where('user_id', $request->user()->id)->exists(),
             403
         );
+        app(\App\Services\Learning\AssessmentAccess::class)->authorize($request->user(), $assessment, false);
 
         $data = $request->validate([
             'reason' => ['required', 'string', 'min:10', 'max:1000'],
@@ -104,6 +107,8 @@ class AssessmentController extends Controller
         $assessment->load(['questions','course']);
 
         abort_unless($assessment->is_published, 404);
+        // Only participants of the course (their cohort, open module) or, before enrolment, its entry assessment.
+        app(\App\Services\Learning\AssessmentAccess::class)->authorize($request->user(), $assessment);
 
         $attemptNumber = AssessmentAttempt::where('assessment_id', $assessment->id)
             ->where('user_id', auth()->id())
@@ -209,14 +214,14 @@ class AssessmentController extends Controller
 
             $final = $scores->count() ? round($scores->avg(), 2) : null;
 
-            Enrolment::where('course_id', $assessment->course_id)
+            Enrolment::active()->where('course_id', $assessment->course_id)
                 ->where('user_id', auth()->id())
                 ->update(['final_score' => $final]);
 
             $certificateService->issueIfEligible($assessment->course, auth()->user());
         }
 
-        $enrolled = Enrolment::where('course_id', $assessment->course_id)
+        $enrolled = Enrolment::active()->where('course_id', $assessment->course_id)
             ->where('user_id', auth()->id())
             ->exists();
 

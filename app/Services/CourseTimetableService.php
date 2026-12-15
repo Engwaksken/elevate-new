@@ -25,17 +25,22 @@ class CourseTimetableService
         return DB::transaction(function () use ($course, $data, $user, $slot, $start, $end) {
             // Serialize timetable changes to prevent concurrent overlapping bookings.
             Course::whereKey($course->id)->lockForUpdate()->firstOrFail();
+            // Sessions clash when their audiences overlap: whole course vs anything, or the same cohort.
+            $cohortId = ! empty($data['cohort_id']) ? (int) $data['cohort_id'] : null;
             $conflict = $course->timeSlots()->where('status', 'scheduled')
+                ->when($cohortId, fn ($q) => $q->where(fn ($w) => $w->whereNull('cohort_id')->orWhere('cohort_id', $cohortId)))
                 ->where('starts_at', '<', $end->utc())
                 ->where('ends_at', '>', $start->utc())
                 ->when($slot, fn ($query) => $query->whereKeyNot($slot->id))
                 ->exists();
             if ($data['status'] === 'scheduled' && $conflict) {
-                throw ValidationException::withMessages(['start_time' => 'This course already has a scheduled session during that time.']);
+                throw ValidationException::withMessages(['start_time' => $cohortId
+                    ? 'This group (or the whole course) already has a scheduled session during that time.'
+                    : 'This course already has a scheduled session during that time.']);
             }
 
             $attributes = collect($data)->only(['title', 'timezone', 'venue', 'meeting_link', 'notes', 'status'])->all()
-                + ['starts_at' => $start->utc(), 'ends_at' => $end->utc()];
+                + ['starts_at' => $start->utc(), 'ends_at' => $end->utc(), 'cohort_id' => $cohortId];
             if ($slot) {
                 $slot->update($attributes);
 
@@ -64,12 +69,22 @@ class CourseTimetableService
             'notes' => $slot->notes,
             'status' => $slot->status,
             'is_past' => $slot->ends_at->isPast(),
+            'cohort_id' => $slot->cohort_id ? (int) $slot->cohort_id : null,
+            'cohort_name' => $slot->cohort_id ? $slot->cohort?->name : null,
         ];
     }
 
+    /** Every session of the course (staff view). */
     public function forCourse(Course $course): array
     {
-        return $course->timeSlots()->orderBy('starts_at')->orderBy('id')->get()
+        return $course->timeSlots()->with('cohort:id,name')->orderBy('starts_at')->orderBy('id')->get()
+            ->map(fn ($slot) => $this->present($slot))->all();
+    }
+
+    /** The sessions a participant attends: whole-course ones plus their own cohort's. */
+    public function forParticipant(Course $course, ?int $cohortId): array
+    {
+        return $course->timeSlots()->with('cohort:id,name')->visibleToCohort($cohortId)->orderBy('starts_at')->orderBy('id')->get()
             ->map(fn ($slot) => $this->present($slot))->all();
     }
 }

@@ -15,7 +15,7 @@ class ModuleAccessService
     {
         $module->loadMissing('course');
 
-        $enrolment=Enrolment::query()
+        $enrolment=Enrolment::query()->active()
             ->where('course_id',$module->course_id)
             ->where('user_id',$user->id)
             ->first();

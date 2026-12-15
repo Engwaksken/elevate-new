@@ -33,10 +33,35 @@ class Enrolment extends Model
     public function user(){ return $this->belongsTo(User::class); }
     public function cohort(){ return $this->belongsTo(Cohort::class); }
 
-    /** The cohort a participant is in on a course, or null (not enrolled / no cohort). */
+    /** Statuses that no longer give access to a course's content (the participant left it). */
+    public const INACTIVE_STATUSES = ['withdrawn', 'cancelled'];
+
+    /** Enrolments that still give access to the course: not withdrawn or cancelled. */
+    public function scopeActive($query)
+    {
+        return $query->where(fn ($q) => $q->whereNull('enrolments.status')->orWhereNotIn('enrolments.status', self::INACTIVE_STATUSES));
+    }
+
+    public function isActive(): bool
+    {
+        return ! in_array($this->status, self::INACTIVE_STATUSES, true);
+    }
+
+    /** The participant's active enrolment on a course, if any. */
+    public static function activeFor(int $userId, int $courseId): ?self
+    {
+        return static::query()->active()->where('user_id', $userId)->where('course_id', $courseId)->first();
+    }
+
+    public static function isActiveFor(int $userId, int $courseId): bool
+    {
+        return static::query()->active()->where('user_id', $userId)->where('course_id', $courseId)->exists();
+    }
+
+    /** The cohort a participant is in on a course, or null (not actively enrolled / no cohort). */
     public static function cohortIdFor(int $userId, int $courseId): ?int
     {
-        $cohortId = static::query()->where('user_id', $userId)->where('course_id', $courseId)->value('cohort_id');
+        $cohortId = static::query()->active()->where('user_id', $userId)->where('course_id', $courseId)->value('cohort_id');
 
         return $cohortId ? (int) $cohortId : null;
     }

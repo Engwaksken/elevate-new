@@ -50,7 +50,7 @@ class ParticipantController extends Controller
     {
         $user = $request->user();
 
-        $enrolments = Enrolment::query()
+        $enrolments = Enrolment::query()->active()
             ->with('course')
             ->where('user_id', $user->id)
             ->latest()
@@ -96,7 +96,8 @@ class ParticipantController extends Controller
         $user = $request->user();
 
         $query = Course::query()
-            ->whereHas('enrolments', fn ($q) => $q->where('user_id', $user->id))
+            ->where('status', 'published')
+            ->whereHas('enrolments', fn ($q) => $q->active()->where('user_id', $user->id))
             ->with(['cohorts' => fn ($q) => $q->active(), 'branches'])
             ->withCount('modules');
 
@@ -120,7 +121,7 @@ class ParticipantController extends Controller
     {
         $assessments = Assessment::query()
             ->whereIn('course_id', $courseIds)
-            ->where('is_published', true)
+            ->visibleToParticipant($user)
             ->whereIn('type', ['assignment','quiz','exam'])
             ->get(['id', 'due_at']);
 
@@ -138,7 +139,7 @@ class ParticipantController extends Controller
         $this->ensureParticipantOwnsCourse($request, $course);
 
         $user = $request->user();
-        $enrolment = Enrolment::where('course_id', $course->id)->where('user_id', $user->id)->first();
+        $enrolment = Enrolment::active()->where('course_id', $course->id)->where('user_id', $user->id)->first();
         $cohortId = $enrolment?->cohort_id ? (int) $enrolment->cohort_id : null;
 
         $course->load([
@@ -146,7 +147,7 @@ class ParticipantController extends Controller
             'branches',
             'modules' => fn ($q) => $q->where('is_published', true)->orderBy('position'),
             'modules.lessons' => fn ($q) => $q->where('is_published', true)->visibleToCohort($cohortId)->orderBy('position'),
-            'assessments' => fn ($q) => $q->where('is_published', true)->orderBy('due_at'),
+            'assessments' => fn ($q) => $q->where('is_published', true)->visibleToCohort($cohortId)->orderBy('due_at'),
             'announcements' => fn ($q) => $q->current()->visibleToCohort($cohortId)->latest('published_at'),
         ]);
 
@@ -157,7 +158,7 @@ class ParticipantController extends Controller
         $progressRows = LessonProgress::where('user_id', $user->id)->whereIn('lesson_id', $lessonIds)->get()->keyBy('lesson_id');
 
         $payload = $course->toArray();
-        $payload['timetable'] = app(\App\Services\CourseTimetableService::class)->forCourse($course);
+        $payload['timetable'] = app(\App\Services\CourseTimetableService::class)->forParticipant($course, $cohortId);
 
         $payload['enrolment'] = $enrolment ? [
             'enrolment_code' => $enrolment->enrolment_code,
@@ -184,8 +185,10 @@ class ParticipantController extends Controller
             return $moduleData;
         })->values()->all();
 
+        // Assessments in modules she cannot open yet (unpublished or locked) are left out.
+        $assessmentAccess = app(\App\Services\Learning\AssessmentAccess::class);
         $payload['assessments'] = $this->assignments
-            ->presentMany($course->assessments, $user)
+            ->presentMany($course->assessments->filter(fn ($a) => $assessmentAccess->canOpen($user, $a->setRelation('course', $course), false))->values(), $user)
             ->all();
 
         return response()->json(['course' => $payload]);
@@ -193,12 +196,12 @@ class ParticipantController extends Controller
 
     public function assignments(Request $request)
     {
-        $courseIds = Enrolment::where('user_id', $request->user()->id)->pluck('course_id');
+        $courseIds = Enrolment::active()->where('user_id', $request->user()->id)->pluck('course_id');
 
         $query = Assessment::query()
             ->with('course:id,title')
             ->whereIn('course_id', $courseIds)
-            ->where('is_published', true);
+            ->visibleToParticipant($request->user());
 
         if ($request->filled('type')) {
             $query->where('type', $request->get('type'));
@@ -221,6 +224,7 @@ class ParticipantController extends Controller
         $user = $request->user();
         $this->ensureParticipantOwnsCourse($request, $assessment->course);
         abort_unless($assessment->is_published, 404, 'Assessment not found.');
+        app(\App\Services\Learning\AssessmentAccess::class)->authorize($user, $assessment, false);
 
         $data = $request->validate([
             'submission_text' => ['nullable','string'],
@@ -267,6 +271,7 @@ class ParticipantController extends Controller
     {
         $this->ensureParticipantOwnsCourse($request, $assessment->course);
         abort_unless($assessment->is_published, 404, 'Assessment not found.');
+        app(\App\Services\Learning\AssessmentAccess::class)->authorize($request->user(), $assessment, false);
 
         $data = $request->validate([
             'reason' => ['required','string','min:10','max:1000'],
@@ -431,8 +436,8 @@ class ParticipantController extends Controller
     public function events(Request $request)
     {
         $user = $request->user();
-        $courseIds = Enrolment::where('user_id',$user->id)->pluck('course_id');
-        $cohortIds = Enrolment::where('user_id',$user->id)->whereNotNull('cohort_id')->pluck('cohort_id');
+        $courseIds = Enrolment::active()->where('user_id',$user->id)->pluck('course_id');
+        $cohortIds = Enrolment::active()->where('user_id',$user->id)->whereNotNull('cohort_id')->pluck('cohort_id');
 
         $query = DB::table('events')
             ->where('is_published', true)
@@ -486,7 +491,7 @@ class ParticipantController extends Controller
 
     public function announcements(Request $request)
     {
-        $enrolments = Enrolment::where('user_id', $request->user()->id)->get(['course_id', 'cohort_id']);
+        $enrolments = Enrolment::active()->where('user_id', $request->user()->id)->get(['course_id', 'cohort_id']);
 
         $query = CourseAnnouncement::query()
             ->with('course:id,title')
@@ -611,7 +616,7 @@ class ParticipantController extends Controller
         $user = $request->user();
         $since = $request->get('last_synced_at');
 
-        $enrolments = Enrolment::where('user_id',$user->id)->get();
+        $enrolments = Enrolment::active()->where('user_id',$user->id)->get();
         $courseIds = $enrolments->pluck('course_id');
         $cohortIds = $enrolments->pluck('cohort_id')->filter();
 
@@ -633,7 +638,7 @@ class ParticipantController extends Controller
             ->get();
 
         $assignments = Assessment::whereIn('course_id',$courseIds)
-            ->where('is_published',true)
+            ->visibleToParticipant($user)
             ->when($since, $changedOrNew)
             ->get();
 
@@ -818,6 +823,7 @@ class ParticipantController extends Controller
         $assessment = Assessment::with('course')->findOrFail((int) ($payload['assessment_id'] ?? 0));
         $this->ensureParticipantOwnsCourse($request, $assessment->course);
         abort_unless($assessment->is_published, 404, 'Assessment not found.');
+        app(\App\Services\Learning\AssessmentAccess::class)->authorize($request->user(), $assessment, false);
 
         $text = isset($payload['submission_text']) ? (string) $payload['submission_text'] : null;
         $links = $payload['submission_links'] ?? [];
@@ -885,9 +891,10 @@ class ParticipantController extends Controller
     private function ensureParticipantOwnsCourse(Request $request, ?Course $course): void
     {
         abort_unless($course, 404, 'Course not found.');
+        abort_unless($course->status === 'published', 404, 'Course not found.');
 
         abort_unless(
-            Enrolment::where('course_id',$course->id)
+            Enrolment::active()->where('course_id',$course->id)
                 ->where('user_id',$request->user()->id)
                 ->exists(),
             403,

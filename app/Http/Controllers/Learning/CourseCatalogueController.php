@@ -35,7 +35,7 @@ class CourseCatalogueController extends Controller
         abort_unless($course->status==='published',404);
         $participant = auth()->check() && auth()->user()->isParticipant() && auth()->user()->isActive();
         $enrolled = $participant
-            && Enrolment::where('course_id', $course->id)->where('user_id', auth()->id())->exists();
+            && Enrolment::active()->where('course_id', $course->id)->where('user_id', auth()->id())->exists();
 
         $course->loadMissing(['entryAssessment', 'entrySurvey']);
         $entryAssessment = $course->entryAssessment;

@@ -27,6 +27,7 @@
 
                 <div class="icm-form-grid">
                     <div class="full"><label for="batch-title">Session title *</label><input id="batch-title" name="title" required maxlength="190" value="{{ $restore ? old('title') : '' }}" placeholder="e.g. Introduction to digital marketing"></div>
+                    <div class="full">@include('instructor.partials.slot-cohort-select', ['course' => $course, 'id' => 'batch-cohort', 'selected' => $restore ? old('cohort_id') : null])</div>
                     <div><label for="batch-zone">Timezone *</label><select id="batch-zone" name="timezone" required>
                         @foreach(timezone_identifiers_list() as $timezone)<option value="{{ $timezone }}" @selected($zone === $timezone)>{{ $timezone }}</option>@endforeach
                     </select></div>

@@ -23,7 +23,7 @@ use Illuminate\Validation\ValidationException;
 class EnrolmentService
 {
     /** Enrolments in these statuses no longer occupy the participant's course slot. */
-    public const INACTIVE_STATUSES = ['withdrawn', 'cancelled'];
+    public const INACTIVE_STATUSES = Enrolment::INACTIVE_STATUSES;
 
     /**
      * Enrol a user in a course and, in turn, that course's compulsory courses.

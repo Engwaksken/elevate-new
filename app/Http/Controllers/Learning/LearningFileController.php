@@ -26,7 +26,7 @@ class LearningFileController extends Controller
 
         if (! $isCourseStaff) {
             if ($file->course_id) {
-                $allowed = Enrolment::where('course_id', $file->course_id)
+                $allowed = Enrolment::active()->where('course_id', $file->course_id)
                     ->where('user_id', $user->id)
                     ->exists();
 
@@ -72,7 +72,7 @@ class LearningFileController extends Controller
         if ($file->assessment_id) {
             $assessment = $file->assessment()->first();
 
-            abort_unless($assessment && $assessment->is_published, 404);
+            abort_unless($assessment && app(\App\Services\Learning\AssessmentAccess::class)->canOpen($user, $assessment, false), 404);
         }
     }
 }

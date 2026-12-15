@@ -33,7 +33,7 @@ class DashboardController extends Controller
             return redirect(\App\Support\RoleShell::homeUrl($user) ?? route('home'));
         }
 
-        $enrolments=Enrolment::query()
+        $enrolments=Enrolment::query()->active()
             ->with('course')
             ->where('user_id',$user->id)
             ->latest('updated_at')
@@ -59,11 +59,15 @@ class DashboardController extends Controller
             ->limit(4)
             ->get();
 
+        // Only events for everyone or for her own cohorts, as on the calendar page.
+        $myCohortIds=Enrolment::active()->where('user_id',$user->id)->whereNotNull('cohort_id')->pluck('cohort_id');
         $upcomingEvents=CalendarEvent::query()
             ->where(function($query) use($user){
                 $query->whereNull('responsible_user_id')
                     ->orWhere('responsible_user_id',$user->id);
             })
+            ->where(fn ($q) => $q->whereNull('cohort_id')->orWhereIn('cohort_id',$myCohortIds))
+            ->where(fn ($q) => $q->where('event_type','!=',\App\Models\CareerActionItem::CALENDAR_TYPE)->orWhere('responsible_user_id',$user->id))
             ->where('starts_at','>=',now())
             ->orderBy('starts_at')
             ->limit(5)
@@ -91,8 +95,8 @@ class DashboardController extends Controller
             ->limit(4)
             ->get();
 
-        $courseIds=Enrolment::where('user_id',$user->id)->pluck('course_id');
-        $cohortIds=Enrolment::where('user_id',$user->id)
+        $courseIds=Enrolment::active()->where('user_id',$user->id)->pluck('course_id');
+        $cohortIds=Enrolment::active()->where('user_id',$user->id)
             ->whereNotNull('cohort_id')
             ->pluck('cohort_id');
 

@@ -20,6 +20,13 @@ class EnrolmentController extends Controller
                 ->with('error', 'Pass the entry assessment before you can enrol in this course.');
         }
 
+        // Someone withdrawn by staff is re-enrolled by staff, not by herself.
+        $existing = \App\Models\Enrolment::where('course_id', $course->id)->where('user_id', auth()->id())->first();
+        if ($existing && ! $existing->isActive()) {
+            return redirect()->route('learning.course.show', $course)
+                ->with('error', 'You were withdrawn from this course. Please ask the programme team to re-enrol you.');
+        }
+
         try {
             $enrolments->enrol(auth()->user(), $course);
         } catch (\Illuminate\Validation\ValidationException $e) {

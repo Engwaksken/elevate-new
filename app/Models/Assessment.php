@@ -9,6 +9,7 @@ class Assessment extends Model
 {
     protected $fillable = [
         'course_id',
+        'cohort_id',
         'course_module_id',
         'title',
         'type',
@@ -71,6 +72,37 @@ class Assessment extends Model
     public function attempts()
     {
         return $this->hasMany(AssessmentAttempt::class);
+    }
+
+    /** Set when the assessment is for one cohort only; null means the whole course. */
+    public function cohort()
+    {
+        return $this->belongsTo(Cohort::class);
+    }
+
+    /**
+     * Assessments a participant may see: published, in a published course they are
+     * actively enrolled in, for the whole course or their own cohort, and not in an
+     * unpublished module. (Module locks are checked when one is opened.)
+     */
+    public function scopeVisibleToParticipant($query, User $user)
+    {
+        return $query->where('assessments.is_published', true)
+            ->whereHas('course', fn ($c) => $c->where('status', 'published'))
+            ->whereExists(fn ($e) => $e->from('enrolments')
+                ->whereColumn('enrolments.course_id', 'assessments.course_id')
+                ->where('enrolments.user_id', $user->id)
+                ->where(fn ($s) => $s->whereNull('enrolments.status')->orWhereNotIn('enrolments.status', Enrolment::INACTIVE_STATUSES))
+                ->where(fn ($c) => $c->whereNull('assessments.cohort_id')->orWhereColumn('enrolments.cohort_id', 'assessments.cohort_id')))
+            ->where(fn ($m) => $m->whereNull('assessments.course_module_id')
+                ->orWhereHas('module', fn ($mm) => $mm->where('is_published', true)));
+    }
+
+    /** Whole-course assessments plus the given cohort's (for one course's list). */
+    public function scopeVisibleToCohort($query, ?int $cohortId)
+    {
+        return $query->where(fn ($q) => $q->whereNull('assessments.cohort_id')
+            ->when($cohortId, fn ($q) => $q->orWhere('assessments.cohort_id', $cohortId)));
     }
 
     public function course()

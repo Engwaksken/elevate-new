@@ -7,7 +7,7 @@
     $zone = $value('timezone', $slot?->timezone ?? 'Africa/Kampala');
     // Only the form that was submitted should jump to the tab holding an error.
     $timetableFormTabs = [
-        'session' => ['label' => 'Session', 'icon' => 'fa-clock', 'fields' => $restore ? ['title', 'session_date', 'timezone', 'start_time', 'end_time', 'status'] : []],
+        'session' => ['label' => 'Session', 'icon' => 'fa-clock', 'fields' => $restore ? ['title', 'cohort_id', 'session_date', 'timezone', 'start_time', 'end_time', 'status'] : []],
         'venue' => ['label' => 'Venue & Notes', 'icon' => 'fa-location-dot', 'fields' => $restore ? ['venue', 'meeting_link', 'notes'] : []],
     ];
 @endphp
@@ -18,6 +18,7 @@
     <x-form-tabs class="full" id="timetable-form-{{ $formKey }}" label="Session details" :tabs="$timetableFormTabs">
     <x-form-tab name="session"><div class="icm-form-grid">
     <div class="full"><label for="slot-title-{{ $formKey }}">Session title *</label><input id="slot-title-{{ $formKey }}" name="title" required maxlength="190" value="{{ $value('title', $slot?->title) }}" placeholder="e.g. Introduction to digital marketing"></div>
+    <div class="full">@include('instructor.partials.slot-cohort-select', ['course' => $course, 'id' => 'slot-cohort-'.$formKey, 'selected' => $value('cohort_id', $slot?->cohort_id)])</div>
     <div><label for="slot-date-{{ $formKey }}">Date *</label><input id="slot-date-{{ $formKey }}" type="date" name="session_date" required value="{{ $value('session_date', $start?->format('Y-m-d')) }}"></div>
     <div><label for="slot-zone-{{ $formKey }}">Timezone *</label><select id="slot-zone-{{ $formKey }}" name="timezone" required>
         @foreach(timezone_identifiers_list() as $timezone)<option value="{{ $timezone }}" @selected($zone === $timezone)>{{ $timezone }}</option>@endforeach

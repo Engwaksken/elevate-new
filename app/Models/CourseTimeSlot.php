@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class CourseTimeSlot extends Model
 {
     protected $fillable = [
-        'course_id', 'created_by', 'title', 'starts_at', 'ends_at', 'timezone',
+        'course_id', 'cohort_id', 'created_by', 'title', 'starts_at', 'ends_at', 'timezone',
         'venue', 'meeting_link', 'notes', 'status',
     ];
 
@@ -27,6 +27,19 @@ class CourseTimeSlot extends Model
     public function course(): BelongsTo
     {
         return $this->belongsTo(Course::class);
+    }
+
+    /** Set when the session is for one cohort only; null means the whole course. */
+    public function cohort(): BelongsTo
+    {
+        return $this->belongsTo(Cohort::class);
+    }
+
+    /** Sessions a participant in the given cohort attends: whole-course ones plus their cohort's. */
+    public function scopeVisibleToCohort($query, ?int $cohortId)
+    {
+        return $query->where(fn ($q) => $q->whereNull('course_time_slots.cohort_id')
+            ->when($cohortId, fn ($q) => $q->orWhere('course_time_slots.cohort_id', $cohortId)));
     }
 
     public function creator(): BelongsTo

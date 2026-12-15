@@ -91,7 +91,7 @@ class ProgressController extends Controller
         // Assignments: published assessments in enrolled courses.
         $assessments = Assessment::query()
             ->whereIn('course_id', $courseIds)
-            ->where('is_published', true)
+            ->visibleToParticipant($user)
             ->get(['id', 'course_id', 'title', 'type', 'due_at', 'max_attempts', 'is_published']);
 
         $context = $this->assignments->context($user, $assessments->pluck('id'));

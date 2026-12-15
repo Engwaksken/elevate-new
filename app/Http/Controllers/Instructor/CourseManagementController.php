@@ -513,13 +513,14 @@ class CourseManagementController extends Controller
         $this->authorise($course);
         $this->authoriseSharedEdit($course);
 
-        $data = $this->validateAssessment($request);
+        $data = $this->validateAssessment($request, $course);
 
         // Created with its group deadlines in one transaction, so the "new assignment"
         // notification (sent after commit) tells each group its own due date.
         $assessment = DB::transaction(function () use ($course, $data, $request) {
         $assessment = $course->assessments()->create([
             'course_module_id' => $data['course_module_id'] ?? null,
+            'cohort_id' => $data['cohort_id'] ?? null,
             'title' => $data['title'],
             'type' => $data['type'],
             'instructions' => $data['instructions'] ?? null,
@@ -553,7 +554,7 @@ class CourseManagementController extends Controller
         $this->authoriseAssessment($course, $assessment);
         $this->authoriseSharedEdit($course);
 
-        $data = $this->validateAssessment($request);
+        $data = $this->validateAssessment($request, $course);
 
         // Legacy "remove attachment" checkbox: removes the original single attachment.
         if ($request->boolean('remove_attachment') && $assessment->attachment_path) {
@@ -580,6 +581,7 @@ class CourseManagementController extends Controller
         $changedDeadlines = DB::transaction(function () use ($assessment, $course, $data, $request) {
             $assessment->update([
                 'course_module_id' => $data['course_module_id'] ?? null,
+                'cohort_id' => $data['cohort_id'] ?? null,
                 'title' => $data['title'],
                 'type' => $data['type'],
                 'instructions' => $data['instructions'] ?? null,
@@ -1460,10 +1462,12 @@ class CourseManagementController extends Controller
             $this->files()->uploadMessages('resource_files', 'resource_file'));
     }
 
-    private function validateAssessment(Request $request): array
+    private function validateAssessment(Request $request, Course $course): array
     {
         return $request->validate([
             'course_module_id' => ['nullable', 'integer'],
+            // Blank = the whole course; otherwise one of the course's cohorts.
+            'cohort_id' => ['nullable', 'integer', \Illuminate\Validation\Rule::in($course->cohorts()->pluck('cohorts.id')->all())],
             'title' => ['required', 'string', 'max:190'],
             'type' => ['required', 'in:quiz,assignment,exam'],
             'instructions' => ['nullable', 'string'],

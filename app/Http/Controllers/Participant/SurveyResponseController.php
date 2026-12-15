@@ -12,8 +12,8 @@ class SurveyResponseController extends Controller
     public function index()
     {
         $user=auth()->user();
-        $courseIds=Enrolment::where('user_id',$user->id)->pluck('course_id');
-        $cohortIds=Enrolment::where('user_id',$user->id)
+        $courseIds=Enrolment::active()->where('user_id',$user->id)->pluck('course_id');
+        $cohortIds=Enrolment::active()->where('user_id',$user->id)
             ->whereNotNull('cohort_id')
             ->pluck('cohort_id');
 
@@ -231,14 +231,14 @@ class SurveyResponseController extends Controller
 
         if(
             $survey->access_type==='course'
-            && Enrolment::where('user_id',$user->id)
+            && Enrolment::active()->where('user_id',$user->id)
                 ->where('course_id',$survey->course_id)
                 ->exists()
         ) return;
 
         if(
             $survey->access_type==='cohort'
-            && Enrolment::where('user_id',$user->id)
+            && Enrolment::active()->where('user_id',$user->id)
                 ->where('cohort_id',$survey->cohort_id)
                 ->exists()
         ) return;

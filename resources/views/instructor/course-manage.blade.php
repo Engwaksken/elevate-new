@@ -375,6 +375,7 @@ document.addEventListener('DOMContentLoaded', function () {
         <x-form-tab name="basics"><div class="icm-form-grid">
         <div><label>Title</label><input name="title" required></div>
         <div><label>Module (optional)</label><select name="course_module_id"><option value="">Course-wide</option>@foreach($allModules as $module)<option value="{{ $module->id }}">{{ $module->title }}</option>@endforeach</select></div>
+        @include('instructor.partials.slot-cohort-select', ['course' => $course, 'id' => 'new-assessment-cohort', 'selected' => old('cohort_id')])
         <div><label>Pass mark (%)</label><input type="number" name="pass_mark" value="{{ $course->pass_mark ?? 50 }}" min="0" max="100" step="0.01" required></div>
         <div><label>Maximum attempts</label><input type="number" name="max_attempts" value="1" min="1" max="20" required></div>
         <div><label>Total marks</label><input type="number" name="total_marks" min="0" step="0.01"></div>
@@ -408,6 +409,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 <span class="icm-chip">{{ ucfirst($assessment->type) }}</span>
                 <span class="icm-chip {{ $assessment->is_published ? 'icm-status-approved' : 'icm-status-pending' }}">{{ $assessment->is_published ? 'Published' : 'Draft' }}</span>
             </div>
+            @if($assessment->cohort_id)<span class="icm-chip icm-audience" title="Only this group sees it">Only {{ $assessment->cohort?->name ?? 'one group' }}</span>@endif
             <h3 title="{{ $assessment->title }}">{{ $assessment->title }}</h3>
             <div class="ag-meta">
                 <span><i class="fas fa-inbox"></i>@if($assessmentType !== 'assignment'){{ $assessment->questions_count }} question(s) · @endif{{ $assessment->attempts_count }} {{ $assessmentType === 'assignment' ? 'submission(s)' : 'attempt(s)' }}</span>
@@ -450,6 +452,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     <x-form-tab name="basics"><div class="icm-form-grid">
                     <div><label>Title</label><input name="title" value="{{ $assessment->title }}" required></div>
                     <div><label>Module</label><select name="course_module_id"><option value="">Course-wide</option>@foreach($allModules as $module)<option value="{{ $module->id }}" @selected((int)$assessment->course_module_id===(int)$module->id)>{{ $module->title }}</option>@endforeach</select></div>
+                    @include('instructor.partials.slot-cohort-select', ['course' => $course, 'id' => 'assessment-cohort-'.$assessment->id, 'selected' => $assessment->cohort_id])
                     <div><label>Pass mark</label><input type="number" name="pass_mark" min="0" max="100" step=".01" value="{{ $assessment->pass_mark }}" required></div>
                     <div><label>Attempts</label><input type="number" name="max_attempts" min="1" max="20" value="{{ $assessment->max_attempts }}" required></div>
                     <div><label>Total marks</label><input type="number" name="total_marks" min="0" step=".01" value="{{ $assessment->total_marks }}"></div>

@@ -1,0 +1,179 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Assessment;
+use App\Models\AssessmentAttempt;
+use App\Models\Branch;
+use App\Models\Cohort;
+use App\Models\Course;
+use App\Models\CourseModule;
+use App\Models\Enrolment;
+use App\Models\Programme;
+use App\Models\Role;
+use App\Models\User;
+use App\Models\UserNotification;
+use App\Services\CalendarFeedService;
+use App\Services\TimetableReminderService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Laravel\Sanctum\Sanctum;
+use Tests\TestCase;
+
+/**
+ * Participants only reach the timetable sessions and assessments of courses they are
+ * actively enrolled in, meant for the whole course or their own cohort.
+ */
+class ParticipantCohortAccessTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private Course $course;
+    private Cohort $mine;
+    private Cohort $other;
+    private User $participant;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $programme = Programme::create(['name' => 'Program', 'code' => 'PRG']);
+        $branch = Branch::create(['name' => 'Kampala', 'code' => 'KLA']);
+        $this->mine = Cohort::create(['name' => 'Kampala A', 'code' => 'A', 'branch_id' => $branch->id, 'programme_id' => $programme->id]);
+        $this->other = Cohort::create(['name' => 'Kampala B', 'code' => 'B', 'branch_id' => $branch->id, 'programme_id' => $programme->id]);
+        $this->course = Course::create(['title' => 'Skills', 'status' => 'published', 'programme_id' => $programme->id]);
+        $this->course->cohorts()->attach([$this->mine->id, $this->other->id]);
+        $this->participant = User::factory()->create(['user_type' => 'participant', 'status' => 'active']);
+        Enrolment::create(['course_id' => $this->course->id, 'user_id' => $this->participant->id, 'cohort_id' => $this->mine->id, 'status' => 'enrolled']);
+    }
+
+    private function assessment(string $title, array $attributes = []): Assessment
+    {
+        return Assessment::create($attributes + [
+            'course_id' => $this->course->id, 'title' => $title, 'type' => 'assignment',
+            'pass_mark' => 50, 'max_attempts' => 3, 'is_published' => true,
+        ]);
+    }
+
+    private function slot(string $title, ?int $cohortId, int $hoursAhead = 24)
+    {
+        return $this->course->timeSlots()->create([
+            'title' => $title, 'cohort_id' => $cohortId, 'timezone' => 'Africa/Kampala',
+            'starts_at' => now()->utc()->addHours($hoursAhead), 'ends_at' => now()->utc()->addHours($hoursAhead + 1),
+        ]);
+    }
+
+    public function test_assessments_of_an_unpublished_course_are_not_reachable(): void
+    {
+        $assessment = $this->assessment('Shared work');
+        $this->course->update(['status' => 'draft']);
+
+        $this->assertFalse(app(\App\Services\Learning\AssessmentAccess::class)->canOpen($this->participant, $assessment->fresh()));
+        $this->assertSame(0, Assessment::visibleToParticipant($this->participant)->count());
+    }
+
+    public function test_participant_sees_only_whole_course_and_own_cohort_assessments(): void
+    {
+        $this->assessment('Shared work');
+        $this->assessment('Group A work', ['cohort_id' => $this->mine->id]);
+        $theirs = $this->assessment('Group B work', ['cohort_id' => $this->other->id]);
+        $draftModule = CourseModule::create(['course_id' => $this->course->id, 'title' => 'Later', 'position' => 2, 'is_published' => false]);
+        $this->assessment('Hidden module work', ['course_module_id' => $draftModule->id]);
+
+        Sanctum::actingAs($this->participant);
+        $titles = collect($this->getJson('/api/v1/participant/assignments')->assertOk()->json('data'))->pluck('title');
+        $this->assertEqualsCanonicalizing(['Shared work', 'Group A work'], $titles->all());
+
+        $course = $this->getJson('/api/v1/participant/courses/'.$this->course->id)->assertOk()->json('course.assessments');
+        $this->assertEqualsCanonicalizing(['Shared work', 'Group A work'], collect($course)->pluck('title')->all());
+
+        $this->postJson('/api/v1/participant/assignments/'.$theirs->id.'/submit', ['submission_text' => 'Mine'])->assertNotFound();
+    }
+
+    public function test_web_assessment_of_another_cohort_cannot_be_opened_or_submitted(): void
+    {
+        $theirs = $this->assessment('Group B work', ['cohort_id' => $this->other->id]);
+        $ours = $this->assessment('Group A work', ['cohort_id' => $this->mine->id]);
+
+        $this->actingAs($this->participant)->get(route('learning.assessment.show', $theirs))->assertNotFound();
+        $this->actingAs($this->participant)->post(route('learning.assessment.submit', $theirs), ['submission_text' => 'x'])->assertNotFound();
+        $this->assertSame(0, AssessmentAttempt::count());
+        $this->actingAs($this->participant)->get(route('learning.assessment.show', $ours))->assertOk();
+    }
+
+    public function test_someone_not_enrolled_cannot_submit_an_assessment(): void
+    {
+        $assessment = $this->assessment('Shared work');
+        $stranger = User::factory()->create(['user_type' => 'participant', 'status' => 'active']);
+
+        $this->actingAs($stranger)->post(route('learning.assessment.submit', $assessment), ['submission_text' => 'x'])->assertNotFound();
+        $this->assertSame(0, AssessmentAttempt::count());
+    }
+
+    public function test_withdrawn_participant_loses_access_and_progress_does_not_reactivate(): void
+    {
+        $assessment = $this->assessment('Shared work');
+        Enrolment::where('user_id', $this->participant->id)->update(['status' => 'withdrawn']);
+
+        Sanctum::actingAs($this->participant);
+        $this->getJson('/api/v1/participant/courses/'.$this->course->id)->assertForbidden();
+        $this->assertSame([], $this->getJson('/api/v1/participant/assignments')->assertOk()->json('data'));
+        $this->assertSame([], collect($this->getJson('/api/v1/participant/courses')->assertOk()->json())->flatten()->filter(fn ($v) => $v === 'Skills')->values()->all());
+        $this->actingAs($this->participant)->get(route('learning.assessment.show', $assessment))->assertNotFound();
+
+        $this->assertSame('withdrawn', Enrolment::where('user_id', $this->participant->id)->value('status'));
+
+        // My Learning lists it without a link; enrolling again is refused with a message.
+        $this->actingAs($this->participant)->get(route('learning.my-courses'))->assertOk()
+            ->assertSee('No longer enrolled')->assertDontSee(route('learning.course.dashboard', $this->course));
+        $this->course->update(['self_enrolment_enabled' => true]);
+        $this->actingAs($this->participant)->post(route('learning.enrol', $this->course))
+            ->assertRedirect(route('learning.course.show', $this->course))->assertSessionHas('error');
+        $this->assertSame('withdrawn', Enrolment::where('user_id', $this->participant->id)->value('status'));
+    }
+
+    public function test_participant_timetable_calendar_and_reminders_follow_the_cohort(): void
+    {
+        $this->travelTo(\Carbon\CarbonImmutable::parse('2026-10-05 06:00:00', 'UTC'));
+        $this->slot('Everyone', null);
+        $this->slot('Group A', $this->mine->id);
+        $this->slot('Group B', $this->other->id);
+
+        Sanctum::actingAs($this->participant);
+        $timetable = collect($this->getJson('/api/v1/participant/courses/'.$this->course->id)->assertOk()->json('course.timetable'))->pluck('title');
+        $this->assertEqualsCanonicalizing(['Everyone', 'Group A'], $timetable->all());
+
+        $calendar = app(CalendarFeedService::class)->entries($this->participant, now()->subDay(), now()->addDays(3))
+            ->pluck('title')->all();
+        $this->assertContains('Group A', $calendar);
+        $this->assertNotContains('Group B', $calendar);
+
+        // A group B participant is reminded of their own session only.
+        $b = User::factory()->create(['user_type' => 'participant', 'status' => 'active']);
+        Enrolment::create(['course_id' => $this->course->id, 'user_id' => $b->id, 'cohort_id' => $this->other->id, 'status' => 'enrolled']);
+        $this->course->timeSlots()->update(['starts_at' => now()->utc()->addMinutes(9), 'ends_at' => now()->utc()->addMinutes(60)]);
+        app(TimetableReminderService::class)->sendDue();
+        $this->assertSame(2, UserNotification::where('user_id', $this->participant->id)->where('type', 'course_timetable_reminder')->count());
+        $this->assertSame(2, UserNotification::where('user_id', $b->id)->where('type', 'course_timetable_reminder')->count());
+        $this->travelBack();
+    }
+
+    public function test_staff_add_a_session_for_one_cohort_and_clashes_respect_audiences(): void
+    {
+        $admin = User::factory()->create(['user_type' => 'staff', 'status' => 'active']);
+        $admin->roles()->attach(Role::create(['name' => 'Super Administrator', 'slug' => 'super-administrator'])->id);
+        $row = ['session_date' => now()->addDays(3)->format('Y-m-d'), 'start_time' => '09:00', 'end_time' => '10:00'];
+        $post = fn (?int $cohort) => $this->actingAs($admin)->post(route('admin.elearning.timetable.store', $this->course), [
+            'title' => 'Session', 'timezone' => 'Africa/Kampala', 'cohort_id' => $cohort, 'slots' => [$row],
+        ]);
+
+        $post($this->mine->id)->assertSessionHasNoErrors();
+        $post($this->other->id)->assertSessionHasNoErrors(); // other group, same time: fine
+        $post($this->mine->id)->assertSessionHasErrors('slots.0.start_time');
+        $post(null)->assertSessionHasErrors('slots.0.start_time'); // whole course overlaps both groups
+
+        $this->assertSame([$this->mine->id, $this->other->id], $this->course->timeSlots()->orderBy('id')->pluck('cohort_id')->map(fn ($v) => (int) $v)->all());
+
+        $stranger = Cohort::create(['name' => 'Elsewhere', 'code' => 'X', 'branch_id' => $this->mine->branch_id, 'programme_id' => $this->mine->programme_id]);
+        $post($stranger->id)->assertSessionHasErrors('cohort_id');
+    }
+}

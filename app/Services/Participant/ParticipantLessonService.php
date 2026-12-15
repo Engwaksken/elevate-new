@@ -39,7 +39,7 @@ class ParticipantLessonService
         $module = $lesson->module;
 
         abort_unless(
-            $module && $module->course && $lesson->is_published && $module->is_published,
+            $module && $module->course && $lesson->is_published && $module->is_published && $module->course->status === 'published',
             404,
             'Lesson not found.'
         );
@@ -64,7 +64,7 @@ class ParticipantLessonService
 
     public function isEnrolled(User $user, int $courseId): bool
     {
-        return Enrolment::where('course_id', $courseId)
+        return Enrolment::active()->where('course_id', $courseId)
             ->where('user_id', $user->id)
             ->exists();
     }
@@ -345,7 +345,8 @@ class ParticipantLessonService
 
         $percent = $total > 0 ? round(($done / $total) * 100, 2) : 0;
 
-        $enrolment = Enrolment::where('course_id', $courseId)->where('user_id', $user->id)->first();
+        // A withdrawn enrolment is never re-activated by progress.
+        $enrolment = Enrolment::active()->where('course_id', $courseId)->where('user_id', $user->id)->first();
 
         if ($enrolment) {
             $enrolment->update([

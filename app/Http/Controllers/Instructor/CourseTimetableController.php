@@ -23,7 +23,7 @@ class CourseTimetableController extends Controller
             return $this->redirect($request, $course, $count === 1 ? 'Time slot added.' : $count.' time slots added.');
         }
 
-        $service->save($course, $this->validated($request), $request->user());
+        $service->save($course, $this->validated($request, $course), $request->user());
 
         return $this->redirect($request, $course, 'Time slot added.');
     }
@@ -40,6 +40,7 @@ class CourseTimetableController extends Controller
             'venue' => ['nullable', 'string', 'max:190'],
             'meeting_link' => ['nullable', 'url:http,https', 'max:2000'],
             'notes' => ['nullable', 'string', 'max:10000'],
+            'cohort_id' => $this->cohortRule($course),
             'slots' => ['required', 'array', 'min:1', 'max:50'],
             'slots.*.session_date' => ['required', 'date_format:Y-m-d'],
             'slots.*.start_time' => ['required', 'date_format:H:i'],
@@ -73,7 +74,7 @@ class CourseTimetableController extends Controller
     public function update(Request $request, Course $course, CourseTimeSlot $slot, CourseTimetableService $service)
     {
         $this->authorise($request, $course, $slot);
-        $service->save($course, $this->validated($request), $request->user(), $slot);
+        $service->save($course, $this->validated($request, $course), $request->user(), $slot);
 
         return $this->redirect($request, $course, 'Time slot updated.');
     }
@@ -94,9 +95,16 @@ class CourseTimetableController extends Controller
         }
     }
 
-    private function validated(Request $request): array
+    /** A session is for the whole course (blank) or one of the course's cohorts. */
+    private function cohortRule(Course $course): array
+    {
+        return ['nullable', 'integer', \Illuminate\Validation\Rule::in($course->cohorts()->pluck('cohorts.id')->all())];
+    }
+
+    private function validated(Request $request, Course $course): array
     {
         return $request->validate([
+            'cohort_id' => $this->cohortRule($course),
             'title' => ['required', 'string', 'max:190'],
             'session_date' => ['required', 'date_format:Y-m-d'],
             'start_time' => ['required', 'date_format:H:i'],
