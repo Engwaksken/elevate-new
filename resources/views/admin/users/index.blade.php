@@ -425,7 +425,9 @@
 <form method="POST" action="{{ route('admin.users.update',$user) }}">
 @csrf @method('PUT')
 <input type="hidden" name="sync_assignments" value="1">
+<input type="hidden" name="_edit_user" value="{{ $user->id }}">
 <div class="eh-modal-body">
+@if($errors->any() && (int) old('_edit_user') === $user->id)<div class="alert alert-danger" role="alert" style="margin-bottom:12px">@foreach($errors->all() as $message)<div>{{ $message }}</div>@endforeach</div>@endif
 <x-form-tabs id="user-edit-{{ $user->id }}" label="User details" :tabs="$userFormTabs">
 <x-form-tab name="account">
 <div class="modal-grid">
@@ -459,7 +461,7 @@
 </x-form-tab>
 
 <x-form-tab name="assignments">
-@include('admin.users._assignments', ['assignedBranches' => $user->isParticipant() ? ($user->profile?->branch_id ? [$user->profile->branch_id] : []) : $user->branches->pluck('id')->all(), 'assignedCourses' => $user->isParticipant() ? $user->enrolments->pluck('course_id')->all() : $user->instructedCourses->pluck('id')->all(), 'prefix' => 'edit-'.$user->id, 'isParticipant' => $user->isParticipant(), 'assignedDepartment' => $user->employee?->department_id])
+@include('admin.users._assignments', ['assignedBranches' => $user->isParticipant() ? ($user->profile?->branch_id ? [$user->profile->branch_id] : []) : $user->branches->pluck('id')->all(), 'assignedCourses' => $user->isParticipant() ? $user->enrolments->where('status', '!=', 'withdrawn')->pluck('course_id')->all() : $user->instructedCourses->pluck('id')->all(), 'prefix' => 'edit-'.$user->id, 'isParticipant' => $user->isParticipant(), 'assignedDepartment' => $user->employee?->department_id])
 </x-form-tab>
 
 <x-form-tab name="security">
@@ -485,7 +487,11 @@
 @if($errors->any())
 <script>
 document.addEventListener('DOMContentLoaded', function () {
+    @if(old('_edit_user'))
+    document.querySelector('[data-modal-open="editUser{{ (int) old('_edit_user') }}"]')?.click();
+    @else
     document.querySelector('[data-modal-open="createUserModal"]')?.click();
+    @endif
 });
 </script>
 @endif

@@ -44,7 +44,7 @@
             </label>
             @endforeach
         </div>
-        <small class="form-hint">{{ ($isParticipant ?? false) ? 'Selected courses will be enrolled for this participant.' : "Lead instructors are still set on each course's Assignments page." }}</small>
+        <small class="form-hint">{{ ($isParticipant ?? false) ? 'Ticked courses are enrolled in the cohort of their branch. Unticking withdraws the participant (their progress is kept; completed courses stay). Changing the branch moves their courses to that branch\'s cohort.' : "Lead instructors are still set on each course's Assignments page." }}</small>
         @endif
     </div>
 </div>

@@ -285,7 +285,8 @@ class ParticipantIdentityTest extends TestCase
         ])->assertSessionHas('success');
 
         $this->assertTrue($participant->branches()->whereKey($branch->id)->exists());
-        $this->assertTrue($participant->instructedCourses()->whereKey($course->id)->exists());
+        // A participant's courses are enrolments, never courses taught.
+        $this->assertFalse($participant->instructedCourses()->exists());
         $this->assertSame($branch->id, (int) $participant->fresh()->profile?->branch_id);
         $this->assertDatabaseHas('enrolments', ['user_id' => $participant->id, 'course_id' => $course->id]);
 
@@ -298,6 +299,60 @@ class ParticipantIdentityTest extends TestCase
             '/id="edit-'.preg_quote((string) $participant->id, '/').'-course-'.preg_quote((string) $course->id, '/').'" type="checkbox" name="courses\[\]" value="'.preg_quote((string) $course->id, '/').'" checked/',
             $html
         );
+    }
+
+    public function test_editing_a_participant_switches_withdraws_and_moves_courses(): void
+    {
+        $participant = $this->participant();
+        $kampala = Branch::create(['name' => 'Kampala', 'code' => 'KLA', 'is_active' => true]);
+        $gulu = Branch::create(['name' => 'Gulu', 'code' => 'GUL', 'is_active' => true]);
+        $first = Course::create(['title' => 'Digital Skills', 'status' => 'published']);
+        $second = Course::create(['title' => 'Tailoring', 'status' => 'published']);
+        $done = Course::create(['title' => 'Orientation', 'status' => 'published']);
+        $cohort = function (Course $c, Branch $b) { $cohort = \App\Models\Cohort::create(['branch_id' => $b->id, 'name' => $c->title.' '.$b->name, 'status' => 'active']); $c->cohorts()->attach($cohort->id); return $cohort->id; };
+        $firstKla = $cohort($first, $kampala);
+        $secondKla = $cohort($second, $kampala);
+        $secondGul = $cohort($second, $gulu);
+        Enrolment::create(['course_id' => $done->id, 'user_id' => $participant->id, 'status' => 'completed']);
+
+        $save = fn (array $branches, array $courses) => $this->actingAs($this->admin)->put(route('admin.users.update', $participant), [
+            'name' => $participant->name, 'email' => $participant->email, 'user_type' => 'participant', 'status' => 'active',
+            'sync_assignments' => 1, '_edit_user' => $participant->id, 'branches' => $branches, 'courses' => $courses,
+        ]);
+        $enrolment = fn (Course $c) => Enrolment::where('user_id', $participant->id)->where('course_id', $c->id)->first();
+
+        $save([$kampala->id], [$first->id])->assertSessionHasNoErrors();
+        $this->assertSame([$firstKla, 'enrolled'], [$enrolment($first)->cohort_id, $enrolment($first)->status]);
+
+        // Switching course in the same cohort slot: the old one is withdrawn first, so this works.
+        $save([$kampala->id], [$second->id])->assertSessionHasNoErrors();
+        $this->assertSame('withdrawn', $enrolment($first)->status);
+        $this->assertSame([$secondKla, 'enrolled'], [$enrolment($second)->cohort_id, $enrolment($second)->status]);
+        $this->assertSame('completed', $enrolment($done)->status, 'completed courses are left alone');
+
+        // Changing branch moves the active course to that branch's cohort.
+        $save([$gulu->id], [$second->id])->assertSessionHasNoErrors();
+        $this->assertSame($gulu->id, (int) $participant->fresh()->profile->branch_id);
+        $this->assertSame($secondGul, $enrolment($second)->cohort_id);
+
+        // Withdrawn courses are not ticked on the form; re-ticking re-activates.
+        $html = $this->get(route('admin.users.index'))->getContent();
+        $this->assertDoesNotMatchRegularExpression('/id="edit-'.$participant->id.'-course-'.$first->id.'" type="checkbox" name="courses\[\]" value="'.$first->id.'" checked/', $html);
+        $save([$gulu->id], [$first->id])->assertSessionHasNoErrors();
+        $this->assertSame('enrolled', $enrolment($first)->status);
+        $this->assertSame($firstKla, $enrolment($first)->cohort_id, 'no Gulu cohort for this course: it keeps its cohort');
+        $this->assertSame('withdrawn', $enrolment($second)->status);
+    }
+
+    public function test_a_failed_participant_edit_reopens_its_edit_window(): void
+    {
+        $participant = $this->participant();
+        $this->actingAs($this->admin)->from(route('admin.users.index'))->put(route('admin.users.update', $participant), [
+            'name' => '', 'email' => $participant->email, 'user_type' => 'participant', 'status' => 'active', '_edit_user' => $participant->id,
+        ])->assertSessionHasErrors('name');
+
+        $this->get(route('admin.users.index'))->assertSee('data-modal-open="editUser'.$participant->id.'"]\')?.click()', false)
+            ->assertDontSee('data-modal-open="createUserModal"]\')?.click()', false);
     }
 
     public function test_instructor_participants_tab_shows_id_and_returning_status(): void

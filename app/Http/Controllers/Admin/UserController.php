@@ -16,6 +16,7 @@ use App\Services\EnrolmentService;
 use App\Services\HR\EmployeeProvisioner;
 use App\Support\BranchScope;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\URL;
@@ -919,31 +920,85 @@ class UserController extends Controller
         }
 
         $branchIds = array_values(array_unique(array_map('intval', $data['branches'] ?? [])));
+        $courseIds = array_values(array_unique(array_map('intval', $data['courses'] ?? [])));
+
+        // The user editor is also the admin's quick assignment surface for participants:
+        // their branch lives on the profile and their courses are enrolments, not courses taught.
+        if ($user->isParticipant()) {
+            DB::transaction(function () use ($user, $branchIds, $courseIds, $enrolments) {
+                $user->branches()->sync($branchIds);
+                $user->instructedCourses()->detach();
+                $oldBranchId = $user->profile()->value('branch_id');
+                $branchId = $branchIds[0] ?? null;
+                $user->profile()->updateOrCreate(['user_id' => $user->id], ['branch_id' => $branchId]);
+                $this->syncParticipantEnrolments($user, $courseIds, $branchId, $oldBranchId !== null && (int) $oldBranchId !== (int) $branchId, $enrolments);
+            });
+
+            return;
+        }
+
         $user->branches()->sync($branchIds);
 
         // Keep the lead-instructor flag on courses the user was already assigned to.
         $leads = $user->instructedCourses()->wherePivot('is_lead', true)->pluck('courses.id')->all();
 
-        $user->instructedCourses()->sync(collect($data['courses'] ?? [])
-            ->mapWithKeys(fn ($courseId) => [(int) $courseId => ['is_lead' => in_array((int) $courseId, $leads, true)]])
+        $user->instructedCourses()->sync(collect($courseIds)
+            ->mapWithKeys(fn ($courseId) => [$courseId => ['is_lead' => in_array($courseId, $leads, true)]])
             ->all());
+    }
 
-        // The user editor is also the admin's quick assignment surface for participants:
-        // keep their operational branch and course enrolments in sync with those selections.
-        if ($user->isParticipant()) {
-            $branchId = $branchIds[0] ?? null;
-            $user->profile()->updateOrCreate(['user_id' => $user->id], ['branch_id' => $branchId]);
+    /**
+     * Make a participant's active enrolments match the ticked courses. Unticked
+     * courses are withdrawn first (records and progress are kept; completed courses
+     * are left alone), which frees the one-course-per-cohort slot for a new course.
+     * Ticked courses are enrolled in the branch's cohort, or re-activated if they had
+     * been withdrawn. When the branch changes, active courses move to that branch's
+     * cohort where the course has one.
+     *
+     * @param  array<int>  $courseIds
+     */
+    private function syncParticipantEnrolments(User $user, array $courseIds, ?int $branchId, bool $branchChanged, EnrolmentService $enrolments): void
+    {
+        $existing = $user->enrolments()->get()->keyBy('course_id');
 
-            foreach (Course::query()->whereIn('id', $data['courses'] ?? [])->get() as $course) {
-                $cohort = $course->cohorts()
-                    ->when($branchId, fn ($query) => $query->where(fn ($q) => $q->where('cohorts.branch_id', $branchId)
-                        ->orWhereHas('branches', fn ($branches) => $branches->where('branches.id', $branchId))))
-                    ->orderBy('cohorts.id')
-                    ->first();
-
-                $enrolments->enrol($user, $course, ['cohort_id' => $cohort?->id]);
+        foreach ($existing as $courseId => $enrolment) {
+            if (! in_array((int) $courseId, $courseIds, true) && ! in_array($enrolment->status, ['withdrawn', 'completed'], true)) {
+                $enrolment->update(['status' => 'withdrawn']);
             }
         }
+
+        $courses = Course::query()->whereIn('id', $courseIds)->get();
+        try {
+            foreach ($courses as $course) {
+                $cohortId = $this->branchCohortId($course, $branchId);
+                $enrolment = $existing->get($course->id);
+
+                if (! $enrolment) {
+                    $enrolments->enrol($user, $course, ['cohort_id' => $cohortId]);
+                } elseif ($enrolment->status === 'withdrawn') {
+                    $target = $cohortId ?? $enrolment->cohort_id;
+                    $enrolments->assertCanEnrol($user, $course, $target, $enrolment->id);
+                    $enrolment->update(['status' => 'enrolled', 'cohort_id' => $target]);
+                    $enrolments->enrolCompulsory($user, $course, $target);
+                } elseif ($branchChanged && $cohortId && (int) $enrolment->cohort_id !== $cohortId && $enrolment->status !== 'completed') {
+                    $enrolments->assertCanEnrol($user, $course, $cohortId, $enrolment->id);
+                    $enrolment->update(['cohort_id' => $cohortId]);
+                }
+            }
+        } catch (ValidationException $e) {
+            // Shown on the Courses field of the form.
+            throw ValidationException::withMessages(['courses' => collect($e->errors())->flatten()->first()]);
+        }
+    }
+
+    /** The course's first cohort for the branch (its own branch or one of its branches). */
+    private function branchCohortId(Course $course, ?int $branchId): ?int
+    {
+        return $course->cohorts()
+            ->when($branchId, fn ($query) => $query->where(fn ($q) => $q->where('cohorts.branch_id', $branchId)
+                ->orWhereHas('branches', fn ($branches) => $branches->where('branches.id', $branchId))))
+            ->orderBy('cohorts.id')
+            ->value('cohorts.id');
     }
 
     /**
