@@ -31,6 +31,8 @@ return new class extends Migration
 
     public function up(): void
     {
+        $this->removePartialRun();
+
         Schema::table('suppliers', function (Blueprint $table) {
             if (! Schema::hasColumn('suppliers', 'prequalified_at')) {
                 $table->timestamp('prequalified_at')->nullable()->after('status');
@@ -59,7 +61,8 @@ return new class extends Migration
 
         Schema::create('procurement_evaluation_criteria', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('procurement_evaluation_id')->constrained()->cascadeOnDelete();
+            // MySQL caps identifiers at 64 characters: name the long foreign keys explicitly.
+            $table->foreignId('procurement_evaluation_id')->constrained('procurement_evaluations', 'id', 'proc_eval_criteria_evaluation_fk')->cascadeOnDelete();
             $table->string('name');
             $table->text('description')->nullable();
             $table->decimal('weight', 5, 2); // share of the total, all criteria add up to 100
@@ -84,7 +87,7 @@ return new class extends Migration
             $table->id();
             $table->foreignId('procurement_evaluator_id')->constrained()->cascadeOnDelete();
             $table->foreignId('quotation_id')->constrained()->cascadeOnDelete();
-            $table->foreignId('procurement_evaluation_criterion_id')->constrained('procurement_evaluation_criteria')->cascadeOnDelete();
+            $table->foreignId('procurement_evaluation_criterion_id')->constrained('procurement_evaluation_criteria', 'id', 'proc_eval_scores_criterion_fk')->cascadeOnDelete();
             $table->decimal('score', 5, 2); // 0-100 for this criterion
             $table->text('comment')->nullable();
             $table->timestamps();
@@ -189,6 +192,32 @@ return new class extends Migration
 
         // Suppliers approved before this change count as pre-qualified from their approval.
         DB::table('suppliers')->where('status', 'approved')->whereNull('prequalified_at')->update(['prequalified_at' => DB::raw('updated_at')]);
+    }
+
+    /**
+     * MySQL cannot roll back schema changes, so a failed earlier attempt of this
+     * migration can leave some of its tables behind. The migration is not
+     * recorded as run, so anything it creates that already exists is a
+     * leftover from that attempt (empty): remove it and start again.
+     */
+    private function removePartialRun(): void
+    {
+        Schema::disableForeignKeyConstraints();
+        try {
+            if (Schema::hasColumn('purchase_requests', 'budget_line_id')) {
+                try {
+                    Schema::table('purchase_requests', fn (Blueprint $table) => $table->dropForeign(['budget_line_id']));
+                } catch (\Throwable) {
+                    // no foreign key was created
+                }
+                Schema::table('purchase_requests', fn (Blueprint $table) => $table->dropColumn('budget_line_id'));
+            }
+            foreach (['payment_vouchers', 'finance_requisition_items', 'finance_requisitions', 'budget_lines', 'procurement_evaluation_scores', 'procurement_evaluators', 'procurement_evaluation_criteria', 'procurement_evaluations'] as $table) {
+                Schema::dropIfExists($table);
+            }
+        } finally {
+            Schema::enableForeignKeyConstraints();
+        }
     }
 
     public function down(): void

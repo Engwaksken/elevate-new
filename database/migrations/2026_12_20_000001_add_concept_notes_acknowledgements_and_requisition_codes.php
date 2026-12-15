@@ -24,6 +24,29 @@ return new class extends Migration
 
     public function up(): void
     {
+        // Leftovers of a failed earlier attempt (MySQL cannot roll back schema changes).
+        Schema::disableForeignKeyConstraints();
+        try {
+            if (Schema::hasColumn('finance_requisitions', 'concept_note_id')) {
+                foreach (['concept_note_id', 'approved_by'] as $column) {
+                    try {
+                        Schema::table('finance_requisitions', fn (Blueprint $table) => $table->dropForeign([$column]));
+                    } catch (\Throwable) {
+                        // no foreign key was created
+                    }
+                }
+                Schema::table('finance_requisitions', fn (Blueprint $table) => $table->dropColumn(array_values(array_filter(
+                    ['project_code', 'donor_code', 'gl_code', 'concept_note_id', 'approved_by', 'approved_at'],
+                    fn ($c) => Schema::hasColumn('finance_requisitions', $c)
+                ))));
+            }
+            foreach (['payment_acknowledgements', 'concept_note_budget_items', 'concept_note_schedule_items', 'concept_notes'] as $table) {
+                Schema::dropIfExists($table);
+            }
+        } finally {
+            Schema::enableForeignKeyConstraints();
+        }
+
         Schema::create('concept_notes', function (Blueprint $table) {
             $table->id();
             $table->string('reference_number')->unique();
