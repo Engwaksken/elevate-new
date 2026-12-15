@@ -110,15 +110,13 @@ class ParticipantCertificateService
         $participantId = $event->course_id ? Enrolment::where('course_id',$event->course_id)->where('user_id',$user->id)->value('enrolment_code') : null;
         $participantId ??= $user->participant_code;
         $layout = $template?->fieldLayout() ?? CertificateTemplate::defaultLayout();
+        // Full name, event, start and end date only (the design carries the heading).
         $fields = [
-            'heading' => $event->certificate_title ?: 'Certificate of Attendance',
+            'heading' => $template?->backgroundFilePath() ? '' : ($event->certificate_title ?: 'Certificate of Attendance'),
             'name' => $user->name,
             'course' => $event->title,
-            'certificate_number' => $certificate->certificate_code,
-            'participant_id' => $participantId ?? '',
             'start_period' => optional($event->starts_at)->format('d M Y') ?? '',
             'end_period' => optional($event->ends_at ?? $event->starts_at)->format('d M Y') ?? '',
-            'issued' => optional($certificate->issued_at)->format('d M Y') ?? now()->format('d M Y'),
         ];
 
         // The chosen signer's saved signature (My Profile), on the standard certificate.

@@ -66,8 +66,10 @@
             <label>Size (px)<input type="number" step="1" min="6" max="120" name="layout[{{ $key }}][font_size]" value="{{ (float)$f['font_size'] }}" data-prop="font_size"></label>
             <label>Colour<input type="color" name="layout[{{ $key }}][color]" value="{{ $f['color'] }}" data-prop="color" style="height:36px;padding:2px"></label>
             <label>Letter spacing (px)<input type="number" step="0.1" min="-5" max="20" name="layout[{{ $key }}][letter_spacing]" value="{{ (float)$f['letter_spacing'] }}" data-prop="letter_spacing"></label>
+            @unless(in_array($key, \App\Models\CertificateTemplate::BARE_FIELDS, true))
             <label class="full">Prefix<input type="text" name="layout[{{ $key }}][prefix]" value="{{ $f['prefix'] }}" maxlength="60" data-prop="prefix"></label>
             <label class="full">Suffix<input type="text" name="layout[{{ $key }}][suffix]" value="{{ $f['suffix'] }}" maxlength="60" data-prop="suffix"></label>
+            @endunless
         </div>
         <div class="cert-styles">
             <label><input type="checkbox" name="layout[{{ $key }}][bold]" value="1" data-prop="bold" @checked($f['bold'])> Bold</label>

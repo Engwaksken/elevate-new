@@ -72,15 +72,14 @@ class CertificatePdfService
 
         $layout = $template?->fieldLayout() ?? CertificateTemplate::defaultLayout();
 
+        // Full name, course, start and end date only. The uploaded design already
+        // says "Certificate of Completion"; the heading is printed only on a plain page.
         $fields = [
-            'heading' => 'Certificate of Completion',
+            'heading' => $template?->backgroundFilePath() ? '' : 'Certificate of Completion',
             'name' => $certificate->user?->name ?? '',
             'course' => $certificate->course?->title ?? $certificate->event?->title ?? 'Programme Activity',
-            'certificate_number' => $certificate->certificate_number,
-            'participant_id' => $participantId ?? '',
             'start_period' => $certificate->period_start ? $certificate->period_start->format('d M Y') : '',
             'end_period' => $certificate->period_end ? $certificate->period_end->format('d M Y') : '',
-            'issued' => ($certificate->issued_on ?? now())->format('d M Y'),
         ];
 
         $html = view('certificates.pdf', compact('certificate', 'template', 'participantId', 'layout', 'fields'))->render();

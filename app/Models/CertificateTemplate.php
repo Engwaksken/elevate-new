@@ -26,21 +26,25 @@ class CertificateTemplate extends Model
     ];
 
     /**
-     * The print fields an admin can place on a certificate and their defaults.
+     * The print fields an admin can place on a certificate design.
+     *
+     * Only the participant's full name, the course and its start and end dates
+     * are printed. The design itself carries the heading ("Certificate of
+     * Completion"), so no heading, certificate number, participant/programme
+     * ID or issue date is ever added on top of it.
      */
     public static function fieldDefinitions(): array
     {
         return [
-            'heading' => ['label' => 'Certificate heading', 'sample' => 'Certificate of Completion'],
-            'name' => ['label' => 'Participant name', 'sample' => 'Jane Achieng'],
+            'name' => ['label' => 'Participant full name', 'sample' => 'Jane Achieng'],
             'course' => ['label' => 'Course / event title', 'sample' => 'Digital Marketing'],
-            'certificate_number' => ['label' => 'Certificate number', 'sample' => 'EH-CERT-2026-0001'],
-            'participant_id' => ['label' => 'Participant ID', 'sample' => 'EH-P-000123'],
-            'start_period' => ['label' => 'Start period', 'sample' => 'Start: 01 Jan 2026'],
-            'end_period' => ['label' => 'End period', 'sample' => 'End: 30 Jun 2026'],
-            'issued' => ['label' => 'Date issued', 'sample' => 'Issued: 30 Jun 2026'],
+            'start_period' => ['label' => 'Start date', 'sample' => '01 Jan 2026'],
+            'end_period' => ['label' => 'End date', 'sample' => '30 Jun 2026'],
         ];
     }
+
+    /** Dates print as the bare date: no "Start:" / "End:" labels. */
+    public const BARE_FIELDS = ['start_period', 'end_period'];
 
     public static function fontOptions(): array
     {
@@ -63,6 +67,11 @@ class CertificateTemplate extends Model
 
         foreach (static::defaultLayout() as $key => $default) {
             $layout[$key] = array_merge($default, is_array($stored[$key] ?? null) ? $stored[$key] : []);
+            if (in_array($key, static::BARE_FIELDS, true)) {
+                // Older saved designs may carry "Start: " / "End: " prefixes.
+                $layout[$key]['prefix'] = '';
+                $layout[$key]['suffix'] = '';
+            }
         }
 
         return $layout;
@@ -88,15 +97,13 @@ class CertificateTemplate extends Model
             'suffix' => '',
         ];
 
+        // "heading" is only printed on a plain page (no uploaded design); see the PDF services.
         return [
             'heading' => array_merge($base, ['y' => 22, 'font_size' => 34, 'color' => '#800000', 'bold' => true]),
             'name' => array_merge($base, ['y' => 40, 'font_size' => 32, 'bold' => true]),
             'course' => array_merge($base, ['y' => 52, 'font_size' => 24]),
-            'certificate_number' => array_merge($base, ['x' => 25, 'y' => 86, 'width' => 40, 'align' => 'left', 'font_size' => 13]),
-            'participant_id' => array_merge($base, ['x' => 75, 'y' => 86, 'width' => 40, 'align' => 'right', 'font_size' => 13]),
-            'start_period' => array_merge($base, ['x' => 25, 'y' => 91, 'width' => 40, 'align' => 'left', 'font_size' => 13]),
-            'end_period' => array_merge($base, ['x' => 75, 'y' => 91, 'width' => 40, 'align' => 'right', 'font_size' => 13]),
-            'issued' => array_merge($base, ['enabled' => false, 'x' => 50, 'y' => 95, 'font_size' => 13]),
+            'start_period' => array_merge($base, ['x' => 25, 'y' => 88, 'width' => 40, 'align' => 'left', 'font_size' => 14]),
+            'end_period' => array_merge($base, ['x' => 75, 'y' => 88, 'width' => 40, 'align' => 'right', 'font_size' => 14]),
         ];
     }
 
