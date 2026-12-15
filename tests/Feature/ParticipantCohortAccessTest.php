@@ -142,6 +142,9 @@ class ParticipantCohortAccessTest extends TestCase
         $timetable = collect($this->getJson('/api/v1/participant/courses/'.$this->course->id)->assertOk()->json('course.timetable'))->pluck('title');
         $this->assertEqualsCanonicalizing(['Everyone', 'Group A'], $timetable->all());
 
+        $page = $this->actingAs($this->participant)->get(route('learning.course.dashboard', $this->course))->assertOk();
+        $page->assertSee('<th>For</th>', false)->assertSee('Whole course')->assertSee('Kampala A')->assertDontSee('Group B');
+
         $calendar = app(CalendarFeedService::class)->entries($this->participant, now()->subDay(), now()->addDays(3))
             ->pluck('title')->all();
         $this->assertContains('Group A', $calendar);

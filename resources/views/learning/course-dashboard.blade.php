@@ -32,12 +32,13 @@
     <p>All session times are shown in their listed timezone.</p>
     <div class="admin-panel"><div class="admin-table-wrap">
     <table class="admin-table">
-        <thead><tr><th>Session</th><th>Date</th><th>Time</th><th>Venue</th><th>Status</th><th class="table-actions">Actions</th></tr></thead>
+        <thead><tr><th>Session</th><th>For</th><th>Date</th><th>Time</th><th>Venue</th><th>Status</th><th class="table-actions">Actions</th></tr></thead>
         <tbody>
         @forelse($timetable as $session)
             @php $sessionState = $session['status'] === 'cancelled' ? 'Cancelled' : ($session['is_past'] ? 'Past session' : 'Scheduled'); @endphp
             <tr>
                 <td><strong>{{ $session['title'] }}</strong>@if($session['notes'])<small class="admin-cell-hint" style="white-space:pre-wrap">{{ $session['notes'] }}</small>@endif</td>
+                <td>{{ $session['cohort_id'] ? ($session['cohort_name'] ?? 'Your group') : 'Whole course' }}</td>
                 <td>{{ $session['date_label'] }}</td>
                 <td>{{ $session['time_label'] }}<small class="admin-cell-hint">{{ $session['timezone'] }}</small></td>
                 <td>{{ $session['venue'] ?: '-' }}</td>
@@ -49,7 +50,7 @@
                 </td>
             </tr>
         @empty
-            <tr><td colspan="6"><div class="admin-empty">Your instructor has not added any time slots yet.</div></td></tr>
+            <tr><td colspan="7"><div class="admin-empty">Your instructor has not added any time slots yet.</div></td></tr>
         @endforelse
         </tbody>
     </table>
