@@ -190,4 +190,28 @@ class EmployeeDirectoryTest extends TestCase
 
         $this->assertSame(0, $department->roles()->count());
     }
+
+    public function test_bulk_move_places_staff_in_a_department_and_skips_others(): void
+    {
+        $admin = $this->user('staff', 'super-administrator');
+        $department = Department::create(['name' => 'Test Ops Unit', 'is_active' => true]);
+        $withRecord = $this->user();
+        $this->employee($withRecord);
+        $withoutRecord = $this->user();
+        $participant = $this->user('participant');
+
+        $this->actingAs($admin)->post(route('admin.users.bulk-department'), [
+            'ids' => [$withRecord->id, $withoutRecord->id, $participant->id], 'department_id' => $department->id,
+        ])->assertSessionHas('success');
+
+        $this->assertSame($department->id, $withRecord->employee()->value('department_id'));
+        $this->assertSame($department->id, $withoutRecord->employee()->value('department_id'));
+        $this->assertNull($participant->employee);
+
+        $this->get(route('admin.users.index', ['department_id' => $department->id]))
+            ->assertOk()->assertSee($withRecord->email)->assertDontSee($participant->email);
+
+        $this->post(route('admin.users.bulk-department'), ['ids' => [$withRecord->id], 'department_id' => 'none'])->assertSessionHas('success');
+        $this->assertNull($withRecord->employee()->value('department_id'));
+    }
 }

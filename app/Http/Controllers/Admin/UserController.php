@@ -72,6 +72,13 @@ class UserController extends Controller
             $this->scopeToBranch($query, $branchId);
         }
 
+        // Staff by department ("none" = staff not placed in one).
+        if ($department = $request->get('department_id')) {
+            $department === 'none'
+                ? $query->where('user_type', 'staff')->whereDoesntHave('employee', fn ($q) => $q->whereNotNull('department_id'))
+                : $query->whereHas('employee', fn ($q) => $q->where('department_id', (int) $department));
+        }
+
         if ($courseId = $request->integer('course_id')) {
             $query->whereHas('enrolments', fn ($q) => $q->where('course_id', $courseId));
         }
@@ -430,6 +437,48 @@ class UserController extends Controller
 
         return back()->with('success', $changed.' user(s) assigned to '.$branch->name.'.'
             .($skipped > 0 ? ' '.$skipped.' already there.' : ''));
+    }
+
+    /**
+     * Place the selected staff in a department (or take them out of theirs).
+     * They get that department's roles; other account types are skipped.
+     */
+    public function bulkDepartment(Request $request, AuditService $audit, EmployeeProvisioner $provisioner)
+    {
+        $data = $request->validate([
+            'ids' => ['required','array','min:1'],
+            'ids.*' => ['integer','exists:users,id'],
+            'department_id' => ['required', function ($attribute, $value, $fail) {
+                if ($value !== 'none' && ! Department::whereKey((int) $value)->where('is_active', true)->exists()) {
+                    $fail('Choose an active department.');
+                }
+            }],
+        ]);
+
+        $departmentId = $data['department_id'] === 'none' ? null : (int) $data['department_id'];
+        $candidates = $this->manageable(User::query()->whereKey($data['ids']))->with('employee')->get();
+        $staff = $candidates->filter(fn (User $user) => $user->isStaff());
+        $changed = 0;
+
+        foreach ($staff as $user) {
+            $old = $user->employee?->department_id;
+            if ($user->employee && (int) $old === (int) $departmentId) {
+                continue;
+            }
+            $provisioner->ensureFor($user, $departmentId, true);
+            $audit->log('users', 'department_updated', $user, ['department_id' => $old], ['department_id' => $departmentId]);
+            $changed++;
+        }
+
+        $name = $departmentId ? Department::find($departmentId)->name : null;
+        $skipped = $candidates->count() - $staff->count();
+        $note = $skipped > 0 ? ' '.$skipped.' non-staff account(s) skipped.' : '';
+
+        if ($changed === 0) {
+            return back()->with('error', 'No users were changed. They are already '.($name ? 'in '.$name : 'without a department').' or are not staff.'.$note);
+        }
+
+        return back()->with('success', $changed.' staff member(s) '.($name ? 'placed in '.$name.' and given its roles.' : 'removed from their department.').$note);
     }
 
     public function bulkStatus(Request $request, AuditService $audit)

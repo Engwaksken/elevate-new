@@ -129,6 +129,16 @@
         @endforeach
     </select>
 
+    @unless($isParticipantsView)
+    <select name="department_id" aria-label="Department">
+        <option value="">All departments</option>
+        <option value="none" @selected(request('department_id')==='none')>Staff without a department</option>
+        @foreach($departments as $department)
+        <option value="{{ $department->id }}" @selected(request('department_id')===(string) $department->id)>{{ $department->name }}</option>
+        @endforeach
+    </select>
+    @endunless
+
     <select name="course_id">
         <option value="">All courses</option>
         @foreach($courses as $course)
@@ -150,7 +160,7 @@
     </select>
 
     <button class="btn btn-primary btn-sm" data-auto-filter-submit>Apply</button>
-    @if(collect(request()->only(['search','user_type','status','branch_id','course_id','cohort_id']))->filter(fn ($v) => filled($v))->isNotEmpty())
+    @if(collect(request()->only(['search','user_type','status','branch_id','department_id','course_id','cohort_id']))->filter(fn ($v) => filled($v))->isNotEmpty())
         <a href="{{ $isParticipantsView ? route('admin.participants.index') : route('admin.users.index') }}" class="btn btn-outline btn-sm"><i class="fas fa-xmark"></i> Clear filters</a>
     @endif
 </form>
@@ -172,6 +182,22 @@
                 </select>
                 <button class="btn btn-primary btn-sm"><i class="fas fa-user-check"></i> Update Status</button>
             </form>
+            @if(! $isParticipantsView && $departments->isNotEmpty())
+            <form method="POST" action="{{ route('admin.users.bulk-department') }}" data-bulk-form data-table="usersTable"
+                  data-bulk-confirm="Move the {count} selected user(s)? Staff get the new department's roles and lose the old one's; other account types are skipped."
+                  class="admin-bulk-status-form">
+                @csrf
+                <label for="bulkUserDepartment" class="sr-only">Department</label>
+                <select name="department_id" id="bulkUserDepartment" class="form-select form-select-sm" required>
+                    <option value="" disabled selected>Set department…</option>
+                    @foreach($departments as $department)
+                        <option value="{{ $department->id }}">{{ $department->name }}</option>
+                    @endforeach
+                    <option value="none">No department</option>
+                </select>
+                <button class="btn btn-primary btn-sm"><i class="fas fa-sitemap"></i> Update Department</button>
+            </form>
+            @endif
             @if($branches->isNotEmpty())
             <form method="POST" action="{{ route('admin.users.bulk-branch') }}" data-bulk-form data-table="usersTable"
                   data-bulk-confirm="Assign the {count} selected user(s) to this branch? Participants are moved to it; staff, mentors and employers keep their other branches."
@@ -239,6 +265,9 @@
         @endif
     </td>
     <td>
+        @if($user->user_type === 'staff' && $user->employee?->department_id && ($departmentName = $departments->firstWhere('id', $user->employee->department_id)?->name))
+            <small class="admin-cell-hint" style="margin-top:0"><i class="fas fa-sitemap" aria-hidden="true"></i> {{ $departmentName }}</small>
+        @endif
         @if($user->user_type === 'staff' && ($user->branches->isNotEmpty() || $user->instructedCourses->isNotEmpty()))
             @foreach($user->branches as $branch)<span class="branch-chip">{{ $branch->name }}</span>@endforeach
             @if($user->instructedCourses->isNotEmpty())
