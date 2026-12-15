@@ -138,6 +138,9 @@ class FinanceDocumentsTest extends TestCase
         // A requisition left on Automatic takes the line's GL code.
         $this->actingAs($this->staff)->post(route('staff.requisitions.store'), ['type' => array_key_first(\App\Models\FinanceRequisition::TYPES), 'budget_line_id' => $this->line->id, 'purpose' => 'Trip', 'items' => [['description' => 'Fuel', 'quantity' => 1, 'unit_cost' => 100]]])->assertSessionHasNoErrors();
         $this->assertSame('5010', \App\Models\FinanceRequisition::latest('id')->first()->gl_code);
+
+        // A code on a budget line cannot be deleted.
+        $this->actingAs($this->finance)->delete(route('admin.gl-accounts.destroy', \App\Models\GlAccount::where('code', '5020')->first()))->assertSessionHas('error');
     }
 
     public function test_requisition_and_concept_note_forms_use_tabs(): void
