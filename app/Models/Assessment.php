@@ -98,6 +98,12 @@ class Assessment extends Model
                 ->orWhereHas('module', fn ($mm) => $mm->where('is_published', true)));
     }
 
+    /** Who the assessment is for, as participants see it: "Whole course" or the group's name. */
+    public function audienceLabel(): string
+    {
+        return $this->cohort_id ? ($this->cohort?->name ?? 'Your group') : 'Whole course';
+    }
+
     /** Whole-course assessments plus the given cohort's (for one course's list). */
     public function scopeVisibleToCohort($query, ?int $cohortId)
     {

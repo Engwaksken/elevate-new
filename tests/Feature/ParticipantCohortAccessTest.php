@@ -80,8 +80,13 @@ class ParticipantCohortAccessTest extends TestCase
         $this->assessment('Hidden module work', ['course_module_id' => $draftModule->id]);
 
         Sanctum::actingAs($this->participant);
-        $titles = collect($this->getJson('/api/v1/participant/assignments')->assertOk()->json('data'))->pluck('title');
-        $this->assertEqualsCanonicalizing(['Shared work', 'Group A work'], $titles->all());
+        $list = collect($this->getJson('/api/v1/participant/assignments')->assertOk()->json('data'));
+        $this->assertEqualsCanonicalizing(['Shared work', 'Group A work'], $list->pluck('title')->all());
+        $this->assertSame(['Group A work' => 'Kampala A', 'Shared work' => 'Whole course'], $list->pluck('for_label', 'title')->sortKeys()->all());
+
+        $page = $this->actingAs($this->participant)->get(route('learning.course.dashboard', $this->course))->assertOk();
+        $page->assertSee('Group A work')->assertDontSee('Group B work')->assertSee('For <strong>Kampala A</strong>', false)->assertSee('For <strong>Whole course</strong>', false);
+        Sanctum::actingAs($this->participant);
 
         $course = $this->getJson('/api/v1/participant/courses/'.$this->course->id)->assertOk()->json('course.assessments');
         $this->assertEqualsCanonicalizing(['Shared work', 'Group A work'], collect($course)->pluck('title')->all());
@@ -97,7 +102,7 @@ class ParticipantCohortAccessTest extends TestCase
         $this->actingAs($this->participant)->get(route('learning.assessment.show', $theirs))->assertNotFound();
         $this->actingAs($this->participant)->post(route('learning.assessment.submit', $theirs), ['submission_text' => 'x'])->assertNotFound();
         $this->assertSame(0, AssessmentAttempt::count());
-        $this->actingAs($this->participant)->get(route('learning.assessment.show', $ours))->assertOk();
+        $this->actingAs($this->participant)->get(route('learning.assessment.show', $ours))->assertOk()->assertSee('For <strong>Kampala A</strong>', false);
     }
 
     public function test_someone_not_enrolled_cannot_submit_an_assessment(): void

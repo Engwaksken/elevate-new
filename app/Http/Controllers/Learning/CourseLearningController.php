@@ -24,7 +24,7 @@ class CourseLearningController extends Controller
                 ->visibleToCohort($enrolment->cohort_id ? (int) $enrolment->cohort_id : null)
                 ->orderBy('position'),
             'assessments'=>fn ($q) => $q->where('is_published', true)
-                ->visibleToCohort($enrolment->cohort_id ? (int) $enrolment->cohort_id : null),
+                ->visibleToCohort($enrolment->cohort_id ? (int) $enrolment->cohort_id : null)->with('cohort:id,name'),
         ]);
         // Hide assessments in modules she cannot open yet (unpublished or locked).
         $assessmentAccess = app(\App\Services\Learning\AssessmentAccess::class);

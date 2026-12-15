@@ -147,7 +147,7 @@ class ParticipantController extends Controller
             'branches',
             'modules' => fn ($q) => $q->where('is_published', true)->orderBy('position'),
             'modules.lessons' => fn ($q) => $q->where('is_published', true)->visibleToCohort($cohortId)->orderBy('position'),
-            'assessments' => fn ($q) => $q->where('is_published', true)->visibleToCohort($cohortId)->orderBy('due_at'),
+            'assessments' => fn ($q) => $q->where('is_published', true)->visibleToCohort($cohortId)->with('cohort:id,name')->orderBy('due_at'),
             'announcements' => fn ($q) => $q->current()->visibleToCohort($cohortId)->latest('published_at'),
         ]);
 
@@ -201,7 +201,7 @@ class ParticipantController extends Controller
         $query = Assessment::query()
             ->with('course:id,title')
             ->whereIn('course_id', $courseIds)
-            ->visibleToParticipant($request->user());
+            ->visibleToParticipant($request->user())->with('cohort:id,name');
 
         if ($request->filled('type')) {
             $query->where('type', $request->get('type'));
@@ -638,7 +638,7 @@ class ParticipantController extends Controller
             ->get();
 
         $assignments = Assessment::whereIn('course_id',$courseIds)
-            ->visibleToParticipant($user)
+            ->visibleToParticipant($user)->with('cohort:id,name')
             ->when($since, $changedOrNew)
             ->get();
 

@@ -2,6 +2,7 @@
 @section('content')
 <div class="card">
 <h1>{{ $assessment->title }}</h1>
+<p class="text-muted" style="margin:0 0 8px"><i class="fas fa-users"></i> For <strong>{{ $assessment->audienceLabel() }}</strong></p>
 <p>{{ $assessment->instructions }}</p>
 
 @if($briefFiles->isNotEmpty())

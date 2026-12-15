@@ -203,6 +203,9 @@ class ParticipantAssignmentService
         // The app treats due_at as the participant's original due date (before an
         // extension), so it carries their cohort's deadline when there is one.
         $data['course_due_at'] = $assessment->due_at?->toJSON();
+        // Who it is for: the whole course, or the participant's own group.
+        $data['cohort_id'] = $assessment->cohort_id ? (int) $assessment->cohort_id : null;
+        $data['for_label'] = $assessment->audienceLabel();
         if ($cohortDue = $context['cohort_due'][$assessment->id] ?? null) {
             $data['due_at'] = $cohortDue->toJSON();
         }

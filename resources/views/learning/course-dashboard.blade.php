@@ -119,6 +119,7 @@
                     </div>
                     <h3 title="{{ $assessment->title }}">{{ $assessment->title }}</h3>
                     <div class="ag-meta">
+                        <span><i class="fas fa-users"></i>For <strong>{{ $assessment->audienceLabel() }}</strong></span>
                         <span><i class="fas fa-calendar-day"></i>@if($card->due)Due <strong>{{ $card->due->format('d M Y H:i') }}</strong>@else No due date @endif</span>
                         @if(! $card->exhausted && $card->ext && $card->ext->isPending())
                             <span><i class="fas fa-hourglass-half"></i>Extension requested</span>
