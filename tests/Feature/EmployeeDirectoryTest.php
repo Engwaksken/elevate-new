@@ -77,6 +77,34 @@ class EmployeeDirectoryTest extends TestCase
         }
     }
 
+    public function test_edit_form_offers_employment_types_and_new_job_titles(): void
+    {
+        $lead = $this->lead('hr');
+        $employee = $this->employee($this->user(), ['employment_type' => 'Permanent']);
+
+        $this->actingAs($lead)->get(route('admin.hr.employees.index'))->assertOk()
+            ->assertSee('<option value="Full-time"', false)->assertSee('Permanent (current)')
+            ->assertSee('Job title')->assertSee('+ New job title...');
+
+        $form = ['user_id' => $employee->user_id, 'employee_number' => $employee->employee_number, 'status' => 'active'];
+
+        // A type outside the list is refused, but the old value can be kept.
+        $this->put(route('admin.hr.employees.update', $employee), $form + ['employment_type' => 'Whatever'])->assertSessionHasErrors('employment_type');
+        $this->put(route('admin.hr.employees.update', $employee), $form + ['employment_type' => 'Permanent'])->assertSessionHasNoErrors();
+
+        // "New job title" adds the title once and reuses it after that.
+        $this->put(route('admin.hr.employees.update', $employee), $form + ['employment_type' => 'Contract', 'position_id' => 'new'])->assertSessionHasErrors('new_position_title');
+        $this->put(route('admin.hr.employees.update', $employee), $form + ['employment_type' => 'Contract', 'position_id' => 'new', 'new_position_title' => 'M&E Officer'])->assertSessionHasNoErrors();
+        $employee->refresh();
+        $this->assertSame('Contract', $employee->employment_type);
+        $this->assertSame('M&E Officer', \App\Models\Position::find($employee->position_id)->title);
+
+        $other = $this->employee($this->user());
+        $this->put(route('admin.hr.employees.update', $other), ['user_id' => $other->user_id, 'employee_number' => $other->employee_number, 'status' => 'active', 'position_id' => 'new', 'new_position_title' => 'm&e officer'])->assertSessionHasNoErrors();
+        $this->assertSame($employee->position_id, $other->fresh()->position_id);
+        $this->assertSame(1, \App\Models\Position::count());
+    }
+
     public function test_staff_without_directory_access_cannot_change_employees(): void
     {
         $employee = $this->employee($this->user());

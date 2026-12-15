@@ -2,7 +2,7 @@
 @php
     $modalId = 'editEmployee'.$employee->id;
     $employeeFormTabs = [
-        'job' => ['label' => 'Job', 'icon' => 'fa-id-badge', 'fields' => ['employee_number', 'status', 'department_id', 'position_id', 'supervisor_user_id', 'employment_type']],
+        'job' => ['label' => 'Job', 'icon' => 'fa-id-badge', 'fields' => ['employee_number', 'status', 'department_id', 'position_id', 'new_position_title', 'supervisor_user_id', 'employment_type']],
         'terms' => ['label' => 'Dates & Location', 'icon' => 'fa-calendar-days', 'fields' => ['work_location', 'work_location_other', 'start_date', 'probation_end_date']],
         'emergency' => ['label' => 'Emergency Contact', 'icon' => 'fa-phone', 'fields' => ['emergency_contact_name', 'emergency_contact_phone']],
     ];
@@ -17,9 +17,8 @@
             <div class="form-group"><label for="{{ $modalId }}-number">Employee number *</label><input id="{{ $modalId }}-number" name="employee_number" value="{{ $employee->employee_number }}" maxlength="50" required></div>
             <div class="form-group"><label for="{{ $modalId }}-status">Status *</label><select id="{{ $modalId }}-status" name="status">@foreach(['active','probation','on_leave','suspended','exiting','exited'] as $s)<option value="{{ $s }}" @selected($employee->status === $s)>{{ ucfirst(str_replace('_',' ',$s)) }}</option>@endforeach</select></div>
             <div class="form-group"><label for="{{ $modalId }}-department">Department</label><select id="{{ $modalId }}-department" name="department_id"><option value="">None</option>@foreach($departments as $d)<option value="{{ $d->id }}" @selected($employee->department_id === $d->id)>{{ $d->name }}</option>@endforeach</select><small class="form-hint">The person also gets the roles and permissions set on their department.</small></div>
-            <div class="form-group"><label for="{{ $modalId }}-position">Position</label><select id="{{ $modalId }}-position" name="position_id"><option value="">None</option>@foreach($positions as $p)<option value="{{ $p->id }}" @selected($employee->position_id === $p->id)>{{ $p->title }}</option>@endforeach</select></div>
             <div class="form-group"><label for="{{ $modalId }}-supervisor">Supervisor</label><select id="{{ $modalId }}-supervisor" name="supervisor_user_id"><option value="">None</option>@foreach($supervisors as $u)@continue($u->id === $employee->user_id)<option value="{{ $u->id }}" @selected($employee->supervisor_user_id === $u->id)>{{ $u->name }}</option>@endforeach</select></div>
-            <div class="form-group"><label for="{{ $modalId }}-type">Employment type</label><input id="{{ $modalId }}-type" name="employment_type" value="{{ $employee->employment_type }}"></div>
+            @include('admin.hr.partials.employment-fields', ['employee' => $employee, 'positions' => $positions, 'id' => $modalId])
         </div></x-form-tab>
         <x-form-tab name="terms"><div class="modal-grid">
             @include('admin.hr.partials.work-location', ['value' => $employee->work_location, 'id' => $modalId.'-work-location'])

@@ -104,8 +104,8 @@ document.addEventListener('DOMContentLoaded', function () {
 <form method="POST" action="{{ route('admin.hr.employees.store') }}">@csrf
 @php
 $employeeFormTabs = [
-    'employee' => ['label' => 'Employee', 'icon' => 'fa-id-badge', 'fields' => ['user_id', 'employee_number', 'employment_type', 'status']],
-    'placement' => ['label' => 'Placement', 'icon' => 'fa-sitemap', 'fields' => ['department_id', 'position_id', 'supervisor_user_id', 'work_location']],
+    'employee' => ['label' => 'Employee', 'icon' => 'fa-id-badge', 'fields' => ['user_id', 'employee_number', 'status']],
+    'placement' => ['label' => 'Placement', 'icon' => 'fa-sitemap', 'fields' => ['department_id', 'employment_type', 'position_id', 'new_position_title', 'supervisor_user_id', 'work_location']],
     'dates' => ['label' => 'Dates', 'icon' => 'fa-calendar-days', 'fields' => ['start_date', 'probation_end_date']],
 ];
 @endphp
@@ -114,12 +114,11 @@ $employeeFormTabs = [
 <x-form-tab name="employee"><div class="modal-grid">
 <div class="form-group"><label for="employee-user">Staff User *</label><select id="employee-user" name="user_id" required><option value="">Select staff user</option>@foreach($users as $u)<option value="{{ $u->id }}" @selected((int) old('user_id') === $u->id)>{{ $u->name }} - {{ $u->email }}</option>@endforeach</select><small class="form-hint">Only staff accounts without an employee record are listed.</small></div>
 <div class="form-group"><label for="employee-number">Employee Number</label><input id="employee-number" name="employee_number" value="{{ old('employee_number') }}" maxlength="50" placeholder="{{ $nextNumber }}"><small class="form-hint">Leave blank to use the next number ({{ $nextNumber }}).</small></div>
-<div class="form-group"><label>Employment Type</label><input name="employment_type" placeholder="Permanent, Contract, Consultant..."></div>
 <div class="form-group"><label>Status *</label><select name="status">@foreach(['active','probation','on_leave','suspended'] as $s)<option value="{{ $s }}">{{ ucfirst(str_replace('_',' ',$s)) }}</option>@endforeach</select></div>
 </div></x-form-tab>
 <x-form-tab name="placement"><div class="modal-grid">
 <div class="form-group"><label for="employee-department">Department</label><select id="employee-department" name="department_id"><option value="">None</option>@foreach($departments as $x)<option value="{{ $x->id }}" @selected((int) old('department_id') === $x->id)>{{ $x->name }}</option>@endforeach</select>@if(\App\Support\MasterListAccess::canManageDepartments(auth()->user()))<small class="form-hint">@if($departments->isEmpty())No departments yet. @endif<a href="{{ route('admin.departments.index') }}">Manage departments</a></small>@endif</div>
-<div class="form-group"><label>Position</label><select name="position_id"><option value="">None</option>@foreach($positions as $x)<option value="{{ $x->id }}">{{ $x->title }}</option>@endforeach</select></div>
+@include('admin.hr.partials.employment-fields', ['employee' => null, 'positions' => $positions, 'id' => 'employee-create'])
 <div class="form-group"><label>Supervisor</label><select name="supervisor_user_id"><option value="">None</option>@foreach($supervisors as $u)<option value="{{ $u->id }}">{{ $u->name }}</option>@endforeach</select></div>
 @include('admin.hr.partials.work-location', ['value' => old('work_location') === \App\Support\HrOptions::OTHER ? old('work_location_other') : old('work_location'), 'id' => 'employee-work-location'])
 </div></x-form-tab>

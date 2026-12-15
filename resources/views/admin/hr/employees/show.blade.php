@@ -37,7 +37,7 @@
             <dt>Email</dt><dd>{{ $user?->email ?? '-' }}</dd>
             <dt>Phone</dt><dd>{{ $user?->phone ?? '-' }}</dd>
             <dt>Department</dt><dd>{{ $department?->name ?? '-' }}</dd>
-            <dt>Position</dt><dd>{{ $position?->title ?? '-' }}{{ $position?->grade ? ' (grade '.$position->grade.')' : '' }}</dd>
+            <dt>Job title</dt><dd>{{ $position?->title ?? '-' }}{{ $position?->grade ? ' (grade '.$position->grade.')' : '' }}</dd>
             <dt>Supervisor</dt><dd>{{ $employee->supervisor?->name ?? '-' }}</dd>
             <dt>Employment type</dt><dd>{{ $employee->employment_type ?: '-' }}</dd>
             <dt>Work location</dt><dd>{{ $employee->work_location ?: '-' }}</dd>

@@ -64,7 +64,7 @@ class EmployeeController extends Controller
                 'Email'=>'user.email',
                 'Employee No.'=>'employee_number',
                 'Department'=>fn($e)=>$departments[$e->department_id]??'',
-                'Position'=>fn($e)=>$positions[$e->position_id]??'',
+                'Job title'=>fn($e)=>$positions[$e->position_id]??'',
                 'Employment Type'=>fn($e)=>str_replace('_',' ',(string)$e->employment_type),
                 'Location'=>'work_location',
                 'Start Date'=>'start_date',
@@ -177,6 +177,17 @@ class EmployeeController extends Controller
             $request->merge(['work_location' => trim((string) $request->input('work_location_other'))]);
         }
 
+        // "New job title" on the job title dropdown: reuse a position with that title or add it.
+        if ($request->input('position_id') === 'new') {
+            $title = trim((string) $request->validate(['new_position_title' => ['required', 'string', 'max:150']], [], ['new_position_title' => 'job title'])['new_position_title']);
+            $position = Position::whereRaw('LOWER(title) = ?', [mb_strtolower($title)])->first()
+                ?? Position::create(['title' => $title, 'department_id' => $request->integer('department_id') ?: null, 'is_active' => true]);
+            if (! $position->is_active) {
+                $position->update(['is_active' => true]);
+            }
+            $request->merge(['position_id' => $position->id]);
+        }
+
         return $request->validate([
             // New records are for staff accounts; an edit keeps whichever account the record has.
             'user_id'=>['required',Rule::unique('employees','user_id')->ignore($employee?->id),
@@ -188,7 +199,8 @@ class EmployeeController extends Controller
                 ->when($employee?->department_id,fn($w,$current)=>$w->orWhere('id',$current)))],
             'position_id'=>['nullable','exists:positions,id'],
             'supervisor_user_id'=>['nullable','exists:users,id'],
-            'employment_type'=>['nullable','string','max:100'],
+            // From the list; a value saved before the list existed may be kept.
+            'employment_type'=>['nullable','string','max:100',Rule::in(array_values(array_filter([...\App\Support\HrOptions::EMPLOYMENT_TYPES, $employee?->employment_type])))],
             'work_location'=>['nullable','string','max:190'],
             'start_date'=>['nullable','date'],
             'probation_end_date'=>['nullable','date','after_or_equal:start_date'],
