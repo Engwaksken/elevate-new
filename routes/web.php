@@ -1179,9 +1179,11 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff'])->group(fun
         Route::get('/requests/{purchaseRequest}/quotations',[QuotationController::class,'index'])->middleware('permission:procurement.view')->name('quotations.index');
         Route::post('/requests/{purchaseRequest}/quotations',[QuotationController::class,'store'])->middleware('permission:procurement.create')->name('quotations.store');
         Route::post('/requests/{purchaseRequest}/quotation-requests',[QuotationController::class,'requestQuotations'])->middleware(['permission:procurement.create','throttle:10,1,quotation-requests'])->name('quotations.request');
+        Route::post('/quotation-requests/{quotationRequest}/cancel',[QuotationController::class,'cancelRequest'])->middleware(['permission:procurement.create','throttle:20,1,quotation-request-cancel'])->name('quotations.request.cancel');
+        Route::delete('/quotation-requests/{quotationRequest}',[QuotationController::class,'destroyRequest'])->middleware('permission:procurement.create')->name('quotations.request.destroy');
         Route::delete('/quotations/{quotation}',[QuotationController::class,'destroy'])->middleware('permission:procurement.create')->name('quotations.destroy');
         // Procurement staff or an invited evaluator (checked in the controller).
-        Route::get('/quotations/{quotation}/document',[QuotationController::class,'document'])->name('quotations.document');
+        Route::get('/quotations/{quotation}/document/{file?}',[QuotationController::class,'document'])->whereNumber('file')->name('quotations.document');
 
         // Quotation evaluation committees and the full process report.
         Route::controller(\App\Http\Controllers\Admin\Procurement\ProcurementEvaluationController::class)->group(function () {

@@ -3191,6 +3191,10 @@ tbody tr:hover {
 /* ---- Attach-from picker (resources/js/file-attach.js) ---- */
 .fa-field{position:relative;display:flex;flex-direction:column;gap:6px;min-width:0}
 .fa-field input.fa-native{position:absolute!important;width:1px!important;height:1px!important;opacity:0!important;pointer-events:none!important;overflow:hidden;clip:rect(0 0 0 0)}
+.fa-field,.fa-dropzone{border:1px dashed var(--ad-border,#d0d5dd);border-radius:10px;padding:8px 10px}
+.fa-field.is-dragover,.fa-dropzone.is-dragover{border-color:var(--primary,#7a1e5a);background:rgba(122,30,90,.06)}
+.fa-drop-hint{font-size:.8rem;color:var(--ad-muted,#667085)}
+@media(hover:none){.fa-drop-hint{display:none}}
 .fa-bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 .fa-bar-label{font-size:.8rem;color:var(--ad-muted,#667085);margin-right:2px}
 .fa-source{display:inline-flex!important;align-items:center;gap:6px;width:auto!important;padding:6px 11px!important;border:1px solid var(--ad-border,#d0d5dd)!important;border-radius:8px!important;background:#fff!important;color:var(--ad-text,#344054)!important;font-size:.82rem!important;font-weight:600;line-height:1.2;cursor:pointer;box-shadow:none!important;min-height:0!important}

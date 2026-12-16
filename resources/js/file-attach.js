@@ -6,8 +6,13 @@
 // files picked from a library or a cloud drive are downloaded in the browser and
 // placed into the input with a DataTransfer, so no server code has to change.
 //
+// Files can also be dropped on the box. Inputs that take several files accept
+// whole folders too; data-max-files limits how many.
+//
 // Inputs with their own upload UI are left alone: hidden inputs, invisible
 // inputs, and [data-multi-file-input], [data-dl-upload-input], [data-no-attach-picker].
+
+import { canPickFolder, onFileDrop, pickFolder } from './dropped-files';
 
 const CONFIG = () => window.EH_ATTACH || {};
 const SKIP = '[data-multi-file-input],[data-dl-upload-input],[data-no-attach-picker]';
@@ -45,6 +50,8 @@ const accepts = (input, file) => {
         : rule.endsWith('/*') ? type.startsWith(rule.slice(0, -1)) : type === rule));
 };
 
+const rejectedText = (names) => `Not an accepted file type: ${names.slice(0, 5).join(', ')}${names.length > 5 ? ` and ${names.length - 5} more` : ''}.`;
+
 const loadScript = (src) => new Promise((resolve, reject) => {
     if (document.querySelector(`script[src="${src}"]`)) { resolve(); return; }
     const s = el('script', { src, async: true });
@@ -71,6 +78,7 @@ class AttachField {
 
         const cfg = CONFIG();
         const sources = [['device', 'fa-laptop', 'This device']];
+        if (this.multiple && canPickFolder()) sources.push(['folder', 'fa-folder-open', 'A folder']);
         if (cfg.library) sources.push(['library', 'fa-folder-tree', 'Document libraries']);
         if (cfg.onedrive) sources.push(['onedrive', 'fa-cloud', 'OneDrive']);
         if (cfg.google) sources.push(['google', 'fa-brands fa-google-drive', 'Google Drive']);
@@ -83,6 +91,8 @@ class AttachField {
             btn.addEventListener('click', () => this.pick(key));
             this.bar.appendChild(btn);
         });
+        this.bar.appendChild(el('span', { class: 'fa-drop-hint' }, this.multiple ? 'or drop files or a folder here' : 'or drop a file here'));
+        onFileDrop(this.root, (items) => this.add(items.map((i) => i.file)));
         this.list = el('ul', { class: 'fa-list', 'aria-live': 'polite' });
         this.status = el('div', { class: 'fa-status', role: 'status' });
         this.root.append(this.bar, this.list, this.status);
@@ -91,8 +101,9 @@ class AttachField {
             if (this.syncing) return;
             // A native pick: add to (multiple) or replace (single) what is already chosen.
             const picked = [...input.files];
-            this.files = this.multiple ? this.dedupe([...this.files, ...picked]) : picked.slice(0, 1);
+            const extra = this.choose(picked);
             this.apply(false);
+            this.say(extra, extra ? 'error' : '');
         });
         input.form?.addEventListener('reset', () => setTimeout(() => { this.files = []; this.apply(false); }));
         this.render();
@@ -101,6 +112,18 @@ class AttachField {
     dedupe(files) {
         const seen = new Set();
         return files.filter((f) => { const k = f.name + '|' + f.size; if (seen.has(k)) return false; seen.add(k); return true; });
+    }
+
+    /** Add to (multiple) or replace (single) the chosen files; returns a message when some did not fit. */
+    choose(files) {
+        if (!this.multiple) {
+            this.files = files.slice(0, 1);
+            return files.length > 1 ? `Only one file can be attached here: ${files[0].name} was used.` : '';
+        }
+        const max = Number(this.input.dataset.maxFiles) || Infinity;
+        const all = this.dedupe([...this.files, ...files]);
+        this.files = all.slice(0, max);
+        return all.length > max ? `Up to ${max} files can be attached: ${all.length - max} left out.` : '';
     }
 
     /** Push this.files into the real input and tell other scripts (previews etc.). */
@@ -118,11 +141,14 @@ class AttachField {
         const ok = [];
         const rejected = [];
         files.forEach((f) => (accepts(this.input, f) ? ok.push(f) : rejected.push(f.name)));
+        const notes = [];
         if (ok.length) {
-            this.files = this.multiple ? this.dedupe([...this.files, ...ok]) : [ok[0]];
+            notes.push(this.choose(ok));
             this.apply(true);
         }
-        this.say(rejected.length ? `Not an accepted file type: ${rejected.join(', ')}` : '', rejected.length ? 'error' : '');
+        if (rejected.length) notes.push(rejectedText(rejected));
+        const text = notes.filter(Boolean).join(' ') || (files.length ? '' : 'No files were found there.');
+        this.say(text, text ? 'error' : '');
     }
 
     remove(index) {
@@ -150,6 +176,7 @@ class AttachField {
     async pick(source) {
         try {
             if (source === 'device') { this.input.click(); return; }
+            if (source === 'folder') { pickFolder((items) => this.add(items.map((i) => i.file))); return; }
             if (source === 'library') { new LibraryDialog(this).open(); return; }
             if (source === 'onedrive') { await this.pickOneDrive(); return; }
             if (source === 'google') { await this.pickGoogle(); }
@@ -392,6 +419,39 @@ class LibraryDialog {
     }
 }
 
+/* ------------------------- course file inputs: they keep their own list and checks */
+
+const enhanceMulti = (input) => {
+    if (input.dataset.dropReady || typeof DataTransfer === 'undefined') return;
+    input.dataset.dropReady = '1';
+    const note = el('div', { class: 'fa-status is-error', role: 'status' });
+    const add = (items) => {
+        if (input.disabled) return;
+        const files = items.map((i) => i.file);
+        const ok = files.filter((f) => accepts(input, f));
+        const rejected = files.filter((f) => !accepts(input, f)).map((f) => f.name);
+        note.textContent = rejected.length ? rejectedText(rejected) : '';
+        if (!ok.length) return;
+        const dt = new DataTransfer();
+        (input.multiple ? ok : ok.slice(0, 1)).forEach((f) => dt.items.add(f));
+        // The component adds a new pick to its earlier one; a single file is replaced.
+        if (!input.multiple) input._mfiPrevious = null;
+        input.files = dt.files;
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+    const bar = el('div', { class: 'fa-bar' });
+    if (input.multiple && canPickFolder()) {
+        const button = el('button', { type: 'button', class: 'fa-source' }, '<i class="fas fa-folder-open" aria-hidden="true"></i> Add a folder');
+        button.addEventListener('click', () => pickFolder(add));
+        bar.appendChild(button);
+    }
+    bar.appendChild(el('span', { class: 'fa-drop-hint' }, input.multiple ? 'or drop files or a folder here' : 'or drop a file here'));
+    input.after(bar, note);
+    const zone = input.closest('.mfi') || input.parentNode;
+    zone.classList.add('fa-dropzone');
+    onFileDrop(zone, add);
+};
+
 /* --------------------------------------------------------------------- start up */
 
 const eligible = (input) => {
@@ -402,7 +462,8 @@ const eligible = (input) => {
 };
 
 const scan = (root = document) => root.querySelectorAll('input[type="file"]').forEach((input) => {
-    if (eligible(input)) new AttachField(input);
+    if (input.matches('[data-multi-file-input]')) enhanceMulti(input);
+    else if (eligible(input)) new AttachField(input);
 });
 
 document.addEventListener('DOMContentLoaded', () => {

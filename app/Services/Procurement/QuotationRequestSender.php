@@ -37,10 +37,24 @@ class QuotationRequestSender
 
         $rfq = QuotationRequest::updateOrCreate(
             ['purchase_request_id' => $request->id, 'supplier_id' => $supplier->id],
-            ['due_date' => $due, 'message' => $message, 'sent_to' => $email, 'sent_at' => now(), 'sent_by' => $by->id],
+            ['due_date' => $due, 'message' => $message, 'sent_to' => $email, 'sent_at' => now(), 'sent_by' => $by->id, 'cancelled_at' => null, 'cancelled_by' => null, 'cancel_reason' => null],
         );
         $this->audit->log('quotation_requests', 'sent_to_supplier', $rfq, [], ['request_number' => $request->request_number, 'supplier' => $supplier->name, 'sent_to' => $email]);
 
         return true;
+    }
+
+    /** Cancel a request, and tell the supplier if asked. Returns false when that email did not go out. */
+    public function cancel(QuotationRequest $rfq, ?string $reason, bool $notify, User $by): bool
+    {
+        $rfq->update(['cancelled_at' => now(), 'cancelled_by' => $by->id, 'cancel_reason' => $reason]);
+        $number = $rfq->purchaseRequest->request_number;
+        $this->audit->log('quotation_requests', 'cancelled', $rfq, [], ['request_number' => $number, 'supplier' => $rfq->supplier->name, 'reason' => $reason]);
+
+        return ! $notify || $this->mailer->send($rfq->supplier, $rfq->sent_to, $by, "Cancelled: request for quotation {$number}", [
+            config('organisation.name')." has cancelled its request for quotation {$number}. You do not need to send a quotation.",
+            $reason ? "Reason: {$reason}" : null,
+            'Thank you for your time.',
+        ]);
     }
 }

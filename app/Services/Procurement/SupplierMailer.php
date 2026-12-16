@@ -8,16 +8,16 @@ use App\Models\User;
 use Illuminate\Support\Facades\Mail;
 use Throwable;
 
-/** Emails a PDF to a supplier, with replies going to the staff member who sent it. */
+/** Emails a supplier, usually with a PDF, with replies going to the staff member who sent it. */
 class SupplierMailer
 {
     /**
      * Returns false when the email did not go out.
      *
      * @param  list<?string>  $lines
-     * @param  callable(): string  $pdf
+     * @param  (callable(): string)|null  $pdf
      */
-    public function send(Supplier $supplier, string $email, User $by, string $heading, array $lines, callable $pdf, string $file): bool
+    public function send(Supplier $supplier, string $email, User $by, string $heading, array $lines, ?callable $pdf = null, string $file = ''): bool
     {
         try {
             $mail = new SystemMail(
@@ -25,7 +25,7 @@ class SupplierMailer
                 heading: $heading,
                 lines: array_values(array_filter($lines)),
                 greeting: 'Dear '.($supplier->contact_person ?: $supplier->name),
-                files: [['data' => $pdf(), 'name' => $file, 'mime' => 'application/pdf']],
+                files: $pdf ? [['data' => $pdf(), 'name' => $file, 'mime' => 'application/pdf']] : [],
                 footer: "Questions? Reply to this email to reach {$by->name}.",
             );
             Mail::to($email)->send($mail->replyTo($by->email, $by->name));

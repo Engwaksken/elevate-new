@@ -104,6 +104,7 @@
                     <div class="dl-menu">
                         <button type="button" data-modal-open="dl-new-folder"><i class="fas fa-folder-plus"></i> Folder</button>
                         <button type="button" data-dl-upload-trigger><i class="fas fa-file-arrow-up"></i> Upload files</button>
+                        <button type="button" data-dl-upload-folder><i class="fas fa-folder-open"></i> Upload a folder</button>
                     </div>
                 </details>
                 <button type="button" class="dl-cmd" data-dl-upload-trigger><i class="fas fa-arrow-up-from-bracket"></i><span class="dl-cmd-label">Upload</span></button>
@@ -175,7 +176,7 @@
                     @if($search !== '')
                         <strong>No matches</strong><span>Nothing here is named like “{{ $search }}”.</span>
                     @elseif($canEdit)
-                        <strong>Drag files here</strong>
+                        <strong>Drag files here</strong><span>Whole folders work too, with their subfolders.</span>
                         <span>Or use <b>New</b> to add a folder, or <b>Upload</b> to choose files.</span>
                     @else
                         <strong>This folder is empty</strong>
@@ -276,7 +277,7 @@
 
 {{-- Hidden upload form: Upload button, New › Upload files and drag-and-drop all feed it --}}
 @if($canEdit)
-<form method="POST" action="{{ route('staff.documents.upload', $department) }}" enctype="multipart/form-data" data-dl-upload-form hidden>
+<form method="POST" action="{{ route('staff.documents.upload', $department) }}" enctype="multipart/form-data" data-dl-upload-form data-max-kb="{{ \App\Http\Controllers\Staff\DocumentLibraryController::MAX_UPLOAD_KB }}" data-blocked="{{ implode(',', \App\Http\Controllers\Staff\DocumentLibraryController::BLOCKED_EXTENSIONS) }}" hidden>
     @csrf
     @if($folder)<input type="hidden" name="folder_id" value="{{ $folder->id }}">@endif
     <input type="file" name="files[]" multiple data-dl-upload-input>

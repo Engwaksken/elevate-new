@@ -3,7 +3,7 @@
 @if($pr->quotationRequests->isNotEmpty())
 <h3>Suppliers asked to quote</h3>
 <table><thead><tr><th>Supplier</th><th>Sent to</th><th>Sent</th><th>Quote by</th><th>Quotation received</th></tr></thead><tbody>
-    @foreach($pr->quotationRequests as $rfq)<tr><td>{{ $rfq->supplier?->name }}</td><td>{{ $rfq->sent_to }}</td><td>{{ $date($rfq->sent_at) }}</td><td>{{ $date($rfq->due_date) }}</td><td>{{ $pr->quotations->contains('supplier_id', $rfq->supplier_id) ? 'Yes' : 'No' }}</td></tr>@endforeach
+    @foreach($pr->quotationRequests as $rfq)<tr><td>{{ $rfq->supplier?->name }}</td><td>{{ $rfq->sent_to }}</td><td>{{ $date($rfq->sent_at) }}</td><td>{{ $date($rfq->due_date) }}</td><td>{{ $pr->quotations->contains('supplier_id', $rfq->supplier_id) ? 'Yes' : ($rfq->isCancelled() ? 'Request cancelled '.$date($rfq->cancelled_at).($rfq->cancel_reason ? ': '.$rfq->cancel_reason : '') : 'No') }}</td></tr>@endforeach
 </tbody></table>
 <h3>Quotations received</h3>
 @endif

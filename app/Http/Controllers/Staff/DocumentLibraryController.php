@@ -37,7 +37,7 @@ class DocumentLibraryController extends Controller
     public const MAX_UPLOAD_KB = 51200;
 
     /** Never stored: things a web server might execute or a browser might run. */
-    private const BLOCKED_EXTENSIONS = ['php', 'php3', 'php4', 'php5', 'phtml', 'phar', 'exe', 'msi', 'bat', 'cmd', 'com', 'sh', 'ps1', 'vbs', 'js', 'jar', 'html', 'htm', 'svg', 'xhtml', 'htaccess', 'dll', 'scr'];
+    public const BLOCKED_EXTENSIONS = ['php', 'php3', 'php4', 'php5', 'phtml', 'phar', 'exe', 'msi', 'bat', 'cmd', 'com', 'sh', 'ps1', 'vbs', 'js', 'jar', 'html', 'htm', 'svg', 'xhtml', 'htaccess', 'dll', 'scr'];
 
     private const DISK = 'local';
 
@@ -199,9 +199,10 @@ class DocumentLibraryController extends Controller
 
     /**
      * Upload one or more files. A file with the same name as one already in
-     * the folder becomes its next version, as SharePoint does.
+     * the folder becomes its next version, as SharePoint does. For a folder
+     * upload, paths[] holds each file's folder ("Reports/2026"), created as needed.
      */
-    public function upload(Request $request, Department $department): RedirectResponse
+    public function upload(Request $request, Department $department): RedirectResponse|\Illuminate\Http\JsonResponse
     {
         $parent = $this->parentFolder($request, $department);
         $user = $request->user();
@@ -210,6 +211,10 @@ class DocumentLibraryController extends Controller
         $request->validate([
             'files' => ['required', 'array', 'max:20'],
             'files.*' => ['required', 'file', 'max:'.self::MAX_UPLOAD_KB],
+            'paths' => ['nullable', 'array', 'max:20'],
+            'paths.*' => ['nullable', 'string', 'max:1000'],
+            'added_before' => ['nullable', 'integer', 'min:0'],
+            'versioned_before' => ['nullable', 'integer', 'min:0'],
         ], [
             'files.required' => 'Choose at least one file to upload.',
             'files.*.max' => 'Each file must be '.(self::MAX_UPLOAD_KB / 1024).' MB or smaller.',
@@ -217,10 +222,15 @@ class DocumentLibraryController extends Controller
         ]);
 
         // Check every name first so a blocked file doesn't leave a half-done batch.
-        $uploads = array_map(fn (UploadedFile $u) => [$u, $this->cleanFileName($u)], $request->file('files'));
+        $uploads = collect($request->file('files'))->map(fn (UploadedFile $u, $i) => [$u, $this->cleanFileName($u), $this->pathSegments($request->input("paths.$i"))])->all();
 
-        $added = $versioned = 0;
-        foreach ($uploads as [$upload, $name]) {
+        // A folder sent in several requests is reported as one total.
+        $added = $request->integer('added_before');
+        $versioned = $request->integer('versioned_before');
+        $top = $parent;
+        $folders = [];
+        foreach ($uploads as [$upload, $name, $segments]) {
+            $parent = $folders[implode('/', $segments)] ??= $this->folderAt($department, $top, $segments, $user);
             $existing = DocumentFile::where('department_id', $department->id)->where('folder_id', $parent?->id)
                 ->whereRaw('lower(name) = ?', [mb_strtolower($name)])->first();
 
@@ -253,14 +263,16 @@ class DocumentLibraryController extends Controller
             $added++;
         }
 
-        $this->touchFolders($parent, $user);
+        collect($folders)->push($top)->filter()->unique('id')->each(fn ($folder) => $this->touchFolders($folder, $user));
 
         $parts = array_filter([
             $added ? $added.' '.Str::plural('file', $added).' uploaded' : null,
             $versioned ? $versioned.' existing '.Str::plural('file', $versioned).' updated to a new version' : null,
         ]);
 
-        return $this->backToLibrary($department, $parent)->with('success', ucfirst(implode(', ', $parts)).'.');
+        $response = $this->backToLibrary($department, $top)->with('success', ucfirst(implode(', ', $parts)).'.');
+
+        return $request->expectsJson() ? response()->json(['added' => $added, 'versioned' => $versioned, 'url' => $response->getTargetUrl()]) : $response;
     }
 
     public function rename(Request $request, string $type, int $id): RedirectResponse
@@ -831,6 +843,31 @@ class DocumentLibraryController extends Controller
             ->whereRaw('lower(name) = ?', [mb_strtolower($name)])
             ->when($ignoreId, fn ($q) => $q->where('id', '!=', $ignoreId))
             ->exists();
+    }
+
+    /** "Reports/2026" as safe folder names. */
+    private function pathSegments(?string $path): array
+    {
+        $segments = collect(preg_split('#[/\\\\]+#', (string) $path))
+            ->map(fn ($s) => trim(Str::limit(trim(str_replace([':', '*', '?', '"', '<', '>', '|'], '-', $s)), 120, '')))
+            ->reject(fn ($s) => in_array($s, ['', '.', '..'], true))->values()->all();
+        if (count($segments) > 15) {
+            throw ValidationException::withMessages(['files' => 'This folder has too many levels of subfolders (15 at most).']);
+        }
+
+        return $segments;
+    }
+
+    /** The folder at this path below $parent, creating what is missing. Edit access carries down from $parent. */
+    private function folderAt(Department $department, ?DocumentFolder $parent, array $segments, User $user): ?DocumentFolder
+    {
+        foreach ($segments as $name) {
+            $parent = DocumentFolder::where('department_id', $department->id)->where('parent_id', $parent?->id)
+                ->whereRaw('lower(name) = ?', [mb_strtolower($name)])->first()
+                ?? DocumentFolder::create(['department_id' => $department->id, 'parent_id' => $parent?->id, 'name' => $name, 'created_by' => $user->id, 'updated_by' => $user->id]);
+        }
+
+        return $parent;
     }
 
     private function cleanFileName(UploadedFile $upload): string

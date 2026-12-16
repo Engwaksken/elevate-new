@@ -1,3 +1,5 @@
+import { canPickFolder, onFileDrop, pickFolder } from './dropped-files';
+
 // Department document libraries (staff/documents): SharePoint-style selection,
 // command bar, row menus, drag-and-drop upload and the share people picker.
 document.addEventListener('DOMContentLoaded', () => {
@@ -218,35 +220,86 @@ document.addEventListener('DOMContentLoaded', () => {
     const uploadInput = uploadForm?.querySelector('[data-dl-upload-input]');
     const dropzone = document.querySelector('[data-dl-dropzone]');
 
-    const submitUpload = () => {
-        if (!uploadInput?.files?.length) return;
+    // The server takes 20 files per request, so larger selections go in several.
+    const BATCH_FILES = 20;
+    const BATCH_BYTES = 100 * 1024 * 1024;
+    let uploading = false;
+
+    const uploadItems = async (items) => {
+        if (uploading || !uploadForm) return;
+        const maxBytes = Number(uploadForm.dataset.maxKb) * 1024;
+        const blocked = (uploadForm.dataset.blocked || '').split(',');
+        const skipped = [];
+        const ready = items.filter(({ file }) => {
+            const ext = file.name.includes('.') ? file.name.split('.').pop().toLowerCase() : '';
+            const why = file.size > maxBytes ? 'too large' : (blocked.includes(ext) || file.name.startsWith('.') ? 'file type not allowed' : '');
+            if (why) skipped.push(`${file.name} (${why})`);
+            return !why;
+        });
+        if (skipped.length) {
+            const names = skipped.slice(0, 8).join('\n') + (skipped.length > 8 ? `\nand ${skipped.length - 8} more` : '');
+            if (!ready.length) { window.alert(`Nothing was uploaded:\n${names}`); return; }
+            if (!window.confirm(`These files will be left out:\n${names}\n\nUpload the other ${ready.length}?`)) return;
+        }
+        if (!ready.length) { window.alert('No files were found there.'); return; }
+
+        const batches = [];
+        let bytes = 0;
+        ready.forEach((item) => {
+            const last = batches[batches.length - 1];
+            if (!last || last.length >= BATCH_FILES || bytes + item.file.size > BATCH_BYTES) { batches.push([item]); bytes = item.file.size; } else { last.push(item); bytes += item.file.size; }
+        });
+
+        uploading = true;
         dropzone?.classList.add('is-uploading');
-        uploadForm.submit();
+        const progress = document.createElement('div');
+        progress.className = 'dl-progress';
+        progress.setAttribute('role', 'status');
+        document.body.appendChild(progress);
+        const warn = (e) => { e.preventDefault(); };
+        window.addEventListener('beforeunload', warn);
+
+        let added = 0, versioned = 0, sent = 0, error = '', next = window.location.href;
+        for (const batch of batches) {
+            progress.textContent = `Uploading ${sent} of ${ready.length} files…`;
+            const body = new FormData();
+            uploadForm.querySelectorAll('input[type=hidden]').forEach((h) => body.append(h.name, h.value));
+            body.append('added_before', added);
+            body.append('versioned_before', versioned);
+            batch.forEach(({ file, dir }) => { body.append('files[]', file); body.append('paths[]', dir); });
+            try {
+                const res = await fetch(uploadForm.action, { method: 'POST', body, credentials: 'same-origin', headers: { Accept: 'application/json' } });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) throw new Error(Object.values(data.errors || {})[0]?.[0] || (res.status === 419 ? 'Your session has ended. Sign in again.' : data.message) || `The server refused the upload (${res.status}).`);
+                ({ added, versioned } = data);
+                next = data.url;
+                sent += batch.length;
+            } catch (e) { error = e.message; break; }
+        }
+
+        window.removeEventListener('beforeunload', warn);
+        uploading = false;
+        if (error) window.alert(`${error}\n\n${sent} of ${ready.length} files were uploaded.`);
+        if (!error || sent) { window.location.assign(next); return; }
+        progress.remove();
+        dropzone?.classList.remove('is-uploading');
     };
 
+    const closeMenus = () => dropdowns().forEach((d) => { d.open = false; });
     document.querySelectorAll('[data-dl-upload-trigger]').forEach((btn) => btn.addEventListener('click', () => {
-        dropdowns().forEach((d) => { d.open = false; });
+        closeMenus();
         uploadInput?.click();
     }));
-    uploadInput?.addEventListener('change', submitUpload);
-
-    if (dropzone && uploadInput) {
-        let depth = 0;
-        const hasFiles = (e) => [...(e.dataTransfer?.types || [])].includes('Files');
-        dropzone.addEventListener('dragenter', (e) => { if (!hasFiles(e)) return; e.preventDefault(); depth++; dropzone.classList.add('is-dragover'); });
-        dropzone.addEventListener('dragover', (e) => { if (hasFiles(e)) e.preventDefault(); });
-        dropzone.addEventListener('dragleave', () => { depth = Math.max(0, depth - 1); if (!depth) dropzone.classList.remove('is-dragover'); });
-        dropzone.addEventListener('drop', (e) => {
-            if (!hasFiles(e)) return;
-            e.preventDefault();
-            depth = 0;
-            dropzone.classList.remove('is-dragover');
-            const dt = new DataTransfer();
-            [...e.dataTransfer.files].forEach((f) => dt.items.add(f));
-            uploadInput.files = dt.files;
-            submitUpload();
-        });
-    }
+    document.querySelectorAll('[data-dl-upload-folder]').forEach((btn) => {
+        btn.hidden = !canPickFolder();
+        btn.addEventListener('click', () => { closeMenus(); pickFolder(uploadItems); });
+    });
+    uploadInput?.addEventListener('change', () => {
+        const items = [...uploadInput.files].map((file) => ({ file, dir: '' }));
+        uploadInput.value = '';
+        if (items.length) uploadItems(items);
+    });
+    if (dropzone && uploadInput) onFileDrop(dropzone, uploadItems);
 
     /* ---------- Share: people filter and selection count ---------- */
     document.querySelectorAll('[data-dl-grant]').forEach((form) => {

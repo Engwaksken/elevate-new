@@ -79,6 +79,7 @@
 /* Content area + drop zone */
 .dl-content{position:relative;flex:1;padding:0 14px 22px}
 .dl-content.is-dragover::after{content:"Drop files to upload them here";position:absolute;inset:0 8px 8px;display:grid;place-items:center;border:2px dashed var(--dl-accent);border-radius:10px;background:rgba(251,243,243,.92);color:var(--dl-accent);font-weight:700;font-size:1rem;z-index:5}
+.dl-progress{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:10060;padding:12px 20px;border-radius:10px;background:#101828;color:#fff;font-weight:600;box-shadow:0 8px 24px rgba(16,24,40,.3)}
 .dl-content.is-uploading{opacity:.55;pointer-events:none}
 
 /* List view */

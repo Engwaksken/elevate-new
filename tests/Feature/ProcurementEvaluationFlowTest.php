@@ -85,11 +85,11 @@ class ProcurementEvaluationFlowTest extends TestCase
 
         $this->actingAs($this->officer)->post(route('admin.procurement.quotations.store', $pr), [
             'supplier_id' => $good->id, 'subtotal' => 100, 'total_amount' => 100, 'currency' => 'UGX',
-            'document' => UploadedFile::fake()->create('quote.pdf', 20, 'application/pdf'),
+            'documents' => [UploadedFile::fake()->create('quote.pdf', 20, 'application/pdf')],
         ])->assertSessionHasNoErrors();
 
         $quotation = $pr->quotations()->sole();
-        $this->assertNotNull($quotation->document_path);
+        $this->assertNotEmpty($quotation->documents);
         $this->assertSame('sourcing', $pr->fresh()->status);
         $this->actingAs($this->officer)->get(route('admin.procurement.quotations.document', $quotation))->assertOk();
         $this->actingAs($this->staff())->get(route('admin.procurement.quotations.document', $quotation))->assertForbidden();
@@ -313,6 +313,86 @@ class ProcurementEvaluationFlowTest extends TestCase
         $this->quote($pr, $one, 900000);
         $this->actingAs($this->officer)->get(route('admin.procurement.quotations.index', $pr))->assertOk()->assertSeeInOrder(['One Ltd', 'Quotation recorded', 'Two Ltd', 'Waiting']);
         $this->actingAs($this->officer)->get(route('admin.procurement.report', $pr))->assertOk()->assertSee('Suppliers asked to quote');
+    }
+
+    public function test_quotation_requests_can_be_cancelled_and_deleted(): void
+    {
+        $pr = $this->request();
+        $ask = function (Supplier $s) use ($pr) {
+            $this->actingAs($this->officer)->post(route('admin.procurement.quotations.request', $pr), ['supplier_ids' => [$s->id], 'emails' => [$s->id => 'sales@supplier.test'], 'due_date' => now()->addWeek()->toDateString()])->assertSessionHas('success');
+
+            return $pr->quotationRequests()->where('supplier_id', $s->id)->sole();
+        };
+        $cancel = fn ($rfq, $data = []) => $this->actingAs($this->officer)->post(route('admin.procurement.quotations.request.cancel', $rfq), $data);
+        $page = fn () => $this->actingAs($this->officer)->get(route('admin.procurement.quotations.index', $pr))->assertOk();
+        $good = $this->supplier('Good Ltd');
+        $rfq = $ask($good);
+
+        foreach (['accountant', 'finance'] as $role) {
+            $user = $this->staff($role);
+            $this->actingAs($user)->post(route('admin.procurement.quotations.request.cancel', $rfq))->assertForbidden();
+            $this->actingAs($user)->delete(route('admin.procurement.quotations.request.destroy', $rfq))->assertForbidden();
+        }
+
+        $sent = fn () => app('mailer')->getSymfonyTransport()->messages()->count();
+        $before = $sent();
+        $page()->assertSee('cancelRfq'.$rfq->id);
+        $cancel($rfq, ['cancel_reason' => 'Budget was cut', 'notify' => 1])->assertSessionHas('success');
+        $this->assertSame($before + 1, $sent());
+        $this->assertSame('Cancelled: request for quotation PR-TEST-0001 from '.config('organisation.name'), app('mailer')->getSymfonyTransport()->messages()->last()->getOriginalMessage()->getSubject());
+        $this->assertSame($this->officer->id, (int) $rfq->fresh()->cancelled_by);
+        $page()->assertSee('Budget was cut')->assertDontSee('cancelRfq'.$rfq->id);
+        $this->actingAs($this->officer)->get(route('admin.procurement.report', $pr))->assertOk()->assertSee('Request cancelled');
+        $cancel($rfq)->assertSessionHas('error');
+
+        // Asking again reopens it; cancelling without the box ticked sends nothing.
+        $this->assertFalse($ask($good)->isCancelled());
+        $before = $sent();
+        $cancel($rfq)->assertSessionHas('success');
+        $this->assertSame($before, $sent());
+
+        // Administrators can delete, whatever their role grants.
+        $this->actingAs($this->staff('administrator'))->delete(route('admin.procurement.quotations.request.destroy', $rfq))->assertSessionHas('success');
+        $this->assertModelMissing($rfq);
+
+        // A supplier that has quoted keeps its request, and so does everyone once awarded.
+        $answered = $ask($good);
+        $silent = $ask($this->supplier('Silent Ltd'));
+        $quote = $this->quote($pr, $good, 900000);
+        $cancel($answered)->assertSessionHas('error');
+        $this->actingAs($this->officer)->delete(route('admin.procurement.quotations.request.destroy', $answered))->assertSessionHas('error');
+        $this->award($pr, $quote);
+        $this->actingAs($this->officer)->delete(route('admin.procurement.quotations.request.destroy', $silent))->assertSessionHas('error');
+        $this->assertModelExists($silent);
+    }
+
+    public function test_a_quotation_carries_several_documents(): void
+    {
+        Storage::fake('local');
+        $pr = $this->request();
+        $supplier = $this->supplier('Files Ltd');
+        $store = fn (array $files) => $this->actingAs($this->officer)->post(route('admin.procurement.quotations.store', $pr), ['supplier_id' => $supplier->id, 'subtotal' => 10, 'total_amount' => 10, 'currency' => 'UGX', 'documents' => $files]);
+        $pdf = fn ($name) => UploadedFile::fake()->create($name, 20, 'application/pdf');
+
+        $store([$pdf('ok.pdf'), UploadedFile::fake()->create('bad.exe', 5)])->assertSessionHasErrors('documents.1');
+        $store(array_map(fn ($i) => $pdf("$i.pdf"), range(1, 11)))->assertSessionHasErrors('documents');
+        $store([$pdf('Prices.pdf'), $pdf('Warranty.pdf')])->assertSessionHasNoErrors();
+
+        $quote = $pr->quotations()->sole();
+        $this->actingAs($this->officer)->get(route('admin.procurement.quotations.index', $pr))->assertOk()->assertSee('Prices.pdf')->assertSee('Warranty.pdf');
+        $this->actingAs($this->officer)->get(route('admin.procurement.quotations.document', [$quote, 1]))->assertOk()->assertDownload('files-ltd-Warranty.pdf');
+        $this->actingAs($this->officer)->get(route('admin.procurement.quotations.document', [$quote, 2]))->assertNotFound();
+
+        // Quotations saved before this change have one document_path.
+        Storage::disk('local')->put('old.pdf', 'x');
+        $old = $this->quote($pr, $this->supplier('Old Ltd'), 5);
+        $old->update(['document_path' => 'old.pdf']);
+        $this->actingAs($this->officer)->get(route('admin.procurement.quotations.document', $old))->assertOk()->assertDownload('old-ltd-Quotation.pdf');
+
+        $this->actingAs($this->officer)->delete(route('admin.procurement.quotations.destroy', $quote))->assertSessionHas('success');
+        foreach ($quote->files() as $file) {
+            Storage::disk('local')->assertMissing($file['path']);
+        }
     }
 
     public function test_the_quotation_windows_open_and_say_what_is_missing(): void

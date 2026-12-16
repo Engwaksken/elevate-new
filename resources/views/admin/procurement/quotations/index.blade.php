@@ -24,7 +24,7 @@
     $reopen = fn ($form) => $errors->any() && old('_form') === $form;
     $awardRows = $results['rows'] ?? $purchaseRequest->quotations->map(fn ($q) => ['quotation' => $q, 'rank' => null]);
     $steps = [
-        ['Request quotations', $purchaseRequest->quotationRequests->isNotEmpty() || $purchaseRequest->quotations->isNotEmpty()],
+        ['Request quotations', $purchaseRequest->quotationRequests->whereNull('cancelled_at')->isNotEmpty() || $purchaseRequest->quotations->isNotEmpty()],
         ['Quotations received', $purchaseRequest->quotations->isNotEmpty()],
         ['Evaluation form (optional)', (bool) $evaluation?->criteria->isNotEmpty()],
         ['Committee scoring (optional)', $scored],
@@ -75,12 +75,17 @@
         @if($canCreate)<button type="button" class="btn btn-primary btn-sm" data-modal-open="requestQuotationsModal"><i class="fas fa-paper-plane" aria-hidden="true"></i> Request quotations</button>@endif</div>
     @if($purchaseRequest->quotationRequests->isNotEmpty())
     <div class="admin-table-wrap"><table class="admin-table">
-        <thead><tr><th>Asked to quote</th><th>Sent</th><th>Quote by</th><th>Reply</th></tr></thead>
+        <thead><tr><th>Asked to quote</th><th>Sent</th><th>Quote by</th><th>Reply</th>@if($canCreate)<th class="table-actions"></th>@endif</tr></thead>
         <tbody>
         @foreach($purchaseRequest->quotationRequests as $rfq)
             @php $replied = $purchaseRequest->quotations->contains('supplier_id', $rfq->supplier_id); $late = ! $replied && $rfq->due_date->lt(today()); @endphp
             <tr><td><strong>{{ $rfq->supplier?->name }}</strong><small class="admin-cell-hint">{{ $rfq->sent_to }}</small></td><td>{{ $rfq->sent_at->format('d M Y H:i') }}</td><td>{{ $rfq->due_date->format('d M Y') }}</td>
-                <td><span class="status-chip {{ $replied ? 'approved' : ($late ? 'inactive' : 'pending') }}">{{ $replied ? 'Quotation recorded' : ($late ? 'No reply by the deadline' : 'Waiting') }}</span></td></tr>
+                <td><span class="status-chip {{ $replied ? 'approved' : ($rfq->isCancelled() ? 'cancelled' : ($late ? 'inactive' : 'pending')) }}">{{ $replied ? 'Quotation recorded' : ($rfq->isCancelled() ? 'Cancelled' : ($late ? 'No reply by the deadline' : 'Waiting')) }}</span>
+                    @if($rfq->isCancelled())<small class="admin-cell-hint">{{ $rfq->cancelled_at->format('d M Y') }}{{ $rfq->canceller ? ' by '.$rfq->canceller->name : '' }}{{ $rfq->cancel_reason ? ': '.$rfq->cancel_reason : '' }}</small>@endif</td>
+                @if($canCreate)<td class="table-actions"><div class="action-group">
+                    @if(! $replied && ! $rfq->isCancelled())<button type="button" class="btn btn-outline btn-sm" data-modal-open="cancelRfq{{ $rfq->id }}">Cancel</button>@endif
+                    @if(! $replied && ! $awarded && ! $po)<form method="POST" action="{{ route('admin.procurement.quotations.request.destroy', $rfq) }}" onsubmit="return confirm('Delete this quotation request? The supplier is not told. To tell them, cancel it instead.')">@csrf @method('DELETE')<button class="btn-icon danger" aria-label="Delete the request to {{ $rfq->supplier?->name }}" title="Delete"><i class="fas fa-trash" aria-hidden="true"></i></button></form>@endif
+                </div></td>@endif</tr>
         @endforeach
         </tbody>
     </table></div>
@@ -94,7 +99,7 @@
     <div class="admin-panel-head"><div><h2>2. Quotations received</h2><p>{{ $purchaseRequest->quotations->count() }} received. Record each reply and attach the supplier's quotation so evaluators can read it.</p></div>
         @if($canCreate && $editable)<button type="button" class="btn btn-primary btn-sm" data-modal-open="addQuotationModal"><i class="fas fa-plus" aria-hidden="true"></i> Add quotation</button>@endif</div>
     <div class="admin-table-wrap"><table class="admin-table">
-        <thead><tr><th>Supplier</th><th>Quotation no.</th><th>Date / valid until</th><th>Total</th><th>Document</th><th>Status</th>@if($canCreate && $editable)<th class="table-actions"></th>@endif</tr></thead>
+        <thead><tr><th>Supplier</th><th>Quotation no.</th><th>Date / valid until</th><th>Total</th><th>Documents</th><th>Status</th>@if($canCreate && $editable)<th class="table-actions"></th>@endif</tr></thead>
         <tbody>
         @forelse($purchaseRequest->quotations as $quotation)
             <tr>
@@ -102,7 +107,7 @@
                 <td>{{ $quotation->quotation_number ?: '-' }}</td>
                 <td>{{ optional($quotation->quotation_date)->format('d M Y') ?: '-' }}<small class="admin-cell-hint">valid until {{ optional($quotation->valid_until)->format('d M Y') ?: '-' }}</small></td>
                 <td>{{ $money($quotation) }}<small class="admin-cell-hint">tax {{ number_format((float) $quotation->tax_amount, 2) }}</small></td>
-                <td>@if($quotation->document_path)<a href="{{ route('admin.procurement.quotations.document', $quotation) }}"><i class="fas fa-paperclip" aria-hidden="true"></i> Download</a>@else<span class="admin-cell-hint">None</span>@endif</td>
+                <td>@forelse($quotation->files() as $n => $file)<a href="{{ route('admin.procurement.quotations.document', [$quotation, $n]) }}" style="display:block"><i class="fas fa-paperclip" aria-hidden="true"></i> {{ $file['name'] }}</a>@empty<span class="admin-cell-hint">None</span>@endforelse</td>
                 <td><span class="status-chip {{ $quotation->status }}">{{ ucfirst(str_replace('_', ' ', $quotation->status)) }}</span></td>
                 @if($canCreate && $editable)<td class="table-actions"><form method="POST" action="{{ route('admin.procurement.quotations.destroy', $quotation) }}" onsubmit="return confirm('Remove this quotation?')">@csrf @method('DELETE')<button class="btn-icon danger" aria-label="Remove quotation" title="Remove"><i class="fas fa-trash" aria-hidden="true"></i></button></form></td>@endif
             </tr>
@@ -265,6 +270,18 @@
 @endif
 
 @if($canCreate)
+@foreach($purchaseRequest->quotationRequests as $rfq)
+@continue($rfq->isCancelled() || $purchaseRequest->quotations->contains('supplier_id', $rfq->supplier_id))
+<div class="eh-modal" id="cancelRfq{{ $rfq->id }}" aria-hidden="true"><div class="eh-modal-dialog">
+<div class="eh-modal-header"><div><h2>Cancel quotation request</h2><p>{{ $rfq->supplier?->name }} · {{ $purchaseRequest->request_number }}</p></div><button type="button" class="eh-modal-close" data-modal-close aria-label="Close"><i class="fas fa-xmark" aria-hidden="true"></i></button></div>
+<form method="POST" action="{{ route('admin.procurement.quotations.request.cancel', $rfq) }}">@csrf
+<div class="eh-modal-body">
+<div class="form-group"><label for="rfq-why{{ $rfq->id }}">Reason</label><textarea id="rfq-why{{ $rfq->id }}" name="cancel_reason" rows="3" maxlength="500"></textarea><small class="form-hint">Included in the email to the supplier.</small></div>
+<label class="modal-check"><input type="checkbox" name="notify" value="1" checked> <span>Email {{ $rfq->sent_to }} that the request is cancelled</span></label>
+</div>
+<div class="eh-modal-footer"><button type="button" class="btn btn-outline" data-modal-close>Keep request</button><button class="btn btn-primary">Cancel request</button></div>
+</form></div></div>
+@endforeach
 <div class="eh-modal" id="requestQuotationsModal" aria-hidden="true" @if($reopen('request')) data-modal-autoopen @endif><div class="eh-modal-dialog eh-modal-lg">
 <div class="eh-modal-header"><div><h2>Request quotations</h2><p>Each supplier gets their own email with the items and quantities as a PDF. Your estimate and the other suppliers are not shown.</p></div><button type="button" class="eh-modal-close" data-modal-close aria-label="Close"><i class="fas fa-xmark" aria-hidden="true"></i></button></div>
 @if($requestBlock || $toAsk->isEmpty())
@@ -285,7 +302,7 @@
 <div class="admin-table-wrap" style="max-height:300px;overflow:auto"><table class="admin-table"><thead><tr><th>Supplier (up to 15)</th><th>Email</th></tr></thead><tbody>
 @foreach($toAsk as $supplier)
 @php $asked = $purchaseRequest->quotationRequests->firstWhere('supplier_id', $supplier->id); @endphp
-<tr><td><label class="modal-check"><input type="checkbox" name="supplier_ids[]" value="{{ $supplier->id }}" @checked(in_array($supplier->id, (array) old('supplier_ids', [])))> <span>{{ $supplier->name }}<small class="admin-cell-hint">{{ $supplier->category ?: 'No category' }}{{ $asked ? ' · asked '.$asked->sent_at->format('d M') : '' }}</small></span></label></td>
+<tr><td><label class="modal-check"><input type="checkbox" name="supplier_ids[]" value="{{ $supplier->id }}" @checked(in_array($supplier->id, (array) old('supplier_ids', [])))> <span>{{ $supplier->name }}<small class="admin-cell-hint">{{ $supplier->category ?: 'No category' }}{{ $asked ? ($asked->isCancelled() ? ' · cancelled '.$asked->cancelled_at->format('d M') : ' · asked '.$asked->sent_at->format('d M')) : '' }}</small></span></label></td>
 <td><input type="email" name="emails[{{ $supplier->id }}]" value="{{ old('emails.'.$supplier->id, $asked?->sent_to ?: $supplier->email) }}" maxlength="190" placeholder="No email on file" aria-label="Email for {{ $supplier->name }}"></td></tr>
 @endforeach
 </tbody></table></div>
@@ -316,7 +333,7 @@
 <div class="form-group"><label for="q-subtotal">Subtotal *</label><input id="q-subtotal" type="number" step=".01" min="0" name="subtotal" value="{{ old('subtotal', 0) }}" required data-q-subtotal></div>
 <div class="form-group"><label for="q-tax">Tax</label><input id="q-tax" type="number" step=".01" min="0" name="tax_amount" value="{{ old('tax_amount', 0) }}" data-q-tax></div>
 <div class="form-group"><label for="q-total">Total *</label><input id="q-total" type="number" step=".01" min="0" name="total_amount" value="{{ old('total_amount') }}" required data-q-total><small class="form-hint">Filled from subtotal + tax; change it if the quotation differs.</small></div>
-<div class="form-group full"><label for="q-doc">Quotation document</label><input id="q-doc" type="file" name="document" accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png"><small class="form-hint">PDF, Word, Excel or image, up to 10 MB. Evaluators can download it.</small></div>
+<div class="form-group full"><label for="q-doc">Quotation documents</label><input id="q-doc" type="file" name="documents[]" multiple data-max-files="{{ \App\Models\Quotation::MAX_FILES }}" accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png"><small class="form-hint">Up to {{ \App\Models\Quotation::MAX_FILES }} PDF, Word, Excel or image files, 10 MB each. Evaluators can download them.</small></div>
 </div></div>
 <div class="eh-modal-footer"><button type="button" class="btn btn-outline" data-modal-close>Cancel</button><button class="btn btn-primary">Add quotation</button></div>
 </form>

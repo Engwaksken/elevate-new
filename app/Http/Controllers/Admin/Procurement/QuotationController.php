@@ -7,8 +7,10 @@ use App\Http\Controllers\Controller;
 use App\Models\ProcurementEvaluator;
 use App\Models\PurchaseRequest;
 use App\Models\Quotation;
+use App\Models\QuotationRequest;
 use App\Models\Supplier;
 use App\Models\User;
+use App\Services\AuditService;
 use App\Services\Procurement\EvaluationResults;
 use App\Services\Procurement\QuotationRequestSender;
 use Illuminate\Http\Request;
@@ -99,6 +101,43 @@ class QuotationController extends Controller
         return $response;
     }
 
+    /** Withdraw a request from one supplier. It stays on the page and in the report as cancelled. */
+    public function cancelRequest(Request $request, QuotationRequest $quotationRequest, QuotationRequestSender $sender)
+    {
+        $data = $request->validate(['cancel_reason' => ['nullable', 'string', 'max:500'], 'notify' => ['nullable', 'boolean']]);
+        $name = $quotationRequest->supplier->name;
+        if ($quotationRequest->isCancelled()) {
+            return back()->with('error', "The request to {$name} is already cancelled.");
+        }
+        if ($quotationRequest->hasQuotation()) {
+            return back()->with('error', "{$name} has already sent a quotation, so the request cannot be cancelled.");
+        }
+
+        $notify = $request->boolean('notify');
+        $sent = $sender->cancel($quotationRequest, $data['cancel_reason'] ?? null, $notify, $request->user());
+
+        return back()->with('success', "Quotation request to {$name} cancelled.".($notify && $sent ? ' The supplier was told by email.' : ''))
+            ->with('error', $sent ? null : "The cancellation could not be emailed to {$name}. Please tell them yourself.");
+    }
+
+    /** Remove a request made by mistake. Once the contract is awarded the record is kept. */
+    public function destroyRequest(QuotationRequest $quotationRequest, AuditService $audit)
+    {
+        $name = $quotationRequest->supplier->name;
+        $purchaseRequest = $quotationRequest->purchaseRequest;
+        if ($quotationRequest->hasQuotation()) {
+            return back()->with('error', "{$name} has already sent a quotation. Remove the quotation first if it was recorded by mistake.");
+        }
+        if ($purchaseRequest->evaluation?->status === 'awarded' || $purchaseRequest->purchaseOrders()->exists()) {
+            return back()->with('error', 'The contract is awarded, so the record of who was asked to quote is kept.');
+        }
+
+        $audit->log('quotation_requests', 'deleted', $quotationRequest, $quotationRequest->only(['supplier_id', 'sent_to', 'sent_at', 'due_date', 'cancelled_at']), ['request_number' => $purchaseRequest->request_number, 'supplier' => $name]);
+        $quotationRequest->delete();
+
+        return back()->with('success', "Quotation request to {$name} deleted.");
+    }
+
     public function store(Request $request, PurchaseRequest $purchaseRequest)
     {
         if ($purchaseRequest->evaluation && ! $purchaseRequest->evaluation->isEditable()) {
@@ -114,13 +153,18 @@ class QuotationController extends Controller
             'tax_amount' => ['nullable', 'numeric', 'min:0'],
             'total_amount' => ['required', 'numeric', 'min:0'],
             'currency' => ['required', 'string', 'size:3'],
-            'document' => ['nullable', 'file', 'mimes:pdf,doc,docx,xls,xlsx,jpg,jpeg,png', 'max:10240'],
-        ], ['supplier_id.in' => 'Choose a pre-qualified supplier (approved and not expired).']);
+            'documents' => ['nullable', 'array', 'max:'.Quotation::MAX_FILES],
+            'documents.*' => ['file', 'mimes:pdf,doc,docx,xls,xlsx,jpg,jpeg,png', 'max:10240'],
+        ], [
+            'documents.max' => 'Attach up to '.Quotation::MAX_FILES.' files.',
+            'documents.*.mimes' => 'Attach PDF, Word, Excel or image files only.',
+            'documents.*.max' => 'Each file must be 10 MB or smaller.',
+            'documents.*.uploaded' => 'A file failed to upload. It may be larger than the server allows.',
+            'supplier_id.in' => 'Choose a pre-qualified supplier (approved and not expired).']);
 
-        if ($request->hasFile('document')) {
-            $data['document_path'] = $request->file('document')->store('procurement/quotations', 'local');
-        }
-        unset($data['document']);
+        $data['documents'] = collect($request->file('documents', []))
+            ->map(fn ($file) => ['path' => $file->store('procurement/quotations', 'local'), 'name' => mb_substr($file->getClientOriginalName(), -180)])
+            ->values()->all() ?: null;
         $data['currency'] = strtoupper($data['currency']);
         $data['tax_amount'] = $data['tax_amount'] ?? 0;
 
@@ -139,26 +183,23 @@ class QuotationController extends Controller
             return back()->with('error', 'The evaluation has started: quotations can no longer be removed.');
         }
 
-        if ($quotation->document_path) {
-            Storage::disk('local')->delete($quotation->document_path);
-        }
+        Storage::disk('local')->delete(array_column($quotation->files(), 'path'));
         $quotation->delete();
 
         return back()->with('success', 'Quotation removed.');
     }
 
-    /** The supplier's quotation file: procurement staff, or an evaluator invited to score it. */
-    public function document(Request $request, Quotation $quotation)
+    /** One of the supplier's quotation files: procurement staff, or an evaluator invited to score it. */
+    public function document(Request $request, Quotation $quotation, int $file = 0)
     {
         $user = $request->user();
         $evaluation = $quotation->purchaseRequest->evaluation;
         $invited = $evaluation && ProcurementEvaluator::where('procurement_evaluation_id', $evaluation->id)->where('user_id', $user->id)->exists();
 
         abort_unless($user->hasPermission('procurement.view') || $invited, 403);
-        abort_unless($quotation->document_path && Storage::disk('local')->exists($quotation->document_path), 404, 'No document was attached to this quotation.');
+        $document = $quotation->files()[$file] ?? null;
+        abort_unless($document && Storage::disk('local')->exists($document['path']), 404, 'This document is not attached to the quotation.');
 
-        $name = str($quotation->supplier?->name ?? 'quotation')->slug().'-'.($quotation->quotation_number ?: $quotation->id).'.'.pathinfo($quotation->document_path, PATHINFO_EXTENSION);
-
-        return Storage::disk('local')->download($quotation->document_path, $name);
+        return Storage::disk('local')->download($document['path'], str($quotation->supplier?->name ?? 'supplier')->slug().'-'.str_replace(['/', '\\'], '-', $document['name']));
     }
 }

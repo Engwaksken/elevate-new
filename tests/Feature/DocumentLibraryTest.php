@@ -70,6 +70,35 @@ class DocumentLibraryTest extends TestCase
         $this->actingAs($this->outsider)->get(route('staff.documents.library', $this->finance))->assertForbidden();
     }
 
+    public function test_a_folder_upload_keeps_its_subfolders(): void
+    {
+        $top = $this->folder('Reports');
+        $send = fn (array $files, array $extra = [], $user = null) => $this->actingAs($user ?? $this->member)->postJson(route('staff.documents.upload', $this->finance), $extra + [
+            'folder_id' => $top->id,
+            'files' => array_map(fn ($n) => UploadedFile::fake()->createWithContent($n, 'x'), array_column($files, 0)),
+            'paths' => array_column($files, 1),
+        ]);
+
+        $send([['a.pdf', '2026/June'], ['a.pdf', '2026/July'], ['loose.pdf', '']])->assertOk()->assertJson(['added' => 3, 'versioned' => 0]);
+        $year = DocumentFolder::where('name', '2026')->sole();
+        $this->assertSame($top->id, $year->parent_id);
+        $this->assertEqualsCanonicalizing(['June', 'July'], $year->children()->pluck('name')->all());
+        $this->assertSame($top->id, DocumentFile::where('name', 'loose.pdf')->sole()->folder_id);
+
+        // A second batch reuses the folders, and totals carry on.
+        $send([['a.pdf', '2026/june'], ['b.pdf', '2026/June']], ['added_before' => 3])->assertOk()->assertJson(['added' => 4, 'versioned' => 1])->assertSessionHas('success', '4 files uploaded, 1 existing file updated to a new version.');
+        $this->assertSame(4, DocumentFolder::count());
+
+        // Paths cannot climb out, and blocked files or people change nothing.
+        $send([['c.pdf', '../../Escape']])->assertOk();
+        $this->assertSame($top->id, DocumentFolder::where('name', 'Escape')->sole()->parent_id);
+        $folders = DocumentFolder::count();
+        $send([['ok.pdf', 'New'], ['shell.php', 'New']])->assertJsonValidationErrors('files');
+        $send([['ok.pdf', 'New']], [], $this->outsider)->assertForbidden();
+        $this->assertSame($folders, DocumentFolder::count());
+        $this->actingAs($this->member)->get(route('staff.documents.library', $this->finance))->assertOk()->assertSee('Upload a folder');
+    }
+
     public function test_member_creates_folders_and_uploads_files(): void
     {
         $this->actingAs($this->member)->post(route('staff.documents.folders.store', $this->finance), ['name' => 'Payroll'])

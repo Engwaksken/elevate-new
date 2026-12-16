@@ -30,7 +30,7 @@
     <div class="admin-table-wrap"><table class="admin-table ev-sheet">
         <thead><tr><th>Criterion (weight)</th>
             @foreach($pr->quotations as $q)
-                <th>{{ $q->supplier?->name }}<small class="admin-cell-hint">{{ $q->currency }} {{ number_format((float) $q->total_amount, 2) }}@if($q->document_path) · <a href="{{ route('admin.procurement.quotations.document', $q) }}">quotation</a>@endif</small></th>
+                <th>{{ $q->supplier?->name }}<small class="admin-cell-hint">{{ $q->currency }} {{ number_format((float) $q->total_amount, 2) }}@foreach($q->files() as $n => $file) · <a href="{{ route('admin.procurement.quotations.document', [$q, $n]) }}">{{ $file['name'] }}</a>@endforeach</small></th>
             @endforeach
         </tr></thead>
         <tbody>
