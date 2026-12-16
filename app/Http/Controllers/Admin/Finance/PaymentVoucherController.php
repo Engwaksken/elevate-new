@@ -12,6 +12,7 @@ use App\Services\AuditService;
 use App\Services\Finance\BudgetBalance;
 use App\Services\Finance\FinanceNumbers;
 use App\Services\NotificationDispatcher;
+use App\Services\Payroll\PayrollService;
 use App\Support\FinanceAccess;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
@@ -27,7 +28,7 @@ class PaymentVoucherController extends Controller
 {
     public function index(Request $request)
     {
-        $query = PaymentVoucher::with(['budgetLine.activity:id,title,activity_code', 'preparer:id,name', 'approver:id,name', 'payer:id,name', 'requisition:id,requisition_number', 'purchaseOrder:id,po_number'])->latest('voucher_date')->latest('id');
+        $query = PaymentVoucher::with(['budgetLine.activity:id,title,activity_code', 'preparer:id,name', 'approver:id,name', 'payer:id,name', 'requisition:id,requisition_number', 'purchaseOrder:id,po_number', 'payrollRun:id,reference'])->latest('voucher_date')->latest('id');
 
         if ($status = $request->get('status')) {
             $query->where('status', $status);
@@ -44,6 +45,7 @@ class PaymentVoucherController extends Controller
             'readyOrders' => PurchaseOrder::with('supplier:id,name', 'purchaseRequest:id,request_number,budget_line_id')
                 ->whereIn('status', ['issued', 'partially_received', 'received', 'completed'])
                 ->whereDoesntHave('vouchers', fn ($v) => $v->where('status', '!=', 'cancelled'))->latest()->get(),
+            'accounts' => ReconciliationController::accounts(),
             'stats' => collect(PaymentVoucher::STATUSES)->mapWithKeys(fn ($s) => [$s => PaymentVoucher::where('status', $s)->count()])
                 ->put('paid_total', PaymentVoucher::where('status', 'paid')->sum('amount')),
         ]);
@@ -121,6 +123,9 @@ class PaymentVoucherController extends Controller
         if (! FinanceAccess::isIndependent($request->user(), $voucher->prepared_by)) {
             return back()->with('error', 'The person who prepared a voucher cannot approve it.');
         }
+        if ($voucher->payroll_run_id && ! FinanceAccess::isIndependent($request->user(), $voucher->payrollRun()->value('prepared_by'))) {
+            return back()->with('error', 'The person who prepared a payroll cannot approve its voucher.');
+        }
         $old = $voucher->toArray();
         $voucher->update(['status' => 'approved', 'approved_by' => $request->user()->id, 'approved_at' => now()]);
         $audit->log('payment_vouchers', 'approved', $voucher, $old, $voucher->fresh()->toArray());
@@ -135,14 +140,15 @@ class PaymentVoucherController extends Controller
     public function pay(Request $request, PaymentVoucher $voucher, AuditService $audit)
     {
         abort_unless($voucher->status === 'approved', 422, 'Only approved vouchers can be marked paid.');
-        $data = $request->validate(['payment_reference' => ['required', 'string', 'max:190'], 'paid_on' => ['nullable', 'date']]);
+        $data = $request->validate(['payment_reference' => ['required', 'string', 'max:190'], 'paid_on' => ['nullable', 'date'], 'paid_from_account' => ['nullable', 'string', 'max:120']]);
         $old = $voucher->toArray();
 
         DB::transaction(function () use ($voucher, $data, $request) {
-            $voucher->update(['status' => 'paid', 'payment_reference' => $data['payment_reference'], 'paid_by' => $request->user()->id, 'paid_at' => $data['paid_on'] ?? now()]);
+            $voucher->update(['status' => 'paid', 'payment_reference' => $data['payment_reference'], 'paid_by' => $request->user()->id, 'paid_at' => $data['paid_on'] ?? now(), 'paid_from_account' => trim($data['paid_from_account'] ?? '') ?: null]);
             $voucher->requisition?->update(['status' => 'paid']);
         });
         $audit->log('payment_vouchers', 'paid', $voucher, $old, $voucher->fresh()->toArray());
+        app(PayrollService::class)->voucherPaid($voucher);
 
         return back()->with('success', "Voucher {$voucher->voucher_number} marked paid.");
     }
@@ -154,6 +160,7 @@ class PaymentVoucherController extends Controller
         $old = $voucher->toArray();
         $voucher->update(['status' => 'cancelled', 'notes' => trim(($voucher->notes ? $voucher->notes."\n" : '').'Cancelled: '.$data['reason'])]);
         $audit->log('payment_vouchers', 'cancelled', $voucher, $old, $voucher->fresh()->toArray());
+        app(PayrollService::class)->voucherCancelled($voucher, $data['reason']);
 
         return back()->with('success', "Voucher {$voucher->voucher_number} cancelled.");
     }
@@ -161,7 +168,7 @@ class PaymentVoucherController extends Controller
     /** Printable voucher with signature blocks. */
     public function pdf(PaymentVoucher $voucher)
     {
-        $voucher->load('budgetLine.activity', 'requisition.items', 'purchaseOrder', 'preparer', 'approver', 'payer', 'supplier');
+        $voucher->load('budgetLine.activity', 'requisition.items', 'purchaseOrder', 'payrollRun', 'preparer', 'approver', 'payer', 'supplier');
 
         return Pdf::loadView('admin.finance.voucher-pdf', ['voucher' => $voucher])->setPaper('a4')
             ->download($voucher->voucher_number.'.pdf');

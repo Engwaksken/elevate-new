@@ -1194,6 +1194,8 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff'])->group(fun
         Route::get('/purchase-orders',[PurchaseOrderController::class,'index'])->middleware('permission:procurement.view')->name('purchase-orders.index');
         Route::post('/purchase-orders',[PurchaseOrderController::class,'store'])->middleware('permission:procurement.approve')->name('purchase-orders.store');
 
+        Route::get('/purchase-orders/{purchaseOrder}/pdf',[PurchaseOrderController::class,'pdf'])->middleware('permission:procurement.view')->name('purchase-orders.pdf');
+        Route::post('/purchase-orders/{purchaseOrder}/send',[PurchaseOrderController::class,'send'])->middleware('permission:procurement.approve')->name('purchase-orders.send');
         Route::post('/purchase-orders/{purchaseOrder}/receive',[GoodsReceiptController::class,'store'])->middleware('permission:procurement.receive')->name('receipts.store');
     });
 
@@ -1845,6 +1847,27 @@ Route::get('/mobile/handoff', \App\Http\Controllers\Auth\MobileHandoffController
     ->middleware('throttle:30,1')
     ->name('mobile.handoff');
 
+// Payroll: prepared by HR, then accepted (or returned) by finance. Confidential: see App\Support\PayrollAccess.
+Route::prefix('admin/payroll')->name('admin.payroll.')->middleware(['auth', 'staff'])->controller(\App\Http\Controllers\Admin\PayrollController::class)->group(function () {
+    Route::middleware('permission:'.implode('|', \App\Support\PayrollAccess::VIEW))->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::get('/{run}', 'show')->name('show');
+    });
+    Route::middleware('permission:payroll.prepare')->group(function () {
+        Route::post('/', 'store')->name('store');
+        Route::delete('/{run}', 'destroy')->name('destroy');
+        Route::post('/{run}/submit', 'submit')->name('submit');
+        Route::post('/{run}/refresh', 'refresh')->name('refresh');
+        Route::post('/{run}/items', 'addItem')->name('items.store');
+        Route::put('/{run}/items/{item}', 'updateItem')->name('items.update');
+        Route::delete('/{run}/items/{item}', 'destroyItem')->name('items.destroy');
+    });
+    Route::middleware('permission:finance.manage')->group(function () {
+        Route::post('/{run}/return', 'returnToHr')->name('return');
+        Route::post('/{run}/accept', 'accept')->name('accept');
+    });
+});
+
 // Finance: budget lines for every activity, requisitions and payment vouchers.
 Route::prefix('admin/finance')->name('admin.finance.')->middleware(['auth', 'staff'])->group(function () {
     $view = 'permission:finance.view|finance.manage|finance.approve';
@@ -1872,6 +1895,16 @@ Route::prefix('admin/finance')->name('admin.finance.')->middleware(['auth', 'sta
         Route::post('/{voucher}/cancel', 'cancel')->middleware('permission:finance.manage|finance.approve')->name('cancel');
         Route::get('/{voucher}/pdf', 'pdf')->middleware($view)->name('pdf');
     });
+    Route::controller(\App\Http\Controllers\Admin\Finance\ReconciliationController::class)->prefix('reconciliations')->name('reconciliations.')->group(function () use ($view) {
+        Route::get('/', 'index')->middleware($view)->name('index');
+        Route::post('/', 'store')->middleware('permission:finance.manage')->name('store');
+        Route::get('/{reconciliation}', 'show')->middleware($view)->name('show');
+        Route::put('/{reconciliation}', 'update')->middleware('permission:finance.manage')->name('update');
+        Route::post('/{reconciliation}/complete', 'complete')->middleware('permission:finance.approve')->name('complete');
+        Route::delete('/{reconciliation}', 'destroy')->middleware('permission:finance.manage')->name('destroy');
+    });
+    Route::get('/reports/{report}', [\App\Http\Controllers\Admin\Finance\FinanceReportController::class, 'monthly'])
+        ->whereIn('report', array_keys(\App\Services\Finance\MonthlyReports::REPORTS))->middleware($view)->name('reports.monthly');
     Route::get('/reports/budget-vs-actual', [\App\Http\Controllers\Admin\Finance\FinanceReportController::class, 'budgetVsActual'])->middleware($view)->name('reports.budget-vs-actual');
     Route::controller(\App\Http\Controllers\Admin\Finance\ConceptNoteController::class)->prefix('concept-notes')->name('concept-notes.')->group(function () {
         $see = 'permission:concept_notes.approve|finance.view|finance.manage|finance.approve';

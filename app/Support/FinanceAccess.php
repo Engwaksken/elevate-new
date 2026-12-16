@@ -31,7 +31,7 @@ final class FinanceAccess
             $abs >= 1e9 => [1e9, 'B'], $abs >= 1e6 => [1e6, 'M'], $abs >= 1e4 => [1e3, 'K'], default => [1, ''],
         };
 
-        return rtrim(rtrim(number_format($n / $div, $div === 1 ? 0 : 2), '0'), '.').$suffix;
+        return $suffix === '' ? number_format($n) : rtrim(rtrim(number_format($n / $div, 2), '0'), '.').$suffix;
     }
 
     /**

@@ -30,6 +30,7 @@ class SystemMail extends Mailable
         public string $greeting = 'Hello',
         public ?string $trackingUrl = null,
         public array $files = [],
+        public ?string $footer = null,
     ) {
     }
 

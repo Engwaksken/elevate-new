@@ -9,6 +9,7 @@
         ['admin.hr.leave.index', 'Leave', 'fa-calendar-minus', ['admin.hr.leave.*']],
         ['admin.hr.leave-settings.index', 'Leave Settings', 'fa-sliders', ['admin.hr.leave-settings.*'], true],
         ['admin.hr.appraisals.index', 'Appraisals', 'fa-clipboard-check', ['admin.hr.appraisals.*']],
+        ['admin.payroll.index', 'Payroll', 'fa-money-check-dollar', ['admin.payroll.*']],
         ['admin.hr.exits.index', 'Exits', 'fa-door-open', ['admin.hr.exits.*']],
     ];
     $hrNavFull = auth()->user()?->hasAnyPermission(['hr.view', 'hr.manage']) || \App\Support\LeaveApprovalAccess::isHr(auth()->user());
@@ -18,6 +19,7 @@
         @php([$route, $label, $icon, $active] = $navItem)
         {{-- Leads with directory access only (employees.view / employees.manage) see just the directory. --}}
         @continue(! $hrNavFull && $route !== 'admin.hr.employees.index')
+        @continue($route === 'admin.payroll.index' && ! \App\Support\PayrollAccess::canPrepare(auth()->user()))
         @if(Route::has($route) && (empty($navItem[4]) || \App\Support\LeaveApprovalAccess::isHr(auth()->user())))
             <a href="{{ route($route) }}" class="admin-tab-button {{ request()->routeIs(...$active) ? 'active' : '' }}" @if(request()->routeIs(...$active)) aria-current="page" @endif style="text-decoration:none;display:inline-flex;align-items:center;gap:6px;white-space:nowrap">
                 <i class="fas {{ $icon }}" aria-hidden="true"></i> {{ $label }}

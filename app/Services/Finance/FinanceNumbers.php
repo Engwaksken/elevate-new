@@ -27,6 +27,11 @@ class FinanceNumbers
         return $this->next('payment_acknowledgements', 'reference_number', 'ACK');
     }
 
+    public function payroll(): string
+    {
+        return $this->next('payroll_runs', 'reference', 'PAY');
+    }
+
     private function next(string $table, string $column, string $prefix): string
     {
         $stem = $prefix.'-'.now()->format('Y').'-';

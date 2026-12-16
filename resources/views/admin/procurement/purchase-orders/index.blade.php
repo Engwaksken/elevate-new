@@ -32,8 +32,10 @@
 <td>{{ optional($po->order_date)->format('d M Y') ?: '-' }}</td>
 <td>{{ optional($po->expected_delivery_date)->format('d M Y') ?: '-' }}</td>
 <td>{{ $po->currency }} {{ number_format((float)$po->total_amount,2) }}</td>
-<td><span class="status-chip {{ $po->status }}">{{ ucfirst(str_replace('_',' ',$po->status)) }}</span></td>
-<td class="table-actions">@if($po->status==='issued')<button type="button" class="btn btn-outline btn-sm" data-modal-open="receivePO{{ $po->id }}"><i class="fas fa-box-open"></i> Receive</button>@endif</td>
+<td><span class="status-chip {{ $po->status }}">{{ ucfirst(str_replace('_',' ',$po->status)) }}</span><small class="admin-cell-hint">{{ $po->sent_at ? 'LPO sent '.$po->sent_at->format('d M Y') : 'LPO not sent' }}</small></td>
+<td class="table-actions"><div class="action-group"><a class="btn-icon" href="{{ route('admin.procurement.purchase-orders.pdf', $po) }}" aria-label="Download LPO {{ $po->po_number }}" title="Download LPO"><i class="fas fa-file-pdf" aria-hidden="true"></i></a>
+@if($canSend && ! in_array($po->status, ['draft', 'cancelled'], true))<button type="button" class="btn btn-outline btn-sm" data-modal-open="sendPO{{ $po->id }}"><i class="fas fa-paper-plane" aria-hidden="true"></i> Send LPO</button>@endif
+@if($po->status==='issued')<button type="button" class="btn btn-outline btn-sm" data-modal-open="receivePO{{ $po->id }}"><i class="fas fa-box-open"></i> Receive</button>@endif</div></td>
 </tr>
 @if($po->items->count())
 <tr><td colspan="7"><details><summary><strong>View PO items</strong></summary>
@@ -58,11 +60,21 @@
 <div class="form-group"><label>Order Date *</label><input type="date" name="order_date" value="{{ now()->format('Y-m-d') }}" required></div>
 <div class="form-group"><label>Expected Delivery</label><input type="date" name="expected_delivery_date"></div>
 <div class="form-group"><label>Currency *</label><input name="currency" value="UGX" maxlength="3" required></div>
+<div class="form-group"><label for="po-email">Supplier email</label><input id="po-email" type="email" name="supplier_email" maxlength="190" placeholder="Uses the saved email if blank"></div>
+<div class="form-group full"><label class="modal-check"><input type="checkbox" name="send_to_supplier" value="1" checked> <span>Email the LPO to the supplier now</span></label></div>
 </div></div>
 <div class="eh-modal-footer"><button type="button" class="btn btn-outline" data-modal-close>Cancel</button><button class="btn btn-primary">Create Purchase Order</button></div>
 </form></div></div>
 
 @foreach($orders as $po)
+@if($canSend && ! in_array($po->status, ['draft', 'cancelled'], true))
+<div class="eh-modal" id="sendPO{{ $po->id }}" aria-hidden="true"><div class="eh-modal-dialog eh-modal-sm">
+<div class="eh-modal-header"><div><h2>Send LPO to supplier</h2><p>{{ $po->po_number }} · {{ $po->supplier?->name }}</p></div><button type="button" class="eh-modal-close" data-modal-close aria-label="Close"><i class="fas fa-xmark" aria-hidden="true"></i></button></div>
+<form method="POST" action="{{ route('admin.procurement.purchase-orders.send', $po) }}">@csrf
+<div class="eh-modal-body"><div class="form-group"><label for="send-email{{ $po->id }}">Supplier email *</label><input id="send-email{{ $po->id }}" type="email" name="supplier_email" value="{{ $po->sent_to ?: $po->supplier?->email }}" maxlength="190" required><small class="form-hint">The LPO is attached as a PDF. Replies come to your email. @if($po->sent_at) Last sent to {{ $po->sent_to }} on {{ $po->sent_at->format('d M Y H:i') }}. @endif</small></div></div>
+<div class="eh-modal-footer"><button type="button" class="btn btn-outline" data-modal-close>Cancel</button><button class="btn btn-primary">{{ $po->sent_at ? 'Send again' : 'Send LPO' }}</button></div>
+</form></div></div>
+@endif
 @if($po->status==='issued')
 <div class="eh-modal" id="receivePO{{ $po->id }}" aria-hidden="true"><div class="eh-modal-dialog eh-modal-lg">
 <div class="eh-modal-header"><div><h2>Receive Goods</h2><p>{{ $po->po_number }}</p></div><button type="button" class="eh-modal-close" data-modal-close><i class="fas fa-xmark"></i></button></div>

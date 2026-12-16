@@ -196,7 +196,14 @@
 <section class="admin-panel src-section">
     <div class="admin-panel-head"><div><h2>5. Purchase order</h2>@if($awarded)<p>Awarded to <strong>{{ $awarded->supplier?->name }}</strong> for {{ $money($awarded) }}@if($evaluation->awarder) by {{ $evaluation->awarder->name }}@endif.</p>@endif</div></div>
     @if($po)
-        <p>Purchase order <strong>{{ $po->po_number }}</strong> issued {{ optional($po->order_date)->format('d M Y') }} · <span class="status-chip {{ $po->status }}">{{ ucfirst($po->status) }}</span> · <a href="{{ route('admin.procurement.purchase-orders.index', ['search' => $po->po_number]) }}">Open purchase orders</a></p>
+        <p>Purchase order <strong>{{ $po->po_number }}</strong> issued {{ optional($po->order_date)->format('d M Y') }} · <span class="status-chip {{ $po->status }}">{{ ucfirst($po->status) }}</span> · <a href="{{ route('admin.procurement.purchase-orders.index', ['search' => $po->po_number]) }}">Open purchase orders</a> · <a href="{{ route('admin.procurement.purchase-orders.pdf', $po) }}">Download LPO</a></p>
+        <p class="form-hint">@if($po->sent_at) LPO sent to {{ $po->sent_to }} on {{ $po->sent_at->format('d M Y H:i') }}. @else The LPO has not been emailed to the supplier yet. @endif</p>
+        @if($canApprove && ! in_array($po->status, ['draft', 'cancelled'], true))
+        <form method="POST" action="{{ route('admin.procurement.purchase-orders.send', $po) }}" class="admin-toolbar" style="padding:0">@csrf
+            <label>Supplier email <input type="email" name="supplier_email" value="{{ $po->sent_to ?: $po->supplier?->email }}" maxlength="190" required></label>
+            <button class="btn btn-primary btn-sm"><i class="fas fa-paper-plane" aria-hidden="true"></i> {{ $po->sent_at ? 'Send LPO again' : 'Send LPO' }}</button>
+        </form>
+        @endif
     @elseif($canApprove)
         <form method="POST" action="{{ route('admin.procurement.purchase-orders.store') }}" class="admin-toolbar" style="padding:0">@csrf
             <input type="hidden" name="purchase_request_id" value="{{ $purchaseRequest->id }}">
@@ -204,6 +211,8 @@
             <input type="hidden" name="currency" value="{{ $awarded->currency }}">
             <label>Order date <input type="date" name="order_date" value="{{ now()->format('Y-m-d') }}" required></label>
             <label>Expected delivery <input type="date" name="expected_delivery_date"></label>
+            <label>Supplier email <input type="email" name="supplier_email" value="{{ $awarded->supplier?->email }}" maxlength="190"></label>
+            <label class="modal-check"><input type="checkbox" name="send_to_supplier" value="1" checked> <span>Email the LPO to the supplier now</span></label>
             <button class="btn btn-primary btn-sm"><i class="fas fa-file-invoice" aria-hidden="true"></i> Raise purchase order</button>
         </form>
     @endif

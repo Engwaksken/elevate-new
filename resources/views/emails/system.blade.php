@@ -28,7 +28,7 @@
                                     <a href="{{ $actionUrl }}" style="display:inline-block;background:#800000;color:#ffffff;text-decoration:none;font-weight:bold;padding:12px 22px;border-radius:9px;">{{ $actionLabel }}</a>
                                 </p>
                             @endif
-                            <p style="margin:22px 0 0;font-size:13px;color:#6b7280;">If you did not expect this message you can ignore it. Please do not reply directly to this email.</p>
+                            <p style="margin:22px 0 0;font-size:13px;color:#6b7280;">{{ $footer ?? 'If you did not expect this message you can ignore it. Please do not reply directly to this email.' }}</p>
                         </td>
                     </tr>
                     <tr>

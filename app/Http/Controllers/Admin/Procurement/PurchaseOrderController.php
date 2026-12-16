@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\PurchaseOrder;
 use App\Models\PurchaseRequest;
 use App\Models\Supplier;
+use App\Services\Procurement\PurchaseOrderSender;
 use App\Services\PurchaseOrderNumberService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -51,6 +52,7 @@ class PurchaseOrderController extends Controller
                 ->whereIn('status',['approved','procurement_review','sourcing'])
                 ->latest()->get(),
             'suppliers'=>Supplier::prequalified()->orderBy('name')->get(),
+            'canSend'=>$request->user()->hasPermission('procurement.approve'),
             'stats'=>[
                 'total'=>PurchaseOrder::count(),
                 'issued'=>PurchaseOrder::where('status','issued')->count(),
@@ -60,7 +62,7 @@ class PurchaseOrderController extends Controller
         ]);
     }
 
-    public function store(Request $request, PurchaseOrderNumberService $numbers)
+    public function store(Request $request, PurchaseOrderNumberService $numbers, PurchaseOrderSender $sender)
     {
         $data=$request->validate([
             'purchase_request_id'=>['required','exists:purchase_requests,id'],
@@ -68,6 +70,10 @@ class PurchaseOrderController extends Controller
             'order_date'=>['required','date'],
             'expected_delivery_date'=>['nullable','date','after_or_equal:order_date'],
             'currency'=>['required','string','size:3'],
+        ]);
+        $delivery=$request->validate([
+            'send_to_supplier'=>['nullable','boolean'],
+            'supplier_email'=>['nullable','email','max:190'],
         ]);
 
         $pr=PurchaseRequest::with(['items','evaluation.awardedQuotation'])->findOrFail($data['purchase_request_id']);
@@ -81,7 +87,7 @@ class PurchaseOrderController extends Controller
             return back()->with('error','The purchase order must go to the awarded supplier.');
         }
 
-        DB::transaction(function() use($data,$pr,$numbers,$awarded){
+        $order=DB::transaction(function() use($data,$pr,$numbers,$awarded){
             $po=PurchaseOrder::create([
                 ...$data,
                 'po_number'=>$numbers->next(),
@@ -105,8 +111,42 @@ class PurchaseOrderController extends Controller
             }
 
             $pr->update(['status'=>'ordered']);
+
+            return $po;
         });
 
-        return back()->with('success','Purchase order created.');
+        if(empty($delivery['send_to_supplier'])){
+            return back()->with('success',"Purchase order {$order->po_number} created. It has not been sent to the supplier yet.");
+        }
+
+        return $this->deliver($order,$delivery['supplier_email'] ?? null,$request,$sender,"Purchase order {$order->po_number} created");
+    }
+
+    /** The printable local purchase order (LPO). */
+    public function pdf(PurchaseOrder $purchaseOrder, PurchaseOrderSender $sender)
+    {
+        return $sender->pdf($purchaseOrder)->download("LPO-{$purchaseOrder->po_number}.pdf");
+    }
+
+    public function send(Request $request, PurchaseOrder $purchaseOrder, PurchaseOrderSender $sender)
+    {
+        abort_if(in_array($purchaseOrder->status,['draft','cancelled'],true),422,'Only an issued purchase order can be sent.');
+        $data=$request->validate(['supplier_email'=>['required','email','max:190']]);
+
+        return $this->deliver($purchaseOrder,$data['supplier_email'],$request,$sender);
+    }
+
+    private function deliver(PurchaseOrder $order, ?string $email, Request $request, PurchaseOrderSender $sender, ?string $created=null)
+    {
+        $email=$email ?: $order->supplier?->email;
+        if($email && $sender->send($order,$email,$request->user())){
+            return back()->with('success',($created ? $created.' and sent' : "{$order->po_number} sent")." to {$order->supplier->name} at {$email}.");
+        }
+
+        $response=back()->with('error',$email
+            ? "The order could not be emailed to {$email} (check Platform Configuration → Email). Use Send LPO to try again, or download the PDF."
+            : 'The supplier has no email address. Use Send LPO and enter one.');
+
+        return $created ? $response->with('success',$created.'.') : $response;
     }
 }

@@ -21,6 +21,7 @@
     </div>
 </div>
 @include('admin.finance.partials.nav')
+@include('admin.finance.partials.reports-nav')
 
 <div class="admin-stats-grid compact">
     @foreach([['budget', 'Budget', 'fa-coins'], ['actual', 'Actual (paid)', 'fa-money-bill-wave'], ['pending', 'Approved, unpaid', 'fa-hourglass-half'], ['committed', 'Committed', 'fa-handshake'], ['available', 'Available', 'fa-piggy-bank']] as [$k, $label, $icon])

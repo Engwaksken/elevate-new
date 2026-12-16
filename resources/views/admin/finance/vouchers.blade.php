@@ -37,7 +37,7 @@
 <tbody>
 @forelse($vouchers as $voucher)
     <tr>
-        <td><strong>{{ $voucher->voucher_number }}</strong><small class="admin-cell-hint">{{ optional($voucher->voucher_date)->format('d M Y') }} · {{ $voucher->requisition?->requisition_number ?? $voucher->purchaseOrder?->po_number ?? 'Direct' }}</small></td>
+        <td><strong>{{ $voucher->voucher_number }}</strong><small class="admin-cell-hint">{{ optional($voucher->voucher_date)->format('d M Y') }} · {{ $voucher->requisition?->requisition_number ?? $voucher->purchaseOrder?->po_number ?? $voucher->payrollRun?->reference ?? 'Direct' }}</small></td>
         <td>{{ $voucher->payee_name }}<small class="admin-cell-hint">{{ \Illuminate\Support\Str::limit($voucher->description, 60) }}</small></td>
         <td>{{ $voucher->budgetLine?->activity?->title ?? '-' }}<small class="admin-cell-hint">{{ $voucher->budgetLine?->label() }}{{ $voucher->gl_code ? ' · GL '.$voucher->gl_code : '' }}</small></td>
         <td>{{ $voucher->currency }} {{ number_format((float) $voucher->amount, 2) }}<small class="admin-cell-hint">{{ \App\Models\PaymentVoucher::METHODS[$voucher->payment_method] ?? '' }}{{ $voucher->payment_reference ? ' · '.$voucher->payment_reference : '' }}</small></td>
@@ -62,6 +62,7 @@
 <div class="admin-pagination">{{ $vouchers->links() }}</div>
 </div>
 
+<datalist id="bankAccounts">@foreach($accounts as $account)<option value="{{ $account }}">@endforeach</datalist>
 @foreach($vouchers as $voucher)
     @if($voucher->status === 'approved' && $canManage)
     <div class="eh-modal" id="pay{{ $voucher->id }}" aria-hidden="true"><div class="eh-modal-dialog">
@@ -69,6 +70,7 @@
     <form method="POST" action="{{ route('admin.finance.vouchers.pay', $voucher) }}">@csrf<div class="eh-modal-body"><div class="modal-grid">
         <div class="form-group"><label for="ref{{ $voucher->id }}">Payment reference *</label><input id="ref{{ $voucher->id }}" name="payment_reference" required placeholder="Bank ref, cheque or transaction ID"></div>
         <div class="form-group"><label for="paid{{ $voucher->id }}">Paid on</label><input id="paid{{ $voucher->id }}" type="date" name="paid_on" value="{{ now()->format('Y-m-d') }}"></div>
+        <div class="form-group full"><label for="acct{{ $voucher->id }}">Paid from account</label><input id="acct{{ $voucher->id }}" name="paid_from_account" list="bankAccounts" maxlength="120" placeholder="e.g. Stanbic UGX operations"><small class="form-hint">Used in the monthly reconciliation. You can also set it there.</small></div>
     </div></div><div class="eh-modal-footer"><button type="button" class="btn btn-outline" data-modal-close>Cancel</button><button class="btn btn-primary">Mark paid</button></div></form>
     </div></div>
     @endif

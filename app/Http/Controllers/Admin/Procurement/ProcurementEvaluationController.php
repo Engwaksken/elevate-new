@@ -160,7 +160,7 @@ class ProcurementEvaluationController extends Controller
 
         $audit->log('procurement_evaluations', 'awarded', $evaluation, [], $evaluation->fresh()->toArray());
 
-        return back()->with('success', 'Contract awarded. You can now raise the purchase order.');
+        return back()->with('success', 'Contract awarded. You can now raise the purchase order and send it to the supplier.');
     }
 
     /** Full procurement process report: request to payment. */

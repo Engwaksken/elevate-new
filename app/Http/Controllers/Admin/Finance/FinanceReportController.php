@@ -7,8 +7,13 @@ use App\Models\FundingSource;
 use App\Models\Project;
 use App\Models\Workplan;
 use App\Services\Finance\BudgetVsActual;
+use App\Services\Finance\MonthlyReports;
+use App\Support\HrOptions;
+use App\Support\ReportFile;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Validation\Rule;
 
 class FinanceReportController extends Controller
 {
@@ -29,6 +34,32 @@ class FinanceReportController extends Controller
                 'fundingSources' => FundingSource::activeNames(),
             ]),
         };
+    }
+
+    /** Monthly finance, monthly budget, budget monitoring and audit reports. */
+    public function monthly(Request $request, string $report, MonthlyReports $reports)
+    {
+        $data = $request->validate([
+            'month' => ['nullable', 'date_format:Y-m'],
+            'to_month' => ['nullable', 'date_format:Y-m', 'after_or_equal:month'],
+            'currency' => ['nullable', Rule::in(HrOptions::CURRENCIES)],
+        ]);
+        [$title, $intro] = MonthlyReports::REPORTS[$report];
+        $from = Carbon::createFromFormat('!Y-m', $data['month'] ?? now()->format('Y-m'));
+        // Only the audit can cover several months.
+        $to = $report === 'audit' && ! empty($data['to_month']) ? Carbon::createFromFormat('!Y-m', $data['to_month']) : $from->copy();
+        $currency = $data['currency'] ?? 'UGX';
+        $built = $reports->build($report, $from, $to, $currency);
+        $subtitle = $from->format('F Y').($to->gt($from) ? ' to '.$to->format('F Y') : '').' · '.$currency;
+
+        if (in_array($request->query('format'), ['pdf', 'csv'], true)) {
+            return ReportFile::download($request->query('format'), $title, $subtitle, $built);
+        }
+
+        return view('admin.finance.reports.monthly', [
+            'key' => $report, 'title' => $title, 'intro' => $intro, 'subtitle' => $subtitle, 'report' => $built, 'currencies' => HrOptions::CURRENCIES,
+            'filters' => ['month' => $from->format('Y-m'), 'to_month' => $to->format('Y-m'), 'currency' => $currency],
+        ]);
     }
 
     private function csv(array $data)
