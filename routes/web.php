@@ -1177,6 +1177,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff'])->group(fun
 
         Route::get('/requests/{purchaseRequest}/quotations',[QuotationController::class,'index'])->middleware('permission:procurement.view')->name('quotations.index');
         Route::post('/requests/{purchaseRequest}/quotations',[QuotationController::class,'store'])->middleware('permission:procurement.create')->name('quotations.store');
+        Route::post('/requests/{purchaseRequest}/quotation-requests',[QuotationController::class,'requestQuotations'])->middleware(['permission:procurement.create','throttle:10,1,quotation-requests'])->name('quotations.request');
         Route::delete('/quotations/{quotation}',[QuotationController::class,'destroy'])->middleware('permission:procurement.create')->name('quotations.destroy');
         // Procurement staff or an invited evaluator (checked in the controller).
         Route::get('/quotations/{quotation}/document',[QuotationController::class,'document'])->name('quotations.document');
@@ -1188,6 +1189,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff'])->group(fun
             Route::post('/requests/{purchaseRequest}/evaluation/close','close')->middleware('permission:procurement.create')->name('evaluations.close');
             Route::post('/requests/{purchaseRequest}/evaluation/award','award')->middleware('permission:procurement.approve')->name('evaluations.award');
             Route::delete('/evaluators/{evaluator}','removeEvaluator')->middleware('permission:procurement.create')->name('evaluations.evaluators.destroy');
+            Route::get('/requests/{purchaseRequest}/evaluation-report','evaluationReport')->middleware('permission:procurement.view')->name('evaluations.report');
             Route::get('/requests/{purchaseRequest}/report','report')->middleware('permission:procurement.view')->name('report');
         });
 

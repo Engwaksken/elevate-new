@@ -45,10 +45,10 @@ class ProcurementEvaluationFlowTest extends TestCase
         return Supplier::create(['name' => $name, 'status' => $status, 'prequalified_at' => $status === 'approved' ? now() : null, 'prequalification_expires_on' => $expires]);
     }
 
-    private function request(): PurchaseRequest
+    private function request(string $number = 'PR-TEST-0001'): PurchaseRequest
     {
         $pr = PurchaseRequest::create([
-            'request_number' => 'PR-TEST-0001', 'requester_user_id' => $this->staff()->id, 'status' => 'approved',
+            'request_number' => $number, 'requester_user_id' => $this->staff()->id, 'status' => 'approved',
             'estimated_total' => 1000000, 'currency' => 'UGX', 'justification' => 'Laptops for field officers',
         ]);
         $pr->items()->create(['item_name' => 'Laptop', 'quantity' => 2, 'unit' => 'pcs', 'estimated_unit_cost' => 500000, 'estimated_total' => 1000000]);
@@ -197,6 +197,145 @@ class ProcurementEvaluationFlowTest extends TestCase
         $pdf = $this->actingAs($this->officer)->get(route('admin.procurement.report', [$pr, 'format' => 'pdf']));
         $pdf->assertOk();
         $this->assertStringContainsString('application/pdf', $pdf->headers->get('Content-Type'));
+    }
+
+    public function test_an_administrator_can_approve_a_request_at_any_open_stage(): void
+    {
+        $admin = $this->staff('administrator');
+        $final = ['approval_stage' => 'final', 'decision' => 'approved'];
+        $pr = $this->request();
+
+        // A draft needs submitting first, except for an administrator.
+        $pr->update(['status' => 'draft']);
+        $this->actingAs($this->officer)->post(route('admin.procurement.requests.approve', $pr), $final)->assertSessionHas('error');
+        $this->actingAs($this->officer)->get(route('admin.procurement.requests.index'))->assertOk()->assertDontSee('approvePR'.$pr->id);
+        $this->actingAs($admin)->get(route('admin.procurement.requests.index'))->assertOk()->assertSee('approvePR'.$pr->id);
+        $this->actingAs($admin)->post(route('admin.procurement.requests.approve', $pr), $final)->assertSessionHas('success');
+        $this->assertSame('approved', $pr->fresh()->status);
+        $this->assertDatabaseHas('purchase_request_approvals', ['purchase_request_id' => $pr->id, 'user_id' => $admin->id, 'approval_stage' => 'final']);
+
+        // Sourcing that began without a final approval: recorded once, without moving the request back.
+        $pr->approvals()->delete();
+        $pr->update(['status' => 'sourcing']);
+        $this->actingAs($admin)->post(route('admin.procurement.requests.approve', $pr), $final)->assertSessionHas('success');
+        $this->assertSame('sourcing', $pr->fresh()->status);
+        $this->actingAs($admin)->post(route('admin.procurement.requests.approve', $pr), $final)->assertSessionHas('error');
+
+        // An ordered request can no longer be rejected.
+        $pr->update(['status' => 'ordered']);
+        $this->actingAs($admin)->post(route('admin.procurement.requests.approve', $pr), ['approval_stage' => 'final', 'decision' => 'rejected'])->assertSessionHas('error');
+        $this->assertSame('ordered', $pr->fresh()->status);
+    }
+
+    public function test_an_administrator_can_award_while_the_committee_is_scoring(): void
+    {
+        $admin = $this->staff('administrator');
+        $pr = $this->request();
+        $quote = $this->quote($pr, $this->supplier('Solo Ltd'), 900000);
+        ProcurementEvaluation::create(['purchase_request_id' => $pr->id, 'title' => 'Evaluation', 'status' => 'open', 'created_by' => $this->officer->id])->evaluators()->create(['user_id' => $this->staff()->id, 'invited_at' => now()]);
+        $award = ['quotation_id' => $quote->id, 'award_justification' => 'Urgent need.'];
+
+        $this->actingAs($this->officer)->get(route('admin.procurement.quotations.index', $pr))->assertOk()->assertDontSee('award-quotation')->assertSee('Close the evaluation in step 3');
+        $this->actingAs($this->officer)->post(route('admin.procurement.evaluations.award', $pr), $award)->assertSessionHas('error');
+        $this->actingAs($admin)->get(route('admin.procurement.quotations.index', $pr))->assertOk()->assertSee('award-quotation');
+        $this->actingAs($admin)->post(route('admin.procurement.evaluations.award', $pr), $award)->assertSessionHas('success');
+        $this->assertSame('awarded', $pr->evaluation()->sole()->status);
+        $this->assertDatabaseHas('audit_logs', ['module' => 'procurement_evaluations', 'action' => 'awarded_before_evaluation_closed', 'user_id' => $admin->id]);
+    }
+
+    public function test_the_officer_can_award_without_committee_scoring(): void
+    {
+        // No evaluation at all, a form nobody was invited to, and a committee that never scored.
+        foreach ([null, 'draft', 'open'] as $n => $status) {
+            $pr = $this->request('PR-SKIP-'.$n);
+            $quote = $this->quote($pr, $this->supplier('Supplier '.$n), 900000);
+            if ($status) {
+                $evaluation = ProcurementEvaluation::create(['purchase_request_id' => $pr->id, 'title' => 'Evaluation', 'status' => $status, 'created_by' => $this->officer->id]);
+            }
+            if ($status === 'open') {
+                $evaluation->evaluators()->create(['user_id' => $this->staff()->id, 'invited_at' => now()]);
+                $this->actingAs($this->officer)->post(route('admin.procurement.evaluations.close', $pr))->assertSessionHas('success');
+            }
+            $award = ['quotation_id' => $quote->id, 'award_justification' => 'Only supplier in stock.'];
+
+            $this->actingAs($this->officer)->get(route('admin.procurement.quotations.index', $pr))->assertOk()->assertSee('4. Award / contract')->assertSee('award-quotation');
+            $this->actingAs($this->officer)->post(route('admin.procurement.evaluations.award', $pr), ['quotation_id' => $quote->id])->assertSessionHasErrors('award_justification');
+            $this->actingAs($this->officer)->post(route('admin.procurement.evaluations.award', $pr), $award)->assertSessionHas('success');
+            $this->assertSame('awarded', $pr->evaluation()->sole()->status);
+
+            $this->actingAs($this->officer)->get(route('admin.procurement.quotations.index', $pr))->assertOk()->assertSee('Raise purchase order')->assertSee('Only supplier in stock.');
+            $this->actingAs($this->officer)->get(route('admin.procurement.report', $pr))->assertOk()->assertSee('Only supplier in stock.');
+            $this->assertStringStartsWith('%PDF', $this->actingAs($this->officer)->get(route('admin.procurement.evaluations.report', $pr))->assertOk()->getContent());
+
+            $this->actingAs($this->officer)->post(route('admin.procurement.purchase-orders.store'), ['purchase_request_id' => $pr->id, 'supplier_id' => $quote->supplier_id, 'order_date' => now()->toDateString(), 'currency' => 'UGX']);
+            $this->assertEquals(900000, $pr->purchaseOrders()->sole()->total_amount);
+            $this->actingAs($this->officer)->post(route('admin.procurement.evaluations.award', $pr), $award)->assertSessionHas('error');
+        }
+        $this->assertSame(3, \App\Models\AuditLog::where('action', 'awarded_without_scoring')->count());
+    }
+
+    public function test_the_officer_requests_quotations_from_suppliers_by_email(): void
+    {
+        $pr = $this->request();
+        $one = $this->supplier('One Ltd');
+        $one->update(['email' => 'one@supplier.test']);
+        $two = $this->supplier('Two Ltd');
+        $url = route('admin.procurement.quotations.request', $pr);
+        $data = ['supplier_ids' => [$one->id, $two->id], 'due_date' => now()->addWeek()->toDateString(), 'message' => 'Deliver to Bukoto.'];
+
+        $this->actingAs($this->officer)->get(route('admin.procurement.quotations.index', $pr))->assertOk()->assertSee('requestQuotationsModal');
+        $this->actingAs($this->officer)->post($url, ['supplier_ids' => [$this->supplier('Pending Ltd', 'pending')->id]] + $data)->assertSessionHasErrors();
+        $this->actingAs($this->officer)->post($url, $data)->assertSessionHasErrors(['emails' => 'Enter an email address for Two Ltd.']);
+        $this->assertSame(0, $pr->quotationRequests()->count());
+
+        $this->actingAs($this->officer)->post($url, $data + ['emails' => [$two->id => 'two@supplier.test']])->assertSessionHas('success')->assertSessionMissing('error');
+        $this->assertSame(['one@supplier.test', 'two@supplier.test'], $pr->quotationRequests()->orderBy('sent_to')->pluck('sent_to')->all());
+        $this->assertSame('sourcing', $pr->fresh()->status);
+
+        // One separate email each, with the PDF, replies to the officer, and no estimate.
+        $sent = collect(\Illuminate\Support\Facades\Mail::mailer('array')->getSymfonyTransport()->messages())->map->getOriginalMessage()
+            ->filter(fn ($m) => str_contains($m->getSubject(), 'Request for quotation'))->values();
+        $this->assertCount(2, $sent);
+        foreach ($sent as $message) {
+            $this->assertCount(1, $message->getTo());
+            $this->assertSame($this->officer->email, $message->getReplyTo()[0]->getAddress());
+            $this->assertStringStartsWith('%PDF', $message->getAttachments()[0]->getBody());
+            $this->assertStringContainsString('Deliver to Bukoto.', $message->getHtmlBody());
+        }
+        $rfq = view('admin.procurement.quotations.rfq-pdf', ['request' => $pr, 'supplier' => $one, 'due' => now(), 'message' => null, 'by' => $this->officer])->render();
+        $this->assertStringContainsString('Laptop', $rfq);
+        $this->assertStringNotContainsString('500,000', $rfq);
+        $this->assertStringNotContainsString('1,000,000', $rfq);
+
+        // Asking again updates the same row; the page and reports show who replied.
+        $this->actingAs($this->officer)->post($url, ['supplier_ids' => [$one->id]] + $data)->assertSessionHas('success');
+        $this->assertSame(2, $pr->quotationRequests()->count());
+        $this->quote($pr, $one, 900000);
+        $this->actingAs($this->officer)->get(route('admin.procurement.quotations.index', $pr))->assertOk()->assertSeeInOrder(['One Ltd', 'Quotation recorded', 'Two Ltd', 'Waiting']);
+        $this->actingAs($this->officer)->get(route('admin.procurement.report', $pr))->assertOk()->assertSee('Suppliers asked to quote');
+    }
+
+    public function test_quotation_requests_need_approval_permission_and_a_working_mailer(): void
+    {
+        $pr = $this->request();
+        $supplier = $this->supplier('One Ltd');
+        $url = route('admin.procurement.quotations.request', $pr);
+        $data = ['supplier_ids' => [$supplier->id], 'emails' => [$supplier->id => 'one@supplier.test'], 'due_date' => now()->addWeek()->toDateString()];
+
+        $this->actingAs($this->staff('finance'))->post($url, $data)->assertForbidden();
+        $this->actingAs($this->staff())->get(route('admin.procurement.evaluations.report', $pr))->assertForbidden();
+
+        $pr->update(['status' => 'submitted']);
+        $this->actingAs($this->officer)->post($url, $data)->assertSessionHas('error');
+
+        $pr->update(['status' => 'approved']);
+        config(['mail.default' => 'log']);
+        $this->actingAs($this->officer)->post($url, $data)->assertSessionHas('error')->assertSessionMissing('success');
+        $this->assertSame(0, $pr->quotationRequests()->count());
+        $this->assertSame('approved', $pr->fresh()->status);
+
+        // No quotations yet, so there is nothing to report on.
+        $this->actingAs($this->officer)->get(route('admin.procurement.evaluations.report', $pr))->assertSessionHas('error');
     }
 
     public function test_plain_staff_cannot_run_evaluations_or_award(): void

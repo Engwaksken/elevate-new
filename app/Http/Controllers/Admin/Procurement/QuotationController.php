@@ -10,9 +10,12 @@ use App\Models\Quotation;
 use App\Models\Supplier;
 use App\Models\User;
 use App\Services\Procurement\EvaluationResults;
+use App\Services\Procurement\QuotationRequestSender;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Sourcing page of one purchase request: quotations from pre-qualified
@@ -38,7 +41,7 @@ class QuotationController extends Controller
             ], ['Purchase Request' => $purchaseRequest->request_number]);
         }
 
-        $purchaseRequest->load(['quotations.supplier', 'items', 'requester:id,name', 'evaluation.criteria', 'evaluation.evaluators.user:id,name,email', 'purchaseOrders']);
+        $purchaseRequest->load(['quotations.supplier', 'quotationRequests.supplier', 'items', 'requester:id,name', 'evaluation.criteria', 'evaluation.evaluators.user:id,name,email', 'purchaseOrders']);
         $evaluation = $purchaseRequest->evaluation;
 
         return view('admin.procurement.quotations.index', [
@@ -49,6 +52,48 @@ class QuotationController extends Controller
             'suppliers' => Supplier::prequalified()->orderBy('name')->get(),
             'staff' => User::where('user_type', 'staff')->where('status', 'active')->orderBy('name')->get(['id', 'name', 'email']),
         ]);
+    }
+
+    /** Email a request for quotation to the chosen pre-qualified suppliers, each on their own. */
+    public function requestQuotations(Request $request, PurchaseRequest $purchaseRequest, QuotationRequestSender $sender)
+    {
+        if (! in_array($purchaseRequest->status, PurchaseRequest::SOURCING_STATUSES, true)) {
+            return back()->with('error', 'The purchase request must be approved before suppliers are asked to quote.');
+        }
+        if ($purchaseRequest->evaluation && ! $purchaseRequest->evaluation->isEditable()) {
+            return back()->with('error', 'The evaluation has started: no more quotations can be requested.');
+        }
+
+        $data = $request->validate([
+            'supplier_ids' => ['required', 'array', 'min:1', 'max:15'],
+            'supplier_ids.*' => ['integer', 'distinct', Rule::in(Supplier::prequalified()->pluck('id')->all())],
+            'emails' => ['nullable', 'array'],
+            'emails.*' => ['nullable', 'email', 'max:190'],
+            'due_date' => ['required', 'date', 'after_or_equal:today'],
+            'message' => ['nullable', 'string', 'max:2000'],
+        ], ['supplier_ids.required' => 'Choose at least one supplier.', 'supplier_ids.*.in' => 'Choose pre-qualified suppliers only.']);
+
+        $suppliers = Supplier::whereKey($data['supplier_ids'])->orderBy('name')->get();
+        $emails = $suppliers->mapWithKeys(fn ($s) => [$s->id => ($data['emails'][$s->id] ?? null) ?: $s->email]);
+        if ($missing = $suppliers->filter(fn ($s) => ! $emails[$s->id])->pluck('name')->implode(', ')) {
+            throw ValidationException::withMessages(['emails' => "Enter an email address for {$missing}."]);
+        }
+
+        [$sent, $failed] = $suppliers->partition(fn ($s) => $sender->send($purchaseRequest, $s, $emails[$s->id], Carbon::parse($data['due_date']), $data['message'] ?? null, $request->user()));
+
+        if ($sent->isNotEmpty() && $purchaseRequest->status !== 'sourcing') {
+            $purchaseRequest->update(['status' => 'sourcing']);
+        }
+
+        $response = back();
+        if ($sent->isNotEmpty()) {
+            $response->with('success', 'Quotation request sent to '.$sent->pluck('name')->implode(', ').'. Replies come to your email; record each quotation here.');
+        }
+        if ($failed->isNotEmpty()) {
+            $response->with('error', 'The request could not be emailed to '.$failed->pluck('name')->implode(', ').' (check Platform Configuration → Email).');
+        }
+
+        return $response;
     }
 
     public function store(Request $request, PurchaseRequest $purchaseRequest)

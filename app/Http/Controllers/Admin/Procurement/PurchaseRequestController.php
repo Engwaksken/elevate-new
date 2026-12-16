@@ -85,6 +85,10 @@ class PurchaseRequestController extends Controller
 
     public function approve(Request $request, PurchaseRequest $purchaseRequest)
     {
+        if(! $purchaseRequest->canBeDecidedBy($request->user())){
+            return back()->with('error','This request is not waiting for approval.');
+        }
+
         $stage=$request->validate([
             'approval_stage'=>['required','in:manager,finance,procurement,final'],
             'decision'=>['required','in:approved,rejected,returned'],
@@ -110,7 +114,10 @@ class PurchaseRequestController extends Controller
                 'procurement'=>'procurement_review',
                 'final'=>'approved',
             ];
-            $purchaseRequest->update(['status'=>$map[$stage['approval_stage']]]);
+            // Sourcing has already started: record the approval without moving the request back.
+            if($purchaseRequest->status!=='sourcing'){
+                $purchaseRequest->update(['status'=>$map[$stage['approval_stage']]]);
+            }
         }
 
         return back()->with('success','Approval action recorded.');
