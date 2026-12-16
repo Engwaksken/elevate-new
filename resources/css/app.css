@@ -65,6 +65,7 @@
 @import './stat-cards.css';
 @import './collapse-long.css';
 @import './notification-popups.css';
+@import './tabs.css';
 
 .eh-admin-topbar__icon-btn,
 .role-topbar__link,

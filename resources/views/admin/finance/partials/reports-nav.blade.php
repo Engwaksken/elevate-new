@@ -1,4 +1,4 @@
-<nav class="admin-tab-nav" aria-label="Finance reports" style="margin-bottom:18px">
+<nav class="admin-tab-nav" aria-label="Finance reports">
     <a href="{{ route('admin.finance.reports.budget-vs-actual') }}" class="admin-tab-button {{ request()->routeIs('admin.finance.reports.budget-vs-actual') ? 'active' : '' }}" style="text-decoration:none">Budget vs actual</a>
     @foreach(\App\Services\Finance\MonthlyReports::REPORTS as $reportKey => [$reportName])
         @php $on = request()->routeIs('admin.finance.reports.monthly') && request()->route('report') === $reportKey; @endphp

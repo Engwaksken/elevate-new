@@ -1,4 +1,4 @@
-<nav class="admin-tab-nav" aria-label="Finance" style="margin-bottom:18px">
+<nav class="admin-tab-nav" aria-label="Finance">
     @foreach([['admin.finance.budget-lines.index', 'Budget lines', 'fa-scale-unbalanced'], ['admin.finance.requisitions.index', 'Requisitions', 'fa-file-invoice-dollar'], ['admin.finance.vouchers.index', 'Payment vouchers', 'fa-receipt'], ['admin.finance.acknowledgements.index', 'Acknowledgements', 'fa-file-signature'], ['admin.finance.concept-notes.index', 'Concept notes', 'fa-file-lines'], ['admin.payroll.index', 'Payroll', 'fa-money-check-dollar'], ['admin.finance.reconciliations.index', 'Reconciliation', 'fa-building-columns'], ['admin.finance.reports.budget-vs-actual', 'Reports', 'fa-chart-column']] as [$route, $label, $icon])
         @php $on = request()->routeIs(\Illuminate\Support\Str::beforeLast($route, '.').'.*'); @endphp
         @continue($route === 'admin.finance.concept-notes.index' ? ! auth()->user()->hasAnyPermission(['concept_notes.approve', 'finance.view', 'finance.manage', 'finance.approve']) : ! \App\Support\FinanceAccess::canView(auth()->user()))

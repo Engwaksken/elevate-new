@@ -266,6 +266,23 @@ class PayrollAndMonthlyFinanceTest extends TestCase
         $this->assertSame(1, $found['Month with payments but no signed-off reconciliation']);
     }
 
+    public function test_only_finance_it_and_administrators_see_the_activity_log_in_the_audit_report(): void
+    {
+        $this->voucher(['budget_line_id' => $this->line()->id]);
+        AuditLog::create(['user_id' => $this->accountant->id, 'module' => 'payment_vouchers', 'action' => 'approved', 'occurred_at' => now()]);
+        $it = $this->staff('it-lead');
+        $it->roles()->attach(Role::where('slug', 'viewer')->first());
+        $url = route('admin.finance.reports.monthly', 'audit');
+
+        foreach ([$this->staff('finance'), $this->accountant, $it, $this->staff('administrator')] as $user) {
+            $this->actingAs($user)->get($url)->assertOk()->assertSee('Activity log')->assertSee('Actions by person');
+        }
+        foreach ([$this->director, $this->staff('operations-lead'), $this->staff('viewer')] as $user) {
+            $this->actingAs($user)->get($url)->assertOk()->assertSee('Control checks')->assertDontSee('Activity log')->assertDontSee('Actions by person');
+            $this->assertStringNotContainsStringIgnoringCase('activity log', $this->get($url.'?format=csv')->assertOk()->streamedContent());
+        }
+    }
+
     public function test_every_report_opens_and_downloads(): void
     {
         $this->voucher(['budget_line_id' => $this->line()->id, 'payee_name' => '=cmd()']);

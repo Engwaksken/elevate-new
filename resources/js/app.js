@@ -53,6 +53,7 @@ import './admin-standardisation';
 import './admin-canonical-layout';
 
 import './admin-appraisal-kra-tabs';
+import './tab-rows';
 
 import './admin-profile-dropdown';
 import './phase25-survey-builder';

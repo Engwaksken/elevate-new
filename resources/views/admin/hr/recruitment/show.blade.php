@@ -45,7 +45,7 @@
 <div class="alert alert-warning" role="status">This vacancy is a draft and is not visible to job seekers. Set its status to <strong>Open</strong> under Job details to publish it.</div>
 @endif
 
-<nav class="admin-tab-nav" aria-label="Vacancy sections" style="margin-bottom:16px">
+<nav class="admin-tab-nav" aria-label="Vacancy sections">
 @foreach($tabs as $key => $label)
     <a href="{{ route('admin.hr.recruitment.show', [$vacancy, 'tab' => $key]) }}" class="admin-tab-button {{ $tab === $key ? 'active' : '' }}" @if($tab === $key) aria-current="page" @endif style="text-decoration:none;display:inline-flex;align-items:center">
         {{ $label }}

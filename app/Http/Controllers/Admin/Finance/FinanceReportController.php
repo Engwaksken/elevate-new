@@ -8,6 +8,7 @@ use App\Models\Project;
 use App\Models\Workplan;
 use App\Services\Finance\BudgetVsActual;
 use App\Services\Finance\MonthlyReports;
+use App\Support\FinanceAccess;
 use App\Support\HrOptions;
 use App\Support\ReportFile;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -49,7 +50,7 @@ class FinanceReportController extends Controller
         // Only the audit can cover several months.
         $to = $report === 'audit' && ! empty($data['to_month']) ? Carbon::createFromFormat('!Y-m', $data['to_month']) : $from->copy();
         $currency = $data['currency'] ?? 'UGX';
-        $built = $reports->build($report, $from, $to, $currency);
+        $built = $reports->build($report, $from, $to, $currency, FinanceAccess::canSeeActivityLog($request->user()));
         $subtitle = $from->format('F Y').($to->gt($from) ? ' to '.$to->format('F Y') : '').' · '.$currency;
 
         if (in_array($request->query('format'), ['pdf', 'csv'], true)) {

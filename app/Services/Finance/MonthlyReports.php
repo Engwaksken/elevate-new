@@ -26,7 +26,7 @@ class MonthlyReports
         'monthly-finance' => ['Monthly finance report', 'What was paid in the month, by category, GL code, activity and method, and what is still owed.'],
         'monthly-budget' => ['Monthly budget report', 'Budget planned for the month against what was paid, for each budget line.'],
         'budget-monitoring' => ['Budget monitoring report', 'Spending to date against budget and time used, with lines that need attention first.'],
-        'audit' => ['Finance audit report', 'Control checks on payments and a log of who did what.'],
+        'audit' => ['Finance audit report', 'Control checks on payments and the records to review.'],
     ];
 
     /** Audit log modules written by the finance, payroll and purchasing screens. */
@@ -36,7 +36,8 @@ class MonthlyReports
 
     public function __construct(private BudgetBalance $balance) {}
 
-    public function build(string $report, Carbon $from, Carbon $to, string $currency): array
+    /** @param bool $activityLog include who did what in the audit report (see FinanceAccess::canSeeActivityLog) */
+    public function build(string $report, Carbon $from, Carbon $to, string $currency, bool $activityLog = false): array
     {
         $from = $from->copy()->startOfMonth();
         $to = $to->copy()->endOfMonth();
@@ -45,7 +46,7 @@ class MonthlyReports
             'monthly-finance' => $this->finance($from, $to, $currency),
             'monthly-budget' => $this->budget($from, $to, $currency),
             'budget-monitoring' => $this->monitoring($to, $currency),
-            'audit' => $this->audit($from, $to, $currency),
+            'audit' => $this->audit($from, $to, $currency, $activityLog),
         };
     }
 
@@ -182,7 +183,7 @@ class MonthlyReports
         ];
     }
 
-    private function audit(Carbon $from, Carbon $to, string $currency): array
+    private function audit(Carbon $from, Carbon $to, string $currency, bool $activityLog): array
     {
         $paid = $this->paid($currency)->whereBetween('paid_at', [$from, $to])->with(['preparer:id,name', 'approver:id,name'])->orderBy('paid_at')->get();
         $repeated = $this->paid($currency)->whereIn('payment_reference', $paid->pluck('payment_reference')->filter()->unique()->values())
@@ -217,24 +218,32 @@ class MonthlyReports
         $byMonth = $paid->groupBy(fn ($v) => $v->paid_at->format('Y-m'));
         $check('Month with payments but no signed-off reconciliation', $byMonth->keys()->diff($signedOff), fn ($p) => [$p, 'No bank reconciliation signed off', $this->sum($byMonth[$p], 'amount')]);
 
+        $report = [
+            'stats' => ['Payments checked' => $paid->count(), 'Value checked' => $this->sum($paid, 'amount'), 'Items to review' => count($exceptions)],
+            'sections' => [
+                $this->section('Control checks', ['Check' => false, 'Found' => true, 'Result' => false], $checks),
+                $this->section('Items to review', ['Check' => false, 'Record' => false, 'Details' => false, 'Amount' => true], $exceptions),
+            ],
+            'note' => 'A check marked Review is a prompt to look at the records, not proof of a mistake.',
+        ];
+        if (! $activityLog) {
+            return $report;
+        }
+
         $logs = fn () => AuditLog::query()->whereBetween('occurred_at', [$from, $to])
             ->where(fn ($q) => $q->whereIn('module', self::AUDIT_MODULES)->orWhereIn('auditable_type', [PurchaseOrder::class, PurchaseRequest::class]));
         $count = $logs()->count();
         $people = $logs()->with('user:id,name')->selectRaw('user_id, count(*) as actions')->groupBy('user_id')->orderByDesc('actions')->get();
         $entries = $logs()->with(['user:id,name', 'auditable'])->latest('occurred_at')->latest('id')->limit(self::AUDIT_LIMIT)->get();
 
-        return [
-            'stats' => ['Payments checked' => $paid->count(), 'Value checked' => $this->sum($paid, 'amount'), 'Items to review' => count($exceptions), 'Recorded actions' => $count],
-            'sections' => [
-                $this->section('Control checks', ['Check' => false, 'Found' => true, 'Result' => false], $checks),
-                $this->section('Items to review', ['Check' => false, 'Record' => false, 'Details' => false, 'Amount' => true], $exceptions),
-                $this->section('Actions by person', ['Person' => false, 'Actions' => true], $people->map(fn ($l) => [$l->user?->name ?? 'System', (int) $l->actions])->all()),
-                $this->section('Activity log', ['When' => false, 'Person' => false, 'Area' => false, 'Action' => false, 'Record' => false, 'Change' => false],
-                    $entries->map(fn ($l) => [$l->occurred_at->format('d M Y H:i'), $l->user?->name ?? 'System', $this->words($l->module), $this->words($l->action), $this->recordLabel($l), $this->change($l)])->all(),
-                    null, $count > self::AUDIT_LIMIT ? 'Showing the latest '.number_format(self::AUDIT_LIMIT).' of '.number_format($count).' actions. Choose fewer months to see the rest.' : null),
-            ],
-            'note' => 'A check marked Review is a prompt to look at the records, not proof of a mistake. The activity log covers all currencies.',
-        ];
+        $report['stats']['Recorded actions'] = $count;
+        $report['sections'][] = $this->section('Actions by person', ['Person' => false, 'Actions' => true], $people->map(fn ($l) => [$l->user?->name ?? 'System', (int) $l->actions])->all());
+        $report['sections'][] = $this->section('Activity log', ['When' => false, 'Person' => false, 'Area' => false, 'Action' => false, 'Record' => false, 'Change' => false],
+            $entries->map(fn ($l) => [$l->occurred_at->format('d M Y H:i'), $l->user?->name ?? 'System', $this->words($l->module), $this->words($l->action), $this->recordLabel($l), $this->change($l)])->all(),
+            null, $count > self::AUDIT_LIMIT ? 'Showing the latest '.number_format(self::AUDIT_LIMIT).' of '.number_format($count).' actions. Choose fewer months to see the rest.' : null);
+        $report['note'] .= ' The activity log covers all currencies.';
+
+        return $report;
     }
 
     private function recordLabel(AuditLog $log): string

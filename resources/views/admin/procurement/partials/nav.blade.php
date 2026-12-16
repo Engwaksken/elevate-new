@@ -8,7 +8,7 @@
         ['admin.procurement.payments.index', 'Payments', 'fa-money-check-dollar', ['admin.procurement.payments.*']],
     ];
 @endphp
-<nav class="admin-tab-nav" aria-label="Procurement" style="margin-bottom:18px">
+<nav class="admin-tab-nav" aria-label="Procurement">
     @foreach($procurementNav as [$route, $label, $icon, $active])
         <a href="{{ route($route) }}" class="admin-tab-button {{ request()->routeIs(...$active) ? 'active' : '' }}" @if(request()->routeIs(...$active)) aria-current="page" @endif style="text-decoration:none;display:inline-flex;align-items:center;gap:6px;white-space:nowrap"><i class="fas {{ $icon }}" aria-hidden="true"></i> {{ $label }}</a>
     @endforeach

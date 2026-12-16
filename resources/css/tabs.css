@@ -1,0 +1,123 @@
+/*
+ * One look for every row of tabs: a compact underlined row that scrolls
+ * sideways on touch screens when it does not fit (resources/js/tab-rows.js fades the cut-off
+ * edge and keeps the open tab in view). Loaded last; the repeated :root beats
+ * the older per-page tab styles.
+ */
+:root:root :is(.admin-tab-nav,.admin-tabs,.eh-tab-nav,.eh-detail-tabs,.eh-profile-tabs,.appraisal-kra-tabs,.appraisal-admin-kra-tabs,.pa-tabs,.st-tabs,.es-tabs,.appt-tabs,.notification-tabs,.icm-tabs,.mc-tabs,.calendar-view-tabs){
+    display:flex;
+    flex-wrap:nowrap;
+    align-items:stretch;
+    justify-content:flex-start;
+    gap:2px;
+    width:auto;
+    max-width:100%;
+    min-width:0;
+    margin:0 0 14px;
+    padding:0;
+    border:0;
+    border-radius:0;
+    background:transparent;
+    box-shadow:inset 0 -1px 0 #e4e7ec;
+    list-style:none;
+    overflow-x:auto;
+    overflow-y:hidden;
+    overscroll-behavior-x:contain;
+    scrollbar-width:none;
+}
+:root:root :is(.admin-tab-nav,.admin-tabs,.eh-tab-nav,.eh-detail-tabs,.eh-profile-tabs,.appraisal-kra-tabs,.appraisal-admin-kra-tabs,.pa-tabs,.st-tabs,.es-tabs,.appt-tabs,.notification-tabs,.icm-tabs,.mc-tabs,.calendar-view-tabs)::-webkit-scrollbar{display:none}
+:root:root :is(.admin-tab-nav,.admin-tabs,.eh-tab-nav,.eh-detail-tabs,.eh-profile-tabs,.appraisal-kra-tabs,.appraisal-admin-kra-tabs,.pa-tabs,.st-tabs,.es-tabs,.appt-tabs,.notification-tabs,.icm-tabs,.mc-tabs,.calendar-view-tabs)>li{display:flex;flex:none;margin:0;padding:0}
+
+/* Tabs */
+:root:root :is(.admin-tab-nav,.admin-tabs,.eh-tab-nav,.eh-detail-tabs,.eh-profile-tabs,.appraisal-kra-tabs,.appraisal-admin-kra-tabs,.pa-tabs,.st-tabs,.es-tabs,.appt-tabs,.notification-tabs,.icm-tabs,.mc-tabs,.calendar-view-tabs) :is(a,button){
+    position:relative;
+    flex:0 0 auto;
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    gap:6px;
+    width:auto;
+    min-width:0;
+    min-height:36px;
+    margin:0;
+    padding:6px 11px;
+    border:0;
+    border-radius:6px 6px 0 0;
+    background:transparent;
+    box-shadow:none;
+    color:#475467;
+    font:inherit;
+    font-size:.82rem;
+    font-weight:600;
+    line-height:1.3;
+    letter-spacing:normal;
+    text-transform:none;
+    text-decoration:none;
+    white-space:nowrap;
+    cursor:pointer;
+}
+:root:root :is(.admin-tab-nav,.admin-tabs,.eh-tab-nav,.eh-detail-tabs,.eh-profile-tabs,.appraisal-kra-tabs,.appraisal-admin-kra-tabs,.pa-tabs,.st-tabs,.es-tabs,.appt-tabs,.notification-tabs,.icm-tabs,.mc-tabs,.calendar-view-tabs) :is(a,button)>i{margin:0;color:inherit;font-size:.8rem;opacity:.75}
+:root:root :is(.admin-tab-nav,.admin-tabs,.eh-tab-nav,.eh-detail-tabs,.eh-profile-tabs,.appraisal-kra-tabs,.appraisal-admin-kra-tabs,.pa-tabs,.st-tabs,.es-tabs,.appt-tabs,.notification-tabs,.icm-tabs,.mc-tabs,.calendar-view-tabs) :is(a,button):hover{background:#faf5f5;color:#800000}
+:root:root :is(.admin-tab-nav,.admin-tabs,.eh-tab-nav,.eh-detail-tabs,.eh-profile-tabs,.appraisal-kra-tabs,.appraisal-admin-kra-tabs,.pa-tabs,.st-tabs,.es-tabs,.appt-tabs,.notification-tabs,.icm-tabs,.mc-tabs,.calendar-view-tabs) :is(a,button):focus-visible{outline:2px solid #800000;outline-offset:-2px}
+
+/* Open tab */
+:root:root :is(.admin-tab-nav,.admin-tabs,.eh-tab-nav,.eh-detail-tabs,.eh-profile-tabs,.appraisal-kra-tabs,.appraisal-admin-kra-tabs,.pa-tabs,.st-tabs,.es-tabs,.appt-tabs,.notification-tabs,.icm-tabs,.mc-tabs,.calendar-view-tabs) :is(a,button):is(.active,.is-active,[aria-current="page"],[aria-selected="true"]){
+    background:transparent;
+    color:#800000;
+    font-weight:700;
+}
+:root:root :is(.admin-tab-nav,.admin-tabs,.eh-tab-nav,.eh-detail-tabs,.eh-profile-tabs,.appraisal-kra-tabs,.appraisal-admin-kra-tabs,.pa-tabs,.st-tabs,.es-tabs,.appt-tabs,.notification-tabs,.icm-tabs,.mc-tabs,.calendar-view-tabs) :is(a,button):is(.active,.is-active,[aria-current="page"],[aria-selected="true"])::after{
+    content:"";
+    position:absolute;
+    right:8px;
+    bottom:0;
+    left:8px;
+    height:2px;
+    border-radius:2px 2px 0 0;
+    background:#800000;
+}
+
+/* Counts */
+:root:root :is(.appraisal-kra-tab,.appraisal-admin-kra-tab)>small,
+:root:root .appt-tabs .appt-count{
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    min-width:20px;
+    min-height:18px;
+    padding:0 6px;
+    border-radius:999px;
+    background:#f2f4f7;
+    color:#475467;
+    font-size:.68rem;
+    line-height:18px;
+}
+:root:root :is(.appraisal-kra-tab,.appraisal-admin-kra-tab).active>small,
+:root:root .appt-tabs a[aria-current="page"] .appt-count{background:#fbeaea;color:#800000}
+
+/* A tab holding a form mistake stays red (components/form-tabs). */
+:root:root .form-tabs__nav .form-tabs__tab.has-error{color:#b42318}
+
+/* Content sits close under its tabs. */
+:root:root :is(.eh-tab-content,.admin-tab-content){padding-top:0}
+:root:root .eh-tabs{margin-bottom:18px}
+:root:root .eh-tab-section{padding:16px 0}
+:root:root .eh-tab-section:first-child{padding-top:0}
+:root:root .eh-tab-section-header{margin-bottom:14px}
+
+/* More tabs past the edge */
+.tabs-more-right{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 36px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 36px),transparent)}
+.tabs-more-left{-webkit-mask-image:linear-gradient(to left,#000 calc(100% - 36px),transparent);mask-image:linear-gradient(to left,#000 calc(100% - 36px),transparent)}
+.tabs-more-left.tabs-more-right{-webkit-mask-image:linear-gradient(to right,transparent,#000 36px,#000 calc(100% - 36px),transparent);mask-image:linear-gradient(to right,transparent,#000 36px,#000 calc(100% - 36px),transparent)}
+
+/* A mouse cannot swipe: long rows wrap so every tab stays reachable. */
+@media(min-width:701px) and (hover:hover) and (pointer:fine){
+    :root:root :is(.admin-tab-nav,.admin-tabs,.eh-tab-nav,.eh-detail-tabs,.eh-profile-tabs,.appraisal-kra-tabs,.appraisal-admin-kra-tabs,.pa-tabs,.st-tabs,.es-tabs,.appt-tabs,.notification-tabs,.icm-tabs,.mc-tabs,.calendar-view-tabs){flex-wrap:wrap;overflow:visible}
+}
+
+/* Fingers need a taller target than a mouse. */
+@media(max-width:700px),(pointer:coarse){
+    :root:root :is(.admin-tab-nav,.admin-tabs,.eh-tab-nav,.eh-detail-tabs,.eh-profile-tabs,.appraisal-kra-tabs,.appraisal-admin-kra-tabs,.pa-tabs,.st-tabs,.es-tabs,.appt-tabs,.notification-tabs,.icm-tabs,.mc-tabs,.calendar-view-tabs) :is(a,button){min-height:42px;padding:8px 10px}
+    :root:root :is(.admin-tab-nav,.admin-tabs,.eh-tab-nav,.eh-detail-tabs,.eh-profile-tabs,.appraisal-kra-tabs,.appraisal-admin-kra-tabs,.pa-tabs,.st-tabs,.es-tabs,.appt-tabs,.notification-tabs,.icm-tabs,.mc-tabs,.calendar-view-tabs){margin-bottom:12px}
+}
+@media print{.tabs-more-left,.tabs-more-right{-webkit-mask-image:none;mask-image:none}}

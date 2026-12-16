@@ -15,7 +15,7 @@
 @if($errors->any())<div class="alert alert-danger" role="alert">{{ $errors->first() }}</div>@endif
 
 <div class="admin-panel">
-<nav class="admin-tab-nav" aria-label="Filter complaints" style="margin-bottom:14px">
+<nav class="admin-tab-nav" aria-label="Filter complaints">
 @foreach(['open' => 'Open ('.$openCount.')', 'resolved' => 'Resolved', 'closed' => 'Closed', 'all' => 'All'] as $key => $label)
     <a href="{{ route('staff.complaints.inbox', ['status' => $key]) }}" class="admin-tab-button {{ $status === $key ? 'active' : '' }}" style="text-decoration:none">{{ $label }}</a>
 @endforeach

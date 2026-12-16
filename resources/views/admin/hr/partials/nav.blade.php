@@ -14,7 +14,7 @@
     ];
     $hrNavFull = auth()->user()?->hasAnyPermission(['hr.view', 'hr.manage']) || \App\Support\LeaveApprovalAccess::isHr(auth()->user());
 @endphp
-<nav class="admin-tab-nav hr-subnav" aria-label="HR operations" style="margin-bottom:18px">
+<nav class="admin-tab-nav hr-subnav" aria-label="HR operations">
     @foreach($hrNav as $navItem)
         @php([$route, $label, $icon, $active] = $navItem)
         {{-- Leads with directory access only (employees.view / employees.manage) see just the directory. --}}

@@ -35,7 +35,7 @@
 
 @if($errors->any())<div class="alert alert-danger" role="alert"><i class="fas fa-triangle-exclamation"></i> {{ $errors->first() }}</div>@endif
 
-<nav class="admin-tab-nav" aria-label="Leave settings sections" style="margin-bottom:16px">
+<nav class="admin-tab-nav" aria-label="Leave settings sections">
 @foreach($tabs as $key => [$label, $icon])
     <a href="{{ route('admin.hr.leave-settings.index', ['tab' => $key] + ($key === 'types' || $key === 'rules' ? [] : ['year' => $year])) }}" class="admin-tab-button {{ $tab === $key ? 'active' : '' }}" @if($tab === $key) aria-current="page" @endif style="text-decoration:none;display:inline-flex;align-items:center;gap:6px"><i class="fas {{ $icon }}" aria-hidden="true"></i> {{ $label }}</a>
 @endforeach

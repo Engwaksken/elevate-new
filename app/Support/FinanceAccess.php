@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\User;
+use App\Services\ItSupportTicketService;
 
 /** Finance module access: view lists, manage (budget lines, vouchers), approve (requisitions, vouchers). */
 final class FinanceAccess
@@ -20,6 +21,12 @@ final class FinanceAccess
     public static function canApprove(?User $user): bool
     {
         return $user !== null && $user->hasPermission('finance.approve');
+    }
+
+    /** Who did what in finance: the finance team, IT and administrators, not everyone who can read the reports. */
+    public static function canSeeActivityLog(?User $user): bool
+    {
+        return self::canManage($user) || ($user !== null && $user->isActive() && $user->hasRole(ItSupportTicketService::SUPPORT_ROLES));
     }
 
     /** Compact money for stat cards: 9,000,000 -> 9M, 4,190,000 -> 4.19M, 85,000 -> 85K. */
