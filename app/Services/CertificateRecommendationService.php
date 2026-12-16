@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Certificate;
 use App\Models\CertificateRecommendation;
+use App\Models\Cohort;
 use App\Models\Course;
 use App\Models\Enrolment;
 use App\Models\Event;
@@ -88,27 +89,78 @@ class CertificateRecommendationService
     }
 
     /**
+     * Cohorts the participants of a course or event belong to, for the cohort filter.
+     */
+    public function cohortsFor(Course|Event $target): Collection
+    {
+        $enrolments = $target instanceof Course
+            ? Enrolment::where('course_id', $target->id)
+            : $this->eventEnrolments($target);
+
+        return Cohort::whereIn('id', $enrolments->whereNotNull('cohort_id')->select('cohort_id'))->orderBy('name')->get(['id', 'name']);
+    }
+
+    /**
+     * Enrolments that tell an event participant's cohort: on the event's course, or on any course if it has none.
+     */
+    private function eventEnrolments(Event $event): Builder
+    {
+        return Enrolment::query()
+            ->whereIn('user_id', EventRegistration::where('event_id', $event->id)->whereNotNull('user_id')->select('user_id'))
+            ->when($event->course_id, fn ($query, $courseId) => $query->where('course_id', $courseId));
+    }
+
+    /**
      * Participants of a course or event with their certificate and recommendation status.
      *
-     * @return Collection<int, array{user: User, detail: string, certificate: bool, recommendation: ?CertificateRecommendation}>
+     * Filters (all optional): search, cohort (an id, or "none"), from and to (dates enrolled, completed or
+     * registered), date ("completed" to use the completion date of a course) and status (open, pending, rejected, issued).
+     *
+     * @return Collection<int, array{user: User, detail: string, cohort: ?string, certificate: bool, recommendation: ?CertificateRecommendation}>
      */
-    public function participants(Course|Event $target): Collection
+    public function participants(Course|Event $target, array $filters = []): Collection
     {
+        $search = trim((string) ($filters['search'] ?? ''));
+        $cohort = $filters['cohort'] ?? null;
+
+        $narrow = fn (Builder $query, string $dateColumn) => $query
+            ->when($search !== '', fn ($q) => $q->whereHas('user', fn ($user) => $user->where(fn ($w) => $w
+                ->where('name', 'like', "%{$search}%")
+                ->orWhere('email', 'like', "%{$search}%")
+                ->orWhere('phone', 'like', "%{$search}%")
+                ->orWhere('participant_code', 'like', "%{$search}%"))))
+            ->when($filters['from'] ?? null, fn ($q, $from) => $q->where(DB::raw($dateColumn), '>=', $from))
+            ->when($filters['to'] ?? null, fn ($q, $to) => $q->where(DB::raw($dateColumn), '<=', $to));
+
         if ($target instanceof Course) {
-            $rows = Enrolment::with('user')->where('course_id', $target->id)->get()
+            $completed = ($filters['date'] ?? null) === 'completed';
+            $rows = $narrow(Enrolment::with(['user', 'cohort:id,name'])->where('course_id', $target->id), $completed ? 'completed_at' : 'COALESCE(enrolled_at, created_at)')
+                ->when($cohort, fn ($query) => $cohort === 'none' ? $query->whereNull('cohort_id') : $query->where('cohort_id', (int) $cohort))
+                ->get()
                 ->filter(fn (Enrolment $enrolment) => $enrolment->user)
                 ->map(fn (Enrolment $enrolment) => [
                     'user' => $enrolment->user,
+                    'cohort' => $enrolment->cohort?->name,
+                    'dates' => collect([
+                        'Enrolled '.($enrolment->enrolled_at ?? $enrolment->created_at)?->format('d M Y'),
+                        $enrolment->completed_at ? 'Completed '.$enrolment->completed_at->format('d M Y') : null,
+                    ])->filter()->join(' · '),
                     'detail' => ucfirst((string) $enrolment->status).' · '.round((float) $enrolment->progress_percent).'% progress'
                         .($enrolment->final_score !== null ? ' · score '.round((float) $enrolment->final_score, 1) : ''),
                 ]);
             $issued = Certificate::where('course_id', $target->id)->pluck('user_id');
         } else {
             $attendance = EventAttendanceRecord::where('event_id', $target->id)->pluck('attendance_status', 'user_id');
-            $rows = EventRegistration::with('user')->where('event_id', $target->id)->get()
+            $enrolments = $this->eventEnrolments($target)->whereNotNull('cohort_id')->with('cohort:id,name')->get()->groupBy('user_id');
+            $rows = $narrow(EventRegistration::with('user')->where('event_id', $target->id), 'COALESCE(registered_at, created_at)')->get()
+                ->filter(fn (EventRegistration $registration) => ! $cohort || ($cohort === 'none'
+                    ? ! $enrolments->has($registration->user_id)
+                    : $enrolments->get($registration->user_id)?->contains('cohort_id', (int) $cohort)))
                 ->filter(fn (EventRegistration $registration) => $registration->user)
                 ->map(fn (EventRegistration $registration) => [
                     'user' => $registration->user,
+                    'cohort' => $enrolments->get($registration->user_id)?->pluck('cohort.name')->filter()->unique()->join(', ') ?: null,
+                    'dates' => 'Registered '.($registration->registered_at ?? $registration->created_at)?->format('d M Y'),
                     'detail' => 'Registration '.Str::lower((string) $registration->status)
                         .' · attendance '.Str::lower(str_replace('_', ' ', (string) ($attendance[$registration->user_id] ?? 'not recorded'))),
                 ]);
@@ -130,6 +182,13 @@ class CertificateRecommendationService
                 'certificate' => $issued->has($row['user']->id),
                 'recommendation' => $latest->get($row['user']->id),
             ])
+            ->filter(fn (array $row) => match ($filters['status'] ?? null) {
+                'issued' => $row['certificate'],
+                'pending' => ! $row['certificate'] && $row['recommendation']?->isPending(),
+                'rejected' => ! $row['certificate'] && $row['recommendation']?->status === 'rejected',
+                'open' => ! $row['certificate'] && ! $row['recommendation']?->isPending(),
+                default => true,
+            })
             ->sortBy(fn (array $row) => Str::lower($row['user']->name))
             ->values();
     }

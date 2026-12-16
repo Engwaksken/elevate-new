@@ -9,8 +9,10 @@ use App\Models\CertificateRecommendation;
 use App\Models\Course;
 use App\Models\Event;
 use App\Services\CertificateRecommendationService;
+use App\Support\PeriodFilter;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 
@@ -18,6 +20,9 @@ class CertificateRecommendationController extends Controller
 {
     use ExportsTables;
     use BulkDeletesRecords;
+
+    /** Filters on the participants list, kept when paging and after recommending. */
+    private const PARTICIPANT_FILTERS = ['search', 'cohort_id', 'date', 'period', 'from', 'to', 'status', 'per_page'];
 
     public function __construct(private CertificateRecommendationService $service)
     {
@@ -87,12 +92,32 @@ class CertificateRecommendationController extends Controller
         abort_unless($this->service->canRecommend($user), 403);
 
         $target = $this->resolveTarget($request, required: false);
+        [$from, $to] = PeriodFilter::range($request);
+        $matching = $target ? $this->service->participants($target, [
+            'search' => $request->string('search'),
+            'cohort' => $request->query('cohort_id'),
+            'date' => $request->query('date'),
+            'from' => $from,
+            'to' => $to,
+            'status' => $request->query('status'),
+        ]) : collect();
+
+        $perPage = in_array((int) $request->get('per_page'), [10, 25, 50, 100], true) ? (int) $request->get('per_page') : 25;
+        $page = min(LengthAwarePaginator::resolveCurrentPage(), max(1, (int) ceil($matching->count() / $perPage)));
+        $participants = (new LengthAwarePaginator($matching->forPage($page, $perPage)->values(), $matching->count(), $perPage, $page, ['path' => $request->url()]))
+            ->withQueryString();
 
         return view('certificates.recommendations.create', [
             'courses' => $this->service->coursesFor($user)->get(['id', 'title']),
             'events' => $this->service->eventsFor($user)->get(['id', 'title', 'starts_at']),
             'target' => $target,
-            'participants' => $target ? $this->service->participants($target) : collect(),
+            'participants' => $participants,
+            'perPage' => $perPage,
+            'cohorts' => $target ? $this->service->cohortsFor($target) : collect(),
+            'filters' => array_filter($request->only(self::PARTICIPANT_FILTERS), 'filled'),
+            // Everyone matching the filters who can still be recommended, on every page.
+            'selectable' => $matching->reject(fn (array $row) => $row['certificate'] || $row['recommendation']?->isPending())
+                ->map(fn (array $row) => $row['user']->id)->values(),
             'canApprove' => $this->service->canApprove($user),
         ]);
     }
@@ -101,6 +126,11 @@ class CertificateRecommendationController extends Controller
     {
         $user = $request->user();
         abort_unless($this->service->canRecommend($user), 403);
+
+        // People ticked on other pages arrive as one comma-separated field, so long lists are not cut off.
+        if ($request->filled('selected_ids')) {
+            $request->merge(['user_ids' => array_values(array_unique(array_filter(explode(',', (string) $request->input('selected_ids')))))]);
+        }
 
         $data = $request->validate([
             'user_ids' => ['required', 'array', 'min:1'],
@@ -127,7 +157,9 @@ class CertificateRecommendationController extends Controller
         }
 
         return redirect()
-            ->route('certificates.recommendations.create', [$target instanceof Course ? 'course_id' : 'event_id' => $target->id])
+            ->route('certificates.recommendations.create', [
+                $target instanceof Course ? 'course_id' : 'event_id' => $target->id,
+            ] + array_filter($request->query(), fn ($value, $key) => in_array($key, self::PARTICIPANT_FILTERS, true) && filled($value), ARRAY_FILTER_USE_BOTH))
             ->with($result['created'] > 0 ? 'success' : 'error', $message);
     }
 

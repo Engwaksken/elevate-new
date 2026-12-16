@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Certificate;
 use App\Models\CertificateRecommendation;
 use App\Models\CertificateTemplate;
+use App\Models\Cohort;
 use App\Models\Course;
 use App\Models\Enrolment;
 use App\Models\Event;
@@ -251,6 +252,56 @@ class CertificateRecommendationTest extends TestCase
             'course_id' => $this->course->id, 'user_ids' => [$first->id], 'issue_now' => 1,
         ])->assertSessionHas('error');
         $this->assertSame(2, Certificate::count());
+    }
+
+    public function test_participants_are_filtered_by_cohort_period_and_search_and_paged(): void
+    {
+        $cohort = Cohort::create(['name' => 'Kampala 2026', 'code' => 'K26', 'status' => 'active']);
+        $people = collect(range(1, 12))->map(fn () => $this->participant($this->course));
+        Enrolment::whereIn('user_id', $people->take(2)->pluck('id'))->update(['cohort_id' => $cohort->id]);
+        Enrolment::where('course_id', $this->course->id)->update(['enrolled_at' => now()]);
+        Enrolment::where('user_id', $people[0]->id)->update(['enrolled_at' => now()->subYears(2), 'completed_at' => now()]);
+        $people[5]->update(['name' => 'Zuri Findme']);
+        $list = fn (array $query) => $this->actingAs($this->admin)
+            ->get(route('certificates.recommendations.create', ['course_id' => $this->course->id, 'event_id' => ''] + $query))->assertOk()->viewData('participants');
+        $ids = fn (array $query) => $list($query)->pluck('user.id')->sort()->values()->all();
+
+        $this->assertSame($people->take(2)->pluck('id')->all(), $ids(['cohort_id' => $cohort->id]));
+        $this->assertCount(10, $ids(['cohort_id' => 'none']));
+        $this->assertSame([$people[1]->id], $ids(['cohort_id' => $cohort->id, 'period' => 'year']));
+        $this->assertSame([$people[0]->id], $ids(['date' => 'completed', 'period' => 'today']));
+        $this->assertSame([$people[0]->id], $ids(['period' => 'custom', 'to' => now()->subYear()->toDateString()]));
+        $this->assertSame([$people[5]->id], $ids(['search' => 'findme']));
+
+        $this->assertCount(10, $list(['per_page' => 10]));
+        $second = $list(['per_page' => 10, 'page' => 2]);
+        $this->assertSame([2, 12], [$second->count(), $second->total()]);
+        $this->assertStringContainsString('course_id='.$this->course->id, $second->previousPageUrl());
+
+        // Everyone ticked across the pages is sent, and the filters survive.
+        $this->post(route('certificates.recommendations.store', ['cohort_id' => 'none', 'per_page' => 10]), [
+            'course_id' => $this->course->id, 'user_ids' => [$people[11]->id], 'selected_ids' => $people->pluck('id')->join(','),
+        ])->assertRedirect(route('certificates.recommendations.create', ['course_id' => $this->course->id, 'cohort_id' => 'none', 'per_page' => 10]));
+        $this->assertSame(12, CertificateRecommendation::pending()->count());
+        $this->assertCount(12, $ids(['status' => 'pending']));
+        $this->assertCount(0, $ids(['status' => 'open']));
+    }
+
+    public function test_event_participants_are_filtered_by_their_cohort(): void
+    {
+        $cohort = Cohort::create(['name' => 'Gulu 2026', 'code' => 'G26', 'status' => 'active']);
+        [$in, $out] = [$this->participant($this->course), $this->participant()];
+        Enrolment::where('user_id', $in->id)->update(['cohort_id' => $cohort->id]);
+        $event = Event::create(['title' => 'Summit', 'event_type' => 'training', 'delivery_mode' => 'physical', 'starts_at' => now()]);
+        foreach ([$in, $out] as $user) {
+            EventRegistration::create(['event_id' => $event->id, 'user_id' => $user->id, 'status' => 'registered', 'registered_at' => now()]);
+        }
+
+        foreach ([[$cohort->id, $in], ['none', $out]] as [$filter, $expected]) {
+            $page = $this->actingAs($this->admin)->get(route('certificates.recommendations.create', ['event_id' => $event->id, 'cohort_id' => $filter]))
+                ->assertOk()->assertSee('Gulu 2026');
+            $this->assertSame([$expected->id], $page->viewData('participants')->pluck('user.id')->all());
+        }
     }
 
     public function test_participants_cannot_reach_recommendations(): void

@@ -39,11 +39,44 @@
 
 @if(! $target)
     <div class="admin-empty"><i class="fas fa-award"></i><strong>Choose a course or event</strong><span>{{ $courses->isEmpty() && $events->isEmpty() ? 'You have no courses or events assigned yet.' : 'Its participants will be listed here.' }}</span></div>
-@elseif($participants->isEmpty())
-    <div class="admin-empty"><i class="fas fa-users-slash"></i><strong>No participants</strong><span>Nobody is enrolled in or registered for {{ $target->title }} yet.</span></div>
 @else
-@php $isEvent = $target instanceof \App\Models\Event; @endphp
-<form method="POST" action="{{ route('certificates.recommendations.store') }}">
+@php
+    $isEvent = $target instanceof \App\Models\Event;
+    $targetKey = $isEvent ? 'event_id' : 'course_id';
+    $isFiltered = collect($filters)->except(['per_page', 'date'])->isNotEmpty();
+@endphp
+<form method="GET" class="admin-toolbar" data-auto-filter aria-label="Filter participants">
+    <input type="hidden" name="{{ $targetKey }}" value="{{ $target->id }}">
+    <div class="search-box"><i class="fas fa-magnifying-glass" aria-hidden="true"></i><input name="search" value="{{ request('search') }}" placeholder="Search name, email, phone or ID..." aria-label="Search participants"></div>
+    <select name="cohort_id" aria-label="Cohort">
+        <option value="">All cohorts</option>
+        @foreach($cohorts as $cohort)<option value="{{ $cohort->id }}" @selected((string) request('cohort_id') === (string) $cohort->id)>{{ $cohort->name }}</option>@endforeach
+        <option value="none" @selected(request('cohort_id') === 'none')>No cohort</option>
+    </select>
+    @unless($isEvent)
+    <select name="date" aria-label="Period applies to">
+        <option value="">By enrolment date</option>
+        <option value="completed" @selected(request('date') === 'completed')>By completion date</option>
+    </select>
+    @endunless
+    <select name="period" aria-label="{{ $isEvent ? 'Registered' : 'Period' }}" data-period-select>
+        @foreach(\App\Support\PeriodFilter::OPTIONS as $value => $label)<option value="{{ $value }}" @selected(request('period', '') === $value)>{{ $label }}</option>@endforeach
+    </select>
+    <input type="date" name="from" value="{{ request('from') }}" aria-label="From date" data-period-custom @unless(request('period') === 'custom') hidden @endunless>
+    <input type="date" name="to" value="{{ request('to') }}" aria-label="To date" data-period-custom @unless(request('period') === 'custom') hidden @endunless>
+    <select name="status" aria-label="Certificate status">
+        <option value="">Any certificate status</option>
+        @foreach(['open' => 'Can be recommended', 'pending' => 'Awaiting review', 'rejected' => 'Rejected', 'issued' => 'Certificate issued'] as $value => $label)<option value="{{ $value }}" @selected(request('status') === $value)>{{ $label }}</option>@endforeach
+    </select>
+    <select name="per_page" aria-label="Participants per page">@foreach([10, 25, 50, 100] as $n)<option value="{{ $n }}" @selected($perPage === $n)>{{ $n }}/page</option>@endforeach</select>
+    <button class="btn btn-primary btn-sm">Apply</button>
+    <a href="{{ route('certificates.recommendations.create', [$targetKey => $target->id]) }}" class="btn btn-outline btn-sm">Reset</a>
+</form>
+
+@if($participants->isEmpty())
+    <div class="admin-empty"><i class="fas fa-users-slash"></i><strong>No participants</strong><span>{{ $isFiltered ? 'Nobody matches these filters. Change them, or reset to see everyone.' : 'Nobody is enrolled in or registered for '.$target->title.' yet.' }}</span></div>
+@endif
+<form method="POST" action="{{ route('certificates.recommendations.store', $filters) }}" data-cert-form data-cert-key="{{ $targetKey }}-{{ $target->id }}" data-cert-done="{{ session('success') || session('error') ? 1 : '' }}" data-cert-all="{{ $selectable->join(',') }}" @if($participants->isEmpty()) hidden @endif>
     @csrf
     <input type="hidden" name="{{ $isEvent ? 'event_id' : 'course_id' }}" value="{{ $target->id }}">
 
@@ -51,12 +84,20 @@
         <div class="icm-notice" role="alert"><span><i class="fas fa-triangle-exclamation"></i> {{ $errors->first() }}</span></div>
     @endif
 
+    <input type="hidden" name="selected_ids" data-cert-ids disabled>
+    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-bottom:10px">
+        <span class="admin-cell-hint" style="display:inline;margin:0">{{ $participants->total() }} {{ \Illuminate\Support\Str::plural('participant', $participants->total()) }}</span>
+        <strong data-cert-count role="status" style="font-size:.82rem"></strong>
+        @if($selectable->isNotEmpty())<button type="button" class="btn btn-outline btn-sm" data-cert-select-matching hidden>Select all {{ $selectable->count() }} who can be recommended</button>@endif
+        <button type="button" class="btn btn-outline btn-sm" data-cert-clear hidden>Clear selection</button>
+    </div>
     <div class="admin-table-wrap">
     <table class="admin-table">
     <thead>
     <tr>
-        <th class="select-col" style="width:42px"><input type="checkbox" data-select-all aria-label="Select all eligible participants"></th>
+        <th class="select-col" style="width:42px"><input type="checkbox" data-cert-page aria-label="Select everyone eligible on this page"></th>
         <th>Participant</th>
+        <th>Cohort</th>
         <th>{{ $isEvent ? 'Registration & attendance' : 'Enrolment & progress' }}</th>
         <th>Certificate status</th>
     </tr>
@@ -76,7 +117,8 @@
                    aria-label="{{ $locked ? ($row['certificate'] ? 'Already certified: ' : 'Awaiting review: ') : 'Select ' }}{{ $row['user']->name }}">
         </td>
         <td><strong>{{ $row['user']->name }}</strong><small class="admin-cell-hint">{{ $row['user']->participant_code ?? '-' }} · {{ $row['user']->email }}</small></td>
-        <td>{{ $row['detail'] }}</td>
+        <td>{{ $row['cohort'] ?? '-' }}</td>
+        <td>{{ $row['detail'] }}<small class="admin-cell-hint">{{ $row['dates'] }}</small></td>
         <td>
             @if($row['certificate'])
                 <span class="cert-status cert-status-approved">Certificate issued</span>
@@ -92,6 +134,7 @@
     </tbody>
     </table>
     </div>
+    <div class="admin-pagination">{{ $participants->links('partials.admin-pager') }}</div>
 
     <div class="cert-submit">
         <div class="form-group">
@@ -123,19 +166,61 @@
     </div>
 </div>
 <script>
+// Ticked people are remembered while filtering and paging, until they are sent or cleared.
 document.addEventListener('DOMContentLoaded', function () {
-    const name = document.getElementById('certificatePreviewName');
-    document.querySelectorAll('[data-row-select]:not(:disabled)').forEach(function (box) {
-        box.addEventListener('change', function () {
-            const selected = document.querySelector('[data-row-select]:checked:not(:disabled)');
-            if (name) name.textContent = selected ? selected.closest('tr').querySelector('td:nth-child(2) strong').textContent : 'Participant name';
-        });
+    const form = document.querySelector('[data-cert-form]');
+    if (!form) return;
+    const key = 'cert-selection:' + form.dataset.certKey;
+    const boxes = Array.from(form.querySelectorAll('[data-row-select]:not(:disabled)'));
+    const pageBox = form.querySelector('[data-cert-page]');
+    const matching = form.dataset.certAll ? form.dataset.certAll.split(',') : [];
+    const count = form.querySelector('[data-cert-count]');
+    const clear = form.querySelector('[data-cert-clear]');
+    const selectMatching = form.querySelector('[data-cert-select-matching]');
+    const reason = form.querySelector('[name="reason"]');
+    const idsField = form.querySelector('[data-cert-ids]');
+    const previewName = document.getElementById('certificatePreviewName');
+
+    let saved = {};
+    try {
+        if (form.dataset.certDone) sessionStorage.removeItem(key);
+        saved = JSON.parse(sessionStorage.getItem(key)) || {};
+    } catch (e) { /* storage unavailable */ }
+    const selected = new Set(saved.ids || []);
+    if (saved.reason && !reason.value) reason.value = saved.reason;
+    // Someone recommended in the meantime can no longer be ticked.
+    form.querySelectorAll('[data-row-select]:disabled').forEach(function (box) { selected.delete(box.value); });
+
+    const save = function () {
+        try { sessionStorage.setItem(key, JSON.stringify({ ids: Array.from(selected), reason: reason.value })); } catch (e) { /* storage unavailable */ }
+    };
+    const render = function () {
+        boxes.forEach(function (box) { box.checked = selected.has(box.value); });
+        const here = boxes.filter(function (box) { return box.checked; });
+        const elsewhere = selected.size - here.length;
+        count.textContent = selected.size ? selected.size + ' selected' + (elsewhere ? ' (' + elsewhere + ' not on this page)' : '') : '';
+        clear.hidden = !selected.size;
+        if (selectMatching) selectMatching.hidden = matching.every(function (id) { return selected.has(id); });
+        pageBox.disabled = !boxes.length;
+        pageBox.checked = boxes.length > 0 && here.length === boxes.length;
+        pageBox.indeterminate = here.length > 0 && here.length < boxes.length;
+        if (previewName) previewName.textContent = here.length ? here[0].closest('tr').querySelector('td:nth-child(2) strong').textContent : 'Participant name';
+    };
+    const toggle = function (id, on) { if (on) selected.add(id); else selected.delete(id); };
+
+    boxes.forEach(function (box) {
+        if (box.checked) selected.add(box.value);
+        box.addEventListener('change', function () { toggle(box.value, box.checked); save(); render(); });
     });
-    document.querySelectorAll('[data-select-all]').forEach(function (master) {
-        master.addEventListener('change', function () {
-            document.querySelectorAll('[data-row-select]:not(:disabled)').forEach(function (box) { box.checked = master.checked; });
-        });
+    pageBox.addEventListener('change', function () { boxes.forEach(function (box) { toggle(box.value, pageBox.checked); }); save(); render(); });
+    clear.addEventListener('click', function () { selected.clear(); save(); render(); });
+    if (selectMatching) selectMatching.addEventListener('click', function () { matching.forEach(function (id) { selected.add(id); }); save(); render(); });
+    reason.addEventListener('input', save);
+    form.addEventListener('submit', function () {
+        idsField.disabled = selected.size === 0;
+        idsField.value = Array.from(selected).join(',');
     });
+    render();
 });
 </script>
 @endif

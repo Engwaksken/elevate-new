@@ -37,3 +37,14 @@ a.admin-stat{text-decoration:none;color:inherit}
 .cert-template-actions{display:flex;gap:6px;padding:0 13px 12px}
 .cert-template-actions form{margin:0}
 [data-template-for][hidden]{display:none !important}
+
+/* Page numbers (partials/admin-pager) */
+.admin-pager{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px}
+.admin-pager-info{color:#667085;font-size:.8rem}
+.admin-pager-links{display:flex;flex-wrap:wrap;gap:6px}
+.admin-pager-link{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-width:36px;min-height:36px;padding:6px 11px;border:1px solid #d0d5dd;border-radius:8px;background:#fff;color:#344054;font-size:.82rem;font-weight:700;text-decoration:none}
+a.admin-pager-link:hover{border-color:#800000;color:#800000}
+.admin-pager-link:focus-visible{outline:2px solid #800000;outline-offset:2px}
+.admin-pager-link[aria-current]{border-color:#800000;background:#800000;color:#fff}
+.admin-pager-link[aria-disabled]{background:#f9fafb;color:#98a2b3}
+.admin-pager-gap{align-self:center;color:#667085}
