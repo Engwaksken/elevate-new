@@ -16,7 +16,7 @@ use Illuminate\View\View;
 class StaffTaskController extends Controller
 {
     use ExportsTables;
-    public const VIEWS = ['today', 'week', 'past', 'team'];
+    public const VIEWS = ['today', 'week', 'past', 'team', 'kpis'];
 
     public function __construct(private StaffTaskService $tasks)
     {
@@ -33,13 +33,33 @@ class StaffTaskController extends Controller
         }
 
         // Team view covers everyone the user supervises, optionally narrowed to one member.
-        $scope = $view === 'team'
+        // KPI progress is the user's own unless they pick their team or one member.
+        $pickedTeam = $view === 'team' || ($view === 'kpis' && ($request->get('member') === 'team' || $teamIds->contains($request->integer('member'))));
+        $scope = $pickedTeam && $teamIds->isNotEmpty()
             ? ($teamIds->contains($member = $request->integer('member')) ? collect([$member]) : $teamIds)
             : collect([$user->id]);
 
         $weekStart = $this->weekStart($request->get('week'));
 
-        if ($format = $this->exportFormat($request)) {
+        $assignable = $this->tasks->assignableUsers($user);
+        $kpis = $this->tasks->linkableKpis($assignable->pluck('id'));
+        $scopeKpis = $kpis->whereIn('owner_id', $scope)->values();
+        $kpiSummary = in_array($view, ['kpis', 'past'], true) ? $this->tasks->kpiSummary($scopeKpis, $weekStart) : collect();
+
+        if (($format = $this->exportFormat($request)) && $view === 'kpis') {
+            return $this->exportTable($format, 'KPI progress - Week of '.$weekStart->format('d M Y'), $kpiSummary, [
+                'KRA' => 'kra',
+                'KPI' => 'title',
+                'Staff member' => fn (array $kpi) => $assignable->firstWhere('id', $kpi['owner_id'])?->name,
+                'Progress %' => 'progress',
+                'Tasks done' => 'completed',
+                'Tasks' => 'total',
+                'Overdue' => 'overdue',
+                'Done this week' => 'week_completed',
+                'Tasks this week' => 'week_total',
+            ]);
+        }
+        if ($format) {
             $source = match ($view) {
                 'past' => $this->tasks->past($scope, $request->only(['outcome', 'from', 'to', 'kpi'])),
                 'week' => $this->tasks->week($scope, $weekStart)->flatten(1)->unique('id')->values(),
@@ -67,9 +87,6 @@ class StaffTaskController extends Controller
             ]);
         }
 
-        $assignable = $this->tasks->assignableUsers($user);
-        $kpis = $this->tasks->linkableKpis($assignable->pluck('id'));
-
         return view('staff.tasks.index', [
             'view' => $view,
             'weekStart' => $weekStart,
@@ -79,7 +96,9 @@ class StaffTaskController extends Controller
                 ? $this->tasks->past($scope, $request->only(['outcome', 'from', 'to', 'kpi']))->paginate(20)->withQueryString()
                 : null,
             'stats' => $this->tasks->stats($scope, $weekStart),
-            'kpiSummary' => $this->tasks->kpiSummary($kpis->whereIn('owner_id', $scope)->values(), $weekStart),
+            'kpiSummary' => $kpiSummary,
+            'kpiTasks' => $view === 'kpis' ? $this->tasks->kpiTasks($scopeKpis) : collect(),
+            'kpiWho' => ! $pickedTeam || $teamIds->isEmpty() ? 'me' : ($request->get('member') === 'team' ? 'team' : (string) $scope->first()),
             'kpis' => $kpis,
             'assignable' => $assignable,
             'team' => $assignable->whereIn('id', $teamIds),

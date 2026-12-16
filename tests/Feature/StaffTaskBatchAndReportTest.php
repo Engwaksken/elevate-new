@@ -100,7 +100,7 @@ class StaffTaskBatchAndReportTest extends TestCase
         $this->task(['title' => 'Late one', 'appraisal_kpi_id' => $this->kpi->id, 'due_date' => '2026-09-20', 'status' => 'in_progress', 'progress_percent' => 0]);
 
         // (100 + 50 + 0) / 3 = 50%
-        $this->actingAs($this->staff)->get(route('staff.tasks.index'))->assertOk()
+        $this->actingAs($this->staff)->get(route('staff.tasks.index', ['view' => 'kpis']))->assertOk()
             ->assertSeeInOrder(['Graduates placed in jobs', '50%', '1/3 tasks done', 'week of 28 Sep: 1/2', '1 overdue']);
     }
 

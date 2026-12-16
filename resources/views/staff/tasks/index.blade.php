@@ -1,10 +1,10 @@
 @extends('layouts.admin')
 @section('title','My Tasks | ElevateHer360')
 @section('content')
-<style>.st-kpi-pct{float:right;color:#800000}.st-kpi-late{color:#b42318;font-weight:600}</style>
 @php
     $tabs = ['today' => ['Today', 'fa-sun'], 'week' => ['This Week', 'fa-calendar-week'], 'past' => ['Past', 'fa-clock-rotate-left']];
     if ($hasTeam) { $tabs['team'] = ['My Team', 'fa-people-group']; }
+    $tabs['kpis'] = ['KPI progress', 'fa-bullseye'];
     $shown = collect();
     $isCurrentWeek = $weekStart->isSameDay(today()->startOfWeek());
     $groupLabels = [
@@ -48,8 +48,11 @@
     @endforeach
 </nav>
 
-<div class="st-layout">
-<div class="st-main">
+<div class="st-main" data-task-sections data-no-collapse>
+<div class="st-toggle-all">
+    <button type="button" data-toggle-all="open"><i class="fas fa-angles-down" aria-hidden="true"></i> Expand all</button>
+    <button type="button" data-toggle-all="close"><i class="fas fa-angles-up" aria-hidden="true"></i> Collapse all</button>
+</div>
 
 @if($view === 'team')
 <form method="GET" class="admin-toolbar" data-auto-filter>
@@ -81,15 +84,15 @@
     @endif
     @foreach($groupLabels as $key => [$label, $icon, $hint])
         @continue($today[$key]->isEmpty())
-        <div class="st-group st-group-{{ $key }}">
-            <h3><i class="fas {{ $icon }}"></i> {{ $label }} <span>{{ $today[$key]->count() }}</span></h3>
+        <details class="st-group st-group-{{ $key }}" data-section="{{ $key }}" open>
+            <summary><h3><i class="fas {{ $icon }}" aria-hidden="true"></i> {{ $label }} <span>{{ $today[$key]->count() }}</span></h3><i class="fas fa-chevron-down st-chevron" aria-hidden="true"></i></summary>
             <div class="st-task-grid">
             @foreach($today[$key] as $task)
                 @include('staff.tasks._row', ['task' => $task, 'showAssignee' => $view === 'team'])
                 @php $shown->push($task); @endphp
             @endforeach
             </div>
-        </div>
+        </details>
     @endforeach
 </section>
 @endif
@@ -108,17 +111,18 @@
     <div class="st-week">
         @foreach($week as $date => $dayTasks)
             @php $day = \Illuminate\Support\Carbon::parse($date); @endphp
-            <div class="st-day {{ $day->isToday() ? 'is-today' : '' }} {{ $day->isWeekend() ? 'is-weekend' : '' }}">
-                <h3>{{ $day->format('D') }} <span>{{ $day->format('d M') }}</span>
+            @php $tag = $dayTasks->isEmpty() ? 'div' : 'details'; @endphp
+            <{{ $tag }} class="st-day {{ $day->isToday() ? 'is-today' : '' }} {{ $day->isWeekend() ? 'is-weekend' : '' }}" @if($tag === 'details') data-section="day-{{ $day->dayOfWeekIso }}" open @endif>
+                @if($tag === 'details')<summary>@endif<h3>{{ $day->format('D') }} <span>{{ $day->format('d M') }}</span>
                     @if($dayTasks->isNotEmpty())<small>{{ $dayTasks->where('status', 'completed')->count() }}/{{ $dayTasks->count() }} done</small>@endif
-                </h3>
+                </h3>@if($tag === 'details')<i class="fas fa-chevron-down st-chevron" aria-hidden="true"></i></summary>@endif
                 @forelse($dayTasks as $task)
                     @include('staff.tasks._row', ['task' => $task, 'showAssignee' => $view === 'team'])
                     @php $shown->push($task); @endphp
                 @empty
                     <p class="st-empty-day">No tasks</p>
                 @endforelse
-            </div>
+            </{{ $tag }}>
         @endforeach
     </div>
 </section>
@@ -145,47 +149,25 @@
         <a href="{{ route('staff.tasks.index', ['view' => 'past']) }}" class="btn btn-outline btn-sm">Reset</a>
     </form>
     @forelse($past->getCollection()->groupBy(fn ($task) => ($task->due_date ?? $task->completed_at)?->format('Y-m-d')) as $date => $dayTasks)
-        <div class="st-group">
-            <h3><i class="fas fa-calendar-day"></i> {{ $date ? \Illuminate\Support\Carbon::parse($date)->format('l d F Y') : 'Undated' }} <span>{{ $dayTasks->where('status', 'completed')->count() }}/{{ $dayTasks->count() }} done</span></h3>
+        <details class="st-group" open>
+            <summary><h3><i class="fas fa-calendar-day" aria-hidden="true"></i> {{ $date ? \Illuminate\Support\Carbon::parse($date)->format('l d F Y') : 'Undated' }} <span>{{ $dayTasks->where('status', 'completed')->count() }}/{{ $dayTasks->count() }} done</span></h3><i class="fas fa-chevron-down st-chevron" aria-hidden="true"></i></summary>
             <div class="st-task-grid">
             @foreach($dayTasks as $task)
                 @include('staff.tasks._row', ['task' => $task])
                 @php $shown->push($task); @endphp
             @endforeach
             </div>
-        </div>
+        </details>
     @empty
         <div class="admin-empty"><i class="fas fa-clock-rotate-left"></i><strong>No past tasks</strong><span>Completed and missed tasks will appear here.</span></div>
     @endforelse
     <div class="admin-pagination">{{ $past->links() }}</div>
 </section>
 @endif
-</div>
 
-<aside class="st-side">
-<section class="admin-panel">
-    <div class="st-section-head"><h2><i class="fas fa-bullseye"></i> KPI progress</h2></div>
-    <p class="st-muted">Progress of the tasks linked to {{ $view === 'team' ? 'the team’s' : 'your' }} KPIs. Done tasks count as 100%, open tasks at their own progress.</p>
-    @forelse($kpiSummary->groupBy('kra') as $kra => $kraKpis)
-        <div class="st-kra">
-            <h4>{{ $kra }}</h4>
-            @foreach($kraKpis as $kpi)
-                <a class="st-kpi-row" href="{{ route('staff.tasks.index', ['view' => 'past', 'kpi' => $kpi['key']]) }}">
-                    <span class="st-kpi-title">{{ $kpi['title'] }} <b class="st-kpi-pct">{{ $kpi['progress'] }}%</b></span>
-                    <span class="st-kpi-bar" role="img" aria-label="Overall progress {{ $kpi['progress'] }}%"><span style="width:{{ $kpi['progress'] }}%"></span></span>
-                    <span class="st-kpi-count">
-                        {{ $kpi['completed'] }}/{{ $kpi['total'] }} tasks done
-                        · week of {{ $weekStart->format('d M') }}: {{ $kpi['week_completed'] }}/{{ $kpi['week_total'] }}
-                        @if($kpi['overdue']) · <span class="st-kpi-late">{{ $kpi['overdue'] }} overdue</span>@endif
-                    </span>
-                </a>
-            @endforeach
-        </div>
-    @empty
-        <div class="admin-empty"><i class="fas fa-bullseye"></i><strong>No KPIs yet</strong><span>@if($view === 'team')KPIs appear once your team set them under My KPIs.@else Set your contract KPIs under <a href="{{ route('staff.kpis.index') }}">My KPIs</a>.@endif</span></div>
-    @endforelse
-</section>
-</aside>
+@if($view === 'kpis')
+@include('staff.tasks._kpi-progress')
+@endif
 </div>
 
 @include('staff.tasks._import-modal', ['action' => route('staff.tasks.import.upload')])

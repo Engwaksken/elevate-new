@@ -8,6 +8,7 @@ import './form-help';
 import './password-toggle';
 import './file-attach';
 import './personal-details';
+import './task-collapse';
 import './signature-pad';
 import './auto-filter';
 import './participant-activity-chart';

@@ -18,6 +18,9 @@ use Illuminate\Support\Collection;
  */
 class StaffTaskService
 {
+    /** Tasks listed under each KPI on the KPI progress tab. */
+    public const KPI_TASKS_SHOWN = 30;
+
     /**
      * Staff the user supervises: direct reports on the HR record or in an appraisal.
      */
@@ -270,6 +273,28 @@ class StaffTaskService
                 'week_progress' => $progress($thisWeek),
             ];
         });
+    }
+
+    /**
+     * Tasks linked to each KPI, open ones first (soonest due), then the latest finished.
+     *
+     * @return Collection<string, Collection<int, Task>> keyed by KPI key
+     */
+    public function kpiTasks(Collection $kpis): Collection
+    {
+        if ($kpis->isEmpty()) {
+            return collect();
+        }
+
+        return Task::with(['kpi.kra', 'staffKpi', 'assignee:id,name', 'creator:id,name', 'activity:id,title'])
+            ->where(fn (Builder $query) => $query
+                ->whereIn('staff_kpi_id', $kpis->where('type', 'staff')->pluck('id'))
+                ->orWhereIn('appraisal_kpi_id', $kpis->where('type', 'appraisal')->pluck('id')))
+            ->get()
+            ->sortBy(fn (Task $task) => $task->isOpen()
+                ? [0, $task->dueAt()?->timestamp ?? PHP_INT_MAX]
+                : [1, -($task->completed_at?->timestamp ?? 0)])
+            ->groupBy(fn (Task $task) => $task->staff_kpi_id ? 's:'.$task->staff_kpi_id : 'a:'.$task->appraisal_kpi_id);
     }
 
     /**

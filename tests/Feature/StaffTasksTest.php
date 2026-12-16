@@ -131,6 +131,9 @@ class StaffTasksTest extends TestCase
 
         $this->actingAs($this->staff)->get(route('staff.tasks.index'))
             ->assertSee('Done today')
+            ->assertDontSee('1/1 tasks done');
+        $this->get(route('staff.tasks.index', ['view' => 'kpis']))
+            ->assertSee('Place two graduates')
             ->assertSee('1/1 tasks done')
             ->assertSee('week of 28 Sep: 1/1');
 
@@ -165,6 +168,21 @@ class StaffTasksTest extends TestCase
         $this->actingAs($this->staff)->get(route('staff.tasks.index', ['view' => 'week']))
             ->assertDontSee('My Team')
             ->assertSee('From Sam Supervisor', false);
+    }
+
+    public function test_kpi_progress_tab_shows_own_kpis_or_the_teams(): void
+    {
+        $this->task(['title' => 'Place two graduates', 'due_date' => '2026-10-09', 'appraisal_kpi_id' => $this->kpi->id]);
+        $tab = fn ($user, array $query = []) => $this->actingAs($user)->get(route('staff.tasks.index', ['view' => 'kpis'] + $query))->assertOk();
+
+        $tab($this->staff)->assertSee('Graduates placed in jobs')->assertSee('Place two graduates')->assertDontSee('Everyone in my team');
+        // Someone else's id falls back to the user's own KPIs.
+        $this->assertSame('me', $tab($this->staff, ['member' => $this->supervisor->id])->viewData('kpiWho'));
+
+        $tab($this->supervisor)->assertSeeInOrder(['My Team', 'KPI progress'])->assertSee('No KPIs yet');
+        $tab($this->supervisor, ['member' => 'team'])->assertSee('Place two graduates');
+        $tab($this->supervisor, ['member' => $this->staff->id])->assertSee('Place two graduates');
+        $tab($this->staff, ['export' => 'csv']);
     }
 
     public function test_staff_cannot_assign_outside_their_team_or_use_someone_elses_kpi(): void

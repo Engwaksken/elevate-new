@@ -3,8 +3,7 @@
 .st-tabs a{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:7px;color:#475467;font-size:.8rem;font-weight:700;text-decoration:none}
 .st-tabs a:hover{background:#f9fafb}
 .st-tabs a.active{background:#800000;color:#fff}
-.st-layout{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:14px;align-items:start}
-.st-main>.admin-panel,.st-side>.admin-panel{margin-bottom:14px}
+.st-main>.admin-panel{margin-bottom:14px}
 .st-section-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}
 .st-section-head h2{margin:0;font-size:1rem}
 .st-week-nav{display:flex;gap:6px}
@@ -63,9 +62,7 @@
 .st-filters .btn{flex:0 0 auto}
 /* In the week view the day column already shows the date. */
 .st-day .st-due:not(.st-overdue){display:none}
-@media(max-width:1280px){.st-layout{grid-template-columns:minmax(0,1fr) 280px}}
 @media(max-width:1100px){.st-task-grid,.st-week{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:980px){.st-layout{grid-template-columns:1fr}}
 @media(max-width:560px){.st-week,.st-task-grid{grid-template-columns:1fr}.st-stats{grid-template-columns:repeat(2,minmax(0,1fr)) !important}.st-tabs{width:100%}.st-tabs a{flex:1;justify-content:center}}
 /* Task evidence on appraisal KPIs */
 .kpi-evidence{margin-top:4px;font-size:.74rem}
@@ -108,3 +105,37 @@
 .kpi-review-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 .kpi-review-actions input{flex:1 1 240px;min-height:34px;padding:6px 10px;border:1px solid #d0d5dd;border-radius:8px;font:inherit;font-size:.8rem}
 .kpi-review-panel{border-color:#fedf89 !important}
+
+/* Collapse and expand: sections, days, KPIs and task cards. */
+.st-main summary{cursor:pointer;list-style:none}
+.st-main summary::-webkit-details-marker{display:none}
+.st-main summary:focus-visible{outline:2px solid #800000;outline-offset:2px;border-radius:6px}
+.st-chevron{flex:none;color:#98a2b3;font-size:.65rem;transition:transform .15s}
+details[open]>summary .st-chevron{transform:rotate(180deg)}
+@media(prefers-reduced-motion:reduce){.st-chevron{transition:none}}
+.st-toggle-all{display:flex;gap:16px;margin:0 0 8px}
+.st-toggle-all button{width:auto;min-height:32px;padding:4px 0;border:0;background:none;color:#800000;font:inherit;font-size:.76rem;font-weight:700;cursor:pointer}
+.st-toggle-all button:hover{text-decoration:underline}
+.st-group>summary,.st-day>summary{display:flex;align-items:center;gap:8px;min-height:32px}
+.st-group>summary h3,.st-day>summary h3{flex:1;min-width:0;margin:0}
+.st-group[open]>summary{margin-bottom:6px}
+.st-task-grid{align-items:start}
+.st-week{align-items:start}
+details.st-day{display:block}
+details.st-day>.st-task{margin-top:6px}
+.st-task-body>summary{display:block}
+.st-task-body .st-task-name{font-weight:700}
+.st-task-body[open] .st-task-name{display:block}
+.st-task-body>summary .st-chevron{margin:0 0 0 auto}
+.st-task-more{margin-top:8px;padding-top:8px;border-top:1px solid #eef0f3}
+.st-task-more .st-task-meta{flex-direction:column;align-items:flex-start;margin:0}
+.st-description{margin:0 0 8px;color:#344054;font-size:.76rem;white-space:pre-line;overflow-wrap:anywhere}
+.st-kra h3{margin:0 0 6px;color:#344054;font-size:.8rem}
+.st-kpi-row>summary{display:block}
+.st-kpi-row[open]>summary{margin-bottom:10px}
+.st-kpi-title{display:flex;align-items:center;gap:10px}
+.st-kpi-title>span{flex:1;min-width:0}
+.st-kpi-pct{color:#800000}
+.st-kpi-late{color:#b42318;font-weight:600}
+.st-week-nav{align-items:center}
+.st-week-label{color:#475467;font-size:.78rem;font-weight:700}
