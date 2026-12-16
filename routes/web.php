@@ -333,7 +333,7 @@ Route::get('/email/verify/{id}/{hash}', function (Request $request, string $id, 
     }
 
     return $toLogin($user)->with('success', $alreadyVerified ? 'Your email is already verified. You can sign in.' : 'Email verified. You can now sign in.');
-})->middleware('throttle:20,1')->name('verification.verify');
+})->middleware('throttle:20,1,verify-link')->name('verification.verify');
 
 Route::middleware('auth')->group(function () {
     Route::post('/logout', [ParticipantAuthController::class, 'logout'])->name('logout');
@@ -354,6 +354,8 @@ Route::middleware('auth')->group(function () {
     })->name('verification.notice');
 
     // Polled by the verify page so it moves on once the link is clicked on another device.
+    // The throttle prefixes matter: without one, all throttled routes share a single counter
+    // per user, so this polling used up the resend button's allowance (429).
     Route::get('/email/verify-status', function (Request $request) {
         $verified = $request->user()->hasVerifiedEmail();
 
@@ -361,12 +363,19 @@ Route::middleware('auth')->group(function () {
             'verified' => $verified,
             'redirect' => $verified ? (\App\Support\RoleShell::homeUrl($request->user()) ?? route('dashboard')) : null,
         ]);
-    })->middleware('throttle:30,1')->name('verification.status');
+    })->middleware('throttle:30,1,verify-status')->name('verification.status');
 
     Route::post('/email/verification-notification', function (Request $request) {
-        $request->user()->sendEmailVerificationNotification();
-        return back()->with('success', 'Verification link sent.');
-    })->middleware('throttle:6,1')->name('verification.send');
+        $user = $request->user();
+
+        if ($user->hasVerifiedEmail()) {
+            return redirect()->to(\App\Support\RoleShell::homeUrl($user) ?? route('dashboard'));
+        }
+
+        return app(\App\Services\EmailVerificationSender::class)->send($user)
+            ? back()->with('success', 'A new verification link was sent to '.$user->email.'.')
+            : back()->with('error', \App\Services\EmailVerificationSender::FAILED_MESSAGE);
+    })->middleware('throttle:6,1,verify-send')->name('verification.send');
 });
 
 Route::middleware(['auth', 'verified'])->group(function () {

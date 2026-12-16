@@ -58,9 +58,14 @@ class StaffAuthController extends Controller
         }
 
         if (! $user->hasVerifiedEmail()) {
+            // The link in the welcome email expires, so signing in sends a fresh one.
+            $sent = app(\App\Services\EmailVerificationSender::class)->sendAtSignIn($user);
+
             return redirect()->route('verification.notice')->with(
-                'warning',
-                'Verify your email address using the link we sent before accessing the staff portal.'
+                $sent ? 'success' : 'error',
+                $sent
+                    ? 'We sent a new verification link to '.$user->email.'. Open it to access the staff portal.'
+                    : \App\Services\EmailVerificationSender::FAILED_MESSAGE
             );
         }
 

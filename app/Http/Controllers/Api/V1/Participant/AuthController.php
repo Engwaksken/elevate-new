@@ -65,7 +65,9 @@ class AuthController extends Controller
             return response()->json(['message' => 'Your email is already verified.']);
         }
 
-        $user->sendEmailVerificationNotification();
+        if (! app(\App\Services\EmailVerificationSender::class)->send($user)) {
+            return response()->json(['message' => \App\Services\EmailVerificationSender::FAILED_MESSAGE], 503);
+        }
 
         return response()->json(['message' => 'Verification link sent. Please check your inbox.']);
     }
