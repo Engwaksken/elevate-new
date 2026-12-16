@@ -19,60 +19,6 @@
     background:#f9fafb;
     color:#344054;
 }
-.notification-list{
-    display:flex;
-    flex-direction:column;
-    gap:8px;
-}
-.notification-item{
-    display:grid;
-    grid-template-columns:auto minmax(0,1fr) auto;
-    gap:12px;
-    align-items:start;
-    padding:13px;
-    border:1px solid #e4e7ec;
-    border-left:4px solid #d0d5dd;
-    border-radius:9px;
-    background:#fff;
-}
-.notification-item.unread{
-    border-left-color:#800000;
-    background:#fffafa;
-}
-.notification-icon{
-    width:36px;
-    height:36px;
-    display:grid;
-    place-items:center;
-    border-radius:8px;
-    background:#fff3f3;
-    color:#800000;
-}
-.notification-heading{
-    display:flex;
-    justify-content:space-between;
-    gap:10px;
-}
-.notification-heading small{
-    color:#667085;
-}
-.notification-content p{
-    margin:5px 0 8px;
-    color:#475467;
-    font-size:.82rem;
-}
-.notification-actions{
-    display:flex;
-    align-items:center;
-}
-@media(max-width:700px){
-    .notification-item{
-        grid-template-columns:auto minmax(0,1fr);
-    }
-    .notification-actions{
-        grid-column:2;
-    }
-}
 
 /* Audit event detail modal */
 .audit-meta{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;margin:0 0 20px;border:1px solid #e4e7ec;border-radius:10px;overflow:hidden;background:#e4e7ec}
@@ -109,10 +55,6 @@
 @media(max-width:760px){.audit-meta{grid-template-columns:repeat(2,minmax(0,1fr))}.audit-chip-module{min-width:0;width:100%}}
 
 /* Notification detail modal */
-.notification-item.is-clickable{cursor:pointer;transition:border-color .15s,box-shadow .15s}
-.notification-item.is-clickable:hover{border-color:#d0b3b3;box-shadow:0 4px 14px rgba(15,23,42,.06)}
-.notification-item.is-clickable:focus-visible{outline:2px solid #800000;outline-offset:2px}
-.notification-actions{gap:6px}
 .notification-detail-message{margin:0;color:#344054;font-size:.88rem;line-height:1.6;white-space:pre-line;overflow-wrap:anywhere}
 .notification-detail-meta{display:flex;flex-wrap:wrap;gap:8px 16px;margin-top:16px;padding-top:14px;border-top:1px solid #eef0f3;color:#667085;font-size:.74rem}
 .notification-detail-meta i{margin-right:4px}
@@ -122,11 +64,17 @@
 .notification-tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
 .notification-tabs a{padding:7px 14px;border:1px solid #d0d5dd;border-radius:999px;color:#344054;font-size:.84rem;font-weight:600;text-decoration:none}
 .notification-tabs a.active{border-color:#800000;background:#800000;color:#fff}
-.notification-day{margin:18px 0 8px;color:#667085;font-size:.78rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
-.notification-content{min-width:0}
-.notification-title{display:block;color:#172033;font-size:.92rem;overflow-wrap:anywhere}
-.notification-item.read .notification-title{font-weight:600;color:#475467}
-.notification-new{margin-left:8px;padding:2px 8px;border-radius:999px;background:#800000;color:#fff;font-size:.66rem;font-weight:700;vertical-align:middle}
-.notification-content .notification-detail-message{margin:4px 0 0}
-.notification-meta{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:8px;color:#667085;font-size:.76rem}
-.notification-role{color:#800000;font-weight:600}
+.notification-table td{vertical-align:top}
+.notification-table .unread td{background:#fffafa}
+.notification-table .unread td:first-child{box-shadow:inset 4px 0 0 #800000}
+.notification-title{display:block;color:#172033;font-weight:700;overflow-wrap:anywhere}
+.notification-table .read .notification-title{font-weight:600;color:#475467}
+.notification-table .notification-detail-message{margin:3px 0 0;font-size:.82rem}
+.notification-role{display:block;margin-top:5px;color:#800000;font-weight:600}
+.notification-actions{display:flex;flex-wrap:wrap;gap:6px;margin:0}
+@media(max-width:700px){
+    /* Phones keep the table: unread rows are still marked by the red edge and "Mark read". */
+    .notification-col-type,.notification-col-status{display:none}
+    table.notification-table.admin-table{min-width:0!important;width:100%!important}
+    .notification-table .notification-actions{flex-direction:column}
+}

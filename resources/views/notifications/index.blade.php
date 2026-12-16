@@ -3,12 +3,6 @@
 @section('content')
 @php
     $isStaff = auth()->user()->isStaff();
-    $days = $notifications->getCollection()->groupBy(fn ($n) => match (true) {
-        (bool) $n->created_at?->isToday() => 'Today',
-        (bool) $n->created_at?->isYesterday() => 'Yesterday',
-        (bool) $n->created_at?->gte(now()->startOfWeek()) => 'Earlier this week',
-        default => $n->created_at?->format('F Y') ?? 'Older',
-    });
     $show = match (true) { request('status') === 'unread' => 'unread', request('audience') === 'personal' => 'personal', request('audience') === 'role' => 'role', default => 'all' };
     $tabs = ['all' => ['All', []], 'unread' => ['Unread', ['status' => 'unread']]] + ($isStaff ? ['personal' => ['Personal', ['audience' => 'personal']], 'role' => ['For my role', ['audience' => 'role']]] : []);
     $keep = request()->only(['search', 'period', 'from', 'to', 'per_page']);
@@ -68,34 +62,36 @@ document.querySelector('[data-notification-period]')?.addEventListener('change',
 });
 </script>
 
-@forelse($days as $day => $items)
-<h2 class="notification-day">{{ $day }}</h2>
-<div class="notification-list">
-@foreach($items as $notification)
+<div class="admin-table-wrap" data-no-mobile-compact>
+<table class="admin-table notification-table">
+<thead><tr><th>Notification</th><th class="notification-col-type">Type</th><th>Received</th><th class="notification-col-status">Status</th><th class="table-actions">Actions</th></tr></thead>
+<tbody>
+@forelse($notifications as $notification)
     @php $link = \App\Support\NotificationLink::for(auth()->user(), $notification->action_url); $role = data_get($notification->data, 'for_role'); @endphp
-    <article class="notification-item {{ $notification->read_at ? 'read' : 'unread' }}" id="notification-item-{{ $notification->id }}">
-        <span class="notification-icon" aria-hidden="true"><i class="fas {{ $notification->icon() }}"></i></span>
-        <div class="notification-content">
-            <strong class="notification-title">{{ $notification->title }}@unless($notification->read_at)<span class="notification-new">New</span>@endunless</strong>
+    <tr class="notification-row {{ $notification->read_at ? 'read' : 'unread' }}" id="notification-item-{{ $notification->id }}">
+        <td>
+            <span class="notification-title">{{ $notification->title }}</span>
             @if($notification->message)<p class="notification-detail-message">{{ $notification->message }}</p>@endif
-            <div class="notification-meta">
-                <span>{{ $notification->typeLabel() }}</span>
-                <time datetime="{{ $notification->created_at?->toIso8601String() }}" title="{{ $notification->created_at?->format('d M Y H:i') }}">{{ $notification->created_at?->isToday() ? $notification->created_at->diffForHumans() : $notification->created_at?->format('d M Y H:i') }}</time>
-                @if($role)<span class="notification-role"><i class="fas fa-users" aria-hidden="true"></i> For your role: {{ $role }}</span>@endif
-            </div>
-        </div>
-        @if($link || ! $notification->read_at)
-        <form method="POST" action="{{ route('notifications.read', $notification) }}" class="notification-actions">@csrf @method('PATCH')
-            @if($link)<button class="btn btn-primary btn-sm">Open</button>@endif
-            @unless($notification->read_at)<button class="btn btn-outline btn-sm" name="stay" value="1">Mark read</button>@endunless
-        </form>
-        @endif
-    </article>
-@endforeach
-</div>
+            @if($role)<small class="notification-role"><i class="fas fa-users" aria-hidden="true"></i> For your role: {{ $role }}</small>@endif
+        </td>
+        <td class="notification-col-type">{{ $notification->typeLabel() }}</td>
+        <td><time datetime="{{ $notification->created_at?->toIso8601String() }}" title="{{ $notification->created_at?->format('d M Y H:i') }}">{{ $notification->created_at?->isToday() ? $notification->created_at->diffForHumans() : $notification->created_at?->format('d M Y H:i') }}</time></td>
+        <td class="notification-col-status"><span class="status-chip {{ $notification->read_at ? 'active' : 'pending' }}">{{ $notification->read_at ? 'Read' : 'Unread' }}</span></td>
+        <td class="table-actions">
+            @if($link || ! $notification->read_at)
+            <form method="POST" action="{{ route('notifications.read', $notification) }}" class="notification-actions">@csrf @method('PATCH')
+                @if($link)<button class="btn btn-primary btn-sm">Open</button>@endif
+                @unless($notification->read_at)<button class="btn btn-outline btn-sm" name="stay" value="1">Mark read</button>@endunless
+            </form>
+            @endif
+        </td>
+    </tr>
 @empty
-<div class="admin-empty"><i class="fas fa-bell-slash"></i><strong>No notifications</strong><span>{{ $show === 'all' && ! array_filter($keep) ? 'You are all caught up.' : 'Nothing matches this view.' }}</span></div>
+    <tr><td colspan="5"><div class="admin-empty"><i class="fas fa-bell-slash"></i><strong>No notifications</strong><span>{{ $show === 'all' && ! array_filter($keep) ? 'You are all caught up.' : 'Nothing matches this view.' }}</span></div></td></tr>
 @endforelse
+</tbody>
+</table>
+</div>
 
 <div class="admin-pagination">{{ $notifications->links() }}</div>
 </div>
