@@ -155,7 +155,15 @@
 </div><div class="eh-modal-footer"><button type="button" class="btn btn-outline" data-modal-close>Cancel</button><button class="btn btn-primary"><i class="fas fa-paper-plane"></i> Send to sign</button></div></form></div></div>
 
 <div class="eh-modal" id="complete{{ $exit->id }}" aria-hidden="true"><div class="eh-modal-dialog eh-modal-sm"><div class="eh-modal-header"><div><h2>Complete Staff Exit?</h2><p>{{ data_get($exit,'employee.user.name','Employee') }}</p></div><button type="button" class="eh-modal-close" data-modal-close aria-label="Close"><i class="fas fa-xmark"></i></button></div>
-<form method="POST" action="{{ route('admin.hr.exits.complete',$exit) }}">@csrf<div class="eh-modal-body"><p style="margin-top:0">All clearances must be signed. Completing the exit emails the employee and switches off their account.</p></div><div class="eh-modal-footer"><button type="button" class="btn btn-outline" data-modal-close>Cancel</button><button class="btn btn-danger">Complete Exit</button></div></form></div></div>
+<form method="POST" action="{{ route('admin.hr.exits.complete',$exit) }}">@csrf<div class="eh-modal-body">
+@if($outstanding = $clearanceService->outstanding($exit))
+<p style="margin-top:0"><strong>This exit cannot be completed yet.</strong> Still to sign:</p>
+<ul style="margin:0 0 12px;padding-left:20px">@foreach($outstanding as $item)<li>{{ $item }}</li>@endforeach</ul>
+@if($current)<p style="margin:0">They sign in this order. If someone cannot sign, close this and use <i class="fas fa-signature" aria-hidden="true"></i> <strong>Sign current clearance</strong> to sign on their behalf.</p>@endif
+@else
+<p style="margin-top:0">All clearances are signed. Completing the exit emails the employee and switches off their account.</p>
+@endif
+</div><div class="eh-modal-footer"><button type="button" class="btn btn-outline" data-modal-close>{{ $outstanding ? 'Close' : 'Cancel' }}</button>@unless($outstanding)<button class="btn btn-danger">Complete Exit</button>@endunless</div></form></div></div>
 @endif
 @endforeach
 

@@ -23,7 +23,7 @@ class StaffExitController extends Controller
 
     public function index(Request $request, ExitFormService $forms, ExitClearanceService $clearance)
     {
-        $query=StaffExit::with(['employee.user','clearances.responsible','exitForm.recipients'])->latest();
+        $query=StaffExit::with(['employee.user','clearances.responsible','handoverItems','exitForm.recipients'])->latest();
 
         if($status=$request->get('status')) $query->where('status',$status);
 
@@ -54,6 +54,7 @@ class StaffExitController extends Controller
             'departments'=>Department::with('head:id,name')->where(fn($q)=>$q->where('is_active',true)->orWhereNull('is_active'))->orderBy('name')->get(),
             'programsLeads'=>$leads,
             'exitTemplate'=>$forms->template(),
+            'clearanceService'=>$clearance,
             'stats'=>[
                 'total'=>StaffExit::count(),
                 'initiated'=>StaffExit::where('status','initiated')->count(),
@@ -147,11 +148,12 @@ class StaffExitController extends Controller
 
     public function complete(StaffExit $exit, ExitClearanceService $service, StaffExitNotifier $notifier)
     {
-        abort_unless(
-            $service->canComplete($exit),
-            422,
-            'Outstanding clearance or handover items remain.'
-        );
+        if ($exit->status === 'completed') {
+            return back()->with('error', 'This exit is already complete.');
+        }
+        if ($outstanding = $service->outstanding($exit)) {
+            return back()->with('error', 'This exit cannot be completed yet. Still to sign: '.implode(', ', $outstanding).'.');
+        }
 
         $exit->update(['status'=>'completed']);
         // Tell them before the account is switched off (email still reaches them).

@@ -127,10 +127,21 @@ class ExitClearanceService
         return (int) $clearance->responsible_user_id === (int) $user->id && $this->isCurrent($clearance);
     }
 
-    public function canComplete(StaffExit $exit): bool
+    /**
+     * What still stops HR completing the exit, e.g. "Finance (waiting for Jane Doe)".
+     *
+     * @return array<int, string>
+     */
+    public function outstanding(StaffExit $exit): array
     {
-        return ! $exit->clearances()->where('status','!=','cleared')->exists()
-            && ! $exit->handoverItems()->where('status','!=','completed')->exists();
+        $exit->loadMissing(['clearances.responsible', 'handoverItems']);
+
+        return $exit->clearances->where('status', '!=', 'cleared')
+            ->map(fn (ExitClearance $c) => $c->clearance_area.($c->status === 'blocked'
+                ? ' (on hold'.($c->remarks ? ': '.$c->remarks : '').')'
+                : ' (waiting for '.($c->responsible?->name ?? 'HR').')'))
+            ->concat($exit->handoverItems->where('status', '!=', 'completed')->map(fn ($i) => 'Handover: '.$i->title))
+            ->values()->all();
     }
 
     /** Active users with the Programs Lead role (first is the default final signatory). */

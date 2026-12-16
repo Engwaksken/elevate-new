@@ -146,6 +146,28 @@ class ExitRoutingFormsAndComplaintsTest extends TestCase
         $this->assertTrue($this->mailed('lee@example.org', 'Your exit is complete'));
     }
 
+    public function test_an_exit_with_unsigned_clearances_says_who_is_left_instead_of_failing(): void
+    {
+        $ops = Department::create(['name' => 'Operations Unit', 'code' => 'TOPS', 'is_active' => true]);
+        $exit = $this->startExit(['departments' => [$ops->id]]);
+
+        $this->actingAs($this->hr)->get(route('admin.hr.exits.index'))->assertOk()
+            ->assertSee('This exit cannot be completed yet.')->assertSee('Operations Unit (waiting for HR)')->assertDontSee('Complete Exit</button>', false);
+        $this->from(route('admin.hr.exits.index'))->post(route('admin.hr.exits.complete', $exit))
+            ->assertRedirect(route('admin.hr.exits.index'))->assertSessionHas('error', fn ($m) => str_contains($m, 'Operations Unit (waiting for HR)'));
+        $this->assertNotSame('completed', $exit->fresh()->status);
+
+        foreach ($exit->clearances as $step) {
+            $this->post(route('admin.hr.exits.clear', $exit), ['clearance_id' => $step->id])->assertSessionHas('success');
+        }
+        $this->get(route('admin.hr.exits.index'))->assertSee('Complete Exit</button>', false);
+        $this->post(route('admin.hr.exits.complete', $exit))->assertSessionHas('success');
+        $this->post(route('admin.hr.exits.complete', $exit))->assertSessionHas('error');
+
+        // Other refusals show their reason on a readable page.
+        $this->post(route('admin.hr.exits.exit-form', $exit))->assertStatus(422)->assertSee('This exit is already complete.')->assertSee('Go Back');
+    }
+
     public function test_hr_signs_for_a_department_without_a_head(): void
     {
         $ops = Department::create(['name' => 'Operations Unit', 'code' => 'TOPS', 'is_active' => true]);
