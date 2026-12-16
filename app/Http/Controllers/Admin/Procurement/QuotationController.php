@@ -50,6 +50,7 @@ class QuotationController extends Controller
             'results' => $evaluation ? $results->for($evaluation) : null,
             'defaultCriteria' => EvaluationResults::DEFAULT_CRITERIA,
             'suppliers' => Supplier::prequalified()->orderBy('name')->get(),
+            'supplierTotal' => Supplier::count(),
             'staff' => User::where('user_type', 'staff')->where('status', 'active')->orderBy('name')->get(['id', 'name', 'email']),
         ]);
     }
@@ -64,6 +65,8 @@ class QuotationController extends Controller
             return back()->with('error', 'The evaluation has started: no more quotations can be requested.');
         }
 
+        // Only the chosen suppliers' emails matter; a bad address saved for another supplier must not block this.
+        $request->merge(['emails' => array_intersect_key((array) $request->input('emails'), array_flip(array_filter((array) $request->input('supplier_ids'), 'is_scalar')))]);
         $data = $request->validate([
             'supplier_ids' => ['required', 'array', 'min:1', 'max:15'],
             'supplier_ids.*' => ['integer', 'distinct', Rule::in(Supplier::prequalified()->pluck('id')->all())],
@@ -71,7 +74,7 @@ class QuotationController extends Controller
             'emails.*' => ['nullable', 'email', 'max:190'],
             'due_date' => ['required', 'date', 'after_or_equal:today'],
             'message' => ['nullable', 'string', 'max:2000'],
-        ], ['supplier_ids.required' => 'Choose at least one supplier.', 'supplier_ids.*.in' => 'Choose pre-qualified suppliers only.']);
+        ], ['supplier_ids.required' => 'Choose at least one supplier.', 'supplier_ids.*.in' => 'Choose pre-qualified suppliers only.', 'emails.*.email' => 'One of the chosen suppliers has an email address that is not valid.']);
 
         $suppliers = Supplier::whereKey($data['supplier_ids'])->orderBy('name')->get();
         $emails = $suppliers->mapWithKeys(fn ($s) => [$s->id => ($data['emails'][$s->id] ?? null) ?: $s->email]);

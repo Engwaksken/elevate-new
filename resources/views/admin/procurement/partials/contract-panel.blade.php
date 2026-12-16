@@ -1,4 +1,4 @@
-{{-- Contract document for the awarded supplier, inside step 4 of the sourcing page. --}}
+{{-- Contract document for the awarded supplier, inside step 5 of the sourcing page. --}}
 @php
     $contract = $purchaseRequest->contract;
     $value = fn ($field, $default = null) => old($field, $contract?->{$field} instanceof \Carbon\CarbonInterface ? $contract->{$field}->format('Y-m-d') : ($contract?->{$field} ?? $default));

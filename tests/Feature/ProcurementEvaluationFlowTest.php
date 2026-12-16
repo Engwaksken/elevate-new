@@ -235,7 +235,7 @@ class ProcurementEvaluationFlowTest extends TestCase
         ProcurementEvaluation::create(['purchase_request_id' => $pr->id, 'title' => 'Evaluation', 'status' => 'open', 'created_by' => $this->officer->id])->evaluators()->create(['user_id' => $this->staff()->id, 'invited_at' => now()]);
         $award = ['quotation_id' => $quote->id, 'award_justification' => 'Urgent need.'];
 
-        $this->actingAs($this->officer)->get(route('admin.procurement.quotations.index', $pr))->assertOk()->assertDontSee('award-quotation')->assertSee('Close the evaluation in step 3');
+        $this->actingAs($this->officer)->get(route('admin.procurement.quotations.index', $pr))->assertOk()->assertDontSee('award-quotation')->assertSee('Close the evaluation in step 4');
         $this->actingAs($this->officer)->post(route('admin.procurement.evaluations.award', $pr), $award)->assertSessionHas('error');
         $this->actingAs($admin)->get(route('admin.procurement.quotations.index', $pr))->assertOk()->assertSee('award-quotation');
         $this->actingAs($admin)->post(route('admin.procurement.evaluations.award', $pr), $award)->assertSessionHas('success');
@@ -258,7 +258,7 @@ class ProcurementEvaluationFlowTest extends TestCase
             }
             $award = ['quotation_id' => $quote->id, 'award_justification' => 'Only supplier in stock.'];
 
-            $this->actingAs($this->officer)->get(route('admin.procurement.quotations.index', $pr))->assertOk()->assertSee('4. Award / contract')->assertSee('award-quotation');
+            $this->actingAs($this->officer)->get(route('admin.procurement.quotations.index', $pr))->assertOk()->assertSee('5. Award / contract')->assertSee('award-quotation');
             $this->actingAs($this->officer)->post(route('admin.procurement.evaluations.award', $pr), ['quotation_id' => $quote->id])->assertSessionHasErrors('award_justification');
             $this->actingAs($this->officer)->post(route('admin.procurement.evaluations.award', $pr), $award)->assertSessionHas('success');
             $this->assertSame('awarded', $pr->evaluation()->sole()->status);
@@ -313,6 +313,43 @@ class ProcurementEvaluationFlowTest extends TestCase
         $this->quote($pr, $one, 900000);
         $this->actingAs($this->officer)->get(route('admin.procurement.quotations.index', $pr))->assertOk()->assertSeeInOrder(['One Ltd', 'Quotation recorded', 'Two Ltd', 'Waiting']);
         $this->actingAs($this->officer)->get(route('admin.procurement.report', $pr))->assertOk()->assertSee('Suppliers asked to quote');
+    }
+
+    public function test_the_quotation_windows_open_and_say_what_is_missing(): void
+    {
+        $pr = $this->request();
+        $page = fn () => $this->actingAs($this->officer)->get(route('admin.procurement.quotations.index', $pr))->assertOk();
+        $this->supplier('Pending Ltd', 'pending');
+
+        // No pre-qualified supplier: the buttons still work and the windows explain what to do.
+        $html = $page()->assertSeeInOrder(['1. Request quotations', '2. Quotations received', '3. Evaluation form', '4. Committee scoring'])
+            ->assertSee('No supplier is pre-qualified yet')->assertDontSee('Send requests')->getContent();
+        foreach (['requestQuotationsModal', 'addQuotationModal'] as $modal) {
+            $this->assertMatchesRegularExpression('/<button[^>]*data-modal-open="'.$modal.'"[^>]*>/', $html);
+            $this->assertDoesNotMatchRegularExpression('/<button[^>]*data-modal-open="'.$modal.'"[^>]*disabled/', $html);
+            $this->assertStringContainsString('id="'.$modal.'"', $html);
+        }
+
+        $good = $this->supplier('Good Ltd');
+        $good->update(['email' => 'good@supplier.test']);
+        $bad = $this->supplier('Bad Email Ltd');
+        $bad->update(['email' => 'not-an-email']);
+        $page()->assertSee('Send requests')->assertDontSee('No supplier is pre-qualified yet');
+
+        // Mistakes bring the same window back with the message and what was typed.
+        $url = route('admin.procurement.quotations.request', $pr);
+        $sourcing = route('admin.procurement.quotations.index', $pr);
+        $data = ['_form' => 'request', 'due_date' => now()->addWeek()->toDateString(), 'emails' => [$good->id => 'good@supplier.test', $bad->id => 'not-an-email']];
+        $this->actingAs($this->officer)->from($sourcing)->followingRedirects()->post($url, $data)->assertSee('Choose at least one supplier.')->assertSee('id="requestQuotationsModal" aria-hidden="true"  data-modal-autoopen', false);
+        $this->actingAs($this->officer)->from($sourcing)->followingRedirects()->post(route('admin.procurement.quotations.store', $pr), ['_form' => 'quotation', 'supplier_id' => $good->id, 'quotation_number' => 'Q-55', 'subtotal' => 5, 'currency' => 'UGX'])
+            ->assertSee('id="addQuotationModal" aria-hidden="true"  data-modal-autoopen', false)->assertSee('Q-55');
+
+        // A bad address saved for a supplier that was not chosen does not block the others.
+        $this->actingAs($this->officer)->post($url, $data + ['supplier_ids' => [$good->id]])->assertSessionHasNoErrors()->assertSessionHas('success');
+        $this->actingAs($this->officer)->post($url, $data + ['supplier_ids' => [$bad->id]])->assertSessionHasErrors();
+
+        $pr->update(['status' => 'submitted']);
+        $page()->assertSee('This purchase request is not approved yet')->assertDontSee('Send requests');
     }
 
     public function test_quotation_requests_need_approval_permission_and_a_working_mailer(): void
