@@ -37,8 +37,8 @@ final class StaffWorkspaceService
         'operations-lead' => 'operations',
         'operations-officer' => 'operations',
         'procurement-officer' => 'procurement',
-        'finance' => 'procurement',
-        'accountant' => 'procurement',
+        'finance' => 'finance',
+        'accountant' => 'finance',
         'asset-stores-officer' => 'assets',
         'mentorship-coordinator' => 'mentorship',
         'career-coach' => 'mentorship',
@@ -351,26 +351,69 @@ final class StaffWorkspaceService
         $today = today()->toDateString();
 
         return [
-            'title' => 'Procurement & Finance',
+            'title' => 'Procurement',
             'icon' => 'fa-cart-shopping',
-            'intro' => 'Purchase requests, orders and suppliers.',
+            'intro' => 'Purchase requests, orders, deliveries and supplier receipts.',
+            'hub' => ['admin.procurement.dashboard', 'Orders, delivery and payment'],
             'priorities' => [
                 $this->item('Purchase requests awaiting approval', $this->count('purchase_requests', fn ($q) => $q->where('status', 'submitted')), 'fa-stamp', 'admin.procurement.requests.index', 'warning'),
                 $this->item('Deliveries overdue', $this->count('purchase_orders', fn ($q) => $q->whereNotIn('status', ['received', 'closed', 'cancelled'])->whereDate('expected_delivery_date', '<', $today)), 'fa-truck-ramp-box', 'admin.procurement.purchase-orders.index', 'danger'),
                 $this->item('Approved requests not yet ordered', $this->count('purchase_requests', fn ($q) => $q->where('status', 'approved')), 'fa-cart-arrow-down', 'admin.procurement.requests.index', 'warning'),
-                $this->item('Suppliers awaiting approval', $this->count('suppliers', fn ($q) => $q->where('status', 'pending')), 'fa-truck', 'admin.procurement.suppliers.index', 'warning'),
+                $this->item('Supplier receipts to follow up', $this->count('payment_vouchers', self::receiptsAwaited(...)), 'fa-receipt', 'admin.procurement.payments.index', 'warning'),
             ],
             'stats' => [
                 $this->item('Open purchase requests', $this->count('purchase_requests', fn ($q) => $q->whereNotIn('status', ['closed', 'cancelled', 'rejected', 'received'])), 'fa-cart-shopping', 'admin.procurement.requests.index'),
                 $this->item('Open purchase orders', $this->count('purchase_orders', fn ($q) => $q->whereNotIn('status', ['received', 'closed', 'cancelled'])), 'fa-file-invoice', 'admin.procurement.purchase-orders.index'),
-                $this->item('Approved suppliers', $this->count('suppliers', fn ($q) => $q->whereIn('status', ['approved', 'active'])), 'fa-truck', 'admin.procurement.suppliers.index'),
+                $this->item('Concept notes approved this year', $this->count('concept_notes', fn ($q) => $q->where('status', 'approved')->whereYear('reviewed_at', now()->year)), 'fa-file-circle-check', 'admin.procurement.dashboard'),
                 $this->item('Requested value (open)', (int) round($this->safe(fn () => (float) DB::table('purchase_requests')->whereNotIn('status', ['closed', 'cancelled', 'rejected', 'received'])->sum('estimated_total'))), 'fa-coins', 'admin.procurement.requests.index'),
             ],
-            'attention' => [],
+            'attention' => [
+                $this->item('Suppliers awaiting approval', $this->count('suppliers', fn ($q) => $q->where('status', 'pending')), 'fa-truck', 'admin.procurement.suppliers.index', 'warning'),
+            ],
             'links' => [
                 ['admin.procurement.requests.index', 'Purchase requests', 'fa-cart-shopping'],
                 ['admin.procurement.purchase-orders.index', 'Purchase orders', 'fa-file-invoice'],
+                ['admin.procurement.payments.index', 'Supplier payments', 'fa-money-check-dollar'],
                 ['admin.procurement.suppliers.index', 'Suppliers', 'fa-truck'],
+            ],
+        ];
+    }
+
+    /** Suppliers who were paid and have not sent their receipt. */
+    private static function receiptsAwaited($query)
+    {
+        return $query->where('status', 'paid')->whereNotNull('supplier_id')->whereNull('payroll_run_id')->whereNull('receipt_recorded_at');
+    }
+
+    private function finance(User $user): array
+    {
+        return [
+            'title' => 'Finance',
+            'icon' => 'fa-coins',
+            'intro' => 'Payments, requisitions and payroll waiting on finance.',
+            'hub' => ['admin.finance.reports.budget-vs-actual', 'Open finance reports'],
+            'priorities' => [
+                $this->item('Approved vouchers to pay', $this->count('payment_vouchers', fn ($q) => $q->where('status', 'approved')), 'fa-money-check-dollar', 'admin.finance.vouchers.index', 'warning'),
+                $this->item('Vouchers awaiting approval', $this->count('payment_vouchers', fn ($q) => $q->where('status', 'draft')), 'fa-stamp', 'admin.finance.vouchers.index', 'warning'),
+                $this->item('Requisitions awaiting a decision', $this->count('finance_requisitions', fn ($q) => $q->whereIn('status', ['submitted', 'reviewed'])), 'fa-file-invoice-dollar', 'admin.finance.requisitions.index', 'warning'),
+                $this->item('Payrolls to check', $this->count('payroll_runs', fn ($q) => $q->where('status', 'submitted')), 'fa-users', 'admin.payroll.index', 'warning'),
+            ],
+            'stats' => [
+                $this->item('Payments made this month', $this->count('payment_vouchers', fn ($q) => $q->where('status', 'paid')->where('paid_at', '>=', now()->startOfMonth())), 'fa-circle-check', 'admin.finance.vouchers.index'),
+                $this->item('Paid this month (UGX)', (int) round($this->safe(fn () => (float) DB::table('payment_vouchers')->where('status', 'paid')->where('currency', 'UGX')->where('paid_at', '>=', now()->startOfMonth())->sum('amount'))), 'fa-coins', 'admin.finance.vouchers.index'),
+                $this->item('Budget lines', $this->count('budget_lines'), 'fa-scale-unbalanced', 'admin.finance.budget-lines.index'),
+                $this->item('Supplier receipts awaited', $this->count('payment_vouchers', self::receiptsAwaited(...)), 'fa-receipt', 'admin.finance.vouchers.index'),
+            ],
+            'attention' => [
+                $this->item('Approved requisitions without a voucher', $this->count('finance_requisitions', fn ($q) => $q->where('status', 'approved')->whereNotExists(fn ($v) => $v->from('payment_vouchers')->whereColumn('payment_vouchers.finance_requisition_id', 'finance_requisitions.id')->where('payment_vouchers.status', '!=', 'cancelled'))), 'fa-receipt', 'admin.finance.vouchers.index', 'warning'),
+                $this->item('Supplier payments without proof of payment', $this->count('payment_vouchers', fn ($q) => self::receiptsAwaited($q)->whereNull('proof_documents')), 'fa-paperclip', 'admin.finance.vouchers.index'),
+            ],
+            'links' => [
+                ['admin.finance.vouchers.index', 'Payment vouchers', 'fa-receipt'],
+                ['admin.finance.requisitions.index', 'Requisitions', 'fa-file-invoice-dollar'],
+                ['admin.finance.budget-lines.index', 'Budget lines', 'fa-scale-unbalanced'],
+                ['admin.finance.reconciliations.index', 'Reconciliation', 'fa-building-columns'],
+                ['admin.payroll.index', 'Payroll', 'fa-users'],
             ],
         ];
     }

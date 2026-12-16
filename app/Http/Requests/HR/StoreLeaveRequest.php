@@ -26,6 +26,6 @@ class StoreLeaveRequest extends FormRequest
 
     public function attributes(): array
     {
-        return ['attachment' => 'supporting document'];
+        return ['leave_type_id' => 'leave type', 'attachment' => 'supporting document'];
     }
 }

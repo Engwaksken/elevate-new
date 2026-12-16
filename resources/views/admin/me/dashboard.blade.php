@@ -28,6 +28,7 @@
 @media(max-width:720px){.meal-ind{grid-template-columns:1fr 1fr}}
 </style>
 
+@include('admin.dashboard._tabs')
 <div class="admin-page-header">
     <div><span class="admin-eyebrow">Monitoring, Evaluation, Accountability & Learning</span><h1>MEAL Dashboard</h1>
         <p>Overall impact, programme and project performance, reports, surveys and the results framework.</p></div>

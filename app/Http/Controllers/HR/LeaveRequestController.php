@@ -38,7 +38,7 @@ class LeaveRequestController extends Controller
             ],['Employee'=>$employee->employee_number]);
         }
 
-        $leaveTypes=LeaveType::where('is_active',true)->orderBy('name')->get();
+        $leaveTypes=app(LeaveService::class)->availableTypes($employee);
         $year=now()->year;
 
         // Days left per leave type this year: the HR balance when one is set,
@@ -52,6 +52,7 @@ class LeaveRequestController extends Controller
         return view('hr.leave',[
             'employee'=>$employee,
             'leaveTypes'=>$leaveTypes,
+            'genderNotice'=>$employee ? app(LeaveService::class)->genderNotice($employee) : null,
             'balances'=>$balances,
             'requests'=>$employee
                 ? $employee->leaveRequests()->with('leaveType')->latest()->paginate(15)

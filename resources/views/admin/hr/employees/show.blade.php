@@ -36,6 +36,11 @@
         <dl class="hr-dl">
             <dt>Email</dt><dd>{{ $user?->email ?? '-' }}</dd>
             <dt>Phone</dt><dd>{{ $user?->phone ?? '-' }}</dd>
+            <dt>Gender</dt><dd>{{ \App\Support\PersonalDetails::genderLabel($user?->profile) }}</dd>
+            @if($canManageEmployees)
+            <dt>PWD</dt><dd>{{ $user?->profile?->is_pwd ? 'Yes' : 'No' }}</dd>
+            @if($user?->profile?->is_pwd)<dt>Impairment</dt><dd>{{ \App\Support\PersonalDetails::impairmentsLabel($user->profile) ?: 'Type not recorded' }}</dd>@endif
+            @endif
             <dt>Department</dt><dd>{{ $department?->name ?? '-' }}</dd>
             <dt>Job title</dt><dd>{{ $position?->title ?? '-' }}{{ $position?->grade ? ' (grade '.$position->grade.')' : '' }}</dd>
             <dt>Supervisor</dt><dd>{{ $employee->supervisor?->name ?? '-' }}</dd>

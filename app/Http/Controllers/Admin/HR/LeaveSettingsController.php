@@ -40,12 +40,14 @@ class LeaveSettingsController extends Controller
         $types = LeaveType::orderByDesc('is_active')->orderBy('name')->get();
         $requestCounts = LeaveRequest::selectRaw('leave_type_id, count(*) as total')->groupBy('leave_type_id')->pluck('total', 'leave_type_id');
 
-        $balances = LeaveBalance::with(['employee.user', 'leaveType'])
+        $balances = LeaveBalance::with(['employee.user.profile', 'leaveType'])
             ->where('year', (string) $year)
             ->when($request->filled('type'), fn ($q) => $q->where('leave_type_id', $request->integer('type')))
             ->when($search !== '', fn ($q) => $q->whereHas('employee', fn ($e) => $e->where('employee_number', 'like', "%{$search}%")
                 ->orWhereHas('user', fn ($u) => $u->where('name', 'like', "%{$search}%")->orWhere('email', 'like', "%{$search}%"))))
             ->get()
+            // Unused balances of a type the person cannot take (e.g. set up before their gender was recorded).
+            ->reject(fn ($b) => (float) $b->used === 0.0 && $b->leaveType?->excludes($b->employee?->gender()))
             ->sortBy(fn ($b) => mb_strtolower(($b->employee?->user?->name ?? '').' '.($b->leaveType?->name ?? '')))
             ->values();
 
@@ -109,6 +111,7 @@ class LeaveSettingsController extends Controller
             'name' => ['required', 'string', 'max:120', Rule::unique('leave_types', 'name')->ignore($type?->id)],
             'code' => ['required', 'string', 'max:40', Rule::unique('leave_types', 'code')->ignore($type?->id)],
             'default_days' => ['nullable', 'numeric', 'min:0', 'max:366'],
+            'gender' => ['nullable', Rule::in(array_keys(LeaveType::GENDERS))],
             'requires_attachment' => ['nullable', 'boolean'],
             'is_paid' => ['nullable', 'boolean'],
             'is_active' => ['nullable', 'boolean'],
@@ -118,6 +121,7 @@ class LeaveSettingsController extends Controller
             'name' => trim($data['name']),
             'code' => $data['code'],
             'default_days' => $data['default_days'] ?? null,
+            'gender' => $data['gender'] ?? null,
             'requires_attachment' => $request->boolean('requires_attachment'),
             'is_paid' => $request->boolean('is_paid'),
             'is_active' => $request->boolean('is_active'),

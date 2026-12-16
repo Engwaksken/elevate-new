@@ -6,6 +6,7 @@ use App\Models\LeaveBalance;
 use App\Models\LeaveRequest;
 use App\Models\LeaveType;
 use Carbon\CarbonPeriod;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 class LeaveService
@@ -24,6 +25,25 @@ class LeaveService
             }
         }
         return (float)$count;
+    }
+
+    /** Active leave types this person can request: gender-specific types only show for that gender. */
+    public function availableTypes(?Employee $employee): Collection
+    {
+        $types = LeaveType::where('is_active', true)->orderBy('name')->get();
+
+        return $employee ? $types->filter(fn (LeaveType $type) => $type->allows($employee->gender()))->values() : $types;
+    }
+
+    /** Tells staff without a recorded gender why some leave types are missing; null when nothing is hidden for that reason. */
+    public function genderNotice(Employee $employee): ?string
+    {
+        if ($employee->gender()) {
+            return null;
+        }
+        $names = LeaveType::where('is_active', true)->whereNotNull('gender')->orderBy('name')->pluck('name');
+
+        return $names->isEmpty() ? null : 'Your gender is not recorded, so '.$names->join(', ', ' and ').' cannot be requested yet. Add it in My Profile or ask HR.';
     }
 
     /**
@@ -63,6 +83,12 @@ class LeaveService
         $type = LeaveType::findOrFail($data['leave_type_id']);
         $days = (float) $data['days_requested'];
 
+        if (! $type->allows($employee->gender())) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['leave_type_id' => $employee->gender()
+                ? "{$type->name} is for {$type->gender} staff only."
+                : "{$type->name} is for {$type->gender} staff only and your gender is not recorded. Add it in My Profile or ask HR."]);
+        }
+
         if ($days <= 0) {
             throw \Illuminate\Validation\ValidationException::withMessages(['end_date' => 'The leave must include at least one working day (weekends and public holidays are not counted).']);
         }
@@ -94,7 +120,8 @@ class LeaveService
     /**
      * Create the year's balances for every current employee and every active
      * leave type with an allowance. Existing balances are left alone. Days
-     * already approved that year count as used; unused Annual Leave from the
+     * already approved that year count as used. Gender-specific types are set
+     * up only for staff recorded with that gender; unused Annual Leave from the
      * year before carries over up to the limit in Leave Settings.
      *
      * @return array{created:int, skipped:int}
@@ -102,7 +129,7 @@ class LeaveService
     public function setUpBalances(int $year): array
     {
         $types = LeaveType::where('is_active', true)->whereNotNull('default_days')->get();
-        $employees = Employee::where(fn ($q) => $q->whereNull('status')->orWhere('status', '!=', 'exited'))->get(['id']);
+        $employees = Employee::where(fn ($q) => $q->whereNull('status')->orWhere('status', '!=', 'exited'))->with('user.profile')->get(['id', 'user_id']);
         $carryMax = app(LeaveSettings::class)->carryOverMax();
         $created = $skipped = 0;
 
@@ -120,6 +147,9 @@ class LeaveService
         DB::transaction(function () use ($types, $employees, $year, $existing, $used, $previous, $carryMax, &$created, &$skipped) {
             foreach ($employees as $employee) {
                 foreach ($types as $type) {
+                    if (! $type->allows($employee->gender())) {
+                        continue;
+                    }
                     $key = $employee->id.':'.$type->id;
                     if ($existing->has($key)) {
                         $skipped++;

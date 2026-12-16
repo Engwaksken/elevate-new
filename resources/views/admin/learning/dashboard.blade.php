@@ -27,6 +27,7 @@
 @media(max-width:720px){.ld-months{grid-template-columns:repeat(3,1fr)}}
 </style>
 
+@include('admin.dashboard._tabs')
 <div class="admin-page-header">
     <div><span class="admin-eyebrow">Learning</span><h1>Learning Dashboard</h1>
         <p>Attendance and dropouts measured against enrolment, by course and cohort.</p></div>

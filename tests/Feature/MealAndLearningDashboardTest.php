@@ -166,8 +166,9 @@ class MealAndLearningDashboardTest extends TestCase
     {
         $html = $this->actingAs($this->staffWith(['programmes.manage', 'courses.view', 'meal.view']))->get(route('admin.learning.dashboard'))->getContent();
 
-        $this->assertStringContainsString('Learning Dashboard', $html);
-        $this->assertStringContainsString('MEAL Dashboard', $html);
+        // The other dashboards are tabs of this one.
+        $this->assertStringContainsString('My dashboard', $html);
+        $this->assertStringContainsString(route('admin.meal.dashboard'), $html);
         $this->assertStringNotContainsString('Programmes &amp; Learning', $html);
     }
 }

@@ -71,6 +71,8 @@ class ParticipantAuthController extends Controller
                 'district' => $data['district'] ?? null,
                 'location' => $data['location'] ?? null,
                 'is_pwd' => (bool) ($data['is_pwd'] ?? false),
+                'disability_types' => ! empty($data['is_pwd']) ? (array_values(array_filter($data['disability_types'] ?? [])) ?: null) : null,
+                'disability_other' => ! empty($data['is_pwd']) && in_array('other', $data['disability_types'] ?? [], true) ? ($data['disability_other'] ?? null) : null,
                 'education_level' => $data['education_level'] ?? null,
                 'employment_status' => $data['employment_status'] ?? null,
                 'career_interests' => $data['career_interests'] ?? null,

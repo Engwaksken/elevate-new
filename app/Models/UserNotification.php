@@ -62,6 +62,8 @@ class UserNotification extends Model
             'hr_policy_shared' => 'HR policy',
             'it_support_ticket' => 'IT support ticket',
             'procurement_evaluation', 'procurement_evaluation_report' => 'Quotation evaluation',
+            'payment_proof' => 'Supplier payment',
+            'payment_receipt' => 'Supplier receipt',
             null, '', 'general' => 'Notification',
             default => ucfirst(str_replace('_', ' ', $this->type)),
         };

@@ -15,6 +15,7 @@ use App\Services\AuditService;
 use App\Services\EnrolmentService;
 use App\Services\HR\EmployeeProvisioner;
 use App\Support\BranchScope;
+use App\Support\PersonalDetails;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -80,6 +81,10 @@ class UserController extends Controller
                 : $query->whereHas('employee', fn ($q) => $q->where('department_id', (int) $department));
         }
 
+        // Disability details are for people who manage accounts.
+        $canSeeDisability = $request->user()->hasPermission('users.edit');
+        PersonalDetails::filterUsers($query, $request, $canSeeDisability);
+
         if ($courseId = $request->integer('course_id')) {
             $query->whereHas('enrolments', fn ($q) => $q->where('course_id', $courseId));
         }
@@ -94,6 +99,11 @@ class UserController extends Controller
                 'Email' => 'email',
                 'Phone' => 'phone',
                 'Participant code' => 'participant_code',
+                'Gender' => fn ($u) => PersonalDetails::genderLabel($u->profile, ''),
+                ...($canSeeDisability ? [
+                    'PWD' => fn ($u) => $u->profile?->is_pwd ? 'Yes' : 'No',
+                    'Type of impairment' => fn ($u) => PersonalDetails::impairmentsLabel($u->profile),
+                ] : []),
                 'Type' => fn ($u) => ucfirst((string) $u->user_type),
                 'Joined Date' => 'created_at',
                 'Status' => fn ($u) => ucfirst((string) $u->status),
@@ -530,6 +540,7 @@ class UserController extends Controller
     {
         $data = $this->validated($request);
         $data = $this->limitToOwnBranches($data);
+        $details = PersonalDetails::validated($request);
         $roleIds = $this->validatedRoleIds($data['user_type'], $data['roles'] ?? []);
 
         // A blank password means "generate one": the user receives it by email as a
@@ -551,6 +562,7 @@ class UserController extends Controller
         $user->roles()->sync($roleIds);
         $this->syncAssignments($user, $data, $request->boolean('sync_assignments'), $enrolments);
         $this->syncEmployee($user, $request, $data);
+        PersonalDetails::save($user, $details);
 
         $emailed = $this->sendLoginDetails($user, $password);
 
@@ -618,6 +630,7 @@ class UserController extends Controller
                 if ($user->isStaff() && ! BranchScope::isLimited(auth()->user())) {
                     app(EmployeeProvisioner::class)->ensureFor($user, $row['department_id'], $row['department_id'] !== null);
                 }
+                PersonalDetails::save($user, $row['details']);
                 $audit->log('users', 'created', $user, [], $user->load('roles')->toArray() + ['source' => 'bulk upload']);
                 $created[] = [$user, $password];
             }
@@ -759,6 +772,7 @@ class UserController extends Controller
         $this->authoriseManage($user);
         $old = $user->load(['roles', 'branches', 'instructedCourses'])->toArray();
         $data = $this->limitToOwnBranches($this->validated($request, $user), $user);
+        $details = PersonalDetails::validated($request, $user->profile()->first());
         $roleIds = $this->validatedRoleIds($data['user_type'], $data['roles'] ?? []);
 
         if (
@@ -793,6 +807,7 @@ class UserController extends Controller
         $user->roles()->sync($roleIds);
         $this->syncAssignments($user, $data, $request->boolean('sync_assignments'), $enrolments);
         $this->syncEmployee($user, $request, $data);
+        PersonalDetails::save($user, $details);
 
         if ($oldRoleIds !== $newRoleIds) {
             app(\App\Services\NotificationDispatcher::class)->notify(

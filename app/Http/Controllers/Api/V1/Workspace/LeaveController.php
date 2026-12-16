@@ -25,11 +25,12 @@ class LeaveController extends Controller
     public function index(Request $request, LeaveService $service)
     {
         $employee = Employee::where('user_id', $request->user()->id)->first();
-        $types = LeaveType::where('is_active', true)->orderBy('name')->get();
+        $types = $service->availableTypes($employee);
         $year = now()->year;
 
         return response()->json([
             'has_staff_record' => (bool) $employee,
+            'notice' => $employee ? $service->genderNotice($employee) : null,
             'types' => $types->map(fn (LeaveType $t) => [
                 'id' => $t->id,
                 'name' => $t->name,

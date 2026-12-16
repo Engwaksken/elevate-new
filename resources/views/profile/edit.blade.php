@@ -42,6 +42,7 @@
 .eh-profile-card .eh-form-grid select:focus,
 .eh-profile-card .eh-form-grid textarea:focus{border-color:#800000;box-shadow:0 0 0 3px rgba(128,0,0,.08);outline:none;background:#fff}
 .eh-profile-card .eh-form-actions{margin-top:20px;padding-top:18px;border-top:1px solid #f0e7e7;display:flex;justify-content:flex-end}
+.eh-profile-card .eh-form-grid .pwd-options label{display:flex;font-weight:500;margin:0}
 .eh-profile-card .password-wrap{position:relative}
 .eh-profile-card .password-wrap input{padding-right:46px}
 @media(max-width:575px){.eh-profile-card{padding:18px}}
@@ -56,8 +57,8 @@
 $profile = $user->profile;
 $profileFormTabs = [
     'account' => ['label' => 'Account', 'icon' => 'fa-id-card', 'fields' => ['name', 'email', 'phone']],
-    'personal' => ['label' => 'Personal', 'icon' => 'fa-user', 'fields' => ['surname', 'given_name', 'other_name', 'gender', 'date_of_birth', 'branch_id']],
-    'location' => ['label' => 'Location', 'icon' => 'fa-location-dot', 'fields' => ['country', 'district', 'location', 'is_pwd']],
+    'personal' => ['label' => 'Personal', 'icon' => 'fa-user', 'fields' => ['surname', 'given_name', 'other_name', 'date_of_birth', 'branch_id', ...\App\Support\PersonalDetails::FIELDS]],
+    'location' => ['label' => 'Location', 'icon' => 'fa-location-dot', 'fields' => ['country', 'district', 'location']],
     'career' => ['label' => 'Career', 'icon' => 'fa-briefcase', 'fields' => ['education_level', 'employment_status', 'career_interests']],
     'preferences' => ['label' => 'Preferences', 'icon' => 'fa-bell', 'fields' => ['notifications', 'notifications.*']],
     'security' => ['label' => 'Security', 'icon' => 'fa-shield-halved', 'fields' => ['current_password', 'password', 'password_confirmation']],
@@ -82,9 +83,9 @@ $profileFormTabs = [
     <div><label>Surname</label><input name="surname" value="{{ old('surname',$profile?->surname) }}" placeholder="Enter your surname"></div>
     <div><label>Given Name</label><input name="given_name" value="{{ old('given_name',$profile?->given_name) }}" placeholder="Enter your given name"></div>
     <div><label>Other Name</label><input name="other_name" value="{{ old('other_name',$profile?->other_name) }}" placeholder="Enter other name if applicable"></div>
-    <div><label>Gender</label><select name="gender"><option value="">Select your gender</option>@foreach(['female'=>'Female','male'=>'Male','other'=>'Other','prefer_not_to_say'=>'Prefer not to say'] as $v=>$l)<option value="{{ $v }}" @selected(old('gender',$profile?->gender)===$v)>{{ $l }}</option>@endforeach</select></div>
     <div><label for="date_of_birth">Date of Birth</label><x-date-parts id="date_of_birth" name="date_of_birth" label="Date of birth" :value="old('date_of_birth', $profile?->date_of_birth)" :max-year="now()->year - 10" /></div>
     <div><label>Branch</label><select name="branch_id"><option value="">Select your branch</option>@foreach($branches as $branch)<option value="{{ $branch->id }}" @selected((string)old('branch_id',$profile?->branch_id)===(string)$branch->id)>{{ $branch->name }}</option>@endforeach</select></div>
+    @include('partials.personal-details-fields', ['profile' => $profile, 'id' => 'profile', 'useOld' => true, 'optionalType' => true, 'leaveHint' => $user->isStaff()])
 </div>
 </div>
 </x-form-tab>
@@ -95,7 +96,6 @@ $profileFormTabs = [
     <div><label>Country</label><input name="country" value="{{ old('country',$profile?->country) }}" placeholder="e.g. Uganda"></div>
     <div><label>District</label><input name="district" value="{{ old('district',$profile?->district) }}" placeholder="e.g. Kampala"></div>
     <div class="full"><label>Location</label><input name="location" value="{{ old('location',$profile?->location) }}" placeholder="Town, city or community"></div>
-    <div><label>Person with Disability</label><select name="is_pwd"><option value="0" @selected(!(bool)old('is_pwd',$profile?->is_pwd ?? false))>No</option><option value="1" @selected((bool)old('is_pwd',$profile?->is_pwd ?? false))>Yes</option></select></div>
 </div>
 </div>
 </x-form-tab>

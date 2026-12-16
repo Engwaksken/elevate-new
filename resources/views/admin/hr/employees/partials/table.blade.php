@@ -2,7 +2,7 @@
 <table class="admin-table">
     <thead><tr>
         @if($canManageEmployees && ($selectable ?? false))<th><input type="checkbox" data-employee-select-all aria-label="Select all employees"></th>@endif
-        <th>Employee</th><th>Department / position</th><th>Employee no.</th><th>Status</th><th>HR file</th><th>Actions</th>
+        <th>Employee</th><th>Department / position</th><th>Gender</th><th>Employee no.</th><th>Status</th><th>HR file</th><th>Actions</th>
     </tr></thead>
     <tbody>
     @forelse($members as $employee)
@@ -13,6 +13,7 @@
             @if($canManageEmployees && ($selectable ?? false))<td><input type="checkbox" data-row-select value="{{ $employee->id }}" aria-label="Select {{ $name }}"></td>@endif
             <td><a href="{{ route('admin.hr.employees.show', $employee) }}"><strong>{{ $name }}</strong></a><small class="admin-cell-hint">{{ data_get($employee, 'user.email') }}</small></td>
             <td>{{ $departmentNames[$employee->department_id] ?? 'No department' }}<small class="admin-cell-hint">{{ $positionNames[$employee->position_id] ?? 'No position' }}</small></td>
+            <td>{{ \App\Support\PersonalDetails::genderLabel($employee->user?->profile) }}@if($canManageEmployees && $employee->user?->profile?->is_pwd)<small class="admin-cell-hint" title="{{ \App\Support\PersonalDetails::impairmentsLabel($employee->user->profile) ?: 'Type of impairment not recorded' }}">PWD</small>@endif</td>
             <td>{{ $employee->employee_number }}@if($employee->user && ! $employee->user->isStaff())<small class="admin-cell-hint">Not a staff account</small>@endif<small class="admin-cell-hint">{{ $employee->employment_type ?: '—' }}</small></td>
             <td><span class="status-chip {{ $employee->status }}">{{ ucfirst(str_replace('_', ' ', $employee->status)) }}</span></td>
             <td>@if($hrRow)<span class="status-chip {{ $outstanding ? 'on_hold' : 'active' }}">{{ $outstanding ? $outstanding.' outstanding' : 'Complete' }}</span>@else<span class="status-chip">Not assessed</span>@endif</td>
@@ -28,7 +29,7 @@
             </div></td>
         </tr>
     @empty
-        <tr><td colspan="7"><div class="admin-empty">No employees in this section.</div></td></tr>
+        <tr><td colspan="8"><div class="admin-empty">No employees in this section.</div></td></tr>
     @endforelse
     </tbody>
 </table>

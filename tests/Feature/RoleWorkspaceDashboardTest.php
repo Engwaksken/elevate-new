@@ -45,7 +45,9 @@ class RoleWorkspaceDashboardTest extends TestCase
         $cases = [
             'program-officer' => ['Programmes', 'Active programmes'],
             'meal-lead' => ['Monitoring, Evaluation &amp; Learning', 'Active indicators'],
-            'procurement-officer' => ['Procurement &amp; Finance', 'Open purchase requests'],
+            'procurement-officer' => ['Procurement', 'Supplier receipts to follow up'],
+            'finance' => ['Finance', 'Approved vouchers to pay'],
+            'accountant' => ['Finance', 'Payrolls to check'],
             'asset-stores-officer' => ['Assets &amp; Stores', 'Active assets'],
             'placement-officer' => ['Jobs &amp; Placement', 'Published jobs'],
             'mentorship-coordinator' => ['Mentorship &amp; Careers', 'Approved mentors'],
@@ -67,7 +69,7 @@ class RoleWorkspaceDashboardTest extends TestCase
     {
         $this->actingAs($this->staffWith('hr', 'finance'))->get(route('admin.dashboard'))->assertOk()
             ->assertSee('role="tablist"', false)
-            ->assertSeeInOrder(['Human Resources', 'Procurement &amp; Finance'], false);
+            ->assertSeeInOrder(['Human Resources', 'Finance'], false);
     }
 
     public function test_administrators_get_approvals_first_and_keep_the_organisation_overview(): void

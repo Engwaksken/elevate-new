@@ -1206,6 +1206,14 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff'])->group(fun
             Route::get('/contracts/{contract}/signed-copy','signedCopy')->middleware('permission:procurement.view')->name('contracts.signed-copy');
         });
 
+        // Payments made to suppliers: proof of payment and the supplier's receipt.
+        Route::controller(\App\Http\Controllers\Admin\Procurement\SupplierPaymentController::class)->prefix('payments')->name('payments.')->group(function () {
+            Route::get('/','index')->middleware('permission:procurement.view')->name('index');
+            Route::get('/{voucher}/{kind}/{file}','file')->whereIn('kind',['proof','receipt'])->whereNumber('file')->middleware('permission:procurement.view|finance.view|finance.manage|finance.approve')->name('file');
+            Route::post('/{voucher}/remind','remind')->middleware('permission:procurement.create')->name('remind');
+            Route::post('/{voucher}/receipt','receipt')->middleware('permission:procurement.create')->name('receipt');
+        });
+
         Route::get('/purchase-orders',[PurchaseOrderController::class,'index'])->middleware('permission:procurement.view')->name('purchase-orders.index');
         Route::post('/purchase-orders',[PurchaseOrderController::class,'store'])->middleware('permission:procurement.approve')->name('purchase-orders.store');
 
@@ -1907,6 +1915,7 @@ Route::prefix('admin/finance')->name('admin.finance.')->middleware(['auth', 'sta
         Route::post('/', 'store')->middleware('permission:finance.manage')->name('store');
         Route::post('/{voucher}/approve', 'approve')->middleware('permission:finance.approve')->name('approve');
         Route::post('/{voucher}/pay', 'pay')->middleware('permission:finance.manage')->name('pay');
+        Route::post('/{voucher}/proof', 'proof')->middleware('permission:finance.manage')->name('proof');
         Route::post('/{voucher}/cancel', 'cancel')->middleware('permission:finance.manage|finance.approve')->name('cancel');
         Route::get('/{voucher}/pdf', 'pdf')->middleware($view)->name('pdf');
     });

@@ -9,7 +9,7 @@
     $fromRequisition = (int) request('from_requisition');
 @endphp
 <div class="admin-page-header">
-    <div><span class="admin-eyebrow">Finance</span><h1>Payment vouchers</h1><p>Prepare a voucher from an approved requisition or a purchase order. Someone other than the preparer approves it, then it is marked paid with the payment reference.</p></div>
+    <div><span class="admin-eyebrow">Finance</span><h1>Payment vouchers</h1><p>Prepare a voucher from an approved requisition or a purchase order. Someone other than the preparer approves it, then it is marked paid with the payment reference. Suppliers are sent the proof of payment.</p></div>
     <div class="admin-page-actions">@if($canManage)<button type="button" class="btn btn-primary" data-modal-open="newVoucher"><i class="fas fa-plus" aria-hidden="true"></i> Prepare voucher</button>@endif</div>
 </div>
 @include('admin.finance.partials.nav')
@@ -50,6 +50,11 @@
             @if($voucher->status === 'approved' && $canManage)
                 <button type="button" class="btn btn-primary btn-sm" data-modal-open="pay{{ $voucher->id }}">Mark paid</button>
             @endif
+            @foreach($voucher->proof_documents ?? [] as $i => $file)<a class="btn-icon" href="{{ route('admin.procurement.payments.file', [$voucher, 'proof', $i]) }}" aria-label="Proof of payment: {{ $file['name'] }}" title="Proof of payment: {{ $file['name'] }}"><i class="fas fa-paperclip" aria-hidden="true"></i></a>@endforeach
+            @foreach($voucher->receipt_documents ?? [] as $i => $file)<a class="btn-icon" href="{{ route('admin.procurement.payments.file', [$voucher, 'receipt', $i]) }}" aria-label="Supplier receipt: {{ $file['name'] }}" title="Supplier receipt: {{ $file['name'] }}"><i class="fas fa-receipt" aria-hidden="true"></i></a>@endforeach
+            @if($voucher->status === 'paid' && $canManage && $voucher->isSupplierPayment() && ! $voucher->receipt_recorded_at)
+                <button type="button" class="btn btn-outline btn-sm" data-modal-open="sendProof{{ $voucher->id }}">{{ $voucher->proof_sent_at ? 'Send proof again' : 'Send proof' }}</button>
+            @endif
             @if(in_array($voucher->status, ['draft', 'approved'], true) && ($canManage || $canApprove))
                 <button type="button" class="btn-icon danger" data-modal-open="cancel{{ $voucher->id }}" aria-label="Cancel {{ $voucher->voucher_number }}" title="Cancel"><i class="fas fa-ban" aria-hidden="true"></i></button>
             @endif
@@ -65,13 +70,24 @@
 <datalist id="bankAccounts">@foreach($accounts as $account)<option value="{{ $account }}">@endforeach</datalist>
 @foreach($vouchers as $voucher)
     @if($voucher->status === 'approved' && $canManage)
-    <div class="eh-modal" id="pay{{ $voucher->id }}" aria-hidden="true"><div class="eh-modal-dialog">
+    <div class="eh-modal" id="pay{{ $voucher->id }}" aria-hidden="true" @if((int) old('_voucher') === $voucher->id) data-modal-autoopen @endif><div class="eh-modal-dialog">
     <div class="eh-modal-header"><div><h2>Mark {{ $voucher->voucher_number }} paid</h2><p>{{ $voucher->payee_name }} · {{ $voucher->currency }} {{ number_format((float) $voucher->amount, 2) }}</p></div><button type="button" class="eh-modal-close" data-modal-close aria-label="Close"><i class="fas fa-xmark" aria-hidden="true"></i></button></div>
-    <form method="POST" action="{{ route('admin.finance.vouchers.pay', $voucher) }}">@csrf<div class="eh-modal-body"><div class="modal-grid">
-        <div class="form-group"><label for="ref{{ $voucher->id }}">Payment reference *</label><input id="ref{{ $voucher->id }}" name="payment_reference" required placeholder="Bank ref, cheque or transaction ID"></div>
+    <form method="POST" action="{{ route('admin.finance.vouchers.pay', $voucher) }}" enctype="multipart/form-data">@csrf<input type="hidden" name="_voucher" value="{{ $voucher->id }}"><div class="eh-modal-body"><div class="modal-grid">
+        <div class="form-group"><label for="ref{{ $voucher->id }}">Payment reference *</label><input id="ref{{ $voucher->id }}" name="payment_reference" value="{{ (int) old('_voucher') === $voucher->id ? old('payment_reference') : '' }}" required placeholder="Bank ref, cheque or transaction ID"></div>
         <div class="form-group"><label for="paid{{ $voucher->id }}">Paid on</label><input id="paid{{ $voucher->id }}" type="date" name="paid_on" value="{{ now()->format('Y-m-d') }}"></div>
         <div class="form-group full"><label for="acct{{ $voucher->id }}">Paid from account</label><input id="acct{{ $voucher->id }}" name="paid_from_account" list="bankAccounts" maxlength="120" placeholder="e.g. Stanbic UGX operations"><small class="form-hint">Used in the monthly reconciliation. You can also set it there.</small></div>
+        <div class="form-group full"><label for="proof{{ $voucher->id }}">Proof of payment{{ $voucher->isSupplierPayment() ? ' *' : '' }}</label><input id="proof{{ $voucher->id }}" type="file" name="proof[]" multiple data-max-files="{{ \App\Models\PaymentVoucher::MAX_FILES }}" accept=".pdf,.jpg,.jpeg,.png"><small class="form-hint">Bank slip or transfer confirmation. PDF or image, up to 5 MB each.</small></div>
+        @if($voucher->isSupplierPayment())<div class="form-group full"><label for="mail{{ $voucher->id }}">Supplier email</label><input id="mail{{ $voucher->id }}" type="email" name="supplier_email" maxlength="190" value="{{ $voucher->proof_sent_to ?: $voucher->supplier?->email }}"><small class="form-hint">The proof of payment goes here and to the procurement officer, and asks the supplier for a receipt.</small></div>@endif
     </div></div><div class="eh-modal-footer"><button type="button" class="btn btn-outline" data-modal-close>Cancel</button><button class="btn btn-primary">Mark paid</button></div></form>
+    </div></div>
+    @endif
+    @if($voucher->status === 'paid' && $canManage && $voucher->isSupplierPayment() && ! $voucher->receipt_recorded_at)
+    <div class="eh-modal" id="sendProof{{ $voucher->id }}" aria-hidden="true" @if((int) old('_voucher') === $voucher->id) data-modal-autoopen @endif><div class="eh-modal-dialog">
+    <div class="eh-modal-header"><div><h2>Send proof of payment</h2><p>{{ $voucher->payee_name }} · {{ $voucher->voucher_number }}</p></div><button type="button" class="eh-modal-close" data-modal-close aria-label="Close"><i class="fas fa-xmark" aria-hidden="true"></i></button></div>
+    <form method="POST" action="{{ route('admin.finance.vouchers.proof', $voucher) }}" enctype="multipart/form-data">@csrf<input type="hidden" name="_voucher" value="{{ $voucher->id }}"><div class="eh-modal-body"><div class="modal-grid">
+        <div class="form-group full"><label for="proof{{ $voucher->id }}">Proof of payment{{ $voucher->proof_documents ? '' : ' *' }}</label><input id="proof{{ $voucher->id }}" type="file" name="proof[]" multiple data-max-files="{{ \App\Models\PaymentVoucher::MAX_FILES }}" accept=".pdf,.jpg,.jpeg,.png"><small class="form-hint">{{ $voucher->proof_documents ? 'Leave empty to send the file already attached, or choose files to replace it.' : 'Bank slip or transfer confirmation. PDF or image, up to 5 MB each.' }}</small></div>
+        <div class="form-group full"><label for="mail{{ $voucher->id }}">Supplier email</label><input id="mail{{ $voucher->id }}" type="email" name="supplier_email" maxlength="190" value="{{ $voucher->proof_sent_to ?: $voucher->supplier?->email }}"><small class="form-hint">The proof of payment goes here and to the procurement officer, and asks the supplier for a receipt.</small></div>
+    </div></div><div class="eh-modal-footer"><button type="button" class="btn btn-outline" data-modal-close>Cancel</button><button class="btn btn-primary">Send</button></div></form>
     </div></div>
     @endif
     @if(in_array($voucher->status, ['draft', 'approved'], true) && ($canManage || $canApprove))
@@ -111,7 +127,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const form = document.querySelector('[data-voucher-form]');
     const sync = () => { const v = form.querySelector('[name=source]:checked')?.value; form.querySelectorAll('[data-source]').forEach(el => { el.hidden = el.dataset.source !== v; }); };
     form.addEventListener('change', sync); sync();
-    @if($fromRequisition || $errors->any()) document.querySelector('[data-modal-open="newVoucher"]')?.click(); @endif
+    @if($fromRequisition || old('source')) document.querySelector('[data-modal-open="newVoucher"]')?.click(); @endif
 });
 </script>
 @endif

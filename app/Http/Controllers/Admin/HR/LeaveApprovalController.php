@@ -142,6 +142,11 @@ class LeaveApprovalController extends Controller
         ]);
         unset($data['leave_id']);
 
+        $type = LeaveType::findOrFail($data['leave_type_id']);
+        if ($type->excludes($leave->employee?->gender())) {
+            throw ValidationException::withMessages(['leave_type_id' => "{$type->name} is for {$type->gender} staff only."]);
+        }
+
         $data['days_requested'] = $service->workingDays($data['start_date'], $data['end_date']);
         if ($data['days_requested'] <= 0) {
             throw ValidationException::withMessages(['end_date' => 'The leave must include at least one working day.']);

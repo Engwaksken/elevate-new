@@ -15,7 +15,9 @@ use App\Models\User;
 use App\Services\AuditService;
 use App\Services\HR\EmployeeProvisioner;
 use App\Services\HR\HrComplianceService;
+use App\Support\EmployeeDirectoryAccess;
 use App\Support\EmployeeNumber;
+use App\Support\PersonalDetails;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
@@ -36,7 +38,9 @@ class EmployeeController extends Controller
         $showAll=$request->get('people')==='all';
         $staffOnly=fn($q)=>$q->whereHas('user',fn($u)=>$u->where('user_type','staff'));
 
-        $query=Employee::with(['user','supervisor'])->latest();
+        $query=Employee::with(['user.profile','supervisor'])->latest();
+        // Disability details are for people who manage employee records.
+        $canSeeDisability=EmployeeDirectoryAccess::canManage($request->user());
         if(! $showAll) $staffOnly($query);
         if($department=$request->get('department')) $query->where('department_id',$department);
 
@@ -55,6 +59,10 @@ class EmployeeController extends Controller
 
         if($status=$request->get('status')) $query->where('status',$status);
 
+        if($request->filled('gender') || ($canSeeDisability && $request->filled('pwd'))){
+            $query->whereHas('user',fn($u)=>PersonalDetails::filterUsers($u,$request,$canSeeDisability));
+        }
+
         if($format=$this->exportFormat($request)){
             $departments=Department::pluck('name','id');
             $positions=Position::pluck('title','id');
@@ -63,6 +71,11 @@ class EmployeeController extends Controller
                 'Employee'=>'user.name',
                 'Email'=>'user.email',
                 'Employee No.'=>'employee_number',
+                'Gender'=>fn($e)=>PersonalDetails::genderLabel($e->user?->profile,''),
+                ...($canSeeDisability ? [
+                    'PWD'=>fn($e)=>$e->user?->profile?->is_pwd ? 'Yes' : 'No',
+                    'Type of impairment'=>fn($e)=>PersonalDetails::impairmentsLabel($e->user?->profile),
+                ] : []),
                 'Department'=>fn($e)=>$departments[$e->department_id]??'',
                 'Job title'=>fn($e)=>$positions[$e->position_id]??'',
                 'Employment Type'=>fn($e)=>str_replace('_',' ',(string)$e->employment_type),
@@ -101,16 +114,22 @@ class EmployeeController extends Controller
                 'active'=>$base()->where('status','active')->count(),
                 'probation'=>$base()->where('status','probation')->count(),
                 'on_leave'=>$base()->where('status','on_leave')->count(),
+                'female'=>$base()->whereHas('user.profile',fn($p)=>$p->where('gender','female'))->count(),
+                'male'=>$base()->whereHas('user.profile',fn($p)=>$p->where('gender','male'))->count(),
+                'no_gender'=>$base()->whereDoesntHave('user.profile',fn($p)=>$p->whereNotNull('gender'))->count(),
+                'pwd'=>$canSeeDisability ? $base()->whereHas('user.profile',fn($p)=>$p->where('is_pwd',true))->count() : null,
             ],
         ]);
     }
 
     public function store(Request $request, HrComplianceService $compliance, AuditService $audit)
     {
+        $details=PersonalDetails::validated($request,User::find($request->input('user_id'))?->profile);
         $data=$this->validated($request);
         $data['employee_number']=$data['employee_number'] ?? EmployeeNumber::next();
         $employee=Employee::create($data);
         \App\Support\RoleJobTitles::fillBlank($employee);
+        if($employee->user) PersonalDetails::save($employee->user,$details);
         $audit->log('employees','created',$employee,[],$employee->fresh()->toArray());
 
         $shared=$employee->user ? $compliance->onboard($employee->user,$request->user()) : 0;
@@ -123,7 +142,9 @@ class EmployeeController extends Controller
         $old=$employee->toArray();
         // A record always stays with its own account.
         $request->merge(['user_id'=>$employee->user_id]);
+        $details=PersonalDetails::validated($request,$employee->user?->profile);
         $employee->update($this->validated($request,$employee));
+        if($employee->user) PersonalDetails::save($employee->user,$details);
         \App\Support\RoleJobTitles::fillBlank($employee->fresh());
         $audit->log('employees','updated',$employee,$old,$employee->fresh()->toArray());
 
@@ -156,7 +177,7 @@ class EmployeeController extends Controller
 
     public function show(Employee $employee, HrComplianceService $compliance)
     {
-        $employee->load(['user','supervisor','contracts']);
+        $employee->load(['user.profile','supervisor','contracts']);
         $user=$employee->user;
 
         return view('admin.hr.employees.show',[

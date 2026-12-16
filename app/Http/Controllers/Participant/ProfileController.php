@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Participant;
 
 use App\Http\Controllers\Controller;
 use App\Models\Branch;
+use App\Support\PersonalDetails;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -49,12 +50,10 @@ class ProfileController extends Controller
             'surname'=>['nullable','string','max:255'],
             'given_name'=>['nullable','string','max:255'],
             'other_name'=>['nullable','string','max:255'],
-            'gender'=>['nullable',Rule::in(['female','male','other','prefer_not_to_say'])],
             'date_of_birth'=>['nullable','date','before_or_equal:today'],
             'country'=>['nullable','string','max:255'],
             'district'=>['nullable','string','max:255'],
             'location'=>['nullable','string','max:255'],
-            'is_pwd'=>['nullable','boolean'],
             'education_level'=>['nullable','string','max:255','not_in:Other'],
             'education_level_other'=>['nullable','string','max:255'],
             'employment_status'=>['nullable','string','max:255'],
@@ -69,6 +68,9 @@ class ProfileController extends Controller
             ],
         ]);
 
+        // Telling us the type of disability is optional on your own profile.
+        $details=PersonalDetails::validated($request,$user->profile,false);
+
         if(!empty($data['password'])){
             if(
                 empty($data['current_password'])
@@ -80,7 +82,7 @@ class ProfileController extends Controller
             }
         }
 
-        DB::transaction(function() use($user,$data){
+        DB::transaction(function() use($user,$data,$details){
             $categories = array_keys(\App\Support\NotificationPreferences::CATEGORIES);
             $enabled = array_values(array_intersect($categories, $data['notifications'] ?? []));
 
@@ -104,17 +106,15 @@ class ProfileController extends Controller
                     'surname'=>$data['surname'] ?? null,
                     'given_name'=>$data['given_name'] ?? null,
                     'other_name'=>$data['other_name'] ?? null,
-                    'gender'=>$data['gender'] ?? null,
                     'date_of_birth'=>$data['date_of_birth'] ?? null,
                     'country'=>$data['country'] ?? null,
                     'district'=>$data['district'] ?? null,
                     'location'=>$data['location'] ?? null,
-                    'is_pwd'=>(bool)($data['is_pwd'] ?? false),
                     'education_level'=>$data['education_level'] ?? null,
                     'employment_status'=>$data['employment_status'] ?? null,
                     'career_interests'=>$data['career_interests'] ?? null,
                     'preferred_language'=>'en',
-                ]
+                ]+$details
             );
         });
 

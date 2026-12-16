@@ -38,9 +38,10 @@ class HrDashboardController extends Controller
             'currentLeave' => LeaveRequest::with(['employee.user', 'leaveType'])
                 ->where('status', 'hr_approved')->whereDate('start_date', '<=', today())->whereDate('end_date', '>=', today())
                 ->orderBy('end_date')->limit(30)->get(),
-            'leaveBalances' => LeaveBalance::with(['employee.user', 'leaveType'])->where('year', (string) now()->year)
+            'leaveBalances' => LeaveBalance::with(['employee.user.profile', 'leaveType'])->where('year', (string) now()->year)
                 ->whereHas('employee', fn ($q) => $q->whereNotIn('status', ['exited']))
-                ->orderBy('employee_id')->orderBy('leave_type_id')->limit(100)->get(),
+                ->orderBy('employee_id')->orderBy('leave_type_id')->limit(100)->get()
+                ->reject(fn ($b) => (float) $b->used === 0.0 && $b->leaveType?->excludes($b->employee?->gender())),
             'upcomingContracts' => EmploymentContract::with('employee.user')->where('status', 'active')
                 ->whereNotNull('end_date')->whereBetween('end_date', [today(), today()->addMonths(3)])
                 ->orderBy('end_date')->limit(10)->get(),

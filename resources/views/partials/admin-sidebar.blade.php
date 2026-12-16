@@ -217,7 +217,7 @@
             'colour' => 'overview',
             'section' => 'Workspace',
             'items' => [
-                ['route' => 'admin.dashboard', 'label' => 'Dashboard', 'icon' => 'fa-gauge-high', 'permissions' => [], 'keywords' => 'home overview'],
+                ['route' => 'admin.dashboard', 'label' => 'Dashboard', 'icon' => 'fa-gauge-high', 'permissions' => [], 'active' => \App\Support\DashboardAreas::routes(), 'keywords' => 'home overview procurement finance meal learning projects executive'],
                 ['route' => 'calendar.index', 'label' => 'Calendar', 'icon' => 'fa-calendar-days', 'permissions' => [], 'keywords' => 'schedule meetings'],
                 ['route' => 'admin.chat.index', 'label' => 'Chat', 'icon' => 'fa-comments', 'permissions' => [], 'active' => ['admin.chat.*'], 'keywords' => 'messages colleagues'],
             ],
@@ -295,9 +295,6 @@
             'colour' => 'meal',
             'section' => 'Monitoring & evaluation',
             'items' => [
-                ['route' => 'admin.meal.dashboard', 'label' => 'MEAL Dashboard', 'icon' => 'fa-bullseye', 'permissions' => ['meal.view'], 'keywords' => 'impact programmes projects surveys results framework indicators'],
-                ['route' => 'admin.learning.dashboard', 'label' => 'Learning Dashboard', 'icon' => 'fa-chart-pie',
-                    'permissions' => \App\Http\Controllers\Admin\LearningDashboardController::PERMISSIONS, 'keywords' => 'attendance dropouts enrolment completion rates'],
                 ['route' => 'admin.meal.reports.index', 'label' => 'MEAL Reports', 'icon' => 'fa-file-lines', 'permissions' => \App\Support\MealAccess::VIEW, 'active' => ['admin.meal.reports.*'], 'keywords' => 'monthly quarterly annual course call report donor generate pdf'],
                 ['route' => 'admin.meal.stories.index', 'label' => 'Success Stories', 'icon' => 'fa-star', 'permissions' => \App\Support\MealAccess::VIEW, 'active' => ['admin.meal.stories.*'], 'keywords' => 'stories of change testimonials case studies impact'],
                 ['route' => 'admin.workspace.planning-meal', 'label' => 'Workplans & Indicators', 'icon' => 'fa-chart-line',
@@ -330,10 +327,10 @@
             'colour' => 'procurement',
             'section' => 'Organisation',
             'items' => [
-                ['route' => 'admin.procurement.dashboard', 'label' => 'Procurement Dashboard', 'icon' => 'fa-gauge-high', 'permissions' => ['procurement.view'], 'active' => ['admin.procurement.dashboard'], 'keywords' => 'concept notes approved delivery payment status order value'],
                 ['route' => 'admin.procurement.requests.index', 'label' => 'Purchase Requests', 'icon' => 'fa-cart-shopping', 'permissions' => ['procurement.view'], 'active' => ['admin.procurement.requests.*', 'admin.procurement.quotations.*', 'admin.procurement.report'], 'keywords' => 'procurement quotations evaluation award contract sourcing rfq'],
                 ['route' => 'admin.procurement.suppliers.index', 'label' => 'Suppliers', 'icon' => 'fa-truck-field', 'permissions' => ['procurement.view'], 'active' => ['admin.procurement.suppliers.*'], 'keywords' => 'vendors pre-qualify'],
                 ['route' => 'admin.procurement.purchase-orders.index', 'label' => 'Purchase Orders', 'icon' => 'fa-file-invoice', 'permissions' => ['procurement.view'], 'active' => ['admin.procurement.purchase-orders.*'], 'keywords' => 'lpo receipts goods received delivery'],
+                ['route' => 'admin.procurement.payments.index', 'label' => 'Supplier Payments', 'icon' => 'fa-money-check-dollar', 'permissions' => ['procurement.view'], 'active' => ['admin.procurement.payments.*'], 'keywords' => 'proof of payment pop receipt reminder paid'],
             ],
         ],
         [
@@ -398,7 +395,7 @@
                 'colour' => 'delivery',
                 'open' => true,
                 'items' => [
-                    ['route' => 'admin.dashboard', 'label' => 'Dashboard', 'icon' => 'fa-gauge-high', 'permissions' => [], 'keywords' => 'home overview'],
+                    ['route' => 'admin.dashboard', 'label' => 'Dashboard', 'icon' => 'fa-gauge-high', 'permissions' => [], 'active' => \App\Support\DashboardAreas::routes(), 'keywords' => 'home overview procurement finance meal learning projects executive'],
                     ['route' => 'admin.my-courses', 'label' => 'My Courses', 'icon' => 'fa-chalkboard-user', 'permissions' => [], 'keywords' => 'classes teaching'],
                     ['route' => 'instructor.appointments.index', 'label' => 'Appointments', 'icon' => 'fa-calendar-check', 'permissions' => [], 'active' => ['instructor.appointments.*'], 'badge' => $appointmentPending, 'keywords' => 'bookings'],
                     ['route' => 'admin.elearning.timetable.index', 'label' => 'Course Timetables', 'icon' => 'fa-calendar-week', 'permissions' => [], 'keywords' => 'classes sessions schedule'],

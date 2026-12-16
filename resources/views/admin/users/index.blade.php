@@ -141,6 +141,9 @@
     </select>
     @endunless
 
+    <select name="gender" aria-label="Gender"><option value="">All genders</option>@foreach(\App\Support\PersonalDetails::GENDERS as $value => $label)<option value="{{ $value }}" @selected(request('gender')===$value)>{{ $label }}</option>@endforeach<option value="none" @selected(request('gender')==='none')>Not recorded</option></select>
+    @if($canEditUsers)<select name="pwd" aria-label="Person with disability"><option value="">PWD: all</option><option value="yes" @selected(request('pwd')==='yes')>PWD only</option><option value="no" @selected(request('pwd')==='no')>Not PWD</option></select>@endif
+
     <select name="course_id">
         <option value="">All courses</option>
         @foreach($courses as $course)
@@ -162,7 +165,7 @@
     </select>
 
     <button class="btn btn-primary btn-sm" data-auto-filter-submit>Apply</button>
-    @if(collect(request()->only(['search','user_type','status','branch_id','department_id','course_id','cohort_id']))->filter(fn ($v) => filled($v))->isNotEmpty())
+    @if(collect(request()->only(['search','user_type','status','branch_id','department_id','gender','pwd','course_id','cohort_id']))->filter(fn ($v) => filled($v))->isNotEmpty())
         <a href="{{ $isParticipantsView ? route('admin.participants.index') : route('admin.users.index') }}" class="btn btn-outline btn-sm"><i class="fas fa-xmark"></i> Clear filters</a>
     @endif
 </form>
@@ -237,6 +240,7 @@
     <th>User</th>
     <th>Phone</th>
     <th>Type</th>
+    <th>Gender</th>
     <th>Joined Date</th>
     <th>Status</th>
     <th>Roles</th>
@@ -258,6 +262,7 @@
     </td>
     <td>{{ $user->phone ?: '-' }}</td>
     <td>{{ ucfirst($user->user_type) }}</td>
+    <td>{{ \App\Support\PersonalDetails::genderLabel($user->profile, '-') }}@if($canEditUsers && $user->profile?->is_pwd)<small class="admin-cell-hint" title="{{ \App\Support\PersonalDetails::impairmentsLabel($user->profile) ?: 'Type of impairment not recorded' }}">PWD</small>@endif</td>
     <td>{{ $user->created_at?->format('d M Y') ?: '-' }}</td>
     <td><span class="status-chip {{ $user->status }}">{{ ucfirst($user->status) }}</span></td>
     <td>
@@ -336,7 +341,7 @@
     </td>
 </tr>
 @empty
-<tr><td colspan="{{ $canBulkSelect ? 10 : 9 }}"><div class="admin-empty">No users found.</div></td></tr>
+<tr><td colspan="{{ $canBulkSelect ? 11 : 10 }}"><div class="admin-empty">No users found.</div></td></tr>
 @endforelse
 </tbody>
 </table>
@@ -351,6 +356,7 @@
     $roleGroups = \App\Support\RoleGroups::group($roles);
     $userFormTabs = [
         'account' => ['label' => 'Account', 'icon' => 'fa-id-card', 'fields' => ['name', 'email', 'phone']],
+        'personal' => ['label' => 'Gender & Disability', 'icon' => 'fa-person', 'fields' => \App\Support\PersonalDetails::FIELDS],
         'access' => ['label' => 'Roles & Access', 'icon' => 'fa-user-shield', 'fields' => ['user_type', 'status', 'roles', 'roles.*']],
         'assignments' => ['label' => 'Department & Branches', 'icon' => 'fa-building', 'fields' => ['department_id', 'branches', 'branches.*', 'courses', 'courses.*']],
         'security' => ['label' => 'Security', 'icon' => 'fa-lock', 'fields' => ['password', 'password_confirmation']],
@@ -376,6 +382,10 @@
     <div class="form-group"><label>Phone</label><input name="phone" value="{{ old('phone') }}"></div>
 </div>
 </x-form-tab>
+
+<x-form-tab name="personal"><div class="modal-grid">
+@include('partials.personal-details-fields', ['profile' => null, 'id' => 'create-user', 'useOld' => ! old('_edit_user')])
+</div></x-form-tab>
 
 <x-form-tab name="access">
 <div class="modal-grid">
@@ -446,6 +456,10 @@
     <div class="form-group"><label>Phone</label><input name="phone" value="{{ $user->phone }}"></div>
 </div>
 </x-form-tab>
+
+<x-form-tab name="personal"><div class="modal-grid">
+@include('partials.personal-details-fields', ['profile' => $user->profile, 'id' => 'edit-user-'.$user->id, 'useOld' => (int) old('_edit_user') === $user->id])
+</div></x-form-tab>
 
 <x-form-tab name="access">
 <div class="modal-grid">

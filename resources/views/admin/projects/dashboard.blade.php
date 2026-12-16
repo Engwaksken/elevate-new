@@ -1,6 +1,7 @@
 @extends('layouts.admin')
 @section('title','Project Overview | ElevateHer360 Administration')
 @section('content')
+@include('admin.dashboard._tabs')
 <div class="admin-page-header"><div><span class="admin-eyebrow">Programmes &amp; Projects</span><h1>Project Overview</h1><p>Project owners, delivery progress and activities needing follow-up.</p></div><div class="admin-page-actions"><a class="btn btn-outline" href="{{ route('admin.projects.index') }}">Manage projects</a></div></div>
 <div class="admin-stats-grid compact">
 @foreach([['total','All projects','fa-diagram-project'],['active','Active projects','fa-play'],['follow_up','Activities needing follow-up','fa-bell']] as [$key,$label,$icon])

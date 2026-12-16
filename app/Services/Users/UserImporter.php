@@ -7,6 +7,7 @@ use App\Models\Branch;
 use App\Models\Department;
 use App\Models\Role;
 use App\Models\User;
+use App\Support\PersonalDetails;
 use App\Support\SpreadsheetImport;
 
 /**
@@ -25,6 +26,10 @@ class UserImporter extends SpreadsheetImport
             'name' => [true, 'Jane Namubiru', 'Full name'],
             'email' => [true, 'jane@example.org', 'Must not already have an account'],
             'phone' => [false, '+256700000000', ''],
+            'gender' => [false, 'Female', 'Female, Male, Other or Prefer not to say'],
+            'pwd' => [false, 'No', 'Person with disability: Yes or No; No if blank'],
+            'impairment' => [false, '', 'Needed when pwd is Yes, separated by ; (visual, hearing, physical, intellectual, psychosocial, speech, multiple, other)'],
+            'impairment_other' => [false, '', 'Needed when impairment includes other'],
             'user_type' => [false, 'staff', 'staff, participant, mentor or employer; staff if blank'],
             'roles' => [false, 'M&E Officer', 'Role names, separated by ;'],
             'department' => [false, 'Programmes', 'Staff only: department name or code'],
@@ -82,6 +87,8 @@ class UserImporter extends SpreadsheetImport
             if ($phone !== null && mb_strlen($phone) > 30) {
                 $problems[] = 'phone is longer than 30 characters';
             }
+
+            $details = $this->details($value, $problems);
 
             $type = mb_strtolower((string) $value('user_type')) ?: ($ownBranches === null ? 'staff' : 'participant');
             if (! in_array($type, self::TYPES, true)) {
@@ -153,9 +160,66 @@ class UserImporter extends SpreadsheetImport
             $records[] = [
                 'name' => $name, 'email' => $email, 'phone' => $phone, 'user_type' => $type, 'status' => $status,
                 'roles' => array_values(array_unique($roleIds)), 'department_id' => $departmentId, 'branches' => $branchIds,
+                'details' => $details,
             ];
         }
 
         return ['records' => $errors ? [] : $records, 'errors' => $errors];
+    }
+
+    /** Gender, PWD status and impairments for one row; adds to $problems when something is wrong. */
+    private function details(\Closure $value, array &$problems): array
+    {
+        $details = [];
+        if ($raw = $value('gender')) {
+            $gender = $this->option($raw, PersonalDetails::GENDERS);
+            $gender ? $details['gender'] = $gender : $problems[] = "gender \"{$raw}\" should be one of ".implode(', ', PersonalDetails::GENDERS);
+        }
+
+        $pwd = mb_strtolower((string) $value('pwd'));
+        if (! in_array($pwd, ['', 'yes', 'y', '1', 'true', 'no', 'n', '0', 'false'], true)) {
+            $problems[] = 'pwd should be Yes or No';
+        }
+
+        $types = [];
+        foreach ($this->list($value('impairment')) as $ref) {
+            $type = $this->option($ref, PersonalDetails::IMPAIRMENTS);
+            $type ? $types[] = $type : $problems[] = "unknown impairment \"{$ref}\" (use ".implode(', ', array_keys(PersonalDetails::IMPAIRMENTS)).')';
+        }
+
+        if (! in_array($pwd, ['yes', 'y', '1', 'true'], true)) {
+            if ($types) {
+                $problems[] = 'impairment is filled in but pwd is not Yes';
+            }
+
+            return $details;
+        }
+
+        $other = $value('impairment_other');
+        if ($value('impairment') === null) {
+            $problems[] = 'impairment is required when pwd is Yes';
+        }
+        if (in_array('other', $types, true) && ! $other) {
+            $problems[] = 'impairment_other is required when impairment includes other';
+        }
+
+        return $details + [
+            'is_pwd' => true,
+            'disability_types' => array_values(array_unique($types)),
+            'disability_other' => in_array('other', $types, true) ? mb_substr((string) $other, 0, 255) : null,
+        ];
+    }
+
+    /** Match a cell to an option by its key or label. */
+    private function option(string $raw, array $options): ?string
+    {
+        $raw = mb_strtolower($raw);
+        foreach ($options as $key => $label) {
+            if (in_array($raw, [$key, str_replace('_', ' ', $key), mb_strtolower($label)], true)) {
+                return $key;
+            }
+        }
+
+        return null;
     }
 }

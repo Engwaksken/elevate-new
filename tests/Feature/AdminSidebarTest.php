@@ -37,7 +37,7 @@ class AdminSidebarTest extends TestCase
         $this->assertMatchesRegularExpression('/Users &amp; Access.*title="Users".*title="Roles &amp; Permissions".*Platform &amp; Settings/s', $html);
         // Course calls have their own link under Learning; MEAL pages sit together.
         $this->assertMatchesRegularExpression('/>Learning<.*title="Course Calls".*>Participants</s', $html);
-        $this->assertMatchesRegularExpression('/MEAL &amp; Reporting.*title="MEAL Dashboard".*title="Learning Dashboard".*title="MEAL Reports".*title="Success Stories"/s', $html);
+        $this->assertMatchesRegularExpression('/MEAL &amp; Reporting.*title="MEAL Reports".*title="Success Stories"/s', $html);
 
         // My Work is open by default; other groups without the current page stay closed.
         $this->assertMatchesRegularExpression('/id="admin-sidebar-group-my-work" class="eh-admin-sidebar__links" >/', $html);

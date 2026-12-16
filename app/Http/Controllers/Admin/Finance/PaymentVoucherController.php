@@ -13,22 +13,25 @@ use App\Services\Finance\BudgetBalance;
 use App\Services\Finance\FinanceNumbers;
 use App\Services\NotificationDispatcher;
 use App\Services\Payroll\PayrollService;
+use App\Services\Procurement\SupplierPaymentService;
 use App\Support\FinanceAccess;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 /**
  * Payment vouchers: prepared from an approved requisition or a purchase order,
- * approved by someone other than the preparer, then marked paid.
+ * approved by someone other than the preparer, then marked paid. Paying a supplier
+ * sends the proof of payment to the supplier and to procurement.
  */
 class PaymentVoucherController extends Controller
 {
     public function index(Request $request)
     {
-        $query = PaymentVoucher::with(['budgetLine.activity:id,title,activity_code', 'preparer:id,name', 'approver:id,name', 'payer:id,name', 'requisition:id,requisition_number', 'purchaseOrder:id,po_number', 'payrollRun:id,reference'])->latest('voucher_date')->latest('id');
+        $query = PaymentVoucher::with(['budgetLine.activity:id,title,activity_code', 'preparer:id,name', 'approver:id,name', 'payer:id,name', 'requisition:id,requisition_number', 'purchaseOrder:id,po_number', 'payrollRun:id,reference', 'supplier:id,name,email'])->latest('voucher_date')->latest('id');
 
         if ($status = $request->get('status')) {
             $query->where('status', $status);
@@ -137,20 +140,56 @@ class PaymentVoucherController extends Controller
         return back()->with('success', "Voucher {$voucher->voucher_number} approved.");
     }
 
-    public function pay(Request $request, PaymentVoucher $voucher, AuditService $audit)
+    public function pay(Request $request, PaymentVoucher $voucher, AuditService $audit, SupplierPaymentService $payments)
     {
         abort_unless($voucher->status === 'approved', 422, 'Only approved vouchers can be marked paid.');
-        $data = $request->validate(['payment_reference' => ['required', 'string', 'max:190'], 'paid_on' => ['nullable', 'date'], 'paid_from_account' => ['nullable', 'string', 'max:120']]);
+        $data = $request->validate(['payment_reference' => ['required', 'string', 'max:190'], 'paid_on' => ['nullable', 'date'], 'paid_from_account' => ['nullable', 'string', 'max:120'],
+            'proof' => [$voucher->isSupplierPayment() ? 'required' : 'nullable', 'array', 'max:'.PaymentVoucher::MAX_FILES], 'proof.*' => PaymentVoucher::FILE_RULES,
+            'supplier_email' => ['nullable', 'email', 'max:190'],
+        ], PaymentVoucher::fileMessages('proof'));
+        $proof = $request->file('proof') ? PaymentVoucher::storeFiles($request->file('proof'), 'finance/proofs') : null;
         $old = $voucher->toArray();
 
-        DB::transaction(function () use ($voucher, $data, $request) {
-            $voucher->update(['status' => 'paid', 'payment_reference' => $data['payment_reference'], 'paid_by' => $request->user()->id, 'paid_at' => $data['paid_on'] ?? now(), 'paid_from_account' => trim($data['paid_from_account'] ?? '') ?: null]);
+        DB::transaction(function () use ($voucher, $data, $request, $proof) {
+            $voucher->update(['status' => 'paid', 'proof_documents' => $proof, 'payment_reference' => $data['payment_reference'], 'paid_by' => $request->user()->id, 'paid_at' => $data['paid_on'] ?? now(), 'paid_from_account' => trim($data['paid_from_account'] ?? '') ?: null]);
             $voucher->requisition?->update(['status' => 'paid']);
         });
         $audit->log('payment_vouchers', 'paid', $voucher, $old, $voucher->fresh()->toArray());
         app(PayrollService::class)->voucherPaid($voucher);
 
-        return back()->with('success', "Voucher {$voucher->voucher_number} marked paid.");
+        return $voucher->isSupplierPayment()
+            ? $this->sendProof($voucher, $request, $payments, "Voucher {$voucher->voucher_number} marked paid.")
+            : back()->with('success', "Voucher {$voucher->voucher_number} marked paid.");
+    }
+
+    /** Attach or replace the proof of a payment already made to a supplier, and send it. */
+    public function proof(Request $request, PaymentVoucher $voucher, SupplierPaymentService $payments)
+    {
+        abort_unless($voucher->isSupplierPayment() && $voucher->status === 'paid', 404);
+        $request->validate([
+            'proof' => [$voucher->proof_documents ? 'nullable' : 'required', 'array', 'max:'.PaymentVoucher::MAX_FILES], 'proof.*' => PaymentVoucher::FILE_RULES,
+            'supplier_email' => ['nullable', 'email', 'max:190'],
+        ], PaymentVoucher::fileMessages('proof'));
+        if ($request->file('proof')) {
+            $old = array_column($voucher->proof_documents ?? [], 'path');
+            $voucher->update(['proof_documents' => PaymentVoucher::storeFiles($request->file('proof'), 'finance/proofs')]);
+            Storage::disk('local')->delete($old);
+        }
+
+        return $this->sendProof($voucher, $request, $payments, 'Proof of payment saved.');
+    }
+
+    private function sendProof(PaymentVoucher $voucher, Request $request, SupplierPaymentService $payments, string $done)
+    {
+        $email = $request->input('supplier_email');
+        $sent = $payments->sendProof($voucher, $request->user(), $email);
+        $done .= ' Procurement has been notified.';
+
+        return $sent
+            ? back()->with('success', "{$done} The proof of payment was sent to {$email}.")
+            : back()->with('success', $done)->with('error', $email
+                ? 'The supplier email was not sent. Check the mail settings, then use "Send proof".'
+                : 'The supplier was not emailed because there is no email address. Use "Send proof" to add one.');
     }
 
     public function cancel(Request $request, PaymentVoucher $voucher, AuditService $audit)

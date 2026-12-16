@@ -13,7 +13,8 @@
 @endif
 
 <div class="admin-stats-grid compact">
-@foreach([['total','Total Employees','fa-users'],['active','Active','fa-circle-check'],['probation','Probation','fa-hourglass-half'],['on_leave','On Leave','fa-plane-departure']] as [$key,$label,$icon])
+@foreach([['total','Total Employees','fa-users'],['active','Active','fa-circle-check'],['probation','Probation','fa-hourglass-half'],['on_leave','On Leave','fa-plane-departure'],['female','Female','fa-person-dress'],['male','Male','fa-person'],['no_gender','Gender not recorded','fa-circle-question'],['pwd','PWD','fa-universal-access']] as [$key,$label,$icon])
+@continue(! isset($stats[$key]))
 <div class="admin-stat"><span class="admin-stat-icon"><i class="fas {{ $icon }}"></i></span><div><small>{{ $label }}</small><strong>{{ number_format($stats[$key] ?? 0) }}</strong></div></div>
 @endforeach
 </div>
@@ -24,6 +25,8 @@
 <select name="department" aria-label="Department"><option value="">All departments</option>@foreach($departments as $d)<option value="{{ $d->id }}" @selected((int) request('department') === $d->id)>{{ $d->name }}</option>@endforeach</select>
 <select name="people" aria-label="Who to show"><option value="">Staff only</option><option value="all" @selected($showAll)>All records</option></select>
 <select name="status" aria-label="Status"><option value="">All statuses</option>@foreach(['active','probation','on_leave','suspended','exiting','exited'] as $s)<option value="{{ $s }}" @selected(request('status')===$s)>{{ ucfirst(str_replace('_',' ',$s)) }}</option>@endforeach</select>
+<select name="gender" aria-label="Gender"><option value="">All genders</option>@foreach(\App\Support\PersonalDetails::GENDERS as $value => $label)<option value="{{ $value }}" @selected(request('gender')===$value)>{{ $label }}</option>@endforeach<option value="none" @selected(request('gender')==='none')>Not recorded</option></select>
+@if($canManageEmployees)<select name="pwd" aria-label="Person with disability"><option value="">PWD: all</option><option value="yes" @selected(request('pwd')==='yes')>PWD only</option><option value="no" @selected(request('pwd')==='no')>Not PWD</option></select>@endif
 <select name="per_page">@foreach([10,25,50,100] as $n)<option value="{{ $n }}" @selected((int)request('per_page',25)===$n)>{{ $n }}/page</option>@endforeach</select>
 <button class="btn btn-primary btn-sm">Apply</button><a href="{{ route('admin.hr.employees.index') }}" class="btn btn-outline btn-sm">Reset</a>
 </form>
@@ -99,12 +102,13 @@ document.addEventListener('DOMContentLoaded', function () {
 </script>
 
 @if($canManageEmployees)
-<div class="eh-modal" id="createEmployeeModal" aria-hidden="true"><div class="eh-modal-dialog eh-modal-lg">
+<div class="eh-modal" id="createEmployeeModal" aria-hidden="true" @if($errors->any() && old('_employee_form') === 'create') data-modal-autoopen @endif><div class="eh-modal-dialog eh-modal-lg">
 <div class="eh-modal-header"><div><h2>New Employee</h2><p>Staff accounts usually get a record automatically. Use this for a staff account that does not have one yet.</p></div><button type="button" class="eh-modal-close" data-modal-close><i class="fas fa-xmark"></i></button></div>
-<form method="POST" action="{{ route('admin.hr.employees.store') }}">@csrf
+<form method="POST" action="{{ route('admin.hr.employees.store') }}">@csrf<input type="hidden" name="_employee_form" value="create">
 @php
 $employeeFormTabs = [
     'employee' => ['label' => 'Employee', 'icon' => 'fa-id-badge', 'fields' => ['user_id', 'employee_number', 'status']],
+    'personal' => ['label' => 'Gender & Disability', 'icon' => 'fa-person', 'fields' => \App\Support\PersonalDetails::FIELDS],
     'placement' => ['label' => 'Placement', 'icon' => 'fa-sitemap', 'fields' => ['department_id', 'employment_type', 'position_id', 'new_position_title', 'supervisor_user_id', 'work_location']],
     'dates' => ['label' => 'Dates', 'icon' => 'fa-calendar-days', 'fields' => ['start_date', 'probation_end_date']],
 ];
@@ -115,6 +119,9 @@ $employeeFormTabs = [
 <div class="form-group"><label for="employee-user">Staff User *</label><select id="employee-user" name="user_id" required><option value="">Select staff user</option>@foreach($users as $u)<option value="{{ $u->id }}" @selected((int) old('user_id') === $u->id)>{{ $u->name }} - {{ $u->email }}</option>@endforeach</select><small class="form-hint">Only staff accounts without an employee record are listed.</small></div>
 <div class="form-group"><label for="employee-number">Employee Number</label><input id="employee-number" name="employee_number" value="{{ old('employee_number') }}" maxlength="50" placeholder="{{ $nextNumber }}"><small class="form-hint">Leave blank to use the next number ({{ $nextNumber }}).</small></div>
 <div class="form-group"><label>Status *</label><select name="status">@foreach(['active','probation','on_leave','suspended'] as $s)<option value="{{ $s }}">{{ ucfirst(str_replace('_',' ',$s)) }}</option>@endforeach</select></div>
+</div></x-form-tab>
+<x-form-tab name="personal"><div class="modal-grid">
+@include('partials.personal-details-fields', ['profile' => null, 'id' => 'create-employee', 'useOld' => old('_employee_form') === 'create'])
 </div></x-form-tab>
 <x-form-tab name="placement"><div class="modal-grid">
 <div class="form-group"><label for="employee-department">Department</label><select id="employee-department" name="department_id"><option value="">None</option>@foreach($departments as $x)<option value="{{ $x->id }}" @selected((int) old('department_id') === $x->id)>{{ $x->name }}</option>@endforeach</select>@if(\App\Support\MasterListAccess::canManageDepartments(auth()->user()))<small class="form-hint">@if($departments->isEmpty())No departments yet. @endif<a href="{{ route('admin.departments.index') }}">Manage departments</a></small>@endif</div>

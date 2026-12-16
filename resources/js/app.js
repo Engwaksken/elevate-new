@@ -7,6 +7,7 @@ import './career-ai-form-fix';
 import './form-help';
 import './password-toggle';
 import './file-attach';
+import './personal-details';
 import './signature-pad';
 import './auto-filter';
 import './participant-activity-chart';

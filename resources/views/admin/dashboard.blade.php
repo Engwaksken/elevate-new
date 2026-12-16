@@ -109,6 +109,7 @@ a.ws-row:hover{background:#fafafa}
 .ws-card .executive-links a span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 </style>
 
+@include('admin.dashboard._tabs')
 <div class="admin-page-header">
     <div>
         <span class="admin-eyebrow">

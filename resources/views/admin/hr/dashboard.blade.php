@@ -1,6 +1,7 @@
 @extends('layouts.admin')
 @section('title','HR Operations | ElevateHer360 Administration')
 @section('content')
+@include('admin.dashboard._tabs')
 <div class="admin-page-header">
     <div><span class="admin-eyebrow">Human Resources</span><h1>HR Operations</h1><p>Recruitment, the employee directory, policies, staff documents, leave and performance in one place.</p></div>
     <div class="admin-page-actions">

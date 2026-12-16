@@ -49,13 +49,14 @@
         <button type="button" class="btn btn-primary" data-modal-open="typeNew"><i class="fas fa-plus"></i> Add leave type</button>
     </div>
     <div class="admin-table-wrap"><table class="admin-table">
-        <thead><tr><th>Leave type</th><th>Code</th><th>Days per year</th><th>Paid</th><th>Needs attachment</th><th>Status</th><th>Requests</th><th class="table-actions">Actions</th></tr></thead>
+        <thead><tr><th>Leave type</th><th>Code</th><th>Days per year</th><th>Who can take it</th><th>Paid</th><th>Needs attachment</th><th>Status</th><th>Requests</th><th class="table-actions">Actions</th></tr></thead>
         <tbody>
         @forelse($types as $type)
             <tr>
                 <td><strong>{{ $type->name }}</strong></td>
                 <td><code>{{ $type->code }}</code></td>
                 <td>{{ $type->default_days === null ? 'No limit' : $fmt($type->default_days) }}</td>
+                <td>{{ \App\Models\LeaveType::GENDERS[$type->gender] ?? 'Everyone' }}</td>
                 <td>{{ $type->is_paid ? 'Paid' : 'Unpaid' }}</td>
                 <td>{{ $type->requires_attachment ? 'Yes' : 'No' }}</td>
                 <td><span class="status-chip {{ $type->is_active ? 'active' : 'inactive' }}">{{ $type->is_active ? 'Active' : 'Off' }}</span></td>
@@ -68,7 +69,7 @@
                 </div></td>
             </tr>
         @empty
-            <tr><td colspan="8" class="ls-muted">No leave types yet. Add one so staff can request leave.</td></tr>
+            <tr><td colspan="9" class="ls-muted">No leave types yet. Add one so staff can request leave.</td></tr>
         @endforelse
         </tbody>
     </table></div>
@@ -87,6 +88,7 @@
                 <div class="form-group"><label for="{{ $id }}-name">Name *</label><input id="{{ $id }}-name" name="name" required maxlength="120" value="{{ $mine ? old('name') : $type?->name }}" placeholder="e.g. Annual Leave"></div>
                 <div class="form-group"><label for="{{ $id }}-code">Code</label><input id="{{ $id }}-code" name="code" maxlength="40" value="{{ $mine ? old('code') : $type?->code }}" placeholder="Made from the name if blank"><small class="form-hint">Short unique code, e.g. ANNUAL. Unused Annual Leave (code ANNUAL) can carry over.</small></div>
                 <div class="form-group"><label for="{{ $id }}-days">Days per year</label><input id="{{ $id }}-days" name="default_days" type="number" min="0" max="366" step="0.5" value="{{ $mine ? old('default_days') : $fmt($type?->default_days) }}" placeholder="Blank = no limit"></div>
+                <div class="form-group"><label for="{{ $id }}-gender">Who can take it</label><select id="{{ $id }}-gender" name="gender"><option value="">Everyone</option>@foreach(\App\Models\LeaveType::GENDERS as $value => $label)<option value="{{ $value }}" @selected(($mine ? old('gender') : $type?->gender) === $value)>{{ $label }}</option>@endforeach</select><small class="form-hint">Uses the gender recorded for each staff member.</small></div>
                 <div class="form-group full" style="display:flex;flex-direction:column;gap:10px">
                     <label class="ls-check"><input type="checkbox" name="is_paid" value="1" @checked($mine ? old('is_paid') : ($type?->is_paid ?? true))> <span>Paid leave</span></label>
                     <label class="ls-check"><input type="checkbox" name="requires_attachment" value="1" @checked($mine ? old('requires_attachment') : $type?->requires_attachment)> <span>Needs a supporting document<small>For example a medical certificate for sick leave.</small></span></label>

@@ -18,6 +18,7 @@
 .pd{margin-bottom:18px}
 .pd .num{text-align:right;white-space:nowrap}
 </style>
+@include('admin.dashboard._tabs')
 <div class="admin-page-header">
     <div><span class="admin-eyebrow">Procurement</span><h1>Procurement dashboard</h1><p>Approved concept notes, and purchase orders with their delivery and payment, for {{ $year }}.</p></div>
     <form method="GET" class="admin-page-actions"><select name="year" aria-label="Year" onchange="this.form.submit()">@foreach($years as $y)<option @selected($y === $year)>{{ $y }}</option>@endforeach</select><noscript><button class="btn btn-primary btn-sm">Show</button></noscript></form>

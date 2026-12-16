@@ -79,6 +79,7 @@
     @empty
         <p class="lv-muted">No leave types have been set up yet. Please contact HR.</p>
     @endforelse
+    @if($genderNotice)<p class="lv-muted"><i class="fas fa-circle-info" aria-hidden="true"></i> {{ $genderNotice }}</p>@endif
     <p class="lv-muted">Pending requests count against these days until they’re decided.</p>
 </aside>
 </div>
@@ -137,7 +138,7 @@
         <div class="modal-grid">
             <div class="form-group full"><label for="le-type-{{ $leave->id }}">Leave type *</label>
                 <select id="le-type-{{ $leave->id }}" name="leave_type_id" required data-leave-type>
-                    @foreach($leaveTypes as $type)<option value="{{ $type->id }}" data-needs-doc="{{ $type->requires_attachment ? 1 : 0 }}" @selected((int) ($editing ? old('leave_type_id') : $leave->leave_type_id) === $type->id)>{{ $type->name }}</option>@endforeach
+                    @foreach($leaveTypes->contains('id', $leave->leave_type_id) || ! $leave->leaveType ? $leaveTypes : $leaveTypes->concat([$leave->leaveType]) as $type)<option value="{{ $type->id }}" data-needs-doc="{{ $type->requires_attachment ? 1 : 0 }}" @selected((int) ($editing ? old('leave_type_id') : $leave->leave_type_id) === $type->id)>{{ $type->name }}</option>@endforeach
                 </select>
             </div>
             <div class="form-group"><label for="le-start-{{ $leave->id }}">First day *</label><input id="le-start-{{ $leave->id }}" type="date" name="start_date" value="{{ $editing ? old('start_date') : $leave->start_date->toDateString() }}" min="{{ today()->toDateString() }}" required></div>

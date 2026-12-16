@@ -5,6 +5,7 @@
         ['admin.procurement.requests.index', 'Purchase requests', 'fa-file-circle-plus', ['admin.procurement.requests.*', 'admin.procurement.quotations.*', 'admin.procurement.report']],
         ['admin.procurement.suppliers.index', 'Suppliers', 'fa-truck-field', ['admin.procurement.suppliers.*']],
         ['admin.procurement.purchase-orders.index', 'Purchase orders', 'fa-file-invoice', ['admin.procurement.purchase-orders.*']],
+        ['admin.procurement.payments.index', 'Payments', 'fa-money-check-dollar', ['admin.procurement.payments.*']],
     ];
 @endphp
 <nav class="admin-tab-nav" aria-label="Procurement" style="margin-bottom:18px">

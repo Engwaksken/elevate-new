@@ -1,6 +1,7 @@
 @extends('layouts.admin')
 @section('title','Executive Dashboard | ElevateHer360 Administration')
 @section('content')
+@include('admin.dashboard._tabs')
 <div class="admin-page-header">
 <div>
 <span class="admin-eyebrow">Executive Reporting</span>
