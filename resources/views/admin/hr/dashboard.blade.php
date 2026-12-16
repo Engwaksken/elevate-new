@@ -22,6 +22,7 @@
     ['staff_outstanding','Staff with outstanding items','fa-triangle-exclamation', route('admin.hr.compliance.index', ['filter' => 'outstanding'])],
     ['documents_to_review','Documents to review','fa-file-circle-check', route('admin.hr.compliance.index').'#review'],
     ['policies','Active policies','fa-scale-balanced', route('admin.hr.policies.index')],
+    ['policies_to_approve','Signed policies to approve','fa-file-signature', route('admin.hr.policies.index')],
     ['leave_pending','Leave requests pending','fa-calendar-minus', route('admin.hr.leave.index')],
 ] as [$key,$label,$icon,$url])
 <a class="admin-stat" href="{{ $url }}"><span class="admin-stat-icon"><i class="fas {{ $icon }}" aria-hidden="true"></i></span><div><small>{{ $label }}</small><strong>{{ number_format($stats[$key] ?? 0) }}</strong></div></a>

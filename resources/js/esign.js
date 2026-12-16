@@ -1,17 +1,19 @@
 // E-signatures (My Work → E-Signatures).
-// - Request form: ordered lists of reviewers and approvers.
+// - Request form: ordered lists of reviewers, approvers and authorisers, then
+//   marking where each of them signs (esign-fields.js).
 // - Request page: shows the PDF; the person whose turn it is creates a
-//   signature (draw, type or saved), places it on the pages, and the browser
-//   stamps it into the PDF with pdf-lib before uploading the signed file.
+//   signature (draw, type or saved). It goes in the boxes the sender marked, or
+//   where the person places it if there are none. The browser stamps it into the PDF with pdf-lib before uploading the signed file.
 // Legacy pdf.js build: supports the older phone browsers many staff use.
 import * as pdfjsLib from 'pdfjs-dist/legacy/build/pdf.mjs';
 import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
 import { PDFDocument, StandardFonts, degrees, rgb } from 'pdf-lib';
+import { initFieldPlacement } from './esign-fields';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = workerUrl;
 
 /* ------------------------------------------------------------------ */
-/* Request form: reviewer and approver lists                            */
+/* Request form: people lists and signature boxes                       */
 /* ------------------------------------------------------------------ */
 
 document.querySelectorAll('[data-esign-people]').forEach((fieldset) => {
@@ -36,6 +38,9 @@ document.querySelectorAll('[data-esign-people]').forEach((fieldset) => {
     });
 });
 
+const createForm = document.querySelector('[data-esign-create]');
+if (createForm) initFieldPlacement(createForm, pdfjsLib);
+
 /* ------------------------------------------------------------------ */
 /* Document viewer and signing                                          */
 /* ------------------------------------------------------------------ */
@@ -47,6 +52,8 @@ if (viewer) {
     const zoomLabel = document.querySelector('[data-esign-zoom-label]');
     const zoomSteps = [0.5, 0.75, 1, 1.25, 1.5, 2, 2.5];
     const signing = Boolean(viewer.dataset.signUrl);
+    const myFields = JSON.parse(viewer.dataset.myFields || '[]');
+    const otherFields = JSON.parse(viewer.dataset.otherFields || '[]');
 
     let pdfBytes = null; // untouched copy for pdf-lib
     let pdf = null;
@@ -124,6 +131,7 @@ if (viewer) {
                 viewer.appendChild(el);
                 pages.push({ number: n, el, canvas, base: pdfPage.getViewport({ scale: 1 }), task: null });
             }
+            otherFields.forEach(outlineField);
             await renderPages();
         } catch (error) {
             console.error(error);
@@ -144,6 +152,24 @@ if (viewer) {
         clearTimeout(resizeTimer);
         resizeTimer = setTimeout(() => pdf && renderPages(), 200);
     });
+
+    /** Shows where someone else still has to sign. */
+    function outlineField(field) {
+        const page = pages[field.page - 1];
+        if (!page) return;
+        const el = document.createElement('div');
+        el.className = 'es-field';
+        Object.assign(el.style, { left: field.x * 100 + '%', top: field.y * 100 + '%', width: field.w * 100 + '%', height: field.h * 100 + '%' });
+        const label = document.createElement('span');
+        label.className = 'es-field-label';
+        const name = document.createElement('strong');
+        name.textContent = field.name || '';
+        const role = document.createElement('span');
+        role.textContent = field.role;
+        label.append(name, role);
+        el.appendChild(label);
+        page.el.appendChild(el);
+    }
 
     function positionStamp(stamp) {
         const page = pages[stamp.page - 1];
@@ -211,7 +237,10 @@ if (viewer) {
             else if (mode === 'type') signatureUrl = trimmed(typedCanvas);
             else signatureUrl = savedImg?.src || null;
 
-            stamps.forEach((stamp) => { stamp.img.src = signatureUrl || ''; });
+            stamps.forEach((stamp) => {
+                stamp.img.src = signatureUrl || '';
+                stamp.el.classList.toggle('es-stamp-empty', Boolean(stamp.fixed) && !signatureUrl);
+            });
             updateFinish();
         };
 
@@ -309,13 +338,14 @@ if (viewer) {
         const setPlacing = (on) => {
             placing = on;
             viewer.classList.toggle('es-placing', on);
+            if (!placeButton) return;
             placeButton.classList.toggle('btn-outline', on);
             placeButton.innerHTML = on
                 ? '<i class="fas fa-hand-pointer" aria-hidden="true"></i> Tap a page to place it…'
                 : '<i class="fas fa-signature" aria-hidden="true"></i> Place signature';
         };
 
-        placeButton.addEventListener('click', () => {
+        placeButton?.addEventListener('click', () => {
             refreshSignature();
             if (!signatureUrl) {
                 showError('Draw, type or choose your signature first.');
@@ -435,9 +465,48 @@ if (viewer) {
             if (!auto) el.focus();
         };
 
+        // The sender marked where this person signs: their signature fills those
+        // boxes, which cannot be moved.
+        const addFixedStamp = (field) => {
+            const pageEl = pages[field.page - 1]?.el;
+            if (!pageEl) return;
+            const el = document.createElement('div');
+            el.className = 'es-stamp es-stamp-fixed';
+            el.tabIndex = 0;
+            el.setAttribute('role', 'group');
+            el.setAttribute('aria-label', `Your signature goes here, page ${field.page}`);
+            const img = document.createElement('img');
+            img.alt = '';
+            const caption = document.createElement('span');
+            caption.className = 'es-stamp-caption';
+            captionLines().forEach((line) => { const span = document.createElement('span'); span.textContent = line; caption.appendChild(span); });
+            el.append(img, caption);
+            el.addEventListener('click', () => {
+                if (!signatureUrl) pad.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            });
+            pageEl.appendChild(el);
+            const stamp = { page: field.page, fx: field.x, fy: field.y, fw: field.w, fh: field.h, el, img, fixed: true };
+            stamps.push(stamp);
+            positionStamp(stamp);
+        };
+
+        if (myFields.length) {
+            ready.then(() => {
+                myFields.forEach(addFixedStamp);
+                refreshSignature();
+            });
+            let shown = -1;
+            pad.querySelector('[data-esign-show-field]')?.addEventListener('click', () => {
+                if (!stamps.length) return;
+                shown = (shown + 1) % stamps.length;
+                stamps[shown].el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                stamps[shown].el.focus({ preventScroll: true });
+            });
+        }
+
         // A saved signature (from My Profile or an earlier document) goes straight onto the
         // last page, so signing can be one click. It can still be moved, removed or added to.
-        if (savedImg && mode === 'saved') {
+        if (!myFields.length && savedImg && mode === 'saved') {
             ready.then(() => {
                 const last = pages[pages.length - 1];
                 if (!last || stamps.length > 0) return;

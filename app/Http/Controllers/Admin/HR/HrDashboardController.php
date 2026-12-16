@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Employee;
 use App\Models\StaffDocument;
 use App\Models\HrPolicy;
+use App\Models\HrPolicyAssignment;
 use App\Models\LeaveRequest;
 use App\Models\LeaveBalance;
 use App\Models\EmploymentContract;
@@ -30,6 +31,7 @@ class HrDashboardController extends Controller
                 'new_applicants' => RecruitmentApplicant::where('status', 'new')->count(),
                 'shortlisted' => RecruitmentApplicant::whereIn('status', ['shortlisted', 'interview'])->count(),
                 'policies' => HrPolicy::where('is_active', true)->count(),
+                'policies_to_approve' => HrPolicyAssignment::where('status', 'submitted')->whereHas('policy', fn ($q) => $q->where('is_active', true))->count(),
                 'staff_outstanding' => $summary->filter(fn ($r) => $r['documents'] + $r['policies'] > 0)->count(),
                 'documents_to_review' => StaffDocument::where('status', 'submitted')->count(),
                 'leave_pending' => Schema::hasTable('leave_requests') ? LeaveRequest::pending()->count() : 0,

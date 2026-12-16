@@ -3,22 +3,32 @@
 namespace App\Http\Controllers\Staff;
 
 use App\Http\Controllers\Admin\HR\HrComplianceController;
+use App\Http\Controllers\Admin\HR\HrPolicyController;
 use App\Http\Controllers\Controller;
 use App\Models\StaffDocument;
 use App\Models\HrDocumentRequirement;
 use App\Models\HrPolicy;
 use App\Models\HrPolicyAssignment;
+use App\Services\HR\HrComplianceService;
+use App\Services\HR\PolicySigningService;
+use App\Services\SignatureRequestService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
-/** Staff self-service: read and acknowledge policies, upload required HR documents. */
+/** Staff self-service: read policies, sign them and send them to HR, upload required HR documents. */
 class MyHrController extends Controller
 {
+    public function __construct(private readonly HrComplianceService $compliance)
+    {
+    }
+
     public function index(Request $request)
     {
         $user = $request->user();
+        $this->compliance->onboard($user, notify: false);
 
         return view('staff.hr.index', [
             'assignments' => HrPolicyAssignment::with('policy')->where('user_id', $user->id)
@@ -33,14 +43,16 @@ class MyHrController extends Controller
         ]);
     }
 
-    public function policy(Request $request, HrPolicy $policy)
+    public function policy(Request $request, HrPolicy $policy, SignatureRequestService $signatures)
     {
         $assignment = $this->assignment($request, $policy);
         if ($assignment && ! $assignment->viewed_at) {
             $assignment->update(['viewed_at' => now()]);
         }
 
-        return view('staff.hr.policy', ['policy' => $policy, 'assignment' => $assignment]);
+        return view('staff.hr.policy', [
+            'policy' => $policy, 'assignment' => $assignment, 'savedSignature' => $signatures->savedSignature($request->user()),
+        ]);
     }
 
     public function file(Request $request, HrPolicy $policy)
@@ -55,14 +67,42 @@ class MyHrController extends Controller
             : Storage::disk(HrPolicy::DISK)->response($policy->file_path, $name);
     }
 
-    public function acknowledge(Request $request, HrPolicy $policy)
+    /** Sign on screen, or upload a copy signed on paper. Either way it goes to HR to approve. */
+    public function sign(Request $request, HrPolicy $policy, PolicySigningService $signing, SignatureRequestService $signatures)
     {
-        $request->validate(['confirm' => ['accepted']], ['confirm.accepted' => 'Tick the box to confirm you have read and understood the policy.']);
+        $data = $request->validate([
+            'method' => ['required', Rule::in(['screen', 'upload'])],
+            'confirm' => ['accepted'],
+            'signed_file' => ['required_if:method,upload', 'file', 'mimes:pdf,doc,docx,jpg,jpeg,png', 'max:20480'],
+            'signature' => ['nullable', 'string', 'max:1500000'],
+            'signature_source' => ['nullable', Rule::in(['saved', 'new'])],
+        ], [
+            'confirm.accepted' => 'Tick the box to confirm you have read and understood the policy.',
+            'signed_file.required_if' => 'Choose the signed copy to upload.',
+        ]);
         $assignment = $this->assignment($request, $policy);
         abort_unless($assignment, 403);
-        $assignment->update(['acknowledged_at' => $assignment->acknowledged_at ?? now(), 'viewed_at' => $assignment->viewed_at ?? now()]);
+        $assignment->setRelation('policy', $policy)->setRelation('user', $request->user());
 
-        return redirect()->route('staff.hr.index')->with('success', 'Thank you - your acknowledgement of "'.$policy->title.'" has been recorded.');
+        if ($data['method'] === 'upload') {
+            $signing->signWithUpload($assignment, $request->file('signed_file'));
+        } else {
+            $useSaved = ($data['signature_source'] ?? 'new') === 'saved';
+            if (! $useSaved && blank($data['signature'] ?? null)) {
+                throw ValidationException::withMessages(['signature' => 'Add your signature: upload a photo of it or draw it.']);
+            }
+            $signing->signOnScreen($assignment, $signatures->signatureToUse($request->user(), $useSaved ? null : $data['signature'], $request->boolean('remember_signature')));
+        }
+
+        return redirect()->route('staff.hr.index', ['tab' => 'policies'])
+            ->with('success', 'Your signed copy of "'.$policy->title.'" has been sent to HR for approval.');
+    }
+
+    public function signedCopy(Request $request, HrPolicy $policy)
+    {
+        return HrPolicyController::signedCopyResponse(
+            HrPolicyAssignment::with('user')->where('policy_id', $policy->id)->where('user_id', $request->user()->id)->firstOrFail()
+        );
     }
 
     public function upload(Request $request)
@@ -106,12 +146,17 @@ class MyHrController extends Controller
         return redirect()->route('staff.hr.index', ['tab' => 'documents'])->with('success', 'Document removed.');
     }
 
-    /** The viewer's assignment; HR may open any policy without one. */
+    /** The viewer's copy. Every staff member has one for each active policy; archived ones stay with HR. */
     private function assignment(Request $request, HrPolicy $policy): ?HrPolicyAssignment
     {
-        $assignment = HrPolicyAssignment::where('policy_id', $policy->id)->where('user_id', $request->user()->id)->first();
-        abort_unless($assignment || $request->user()->hasPermission('hr.view'), 403, 'This policy has not been shared with you.');
+        $user = $request->user();
+        if ($policy->is_active && $this->compliance->staffQuery()->whereKey($user->id)->exists()) {
+            $this->compliance->assignPolicy($policy, [$user->id], null, false);
 
-        return $assignment;
+            return HrPolicyAssignment::where('policy_id', $policy->id)->where('user_id', $user->id)->first();
+        }
+        abort_unless($user->hasPermission('hr.view'), 403, 'This policy is no longer in use.');
+
+        return null;
     }
 }

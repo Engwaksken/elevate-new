@@ -1881,7 +1881,7 @@ Route::prefix('admin/payroll')->name('admin.payroll.')->middleware(['auth', 'sta
         Route::delete('/{run}', 'destroy')->name('destroy');
         Route::post('/{run}/submit', 'submit')->name('submit');
         Route::post('/{run}/refresh', 'refresh')->name('refresh');
-        Route::post('/{run}/items', 'addItem')->name('items.store');
+        Route::post('/{run}/items', 'addItems')->name('items.store');
         Route::put('/{run}/items/{item}', 'updateItem')->name('items.update');
         Route::delete('/{run}/items/{item}', 'destroyItem')->name('items.destroy');
     });

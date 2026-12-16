@@ -122,7 +122,7 @@ class PayrollAndMonthlyFinanceTest extends TestCase
         // Adjust a line, add and remove staff.
         $this->actingAs($this->hr)->put(route('admin.payroll.items.update', [$run, $run->items[0]]), ['basic_salary' => 1000000, 'allowances' => 0, 'other_deductions' => 48000, 'statutory_auto' => 1])->assertSessionHas('success');
         $this->assertEquals(700000, $run->items[0]->fresh()->net_pay);
-        $this->actingAs($this->hr)->post(route('admin.payroll.items.store', $run), ['employee_id' => $noContract->id, 'basic_salary' => 200000])->assertSessionHas('success');
+        $this->actingAs($this->hr)->post(route('admin.payroll.items.store', $run), ['employee_ids' => [$noContract->id], 'basic_salary' => [$noContract->id => 200000]])->assertSessionHas('success');
         $added = $run->items()->where('employee_id', $noContract->id)->sole();
         $this->actingAs($this->hr)->delete(route('admin.payroll.items.destroy', [$run, $added]))->assertSessionHas('success');
 
@@ -163,6 +163,25 @@ class PayrollAndMonthlyFinanceTest extends TestCase
         $this->assertStringContainsString('Amina Full', $this->actingAs($this->hr)->get(route('admin.payroll.show', [$run, 'export' => 'csv']))->streamedContent());
         // Individual salaries are not copied into the audit trail.
         $this->assertStringNotContainsString('Amina Full', AuditLog::whereIn('module', ['payroll', 'payment_vouchers'])->get()->toJson());
+    }
+
+    public function test_several_staff_are_added_to_a_payroll_at_once(): void
+    {
+        $paid = $this->employee('Amina Full', 1000000);
+        [$one, $two, $three] = [$this->employee('One', null), $this->employee('Two', null), $this->employee('Three', null)];
+        $run = $this->payroll();
+        $add = fn (array $ids, array $pay) => $this->actingAs($this->hr)->post(route('admin.payroll.items.store', $run), ['employee_ids' => $ids, 'basic_salary' => $pay]);
+
+        $this->actingAs($this->hr)->get(route('admin.payroll.show', $run))->assertOk()->assertSee('name="employee_ids[]"', false);
+        $add([], [])->assertSessionHasErrors('employee_ids');
+        // One missing amount, or someone already on it, adds nobody.
+        $add([$one->id, $two->id], [$one->id => 300000])->assertSessionHasErrors("basic_salary.{$two->id}");
+        $add([$one->id, $paid->id], [$one->id => 300000, $paid->id => 5])->assertSessionHasErrors('employee_ids');
+        $this->assertSame(1, $run->items()->count());
+
+        // Pay typed for someone who is not ticked is ignored.
+        $add([$one->id, $two->id], [$one->id => 300000, $two->id => 450000, $three->id => 1])->assertSessionHas('success', '2 staff added.');
+        $this->assertEquals(['Amina Full' => 1000000, 'One' => 300000, 'Two' => 450000], $run->items()->pluck('basic_salary', 'employee_name')->map(fn ($v) => (float) $v)->all());
     }
 
     public function test_payroll_is_confidential(): void

@@ -1,6 +1,6 @@
 {
-  "_pdf.worker.min-TBomsfdZ.js": {
-    "file": "assets/pdf.worker.min-TBomsfdZ.js",
+  "_pdf.worker.min-B8KlW8_V.js": {
+    "file": "assets/pdf.worker.min-B8KlW8_V.js",
     "name": "pdf.worker.min",
     "assets": [
       "assets/pdf.worker.min-Dkey6ZUl.mjs"
@@ -42,21 +42,21 @@
     "isEntry": true
   },
   "resources/js/esign.js": {
-    "file": "assets/esign-DJ4SEmCS.js",
+    "file": "assets/esign-CrrxPG4Y.js",
     "name": "esign",
     "src": "resources/js/esign.js",
     "isEntry": true,
     "imports": [
-      "_pdf.worker.min-TBomsfdZ.js"
+      "_pdf.worker.min-B8KlW8_V.js"
     ]
   },
   "resources/js/library-reader.js": {
-    "file": "assets/library-reader-XKTusCiv.js",
+    "file": "assets/library-reader-DTmdYDN7.js",
     "name": "library-reader",
     "src": "resources/js/library-reader.js",
     "isEntry": true,
     "imports": [
-      "_pdf.worker.min-TBomsfdZ.js"
+      "_pdf.worker.min-B8KlW8_V.js"
     ]
   }
 }

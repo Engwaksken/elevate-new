@@ -60,6 +60,8 @@ class UserNotification extends Model
             'account_admin_notice' => 'Announcement',
             'esign' => 'E-signature',
             'hr_policy_shared' => 'HR policy',
+            'hr_policy_signed' => 'HR policy',
+            'hr_policy_reviewed' => 'HR policy',
             'it_support_ticket' => 'IT support ticket',
             'procurement_evaluation', 'procurement_evaluation_report' => 'Quotation evaluation',
             'payment_proof' => 'Supplier payment',

@@ -11,6 +11,7 @@ class SignatureRequestRecipient extends Model
         'signer' => 'Signer',
         'reviewer' => 'Reviewer',
         'approver' => 'Approver',
+        'authoriser' => 'Authoriser',
     ];
 
     /** What the stamp under a signature says each role did. */
@@ -18,6 +19,15 @@ class SignatureRequestRecipient extends Model
         'signer' => 'Signed',
         'reviewer' => 'Reviewed',
         'approver' => 'Approved',
+        'authoriser' => 'Authorised',
+    ];
+
+    /** What each role is asked to do. */
+    public const ROLE_VERBS = [
+        'signer' => 'sign',
+        'reviewer' => 'review',
+        'approver' => 'approve',
+        'authoriser' => 'authorise',
     ];
 
     public const STATUSES = [
@@ -29,7 +39,7 @@ class SignatureRequestRecipient extends Model
     ];
 
     protected $fillable = [
-        'signature_request_id', 'user_id', 'role', 'position', 'status',
+        'signature_request_id', 'user_id', 'role', 'position', 'signature_fields', 'status',
         'notified_at', 'viewed_at', 'acted_at', 'comment', 'signature_path',
         'signed_version', 'ip_address', 'user_agent',
     ];
@@ -39,6 +49,7 @@ class SignatureRequestRecipient extends Model
         'viewed_at' => 'datetime',
         'acted_at' => 'datetime',
         'position' => 'integer',
+        'signature_fields' => 'array',
         'signed_version' => 'integer',
     ];
 
@@ -60,6 +71,11 @@ class SignatureRequestRecipient extends Model
     public function actionLabel(): string
     {
         return self::ROLE_ACTIONS[$this->role] ?? 'Signed';
+    }
+
+    public function verb(): string
+    {
+        return self::ROLE_VERBS[$this->role] ?? 'sign';
     }
 
     public function statusLabel(): string

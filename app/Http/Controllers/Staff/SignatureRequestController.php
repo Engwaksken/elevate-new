@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Staff;
 
 use App\Http\Controllers\Controller;
 use App\Models\SignatureRequest;
+use App\Models\SignatureRequestRecipient;
 use App\Models\User;
 use App\Services\SignatureRequestService;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -12,7 +13,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 /**
- * My Work → E-Signatures: send a PDF to reviewers and approvers, sign
+ * My Work → E-Signatures: send a PDF to reviewers, approvers and authorisers, sign
  * documents waiting for you, and download signed files and certificates.
  * Only the sender and the people on a request can open it.
  */
@@ -70,6 +71,11 @@ class SignatureRequestController extends Controller
 
     public function store(Request $request)
     {
+        // The signature boxes arrive as JSON text from the form.
+        if (is_string($placements = $request->input('placements'))) {
+            $request->merge(['placements' => json_decode($placements, true) ?? 'unreadable']);
+        }
+
         $data = $request->validate([
             'title' => ['required', 'string', 'max:255'],
             'document' => ['required', 'file', 'mimes:pdf', 'max:'.SignatureRequestService::MAX_PDF_KB],
@@ -80,6 +86,18 @@ class SignatureRequestController extends Controller
             'reviewers.*' => ['nullable', 'integer'],
             'approvers' => ['nullable', 'array', 'max:10'],
             'approvers.*' => ['nullable', 'integer'],
+            'authorisers' => ['nullable', 'array', 'max:10'],
+            'authorisers.*' => ['nullable', 'integer'],
+            'placements' => ['nullable', 'array', 'max:200'],
+            'placements.*.user_id' => ['required', 'integer'],
+            'placements.*.page' => ['required', 'integer', 'min:1', 'max:5000'],
+            'placements.*.x' => ['required', 'numeric', 'between:0,1'],
+            'placements.*.y' => ['required', 'numeric', 'between:0,1'],
+            'placements.*.w' => ['required', 'numeric', 'between:0.01,1'],
+            'placements.*.h' => ['required', 'numeric', 'between:0.01,1'],
+        ], [
+            'placements.array' => 'The signature boxes could not be read. Please place them again.',
+            'placements.max' => 'Use 200 signature boxes or fewer.',
         ]);
         $data['sign_myself'] = $request->boolean('sign_myself');
 
@@ -88,7 +106,7 @@ class SignatureRequestController extends Controller
 
         $message = $first && (int) $first->user_id === (int) auth()->id()
             ? 'Request created. Add your signature to send it on.'
-            : 'Sent to '.($first?->user?->name ?? 'the first person').' to '.($first?->role === 'reviewer' ? 'review' : 'sign').'. You will be notified as each person signs.';
+            : 'Sent to '.($first?->user?->name ?? 'the first person').' to '.($first?->verb() ?? 'sign').'. You will be notified as each person signs.';
 
         return redirect()->route('staff.signatures.show', $signatureRequest)->with('success', $message);
     }
@@ -107,6 +125,8 @@ class SignatureRequestController extends Controller
             'signatureRequest' => $signatureRequest->fresh(['sender:id,name,email', 'recipients.user:id,name,email', 'events.user:id,name', 'versions']),
             'current' => $current,
             'myTurn' => $myTurn,
+            'myFields' => $myTurn ? ($current->signature_fields ?? []) : [],
+            'otherFields' => $this->pendingFields($signatureRequest, $myTurn ? $current : null),
             'isSender' => (int) $signatureRequest->sender_id === (int) $user->id,
             'savedSignature' => $myTurn ? $this->service->savedSignature($user) : null,
             'canRemind' => $current
@@ -235,6 +255,25 @@ class SignatureRequestController extends Controller
         $this->service->forgetSignature($request->user());
 
         return back()->with('success', 'Your saved signature has been removed.');
+    }
+
+    /** Boxes other people still have to sign, outlined on the document. */
+    private function pendingFields(SignatureRequest $signatureRequest, ?SignatureRequestRecipient $except): array
+    {
+        if (! $signatureRequest->isOpen()) {
+            return [];
+        }
+
+        return $signatureRequest->recipients
+            ->whereIn('status', ['pending', 'waiting'])
+            ->where('id', '!=', $except?->id)
+            ->flatMap(fn (SignatureRequestRecipient $recipient) => collect($recipient->signature_fields)->map(fn (array $box) => [
+                ...$box,
+                'name' => $recipient->user?->name,
+                'role' => $recipient->roleLabel(),
+            ]))
+            ->values()
+            ->all();
     }
 
     private function authoriseView(SignatureRequest $signatureRequest): void

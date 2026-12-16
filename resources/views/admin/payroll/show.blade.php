@@ -43,7 +43,7 @@
 <div class="admin-panel pay">
     @if($canEdit)
     <div class="admin-toolbar">
-        <button type="button" class="btn btn-outline btn-sm" data-modal-open="addPay" @disabled($missing->isEmpty())><i class="fas fa-plus" aria-hidden="true"></i> Add staff member</button>
+        <button type="button" class="btn btn-outline btn-sm" data-modal-open="addPay" @disabled($missing->isEmpty())><i class="fas fa-plus" aria-hidden="true"></i> Add staff</button>
         <form method="POST" action="{{ route('admin.payroll.refresh', $run) }}">@csrf<button class="btn btn-outline btn-sm">Add missing staff from contracts</button></form>
         <form method="POST" action="{{ route('admin.payroll.destroy', $run) }}" onsubmit="return confirm('Delete this payroll?')">@csrf @method('DELETE')<button class="btn btn-outline btn-sm">Delete payroll</button></form>
     </div>
@@ -63,7 +63,7 @@
                 @endif
             </tr>
         @empty
-            <tr><td colspan="9"><div class="admin-empty">No staff on this payroll. Add a gross salary to their active contracts, or add them one by one.</div></td></tr>
+            <tr><td colspan="9"><div class="admin-empty">No staff on this payroll. Add a gross salary to their active contracts, or use “Add staff” to choose several at once.</div></td></tr>
         @endforelse
         </tbody>
         @if($run->items->isNotEmpty())
@@ -89,12 +89,27 @@
 </div></div><div class="eh-modal-footer"><button type="button" class="btn btn-outline" data-modal-close>Cancel</button><button class="btn btn-primary">Save</button></div></form>
 </div></div>
 @endforeach
-<div class="eh-modal" id="addPay" aria-hidden="true"><div class="eh-modal-dialog eh-modal-sm">
-<div class="eh-modal-header"><div><h2>Add staff member</h2></div><button type="button" class="eh-modal-close" data-modal-close aria-label="Close"><i class="fas fa-xmark" aria-hidden="true"></i></button></div>
-<form method="POST" action="{{ route('admin.payroll.items.store', $run) }}">@csrf<div class="eh-modal-body">
-    <div class="form-group"><label for="add-emp">Staff member *</label><select id="add-emp" name="employee_id" required><option value="">Choose...</option>@foreach($missing as $e)<option value="{{ $e->id }}">{{ $e->user?->name ?? $e->employee_number }}</option>@endforeach</select></div>
-    <div class="form-group"><label for="add-basic">Basic pay ({{ $run->currency }}) *</label><input id="add-basic" type="number" step=".01" min="0.01" name="basic_salary" required></div>
-</div><div class="eh-modal-footer"><button type="button" class="btn btn-outline" data-modal-close>Cancel</button><button class="btn btn-primary">Add</button></div></form>
+@php $chosen = array_map('intval', (array) old('employee_ids', [])); @endphp
+<div class="eh-modal" id="addPay" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="addPayTitle" @if($chosen) data-modal-autoopen @endif><div class="eh-modal-dialog">
+<div class="eh-modal-header"><div><h2 id="addPayTitle">Add staff</h2><p>Tick everyone to add and check their basic pay in {{ $run->currency }}.</p></div><button type="button" class="eh-modal-close" data-modal-close aria-label="Close"><i class="fas fa-xmark" aria-hidden="true"></i></button></div>
+<form method="POST" action="{{ route('admin.payroll.items.store', $run) }}" data-add-pay>@csrf<div class="eh-modal-body">
+    @if($chosen && $errors->any())<div class="alert alert-danger" role="alert">{{ $errors->first() }}</div>@endif
+    <div style="display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap">
+        <input type="search" placeholder="Find staff..." aria-label="Find staff" data-add-filter style="flex:1;min-width:160px;width:auto">
+        <button type="button" class="btn btn-outline btn-sm" data-add-all>Select shown</button>
+        <button type="button" class="btn btn-outline btn-sm" data-add-none>Clear</button>
+    </div>
+    @foreach($missing as $e)
+    @php
+        $name = $e->user?->name ?? $e->employee_number;
+        $salary = $e->contracts->first(fn ($c) => (float) $c->gross_salary > 0 && $c->currency === $run->currency)?->gross_salary;
+    @endphp
+    <div data-add-row data-text="{{ \Illuminate\Support\Str::lower($name.' '.$e->employee_number.' '.$e->position?->title) }}" style="display:flex;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid #f2f4f7">
+        <label style="flex:1;min-width:0;display:flex;gap:8px;align-items:center;font-weight:500;margin:0"><input type="checkbox" name="employee_ids[]" value="{{ $e->id }}" @checked(in_array((int) $e->id, $chosen, true)) style="width:auto"> <span>{{ $name }}<small class="admin-cell-hint">{{ implode(' · ', array_filter([$e->employee_number, $e->position?->title])) }}</small></span></label>
+        <input type="number" step=".01" min="0.01" name="basic_salary[{{ $e->id }}]" value="{{ old('basic_salary.'.$e->id, $salary) }}" placeholder="Basic pay" aria-label="Basic pay for {{ $name }}" style="width:150px!important;min-width:0!important;flex:none">
+    </div>
+    @endforeach
+</div><div class="eh-modal-footer"><span data-add-count role="status" style="margin-right:auto;font-size:.8rem;color:#667085"></span><button type="button" class="btn btn-outline" data-modal-close>Cancel</button><button class="btn btn-primary" data-add-submit>Add to payroll</button></div></form>
 </div></div>
 <script>
 document.querySelectorAll('[data-pay-form]').forEach(function (form) {
@@ -103,6 +118,31 @@ document.querySelectorAll('[data-pay-form]').forEach(function (form) {
     mode.addEventListener('change', sync);
     sync();
 });
+(function () {
+    const form = document.querySelector('[data-add-pay]');
+    const rows = [...form.querySelectorAll('[data-add-row]')].map(el => ({ el, box: el.querySelector('[type=checkbox]'), pay: el.querySelector('[type=number]') }));
+    const sync = () => {
+        const count = rows.filter(r => r.box.checked).length;
+        // Pay is needed only for the people ticked.
+        rows.forEach(r => { r.pay.required = r.box.checked; });
+        form.querySelector('[data-add-count]').textContent = count + ' selected';
+        form.querySelector('[data-add-submit]').disabled = count === 0;
+    };
+    // Ticked people always stay in view, so nobody is added unseen.
+    const filter = () => {
+        const q = form.querySelector('[data-add-filter]').value.trim().toLowerCase();
+        rows.forEach(r => { r.el.style.display = !q || r.box.checked || r.el.dataset.text.includes(q) ? 'flex' : 'none'; });
+    };
+    form.querySelector('[data-add-filter]').addEventListener('input', filter);
+    form.querySelector('[data-add-filter]').addEventListener('keydown', e => { if (e.key === 'Enter') e.preventDefault(); });
+    form.querySelector('[data-add-all]').addEventListener('click', () => { rows.forEach(r => { if (r.el.style.display !== 'none') r.box.checked = true; }); sync(); });
+    form.querySelector('[data-add-none]').addEventListener('click', () => { rows.forEach(r => { r.box.checked = false; }); sync(); filter(); });
+    rows.forEach(r => {
+        r.box.addEventListener('change', sync);
+        r.pay.addEventListener('input', () => { if (r.pay.value) { r.box.checked = true; sync(); } });
+    });
+    sync();
+})();
 </script>
 @endif
 

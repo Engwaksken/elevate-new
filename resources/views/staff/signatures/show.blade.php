@@ -3,7 +3,7 @@
 @section('content')
 @php
     $sr = $signatureRequest;
-    $verb = $current ? match ($current->role) { 'reviewer' => 'review', 'approver' => 'approve', default => 'sign' } : null;
+    $verb = $current?->verb();
     $signedCount = $sr->recipients->where('status', 'signed')->count();
 @endphp
 
@@ -29,7 +29,7 @@
     <i class="fas fa-pen-nib" aria-hidden="true"></i>
     <div>
         <strong>It's your turn to {{ $verb }} this document.</strong>
-        <span>Read it, create your signature, then tap “Place signature” and tap the page where it should go. When you finish, it goes to {{ $sr->recipients->firstWhere('status', 'waiting')?->user?->name ?? 'nobody else: you are the last person to sign' }}.</span>
+        <span>@if($myFields) Read it, then create your signature. It goes in the {{ count($myFields) === 1 ? 'box' : count($myFields).' boxes' }} marked for you. @else Read it, create your signature, then tap “Place signature” and tap the page where it should go. @endif When you finish, it goes to {{ $sr->recipients->firstWhere('status', 'waiting')?->user?->name ?? 'nobody else: you are the last person to sign' }}.</span>
         @if(filled($sr->message) && ! $isSender)<span class="es-turn-message">“{{ $sr->message }}” — {{ $sr->sender?->name }}</span>@endif
     </div>
 </div>
@@ -50,7 +50,9 @@
     <div class="es-pages" data-esign-viewer
         data-document-url="{{ route('staff.signatures.document', $sr) }}"
         data-base-hash="{{ $sr->current_hash }}"
+        data-other-fields="{{ json_encode($otherFields) }}"
         @if($myTurn)
+        data-my-fields="{{ json_encode($myFields) }}"
         data-sign-url="{{ route('staff.signatures.sign', $sr) }}"
         data-csrf="{{ csrf_token() }}"
         data-signer-name="{{ auth()->user()->name }}"
@@ -86,8 +88,12 @@
         @endif
         <label class="es-check"><input type="checkbox" data-esign-remember @checked(! $savedSignature)> <span>Save this signature for next time</span></label>
 
+        @if($myFields)
+        <button type="button" class="btn btn-outline es-wide" data-esign-show-field><i class="fas fa-location-crosshairs" aria-hidden="true"></i> Show me where I sign</button>
+        @else
         <button type="button" class="btn btn-primary es-wide" data-esign-place><i class="fas fa-signature" aria-hidden="true"></i> Place signature</button>
         <p class="es-hint" data-esign-place-hint>Then tap the page where your signature goes. Drag it to move it, and use the corner to resize it. You can place it on more than one page.</p>
+        @endif
         <ul class="es-placed" data-esign-placed aria-live="polite"></ul>
         <p class="es-auto-note" data-esign-auto-note role="status" hidden></p>
 

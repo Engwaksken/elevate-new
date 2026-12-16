@@ -134,6 +134,57 @@ class StaffESignatureTest extends TestCase
             ->assertOk()->assertHeader('content-type', 'application/pdf');
     }
 
+    public function test_authoriser_signs_last_and_each_person_gets_the_boxes_the_sender_marked(): void
+    {
+        $sender = $this->staff();
+        [$reviewer, $approver, $authoriser] = [$this->staff(), $this->staff(), $this->staff()];
+        $box = fn (User $u, int $page, float $x) => ['user_id' => $u->id, 'page' => $page, 'x' => $x, 'y' => 0.8, 'w' => 0.3, 'h' => 0.08];
+
+        $request = $this->send($sender, [$reviewer], [$approver], [
+            'authorisers' => [$authoriser->id],
+            // The last box would run off the page, and is pulled back inside it.
+            'placements' => json_encode([$box($reviewer, 1, 0.1), $box($authoriser, 2, 0.1), $box($authoriser, 3, 0.9)]),
+        ]);
+
+        [$first, $second, $third] = $request->recipients->all();
+        $this->assertSame(['reviewer', 'approver', 'authoriser'], $request->recipients->pluck('role')->all());
+        $this->assertSame([1], array_column($first->signature_fields, 'page'));
+        $this->assertNull($second->signature_fields);
+        $this->assertSame([2, 3], array_column($third->signature_fields, 'page'));
+        $this->assertEqualsWithDelta(0.7, $third->signature_fields[1]['x'], 0.0001);
+
+        // The reviewer signs in their own box and sees the authoriser's outlined.
+        $page = $this->actingAs($reviewer)->get(route('staff.signatures.show', $request))->assertOk()
+            ->assertSee('Show me where I sign')->assertDontSee('data-esign-place>', false);
+        $this->assertCount(1, $page->viewData('myFields'));
+        $this->assertSame(['Authoriser', 'Authoriser'], array_column($page->viewData('otherFields'), 'role'));
+        $this->signAs($reviewer, $request)->assertOk();
+
+        // No box for the approver: they choose where to sign.
+        $this->actingAs($approver)->get(route('staff.signatures.show', $request))->assertOk()->assertSee('data-esign-place>', false);
+        $this->signAs($approver, $request)->assertOk();
+
+        Mail::assertSent(SystemMail::class, fn (SystemMail $mail) => $mail->hasTo($authoriser->email) && str_contains($mail->subjectLine, 'authorise'));
+        $this->actingAs($authoriser)->get(route('staff.signatures.show', $request))->assertOk()->assertSee('your turn to authorise', false);
+        $this->signAs($authoriser, $request)->assertOk();
+        $this->assertSame('completed', $request->fresh()->status);
+    }
+
+    public function test_bad_signature_boxes_and_double_roles_are_refused(): void
+    {
+        $sender = $this->staff();
+        $approver = $this->staff();
+        $post = fn (array $data) => $this->actingAs($sender)->post(route('staff.signatures.store'), [
+            'title' => 'Doc', 'document' => $this->pdf(), 'approvers' => [$approver->id], ...$data,
+        ]);
+
+        $post(['placements' => 'not json'])->assertSessionHasErrors('placements');
+        $post(['placements' => json_encode([['user_id' => $approver->id, 'page' => 1, 'x' => 4, 'y' => 0, 'w' => 0.2, 'h' => 0.1]])])
+            ->assertSessionHasErrors('placements.0.x');
+        $post(['authorisers' => [$approver->id]])->assertSessionHasErrors('authorisers');
+        $this->assertSame(0, SignatureRequest::count());
+    }
+
     public function test_sender_can_sign_first(): void
     {
         $sender = $this->staff();

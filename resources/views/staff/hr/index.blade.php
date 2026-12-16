@@ -18,14 +18,14 @@
     ];
 @endphp
 <div class="admin-page-header">
-    <div><span class="admin-eyebrow">Self-service</span><h1>My HR</h1><p>Read and acknowledge organisation policies, and upload the documents HR needs for your staff file.</p></div>
+    <div><span class="admin-eyebrow">Self-service</span><h1>My HR</h1><p>Read and sign organisation policies, and upload the documents HR needs for your staff file.</p></div>
     <div class="admin-page-actions">
         <button type="button" class="btn btn-primary" data-modal-open="uploadOtherModal"><i class="fas fa-upload" aria-hidden="true"></i> Upload another document</button>
     </div>
 </div>
 
 <div class="admin-stats-grid compact">
-    <div class="admin-stat"><span class="admin-stat-icon"><i class="fas fa-scale-balanced" aria-hidden="true"></i></span><div><small>Policies to acknowledge</small><strong>{{ $pendingPolicies->count() }}</strong></div></div>
+    <div class="admin-stat"><span class="admin-stat-icon"><i class="fas fa-scale-balanced" aria-hidden="true"></i></span><div><small>Policies to sign</small><strong>{{ $pendingPolicies->count() }}</strong></div></div>
     <div class="admin-stat"><span class="admin-stat-icon"><i class="fas fa-file-circle-exclamation" aria-hidden="true"></i></span><div><small>Documents still needed</small><strong>{{ $missingCount }}</strong></div></div>
     <div class="admin-stat"><span class="admin-stat-icon"><i class="fas fa-file-circle-check" aria-hidden="true"></i></span><div><small>Documents approved</small><strong>{{ $documents->where('status', 'approved')->count() }}</strong></div></div>
 </div>
@@ -87,15 +87,15 @@
                     <small class="admin-cell-hint">{{ collect([$a->policy->category, $a->policy->version ? 'v'.$a->policy->version : null])->filter()->join(' · ') }}@if(! $a->acknowledged_at && $a->due_date) · due {{ $a->due_date->format('d M Y') }}@if($a->due_date->isPast()) <strong style="color:#b42318">(overdue)</strong>@endif @endif</small>
                 </div>
                 @if($a->acknowledged_at)
-                    <span class="status-chip active">Acknowledged {{ $a->acknowledged_at->format('d M Y') }}</span>
+                    <span class="status-chip {{ $a->chip() }}">{{ $a->statusLabel() }}</span>
                 @elseif($a->policy->requires_acknowledgement)
-                    <a href="{{ route('staff.hr.policies.show', $a->policy) }}" class="btn btn-primary btn-sm">Read &amp; acknowledge</a>
+                    <span style="display:inline-flex;gap:8px;align-items:center">@if($a->status === 'returned')<span class="status-chip {{ $a->chip() }}">{{ $a->statusLabel() }}</span>@endif<a href="{{ route('staff.hr.policies.show', $a->policy) }}" class="btn btn-primary btn-sm">Read &amp; sign</a></span>
                 @else
                     <a href="{{ route('staff.hr.policies.show', $a->policy) }}" class="btn btn-outline btn-sm">Read</a>
                 @endif
             </div>
         @empty
-            <div class="admin-empty">No policies have been shared with you yet.</div>
+            <div class="admin-empty">No policies have been published yet.</div>
         @endforelse
     </div>
 

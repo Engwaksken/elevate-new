@@ -13,7 +13,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
 /**
- * Staff HR compliance: policies shared with staff (read + acknowledge) and the
+ * Staff HR compliance: policies every staff member reads and signs, and the
  * documents every staff member must submit. Also sends reminders to staff with
  * outstanding items, manually from HR or automatically on a schedule.
  */
@@ -58,7 +58,7 @@ class HrComplianceService
                     'hr_policy_shared',
                     'New policy to read: '.$policy->title,
                     $policy->requires_acknowledgement
-                        ? 'Please read the '.$policy->title.' policy and confirm you have understood it'.($due ? ' by '.now()->parse($due)->format('d M Y') : '').'.'
+                        ? 'Please read the '.$policy->title.' policy, sign it and send it back to HR'.($due ? ' by '.now()->parse($due)->format('d M Y') : '').'.'
                         : 'HR has shared the '.$policy->title.' policy with you.',
                     route('staff.hr.policies.show', $policy),
                 );
@@ -68,19 +68,25 @@ class HrComplianceService
         return $created;
     }
 
-    /** Give a newly added staff member every policy flagged for new staff. */
-    public function onboard(User $user, ?User $actor = null): int
+    /** Every active staff member gets the policy; people who already have it are skipped. */
+    public function sharePolicyWithEveryone(HrPolicy $policy, ?User $actor = null, bool $notify = true): int
+    {
+        return $this->assignPolicy($policy, $this->staffQuery()->whereNotIn('id', $policy->assignments()->select('user_id'))->pluck('id'), $actor, $notify);
+    }
+
+    /** Give a staff member every active policy they do not have yet. */
+    public function onboard(User $user, ?User $actor = null, bool $notify = true): int
     {
         $count = 0;
-        HrPolicy::where('is_active', true)->where('assign_to_new_staff', true)->get()
-            ->each(function (HrPolicy $policy) use ($user, $actor, &$count) {
-                $count += $this->assignPolicy($policy, [$user->id], $actor);
+        HrPolicy::where('is_active', true)->whereDoesntHave('assignments', fn ($q) => $q->where('user_id', $user->id))->get()
+            ->each(function (HrPolicy $policy) use ($user, $actor, $notify, &$count) {
+                $count += $this->assignPolicy($policy, [$user->id], $actor, $notify);
             });
 
         return $count;
     }
 
-    /** Policy assignments the user still has to acknowledge. */
+    /** Policies the user still has to sign. */
     public function outstandingPolicies(User $user): Collection
     {
         return HrPolicyAssignment::with('policy')
@@ -138,7 +144,7 @@ class HrComplianceService
     }
 
     /**
-     * Remind staff about missing documents and unacknowledged policies.
+     * Remind staff about missing documents and unsigned policies.
      *
      * @param  iterable<int>|null  $userIds  null = every active staff member
      * @param  string  $scope  all | documents | policies
@@ -174,7 +180,7 @@ class HrComplianceService
             }
 
             if ($docs) $lines[] = 'Documents to upload: '.implode(', ', $docs).'.';
-            if ($pols) $lines[] = 'Policies to read and acknowledge: '.implode(', ', $pols).'.';
+            if ($pols) $lines[] = 'Policies to read and sign: '.implode(', ', $pols).'.';
             if (! $lines) continue;
             if ($note) array_unshift($lines, trim($note));
 

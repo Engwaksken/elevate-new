@@ -87,7 +87,7 @@
         @forelse($policies as $a)
             <div style="display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--ad-border,#eee)">
                 <div><a href="{{ route('admin.hr.policies.show', $a->policy_id) }}">{{ $a->policy?->title }}</a><small class="admin-cell-hint">Shared {{ $a->created_at->format('d M Y') }}{{ $a->due_date ? ' · due '.$a->due_date->format('d M Y') : '' }}</small></div>
-                @if($a->acknowledged_at)<span class="status-chip active">Acknowledged {{ $a->acknowledged_at->format('d M Y') }}</span>@elseif($a->policy?->requires_acknowledgement)<span class="status-chip draft">Pending</span>@else<span class="admin-cell-hint">For information</span>@endif
+                @if($a->policy?->requires_acknowledgement)<span class="status-chip {{ $a->chip() }}">{{ $a->statusLabel() }}</span>@else<span class="admin-cell-hint">For information</span>@endif
             </div>
         @empty
             <div class="admin-empty">No policies shared yet.</div>

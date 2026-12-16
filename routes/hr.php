@@ -76,11 +76,12 @@ Route::prefix('admin/hr')->name('admin.hr.')->middleware(['auth', 'staff'])->gro
     Route::get('/policies', [HrPolicyController::class, 'index'])->middleware('permission:hr.view')->name('policies.index');
     Route::get('/policies/{policy}', [HrPolicyController::class, 'show'])->middleware('permission:hr.view')->name('policies.show');
     Route::get('/policies/{policy}/file', [HrPolicyController::class, 'file'])->middleware('permission:hr.view')->name('policies.file');
+    Route::get('/policies/{policy}/signed/{assignment}', [HrPolicyController::class, 'signedCopy'])->middleware('permission:hr.view')->name('policies.signed');
     Route::middleware('permission:hr.manage')->group(function () {
         Route::post('/policies', [HrPolicyController::class, 'store'])->name('policies.store');
         Route::put('/policies/{policy}', [HrPolicyController::class, 'update'])->name('policies.update');
         Route::delete('/policies/{policy}', [HrPolicyController::class, 'destroy'])->name('policies.destroy');
-        Route::post('/policies/{policy}/assign', [HrPolicyController::class, 'assign'])->name('policies.assign');
+        Route::post('/policies/{policy}/review', [HrPolicyController::class, 'review'])->name('policies.review');
         Route::post('/policies/{policy}/remind', [HrPolicyController::class, 'remind'])->name('policies.remind');
     });
 
@@ -102,7 +103,8 @@ Route::middleware(['auth', 'staff'])->prefix('staff')->name('staff.')->group(fun
     Route::get('/hr', [MyHrController::class, 'index'])->name('hr.index');
     Route::get('/hr/policies/{policy}', [MyHrController::class, 'policy'])->name('hr.policies.show');
     Route::get('/hr/policies/{policy}/file', [MyHrController::class, 'file'])->name('hr.policies.file');
-    Route::post('/hr/policies/{policy}/acknowledge', [MyHrController::class, 'acknowledge'])->name('hr.policies.acknowledge');
+    Route::post('/hr/policies/{policy}/sign', [MyHrController::class, 'sign'])->middleware('throttle:20,1')->name('hr.policies.sign');
+    Route::get('/hr/policies/{policy}/signed', [MyHrController::class, 'signedCopy'])->name('hr.policies.signed');
     Route::post('/hr/documents', [MyHrController::class, 'upload'])->middleware('throttle:20,1')->name('hr.documents.store');
     Route::get('/hr/documents/{document}', [MyHrController::class, 'download'])->name('hr.documents.download');
     Route::delete('/hr/documents/{document}', [MyHrController::class, 'destroy'])->name('hr.documents.destroy');

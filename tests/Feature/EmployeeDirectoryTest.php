@@ -71,6 +71,12 @@ class EmployeeDirectoryTest extends TestCase
             ])->assertSessionHasNoErrors();
             $this->assertSame('probation', $employee->fresh()->status, $slug);
 
+            // MySQL refuses the deletion if the KPI's contract shares an index with its employee (2026_12_31_000011).
+            \App\Models\StaffKpi::create(['employee_id' => $employee->id, 'employment_contract_id' => $employee->contracts()->value('id'), 'kra' => 'Delivery', 'title' => 'Reports']);
+            foreach (\Illuminate\Support\Facades\Schema::getIndexes('staff_kpis') as $index) {
+                $this->assertFalse(in_array('employee_id', $index['columns'], true) && in_array('employment_contract_id', $index['columns'], true));
+            }
+
             $this->delete(route('admin.hr.employees.destroy', $employee))->assertRedirect(route('admin.hr.employees.index'));
             $this->assertModelMissing($employee);
             $this->assertDatabaseHas('users', ['id' => $employee->user_id]);

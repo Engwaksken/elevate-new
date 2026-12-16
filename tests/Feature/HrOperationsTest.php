@@ -278,36 +278,79 @@ class HrOperationsTest extends TestCase
         $this->actingAs($hr)->get(route('admin.hr.recruitment.applicant', $applicant))->assertOk()->assertSee('86.7%');
     }
 
-    public function test_policies_are_shared_acknowledged_and_new_staff_get_onboarding_policies(): void
+    public function test_a_published_policy_reaches_all_staff_who_sign_it_for_hr_to_approve(): void
     {
         $hr = $this->hr();
         $amy = $this->staff('Amy Staff');
+        $ben = $this->staff('Ben Staff');
 
         $this->actingAs($hr)->post(route('admin.hr.policies.store'), [
-            'title' => 'Safeguarding Policy', 'body' => 'Protect children and vulnerable adults.',
-            'requires_acknowledgement' => '1', 'assign_to_new_staff' => '1', 'due_days' => 5, 'audience' => 'all',
-        ])->assertRedirect();
-
+            'title' => 'Safeguarding Policy', 'version' => '1', 'file' => UploadedFile::fake()->create('safeguarding.pdf', 20, 'application/pdf'),
+            'requires_acknowledgement' => '1', 'due_days' => 5,
+        ])->assertSessionHasNoErrors();
         $policy = HrPolicy::firstOrFail();
-        $this->assertDatabaseHas('hr_policy_assignments', ['policy_id' => $policy->id, 'user_id' => $amy->id]);
+        $mine = fn (User $u) => HrPolicyAssignment::where('policy_id', $policy->id)->where('user_id', $u->id)->first();
+        $this->assertSame(3, $policy->assignments()->count());
         $this->assertDatabaseHas('user_notifications', ['user_id' => $amy->id, 'type' => 'hr_policy_shared']);
 
-        $this->actingAs($amy)->get(route('staff.hr.index'))->assertOk()->assertSee('Safeguarding Policy')->assertSee('Read &amp; acknowledge', false);
-        $this->get(route('staff.hr.policies.show', $policy))->assertOk()->assertSee('Protect children');
-        $this->post(route('staff.hr.policies.acknowledge', $policy))->assertSessionHasErrors('confirm');
-        $this->post(route('staff.hr.policies.acknowledge', $policy), ['confirm' => '1'])->assertRedirect(route('staff.hr.index'));
-        $this->assertNotNull(HrPolicyAssignment::where('user_id', $amy->id)->value('acknowledged_at'));
+        // Amy uploads a signed copy.
+        $this->actingAs($amy)->get(route('staff.hr.index'))->assertOk()->assertSee('Safeguarding Policy')->assertSee('Read &amp; sign', false);
+        $this->get(route('staff.hr.policies.show', $policy))->assertOk()->assertSee('Upload and send to HR');
+        $signed = fn () => UploadedFile::fake()->create('signed.pdf', 30, 'application/pdf');
+        $this->post(route('staff.hr.policies.sign', $policy), ['method' => 'upload', 'signed_file' => $signed()])->assertSessionHasErrors('confirm');
+        $this->post(route('staff.hr.policies.sign', $policy), ['method' => 'upload', 'confirm' => '1'])->assertSessionHasErrors('signed_file');
+        $this->post(route('staff.hr.policies.sign', $policy), ['method' => 'upload', 'confirm' => '1', 'signed_file' => $signed()])->assertSessionHasNoErrors();
+        $this->assertSame('submitted', $mine($amy)->status);
+        $this->assertDatabaseHas('user_notifications', ['user_id' => $hr->id, 'type' => 'hr_policy_signed']);
+        $this->get(route('staff.hr.policies.signed', $policy))->assertOk();
+        $this->get(route('admin.hr.policies.signed', [$policy, $mine($amy)]))->assertForbidden();
 
-        // A policy that was not shared cannot be opened by ordinary staff.
-        $private = HrPolicy::create(['title' => 'Board Only', 'body' => 'x', 'requires_acknowledgement' => true]);
-        $this->get(route('staff.hr.policies.show', $private))->assertForbidden();
+        // HR sends it back with a reason, Amy signs again, HR approves.
+        $review = fn (array $data) => $this->actingAs($hr)->post(route('admin.hr.policies.review', $policy), $data);
+        $review(['decision' => 'return', 'assignment_ids' => [$mine($amy)->id]])->assertSessionHasErrors('reason');
+        $review(['decision' => 'return', 'assignment_ids' => [$mine($amy)->id], 'reason' => 'Last page missing'])->assertSessionHas('success');
+        $this->assertNull($mine($amy)->acknowledged_at);
+        $this->actingAs($amy)->get(route('staff.hr.policies.show', $policy))->assertSee('Last page missing');
+        $this->post(route('staff.hr.policies.sign', $policy), ['method' => 'upload', 'confirm' => '1', 'signed_file' => $signed()])->assertSessionHasNoErrors();
 
-        // New employee record: onboarding policies are shared automatically.
-        $newcomer = $this->staff('Nora New');
-        $this->actingAs($hr)->post(route('admin.hr.employees.store'), [
-            'user_id' => $newcomer->id, 'employee_number' => 'EMP-100', 'status' => 'probation',
-        ])->assertSessionHasNoErrors();
-        $this->assertDatabaseHas('hr_policy_assignments', ['policy_id' => $policy->id, 'user_id' => $newcomer->id]);
+        // Ben signs on screen: a declaration PDF is made.
+        $image = imagecreatetruecolor(60, 30);
+        ob_start();
+        imagepng($image);
+        $png = 'data:image/png;base64,'.base64_encode((string) ob_get_clean());
+        $this->actingAs($ben)->post(route('staff.hr.policies.sign', $policy), ['method' => 'screen', 'confirm' => '1'])->assertSessionHasErrors('signature');
+        $this->post(route('staff.hr.policies.sign', $policy), ['method' => 'screen', 'confirm' => '1', 'signature' => $png])->assertSessionHasNoErrors();
+        $this->assertStringStartsWith('%PDF', Storage::disk('local')->get($mine($ben)->signed_path));
+
+        $this->actingAs($hr)->get(route('admin.hr.policies.show', [$policy, 'status' => 'submitted']))->assertOk()->assertSee('Approve selected')->assertSee('Amy Staff');
+        $this->get(route('admin.hr.policies.signed', [$policy, $mine($ben)]))->assertOk();
+        $review(['decision' => 'approve', 'assignment_ids' => [$mine($amy)->id, $mine($ben)->id, $mine($hr)->id]])->assertSessionHas('success', '2 signed copies approved.');
+        $this->assertSame(['approved', 'approved', 'pending'], [$mine($amy)->status, $mine($ben)->status, $mine($hr)->status]);
+        $this->assertDatabaseHas('staff_documents', ['user_id' => $amy->id, 'title' => 'Signed policy: Safeguarding Policy (version 1)', 'status' => 'approved']);
+        $this->actingAs($amy)->post(route('staff.hr.policies.sign', $policy), ['method' => 'upload', 'confirm' => '1', 'signed_file' => $signed()])->assertSessionHasErrors('policy');
+
+        // A new version must be signed again; the approved copy stays on Amy's file.
+        $this->actingAs($hr)->put(route('admin.hr.policies.update', $policy), ['title' => $policy->title, 'version' => '2', 'requires_acknowledgement' => '1', 'is_active' => '1', 'new_version' => '1'])->assertSessionHasNoErrors();
+        $this->assertSame('pending', $mine($amy)->status);
+        $document = StaffDocument::where('user_id', $amy->id)->sole();
+        Storage::disk('local')->assertExists($document->path);
+    }
+
+    public function test_staff_who_join_later_get_every_active_policy(): void
+    {
+        $hr = $this->hr();
+        $policy = HrPolicy::create(['title' => 'Code of Conduct', 'body' => 'Be kind.']);
+        $archived = HrPolicy::create(['title' => 'Old Rules', 'body' => 'x', 'is_active' => false]);
+        [$nora, $omar, $pia] = [$this->staff('Nora New'), $this->staff('Omar New'), $this->staff('Pia New')];
+
+        $this->actingAs($hr)->post(route('admin.hr.employees.store'), ['user_id' => $nora->id, 'employee_number' => 'EMP-100', 'status' => 'probation'])->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('hr_policy_assignments', ['policy_id' => $policy->id, 'user_id' => $nora->id]);
+
+        // Opening the policy directly, or the weekday reminder, works without an employee record.
+        $this->actingAs($omar)->get(route('staff.hr.policies.show', $policy))->assertOk()->assertSee('Be kind.');
+        $this->get(route('staff.hr.policies.show', $archived))->assertForbidden();
+        $this->artisan('hr:send-compliance-reminders')->assertSuccessful();
+        $this->assertDatabaseHas('user_notifications', ['user_id' => $pia->id, 'type' => 'hr_compliance_reminder']);
     }
 
     public function test_hr_reminds_staff_with_missing_documents_and_unacknowledged_policies(): void

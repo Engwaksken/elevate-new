@@ -17,10 +17,11 @@ use Illuminate\Validation\ValidationException;
 /**
  * E-signature workflow, Acrobat "Request e-signatures" style.
  *
- * The sender uploads a PDF and lists reviewers and approvers. People sign
- * one at a time: the sender first (if they sign too), then reviewers, then
- * approvers, in the order given. Each person places their signature on the
- * PDF in the browser; the signed file is stored as a new version with its
+ * The sender uploads a PDF, lists reviewers, approvers and authorisers, and
+ * can mark where each of them signs. People sign one at a time: the sender
+ * first (if they sign too), then reviewers, approvers and authorisers, in the
+ * order given. Signatures go in the boxes the sender marked, or wherever the
+ * person puts them if there are none. The PDF is stamped in the browser; the signed file is stored as a new version with its
  * SHA-256 fingerprint, so the activity trail shows exactly which file each
  * person signed. Whoever's turn it is gets an in-app notification, a phone
  * push and an email.
@@ -42,7 +43,7 @@ class SignatureRequestService
     ) {
     }
 
-    /** Active staff who can be asked to review or approve. */
+    /** Active staff who can be asked to review, approve or authorise. */
     public static function eligibleRecipients(): Collection
     {
         return User::query()
@@ -53,15 +54,16 @@ class SignatureRequestService
     }
 
     /**
-     * @param  array{title:string,message?:?string,due_date?:?string,sign_myself?:bool,reviewers?:list<int|string>,approvers?:list<int|string>}  $data
+     * @param  array{title:string,message?:?string,due_date?:?string,sign_myself?:bool,reviewers?:list<int|string>,approvers?:list<int|string>,authorisers?:list<int|string>,placements?:?list<array{user_id:int,page:int,x:float,y:float,w:float,h:float}>}  $data
      */
     public function create(User $sender, UploadedFile $file, array $data): SignatureRequest
     {
         $steps = $this->steps($sender, $data);
+        $fields = $this->signatureFields($data['placements'] ?? []);
         $bytes = (string) file_get_contents($file->getRealPath());
         $this->assertPdf($bytes, 'document');
 
-        $request = DB::transaction(function () use ($sender, $file, $data, $steps, $bytes) {
+        $request = DB::transaction(function () use ($sender, $file, $data, $steps, $fields, $bytes) {
             $hash = hash('sha256', $bytes);
             $request = SignatureRequest::create([
                 'reference' => 'TMP-'.bin2hex(random_bytes(8)),
@@ -90,6 +92,7 @@ class SignatureRequestService
                     'user_id' => $userId,
                     'role' => $role,
                     'position' => $position + 1,
+                    'signature_fields' => $fields[$userId] ?? null,
                     'status' => 'waiting',
                 ]);
             }
@@ -272,7 +275,7 @@ class SignatureRequestService
 
         $request->forceFill(['last_reminded_at' => now()])->save();
         $this->event($request, $sender, 'reminded', 'Sent a reminder to '.$current->user->name, $request->current_hash);
-        $this->notify($current->user, $request, 'Reminder: please '.$this->verb($current).' "'.$request->title.'"',
+        $this->notify($current->user, $request, 'Reminder: please '.$current->verb().' "'.$request->title.'"',
             $sender->name.' is waiting for your '.strtolower($current->roleLabel()).' signature on '.$request->reference.'.'.$this->dueText($request));
 
         return $current;
@@ -352,7 +355,7 @@ class SignatureRequestService
     // -------------------------------------------------------------------------
 
     /**
-     * Who signs, in order: the sender (if they sign too), reviewers, approvers.
+     * Who signs, in order: the sender (if they sign too), reviewers, approvers, authorisers.
      *
      * @return list<array{0:int,1:string}>
      */
@@ -360,23 +363,28 @@ class SignatureRequestService
     {
         $reviewers = array_values(array_unique(array_map('intval', array_filter($data['reviewers'] ?? []))));
         $approvers = array_values(array_unique(array_map('intval', array_filter($data['approvers'] ?? []))));
+        $authorisers = array_values(array_unique(array_map('intval', array_filter($data['authorisers'] ?? []))));
+        $listed = [...$reviewers, ...$approvers, ...$authorisers];
         // Other people who simply sign (used by HR workflows such as exit forms; not offered on the e-sign form).
-        $signers = array_values(array_diff(array_unique(array_map('intval', array_filter($data['signers'] ?? []))), [$sender->id], $reviewers, $approvers));
+        $signers = array_values(array_diff(array_unique(array_map('intval', array_filter($data['signers'] ?? []))), [$sender->id], $listed));
 
-        if (in_array($sender->id, [...$reviewers, ...$approvers], true)) {
-            throw ValidationException::withMessages(['reviewers' => 'Add yourself with "I need to sign this too", not as a reviewer or approver.']);
+        if (in_array($sender->id, $listed, true)) {
+            throw ValidationException::withMessages(['reviewers' => 'Add yourself with "I need to sign this too", not as a reviewer, approver or authoriser.']);
         }
         if (array_intersect($reviewers, $approvers)) {
             throw ValidationException::withMessages(['approvers' => 'The same person cannot be both a reviewer and an approver.']);
         }
-        if (! $reviewers && ! $approvers && ! $signers) {
-            throw ValidationException::withMessages(['approvers' => 'Add at least one reviewer or approver.']);
+        if (array_intersect($authorisers, [...$reviewers, ...$approvers])) {
+            throw ValidationException::withMessages(['authorisers' => 'An authoriser cannot also be a reviewer or an approver.']);
+        }
+        if (! $listed && ! $signers) {
+            throw ValidationException::withMessages(['approvers' => 'Add at least one reviewer, approver or authoriser.']);
         }
 
-        $eligible = User::query()->whereIn('id', [...$signers, ...$reviewers, ...$approvers])
+        $eligible = User::query()->whereIn('id', [...$signers, ...$listed])
             ->where('user_type', 'staff')->where('status', 'active')->pluck('id')->map(fn ($id) => (int) $id)->all();
-        if (count($eligible) !== count($signers) + count($reviewers) + count($approvers)) {
-            throw ValidationException::withMessages(['approvers' => 'Reviewers and approvers must be active staff members.']);
+        if (count($eligible) !== count($signers) + count($listed)) {
+            throw ValidationException::withMessages(['approvers' => 'Reviewers, approvers and authorisers must be active staff members.']);
         }
 
         $steps = [];
@@ -392,8 +400,35 @@ class SignatureRequestService
         foreach ($approvers as $id) {
             $steps[] = [$id, 'approver'];
         }
+        foreach ($authorisers as $id) {
+            $steps[] = [$id, 'authoriser'];
+        }
 
         return $steps;
+    }
+
+    /**
+     * The boxes the sender marked, grouped by the person who signs in them,
+     * kept inside the page.
+     *
+     * @return array<int, list<array{page:int,x:float,y:float,w:float,h:float}>>
+     */
+    private function signatureFields(array $placements): array
+    {
+        $fields = [];
+        foreach ($placements as $box) {
+            $w = min(1.0, (float) $box['w']);
+            $h = min(1.0, (float) $box['h']);
+            $fields[(int) $box['user_id']][] = [
+                'page' => (int) $box['page'],
+                'x' => round(min((float) $box['x'], 1 - $w), 5),
+                'y' => round(min((float) $box['y'], 1 - $h), 5),
+                'w' => round($w, 5),
+                'h' => round($h, 5),
+            ];
+        }
+
+        return $fields;
     }
 
     /** Passes the request to the next person, or completes it. */
@@ -408,7 +443,7 @@ class SignatureRequestService
         }
 
         $next->forceFill(['status' => 'pending', 'notified_at' => now()])->save();
-        $this->event($request, $actor, 'sent', 'Sent to '.$next->user->name.' to '.$this->verb($next), $request->current_hash);
+        $this->event($request, $actor, 'sent', 'Sent to '.$next->user->name.' to '.$next->verb(), $request->current_hash);
 
         if ((int) $next->user_id === (int) $actor->id) {
             return; // The sender signs first; they are already on the page.
@@ -418,8 +453,8 @@ class SignatureRequestService
         $this->notify(
             $next->user,
             $request,
-            $sender->name.' needs you to '.$this->verb($next).' "'.$request->title.'"',
-            'Please '.$this->verb($next).' and sign '.$request->reference.' as '.strtolower($next->roleLabel()).'.'
+            $sender->name.' needs you to '.$next->verb().' "'.$request->title.'"',
+            'Please '.$next->verb().' and sign '.$request->reference.' as '.strtolower($next->roleLabel()).'.'
                 .(filled($request->message) ? ' Message: '.$request->message : '')
                 .$this->dueText($request),
         );
@@ -544,15 +579,6 @@ class SignatureRequestService
             route('staff.signatures.show', $request, false),
             ['signature_request_id' => $request->id, 'reference' => $request->reference],
         );
-    }
-
-    private function verb(SignatureRequestRecipient $recipient): string
-    {
-        return match ($recipient->role) {
-            'reviewer' => 'review',
-            'approver' => 'approve',
-            default => 'sign',
-        };
     }
 
     private function dueText(SignatureRequest $request): string

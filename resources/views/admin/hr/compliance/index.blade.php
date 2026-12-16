@@ -3,13 +3,13 @@
 @section('content')
 @php $canManage = auth()->user()->hasPermission('hr.manage'); @endphp
 <div class="admin-page-header">
-    <div><span class="admin-eyebrow">Human Resources</span><h1>Staff Documents &amp; Compliance</h1><p>See who still owes HR documents or policy acknowledgements, review uploads and send reminders. Automatic reminders go out on weekday mornings (at most every {{ \App\Services\HR\HrComplianceService::AUTO_REMINDER_COOLDOWN_DAYS }} days per person).</p></div>
+    <div><span class="admin-eyebrow">Human Resources</span><h1>Staff Documents &amp; Compliance</h1><p>See who still owes HR documents or signed policies, review uploads and send reminders. Automatic reminders go out on weekday mornings (at most every {{ \App\Services\HR\HrComplianceService::AUTO_REMINDER_COOLDOWN_DAYS }} days per person).</p></div>
     <div class="admin-page-actions">@if($canManage)<button type="button" class="btn btn-outline" data-modal-open="requirementsModal"><i class="fas fa-list-check" aria-hidden="true"></i> Required documents ({{ $requirements->where('is_active', true)->count() }})</button>@endif</div>
 </div>
 @include('admin.hr.partials.nav')
 
 <div class="admin-stats-grid compact">
-@foreach([['staff','Active staff','fa-users'],['compliant','Fully compliant','fa-circle-check'],['missing_docs','Missing documents','fa-file-circle-exclamation'],['pending_policies','Unacknowledged policies','fa-scale-balanced']] as [$key,$label,$icon])
+@foreach([['staff','Active staff','fa-users'],['compliant','Fully compliant','fa-circle-check'],['missing_docs','Missing documents','fa-file-circle-exclamation'],['pending_policies','Unsigned policies','fa-scale-balanced']] as [$key,$label,$icon])
 <div class="admin-stat"><span class="admin-stat-icon"><i class="fas {{ $icon }}" aria-hidden="true"></i></span><div><small>{{ $label }}</small><strong>{{ number_format($stats[$key] ?? 0) }}</strong></div></div>
 @endforeach
 </div>
@@ -65,7 +65,7 @@
     </div>
     @endif
     <div class="admin-table-wrap"><table class="admin-table">
-        <thead><tr>@if($canManage)<th style="width:34px"><input type="checkbox" aria-label="Select all" onclick="document.querySelectorAll('#remindForm [name=&quot;user_ids[]&quot;]').forEach(c=>c.checked=this.checked)"></th>@endif<th>Staff member</th><th>Missing documents</th><th>Policies to acknowledge</th><th>Last reminded</th><th>Status</th>@if($canManage)<th class="table-actions">Upload</th>@endif</tr></thead>
+        <thead><tr>@if($canManage)<th style="width:34px"><input type="checkbox" aria-label="Select all" onclick="document.querySelectorAll('#remindForm [name=&quot;user_ids[]&quot;]').forEach(c=>c.checked=this.checked)"></th>@endif<th>Staff member</th><th>Missing documents</th><th>Policies to sign</th><th>Last reminded</th><th>Status</th>@if($canManage)<th class="table-actions">Upload</th>@endif</tr></thead>
         <tbody>
         @forelse($rows as $row)
             @php $ok = $row['documents'] + $row['policies'] === 0; @endphp

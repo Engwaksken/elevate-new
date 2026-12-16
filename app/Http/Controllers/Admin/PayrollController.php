@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Concerns\ExportsTables;
 use App\Http\Controllers\Controller;
 use App\Models\BudgetLine;
-use App\Models\Employee;
 use App\Models\PaymentVoucher;
 use App\Models\PayrollItem;
 use App\Models\PayrollRun;
@@ -14,7 +13,9 @@ use App\Support\FinanceAccess;
 use App\Support\HrOptions;
 use App\Support\PayrollAccess;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 /** Monthly payroll: HR prepares it and sends it to finance, who put it on a payment voucher. */
 class PayrollController extends Controller
@@ -85,18 +86,36 @@ class PayrollController extends Controller
             : 'Everyone with a contract salary is already on this payroll. Lines already here were not changed.');
     }
 
-    public function addItem(Request $request, PayrollRun $run, PayrollService $payroll)
+    public function addItems(Request $request, PayrollRun $run, PayrollService $payroll)
     {
         $this->ensureEditable($run);
         $data = $request->validate([
-            'employee_id' => ['required', 'exists:employees,id', Rule::unique('payroll_items')->where('payroll_run_id', $run->id)],
-            'basic_salary' => ['required', 'numeric', 'min:0.01', 'max:9999999999'],
-        ], ['employee_id.unique' => 'This employee is already on the payroll.']);
-        $employee = Employee::with(['user', 'position', 'contracts' => fn ($q) => $q->where('status', 'active')->latest('start_date')])->findOrFail($data['employee_id']);
-        $item = $payroll->addEmployee($run, $employee, $employee->contracts->first(), (float) $data['basic_salary']);
+            'employee_ids' => ['required', 'array', 'min:1', 'max:500'],
+            'employee_ids.*' => ['integer', 'distinct'],
+            'basic_salary' => ['required', 'array'],
+        ], ['employee_ids.required' => 'Select at least one staff member.']);
+
+        $staff = $payroll->missing($run->load('items'))->keyBy('id')->only($data['employee_ids']);
+        if ($staff->count() !== count($data['employee_ids'])) {
+            throw ValidationException::withMessages(['employee_ids' => 'Someone you selected is already on this payroll or has left. Check the list and try again.']);
+        }
+        $rules = $names = [];
+        foreach ($staff as $employee) {
+            $rules["basic_salary.{$employee->id}"] = ['required', 'numeric', 'min:0.01', 'max:9999999999'];
+            $names["basic_salary.{$employee->id}"] = 'basic pay for '.($employee->user?->name ?? $employee->employee_number);
+        }
+        $request->validate($rules, [], $names);
+
+        DB::transaction(function () use ($staff, $data, $run, $payroll) {
+            foreach ($staff as $employee) {
+                $payroll->addEmployee($run, $employee, $employee->contracts->first(), (float) $data['basic_salary'][$employee->id]);
+            }
+        });
         $payroll->log($run, 'updated');
 
-        return back()->with('success', "{$item->employee_name} added.");
+        return back()->with('success', $staff->count() === 1
+            ? ($staff->first()->user?->name ?? $staff->first()->employee_number).' added.'
+            : "{$staff->count()} staff added.");
     }
 
     public function updateItem(Request $request, PayrollRun $run, PayrollItem $item, PayrollService $payroll)

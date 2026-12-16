@@ -5,13 +5,14 @@
     $openCreate = $errors->any();
     $oldReviewers = array_values(array_filter((array) old('reviewers', [])));
     $oldApprovers = array_values(array_filter((array) old('approvers', [])));
+    $oldAuthorisers = array_values(array_filter((array) old('authorisers', [])));
 @endphp
 
 <div class="admin-page-header">
 <div>
     <span class="admin-eyebrow">My Work</span>
     <h1>E-Signatures</h1>
-    <p>Send a PDF to reviewers and approvers to sign in order, and sign documents waiting for you.</p>
+    <p>Send a PDF to reviewers, approvers and authorisers, mark where each of them signs, and sign documents waiting for you.</p>
 </div>
 <div class="admin-page-actions">
     <button type="button" class="btn btn-primary" data-modal-open="es-new"><i class="fas fa-file-signature" aria-hidden="true"></i> Request signatures</button>
@@ -61,7 +62,7 @@
             </span>
             <span class="es-item-meta">
                 @if($myTurn)
-                    <span class="status-chip es-chip-action">Your turn to {{ $current->role === 'reviewer' ? 'review' : ($current->role === 'approver' ? 'approve' : 'sign') }}</span>
+                    <span class="status-chip es-chip-action">Your turn to {{ $current->verb() }}</span>
                 @else
                     <span class="status-chip {{ $item->status }}">{{ $item->statusLabel() }}</span>
                 @endif
@@ -73,9 +74,9 @@
         <div class="admin-empty">
             <i class="fas fa-file-signature" aria-hidden="true"></i>
             @if($tab === 'action')
-                <strong>Nothing to sign</strong><span>Documents sent to you for review or approval appear here.</span>
+                <strong>Nothing to sign</strong><span>Documents sent to you to review, approve or authorise appear here.</span>
             @else
-                <strong>No signature requests yet</strong><span>Use “Request signatures” to send a PDF to reviewers and approvers.</span>
+                <strong>No signature requests yet</strong><span>Use “Request signatures” to send a PDF to reviewers, approvers and authorisers.</span>
             @endif
         </div>
     @endforelse
@@ -86,24 +87,26 @@
 {{-- New signature request --}}
 <div class="eh-modal" id="es-new" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="es-new-title" @if($openCreate) data-modal-autoopen @endif>
 <div class="eh-modal-dialog es-modal-dialog">
-<form method="POST" action="{{ route('staff.signatures.store') }}" enctype="multipart/form-data" data-esign-create>
+<form method="POST" action="{{ route('staff.signatures.store') }}" enctype="multipart/form-data" data-esign-create data-self-id="{{ auth()->id() }}">
     @csrf
+    <input type="hidden" name="placements" value="" data-esign-placements>
     <div class="eh-modal-header">
         <div><h2 id="es-new-title">Request signatures</h2><p>People sign one at a time, in the order below. Each person is emailed and notified when it is their turn.</p></div>
         <button type="button" class="eh-modal-close" data-modal-close aria-label="Close"><i class="fas fa-xmark" aria-hidden="true"></i></button>
     </div>
-    <div class="eh-modal-body">
+    <div class="eh-modal-body" data-esign-step="details">
+        <p class="es-create-error" role="alert" data-esign-create-error hidden></p>
         @if($errors->any())<div class="icm-notice" role="alert"><span><i class="fas fa-triangle-exclamation" aria-hidden="true"></i> {{ $errors->first() }}</span></div>@endif
         <div class="modal-grid">
             <div class="form-group full"><label for="es-title">Document title *</label><input id="es-title" name="title" value="{{ old('title') }}" required maxlength="255" placeholder="e.g. Partnership agreement with Kampala Youth Hub"></div>
             <div class="form-group full"><label for="es-document">PDF to sign *</label><input id="es-document" type="file" name="document" accept="application/pdf,.pdf" required><small class="es-hint">PDF only, up to 20 MB. Convert Word files to PDF first.</small></div>
 
             <div class="form-group full">
-                <label class="es-check"><input type="checkbox" name="sign_myself" value="1" @checked(old('sign_myself'))> <span><strong>I need to sign this too</strong><small>You sign first, before it goes to reviewers and approvers.</small></span></label>
+                <label class="es-check"><input type="checkbox" name="sign_myself" value="1" @checked(old('sign_myself'))> <span><strong>I need to sign this too</strong><small>You sign first, before it goes to anyone else.</small></span></label>
             </div>
 
-            @foreach(['reviewers' => ['Reviewers', 'Check the document and sign to show it has been reviewed.', $oldReviewers], 'approvers' => ['Approvers', 'Sign to approve, after every reviewer has signed.', $oldApprovers]] as $field => [$label, $help, $selected])
-            <fieldset class="form-group full es-people" data-esign-people="{{ $field }}">
+            @foreach(['reviewers' => ['Reviewers', 'Check the document and sign to show it has been reviewed.', $oldReviewers], 'approvers' => ['Approvers', 'Sign to approve, after every reviewer has signed.', $oldApprovers], 'authorisers' => ['Authorisers', 'Sign last, to give the final authorisation.', $oldAuthorisers]] as $field => [$label, $help, $selected])
+            <fieldset class="form-group full es-people" data-esign-people="{{ $field }}" data-role-label="{{ Str::singular($label) }}">
                 <legend>{{ $label }}</legend>
                 <small class="es-hint">{{ $help }} They sign in this order.</small>
                 <ol class="es-people-list" data-esign-list>
@@ -112,7 +115,7 @@
                         <span class="es-step" aria-hidden="true"></span>
                         <select name="{{ $field }}[]" aria-label="{{ Str::singular($label) }}">
                             <option value="">Choose a staff member…</option>
-                            @foreach($staff as $person)<option value="{{ $person->id }}" @selected((string) $value === (string) $person->id)>{{ $person->name }} ({{ $person->email }})</option>@endforeach
+                            @foreach($staff as $person)<option value="{{ $person->id }}" data-name="{{ $person->name }}" @selected((string) $value === (string) $person->id)>{{ $person->name }} ({{ $person->email }})</option>@endforeach
                         </select>
                         <button type="button" class="btn btn-outline btn-sm" data-esign-up aria-label="Move up"><i class="fas fa-arrow-up" aria-hidden="true"></i></button>
                         <button type="button" class="btn btn-outline btn-sm" data-esign-remove aria-label="Remove"><i class="fas fa-xmark" aria-hidden="true"></i></button>
@@ -124,7 +127,7 @@
                         <span class="es-step" aria-hidden="true"></span>
                         <select name="{{ $field }}[]" aria-label="{{ Str::singular($label) }}">
                             <option value="">Choose a staff member…</option>
-                            @foreach($staff as $person)<option value="{{ $person->id }}">{{ $person->name }} ({{ $person->email }})</option>@endforeach
+                            @foreach($staff as $person)<option value="{{ $person->id }}" data-name="{{ $person->name }}">{{ $person->name }} ({{ $person->email }})</option>@endforeach
                         </select>
                         <button type="button" class="btn btn-outline btn-sm" data-esign-up aria-label="Move up"><i class="fas fa-arrow-up" aria-hidden="true"></i></button>
                         <button type="button" class="btn btn-outline btn-sm" data-esign-remove aria-label="Remove"><i class="fas fa-xmark" aria-hidden="true"></i></button>
@@ -138,8 +141,22 @@
             <div class="form-group"><label for="es-due">Complete by</label><input id="es-due" type="date" name="due_date" value="{{ old('due_date') }}" min="{{ now()->toDateString() }}"></div>
         </div>
     </div>
-    <div class="eh-modal-footer">
+    <div class="eh-modal-body es-place" data-esign-step="place" hidden>
+        <div class="es-place-side">
+            <h3>Who signs where?</h3>
+            <p class="es-hint">Select a person, then tap the page where they sign. Drag a box to move it, and drag its corner to resize it.</p>
+            <div class="es-place-people" data-esign-place-people></div>
+            <p class="es-place-status" role="status" data-esign-place-status></p>
+        </div>
+        <div class="es-pages es-place-pages" data-esign-place-pages tabindex="0" role="region" aria-label="Document pages"></div>
+    </div>
+    <div class="eh-modal-footer" data-esign-footer="details">
         <button type="button" class="btn btn-outline" data-modal-close>Cancel</button>
+        <button class="btn btn-outline" type="submit" data-esign-skip>Send without boxes</button>
+        <button class="btn btn-primary" type="button" data-esign-next>Next: place signatures <i class="fas fa-arrow-right" aria-hidden="true"></i></button>
+    </div>
+    <div class="eh-modal-footer" data-esign-footer="place" hidden>
+        <button type="button" class="btn btn-outline" data-esign-back><i class="fas fa-arrow-left" aria-hidden="true"></i> Back</button>
         <button class="btn btn-primary" type="submit"><i class="fas fa-paper-plane" aria-hidden="true"></i> Send for signature</button>
     </div>
 </form>
