@@ -311,6 +311,22 @@ class SignatureRequestService
         $this->audit->log('esign', 'signature_saved', $user, [], ['user_id' => $user->id]);
     }
 
+    /** The PNG to sign with: a new signature (kept on the profile when asked), or the saved one. */
+    public function signatureToUse(User $user, ?string $dataUrl, bool $remember): string
+    {
+        if (blank($dataUrl)) {
+            return $this->savedSignaturePng($user)
+                ?? throw ValidationException::withMessages(['signature' => 'Add your signature: upload a photo of it or draw it.']);
+        }
+
+        $png = $this->decodeSignature($dataUrl);
+        if ($remember) {
+            $this->storeSavedSignature($user, $dataUrl);
+        }
+
+        return $png;
+    }
+
     /** The saved signature as raw PNG bytes (for PDFs), or null. */
     public function savedSignaturePng(User|int|null $user): ?string
     {

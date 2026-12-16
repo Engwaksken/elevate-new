@@ -74,7 +74,7 @@ class MentorAssignmentService
                 'Job-seeker needs a mentor',
                 $user->name.' applied for a job and has no mentor yet. Please assign one.',
                 route('admin.mentorship.matches.index'),
-                ['mentee_id' => $user->id]
+                ['mentee_id' => $user->id, 'for_role' => 'Placement officer']
             );
         } catch (\Throwable $e) {
             report($e);

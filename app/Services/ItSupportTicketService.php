@@ -34,7 +34,7 @@ class ItSupportTicketService
 
         // Keep the notification free of ticket content: only the id travels.
         $this->notifications->sendToMany($this->supportTeamIds(), 'it_support_ticket', 'New IT support ticket',
-            'A new IT support request has been submitted.', null, ['ticket_id' => $ticket->id]);
+            'A new IT support request has been submitted.', null, ['ticket_id' => $ticket->id, 'for_role' => 'IT support']);
 
         return $ticket;
     }

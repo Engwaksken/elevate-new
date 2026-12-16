@@ -1274,10 +1274,10 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff'])->group(fun
     Route::get('/audit-logs',[AuditLogController::class,'index'])
         ->middleware('permission:reports.view')->name('audit-logs.index');
 
-    Route::get('/notifications',[NotificationAdminController::class,'index'])
-        ->middleware('permission:reports.view')->name('notifications.index');
+    // Who sees what is decided in the controller: others are sent to their own notifications.
+    Route::get('/notifications',[NotificationAdminController::class,'index'])->name('notifications.index');
     Route::post('/notifications/bulk-action',[NotificationAdminController::class,'bulkAction'])
-        ->middleware('permission:reports.view')->name('notifications.bulk-action');
+        ->name('notifications.bulk-action');
     Route::post('/notifications',[NotificationAdminController::class,'send'])
         ->middleware('permission:notifications.send')->name('notifications.send');
 });

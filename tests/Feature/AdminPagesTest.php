@@ -185,7 +185,7 @@ class AdminPagesTest extends TestCase
             ->assertDontSee('Pivot:', false);
     }
 
-    public function test_notification_modal_marks_read_and_mark_all_works(): void
+    public function test_notification_list_shows_the_message_and_mark_read_works(): void
     {
         $user = User::factory()->create(['user_type' => 'participant', 'status' => 'active']);
         $first = UserNotification::create(['user_id' => $user->id, 'type' => 'general', 'title' => 'Welcome aboard', 'message' => 'Full welcome message body.']);
@@ -193,7 +193,7 @@ class AdminPagesTest extends TestCase
 
         $this->actingAs($user)->get('/notifications')
             ->assertOk()
-            ->assertSee('id="notification-'.$first->id.'"', false)
+            ->assertSee('id="notification-item-'.$first->id.'"', false)
             ->assertSee('Full welcome message body.');
 
         $this->actingAs($user)->patchJson("/notifications/{$first->id}/read")->assertNoContent();

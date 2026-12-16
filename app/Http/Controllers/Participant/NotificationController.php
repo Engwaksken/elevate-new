@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Participant;
 use App\Http\Controllers\Concerns\ExportsTables;
 use App\Http\Controllers\Controller;
 use App\Models\UserNotification;
+use App\Support\NotificationLink;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -16,9 +17,7 @@ class NotificationController extends Controller
 
     public function index(Request $request): View|\Symfony\Component\HttpFoundation\Response
     {
-        $base = UserNotification::query()
-            ->visibleToParticipant()
-            ->where('user_id', $request->user()->id);
+        $base = UserNotification::query()->inboxOf($request->user());
         $query = clone $base;
 
         [$from, $to] = $this->periodRange($request);
@@ -36,6 +35,13 @@ class NotificationController extends Controller
         if ($request->get('status') === 'read') {
             $query->whereNotNull('read_at');
         }
+
+        // Sent because of a role (senders name it in data.for_role), or to this person directly.
+        match ($request->get('audience')) {
+            'role' => $query->whereNotNull('data->for_role'),
+            'personal' => $query->whereNull('data->for_role'),
+            default => null,
+        };
 
         if ($request->filled('search')) {
             $search = trim((string) $request->get('search'));
@@ -109,8 +115,7 @@ class NotificationController extends Controller
     public function feed(Request $request): \Illuminate\Http\JsonResponse
     {
         $user = $request->user();
-        $base = UserNotification::query()->where('user_id', $user->id)
-            ->when($user->user_type === 'participant', fn ($q) => $q->visibleToParticipant());
+        $base = UserNotification::query()->inboxOf($user);
 
         $after = (int) $request->query('after', 0);
         $items = (clone $base)->whereNull('read_at')
@@ -126,7 +131,7 @@ class NotificationController extends Controller
                 'type' => $n->type,
                 'title' => $n->title,
                 'message' => \Illuminate\Support\Str::limit((string) $n->message, 220),
-                'url' => $n->action_url,
+                'url' => NotificationLink::for($user, $n->action_url),
                 'read_url' => route('notifications.read', $n),
                 'time' => $n->created_at && $n->created_at->gt(now()->subMinute()) ? 'Just now' : $n->created_at?->diffForHumans(),
             ])->values(),
@@ -146,8 +151,12 @@ class NotificationController extends Controller
             return response()->noContent();
         }
 
-        if ($notification->action_url) {
-            return redirect()->to($notification->action_url);
+        if ($request->boolean('stay')) {
+            return back();
+        }
+
+        if ($link = NotificationLink::for($request->user(), $notification->action_url)) {
+            return redirect()->to($link);
         }
 
         return back()->with('success', 'Notification marked as read.');

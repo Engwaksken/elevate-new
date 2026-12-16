@@ -10,6 +10,7 @@ use App\Models\Quotation;
 use App\Models\Role;
 use App\Models\Supplier;
 use App\Models\User;
+use App\Models\UserNotification;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -61,6 +62,16 @@ class ProcurementEvaluationFlowTest extends TestCase
         return Quotation::create(['purchase_request_id' => $pr->id, 'supplier_id' => $supplier->id, 'subtotal' => $total, 'total_amount' => $total, 'currency' => 'UGX', 'status' => 'received']);
     }
 
+    private function signature(): array
+    {
+        $image = imagecreatetruecolor(120, 40);
+        imageline($image, 5, 30, 115, 8, imagecolorallocate($image, 11, 31, 77));
+        ob_start();
+        imagepng($image);
+
+        return ['signature' => 'data:image/png;base64,'.base64_encode((string) ob_get_clean()), 'signature_source' => 'new', 'signature_consent' => 1];
+    }
+
     private function criteria(): array
     {
         return [
@@ -110,8 +121,79 @@ class ProcurementEvaluationFlowTest extends TestCase
         $this->assertSame(2, $pr->evaluation()->first()->criteria()->count());
     }
 
+    public function test_evaluators_sign_and_the_report_is_ready_once_all_have_signed(): void
+    {
+        Storage::fake('local');
+        $pr = $this->request();
+        $quote = $this->quote($pr, $this->supplier('Cheap Ltd'), 900000);
+        [$a, $b] = [$this->staff(), $this->staff()];
+        $this->actingAs($this->officer)->post(route('admin.procurement.evaluations.save', $pr), ['title' => 'Laptops', 'criteria' => $this->criteria()]);
+        $this->post(route('admin.procurement.evaluations.invite', $pr), ['user_ids' => [$a->id, $b->id]]);
+        $evaluation = $pr->fresh()->evaluation;
+        [$sheetA, $sheetB] = [$evaluation->evaluators()->where('user_id', $a->id)->sole(), $evaluation->evaluators()->where('user_id', $b->id)->sole()];
+        $answers = ['action' => 'submit', 'scores' => [$quote->id => $evaluation->criteria->mapWithKeys(fn ($c) => [$c->id => 80])->all()], 'recommended_quotation_id' => $quote->id, 'no_conflict_declared' => 1];
+        $ready = fn (User $u) => UserNotification::where('user_id', $u->id)->where('type', 'procurement_evaluation_report')->count();
+
+        // No signature, no saved signature to fall back on, no consent: nothing is submitted.
+        $this->actingAs($a)->get(route('staff.evaluations.show', $sheetA))->assertOk()->assertSee('data-sig-form', false);
+        $this->post(route('staff.evaluations.save', $sheetA), $answers + ['signature_consent' => 1])->assertSessionHasErrors('signature');
+        $this->post(route('staff.evaluations.save', $sheetA), $answers + ['signature_consent' => 1, 'signature_source' => 'saved'])->assertSessionHasErrors('signature');
+        $this->post(route('staff.evaluations.save', $sheetA), $answers + ['signature_consent' => null] + $this->signature())->assertSessionHasErrors('signature_consent');
+        $this->assertNull($sheetA->fresh()->submitted_at);
+
+        $this->post(route('staff.evaluations.save', $sheetA), $answers + $this->signature() + ['remember_signature' => 1])->assertSessionHasNoErrors();
+        $this->assertTrue($sheetA->fresh()->hasSigned());
+        $this->assertNull($evaluation->fresh()->report_ready_at);
+        $this->get(route('staff.evaluations.report', $sheetA))->assertForbidden();
+        $this->get(route('staff.evaluations.show', $sheetA))->assertOk()->assertSee($sheetA->fresh()->signatureImage(), false);
+
+        // The signature was kept on the profile; changing it later does not change this evaluation.
+        $signatures = app(\App\Services\SignatureRequestService::class);
+        $this->assertNotNull($signatures->savedSignature($a));
+        $before = $sheetA->fresh()->signatureImage();
+        $image = imagecreatetruecolor(60, 30);
+        ob_start();
+        imagepng($image);
+        $other = 'data:image/png;base64,'.base64_encode((string) ob_get_clean());
+        $signatures->storeSavedSignature($a, $other);
+        $this->assertSame($before, $sheetA->fresh()->signatureImage());
+
+        // The second evaluator signs with a saved signature; that completes the report.
+        $signatures->storeSavedSignature($b, $other);
+        $this->actingAs($b)->post(route('staff.evaluations.save', $sheetB), $answers + ['signature_source' => 'saved', 'signature_consent' => 1])->assertSessionHasNoErrors();
+        $this->assertNotNull($evaluation->fresh()->report_ready_at);
+        $this->assertSame([1, 1, 1], [$ready($this->officer), $ready($a), $ready($b)]);
+
+        $html = view('admin.procurement.evaluation-report-pdf', app(\App\Services\Procurement\EvaluationReport::class)->data($pr->fresh()))->render();
+        $this->assertStringContainsString($before, $html);
+        $this->assertStringContainsString($sheetB->fresh()->signatureImage(), $html);
+        $this->assertStringStartsWith('%PDF', $this->get(route('staff.evaluations.report', $sheetB))->assertOk()->getContent());
+        $this->get(route('staff.evaluations.report', $sheetA))->assertForbidden();
+
+        // Closing afterwards does not announce it again.
+        $this->actingAs($this->officer)->post(route('admin.procurement.evaluations.close', $pr));
+        $this->assertSame(1, $ready($this->officer));
+    }
+
+    public function test_scores_submitted_before_signatures_existed_can_be_signed(): void
+    {
+        Storage::fake('local');
+        $pr = $this->request();
+        $this->quote($pr, $this->supplier('Cheap Ltd'), 900000);
+        $evaluation = ProcurementEvaluation::create(['purchase_request_id' => $pr->id, 'title' => 'Old', 'status' => 'closed', 'created_by' => $this->officer->id]);
+        $sheet = $evaluation->evaluators()->create(['user_id' => $this->staff()->id, 'invited_at' => now(), 'submitted_at' => now()]);
+
+        $this->actingAs($this->staff())->post(route('staff.evaluations.sign', $sheet), $this->signature())->assertForbidden();
+        $this->actingAs($sheet->user)->get(route('staff.evaluations.show', $sheet))->assertOk()->assertSee('Sign your score sheet');
+        $this->post(route('staff.evaluations.sign', $sheet), $this->signature())->assertSessionHas('success');
+        $this->assertTrue($sheet->fresh()->hasSigned());
+        $this->assertNotNull($evaluation->fresh()->report_ready_at);
+        $this->post(route('staff.evaluations.sign', $sheet), $this->signature())->assertSessionHas('error');
+    }
+
     public function test_full_flow_from_invitation_to_report(): void
     {
+        Storage::fake('local');
         $pr = $this->request();
         $cheap = $this->quote($pr, $this->supplier('Cheap Ltd'), 900000);
         $strong = $this->quote($pr, $this->supplier('Strong Ltd'), 1100000);
@@ -147,7 +229,7 @@ class ProcurementEvaluationFlowTest extends TestCase
         ];
 
         // Submitting needs every score, a recommendation and the conflict declaration.
-        $this->actingAs($evaluatorA)->post(route('staff.evaluations.save', $sheetA), ['action' => 'submit', 'scores' => $scores(50, 90, null, 60), 'recommended_quotation_id' => $strong->id, 'no_conflict_declared' => 1])
+        $this->actingAs($evaluatorA)->post(route('staff.evaluations.save', $sheetA), ['action' => 'submit', 'scores' => $scores(50, 90, null, 60), 'recommended_quotation_id' => $strong->id, 'no_conflict_declared' => 1] + $this->signature())
             ->assertSessionHasErrors();
         $this->actingAs($evaluatorA)->post(route('staff.evaluations.save', $sheetA), ['action' => 'submit', 'scores' => $scores(50, 90, 90, 60), 'recommended_quotation_id' => $strong->id])
             ->assertSessionHasErrors();
@@ -157,12 +239,12 @@ class ProcurementEvaluationFlowTest extends TestCase
         $this->actingAs($evaluatorB)->post(route('staff.evaluations.save', $sheetB), ['action' => 'draft', 'scores' => $scores(70, null, null, null)])->assertSessionHasNoErrors();
         $this->assertNull($sheetB->fresh()->submitted_at);
 
-        $this->actingAs($evaluatorA)->post(route('staff.evaluations.save', $sheetA), ['action' => 'submit', 'scores' => $scores(50, 90, 90, 60), 'recommended_quotation_id' => $strong->id, 'no_conflict_declared' => 1])
+        $this->actingAs($evaluatorA)->post(route('staff.evaluations.save', $sheetA), ['action' => 'submit', 'scores' => $scores(50, 90, 90, 60), 'recommended_quotation_id' => $strong->id, 'no_conflict_declared' => 1] + $this->signature())
             ->assertSessionHasNoErrors();
         $this->assertNotNull($sheetA->fresh()->submitted_at);
 
         // Submitted sheets are locked.
-        $this->actingAs($evaluatorA)->post(route('staff.evaluations.save', $sheetA), ['action' => 'submit', 'scores' => $scores(100, 100, 0, 0), 'recommended_quotation_id' => $cheap->id, 'no_conflict_declared' => 1]);
+        $this->actingAs($evaluatorA)->post(route('staff.evaluations.save', $sheetA), ['action' => 'submit', 'scores' => $scores(100, 100, 0, 0), 'recommended_quotation_id' => $cheap->id, 'no_conflict_declared' => 1] + $this->signature());
         $this->assertEquals(90, $sheetA->scores()->where('quotation_id', $strong->id)->where('procurement_evaluation_criterion_id', $technical->id)->value('score'));
 
         // A purchase order cannot be raised before the award.
@@ -173,7 +255,7 @@ class ProcurementEvaluationFlowTest extends TestCase
         $this->assertSame('closed', $evaluation->fresh()->status);
 
         // Late submissions are refused once closed.
-        $this->actingAs($evaluatorB)->post(route('staff.evaluations.save', $sheetB), ['action' => 'submit', 'scores' => $scores(70, 70, 70, 70), 'recommended_quotation_id' => $cheap->id, 'no_conflict_declared' => 1]);
+        $this->actingAs($evaluatorB)->post(route('staff.evaluations.save', $sheetB), ['action' => 'submit', 'scores' => $scores(70, 70, 70, 70), 'recommended_quotation_id' => $cheap->id, 'no_conflict_declared' => 1] + $this->signature());
         $this->assertNull($sheetB->fresh()->submitted_at);
 
         // Strong: 90*0.6 + 60*0.4 = 78 beats Cheap: 50*0.6 + 90*0.4 = 66.

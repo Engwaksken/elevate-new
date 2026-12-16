@@ -11,11 +11,11 @@ class ProcurementEvaluation extends Model
 {
     public const STATUSES = ['draft', 'open', 'closed', 'awarded'];
 
-    protected $fillable = ['purchase_request_id', 'title', 'instructions', 'due_date', 'status', 'created_by', 'opened_at', 'closed_at', 'awarded_quotation_id', 'award_justification', 'awarded_by', 'awarded_at'];
+    protected $fillable = ['purchase_request_id', 'title', 'instructions', 'due_date', 'status', 'created_by', 'opened_at', 'closed_at', 'awarded_quotation_id', 'award_justification', 'awarded_by', 'awarded_at', 'report_ready_at'];
 
     protected $attributes = ['status' => 'draft'];
 
-    protected $casts = ['due_date' => 'date', 'opened_at' => 'datetime', 'closed_at' => 'datetime', 'awarded_at' => 'datetime'];
+    protected $casts = ['due_date' => 'date', 'opened_at' => 'datetime', 'closed_at' => 'datetime', 'awarded_at' => 'datetime', 'report_ready_at' => 'datetime'];
 
     public function purchaseRequest(): BelongsTo { return $this->belongsTo(PurchaseRequest::class); }
     public function criteria(): HasMany { return $this->hasMany(ProcurementEvaluationCriterion::class)->orderBy('position')->orderBy('id'); }

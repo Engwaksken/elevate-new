@@ -89,7 +89,7 @@ class PayrollService
         $users = User::where('user_type', 'staff')->where('status', 'active')->whereKeyNot($by->id)->get()
             ->filter(fn (User $u) => $u->hasPermission('finance.manage'));
         $this->notifications->notifyMany($users, 'payroll', "Payroll for {$run->periodLabel()} is ready for finance",
-            "{$run->reference}: {$run->items->count()} staff. Check it, choose the budget line and prepare the voucher.", route('admin.payroll.show', $run), ['payroll_run_id' => $run->id]);
+            "{$run->reference}: {$run->items->count()} staff. Check it, choose the budget line and prepare the voucher.", route('admin.payroll.show', $run), ['payroll_run_id' => $run->id, 'for_role' => 'Finance']);
     }
 
     public function returnToHr(PayrollRun $run, User $by, string $reason): void

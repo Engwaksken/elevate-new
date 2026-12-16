@@ -111,7 +111,7 @@ class OperationalNotificationObserver
                 'procurement',
                 'Purchase request updated',
                 "{$name}".($status ? ' is now '.str_replace('_', ' ', $status).'.' : '.'),
-                '/admin/procurement/requests',
+                '/staff/purchase-requests',
             ],
             'Certificate' => [
                 'certificate',

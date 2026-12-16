@@ -270,20 +270,12 @@ a.ws-row:hover{background:#fafafa}
     </section>
 @endif
 
-@if(
-    \Illuminate\Support\Facades\Route::has('admin.notifications.index')
-    && ($stats['notifications'] ?? 0) > 0
-)
+@php $myUnread = \App\Models\UserNotification::inboxOf(auth()->user())->whereNull('read_at')->count(); @endphp
+@if($myUnread > 0)
     <section class="admin-panel">
         <div class="admin-panel-head">
-            <div>
-                <h2>Notifications</h2>
-                <p>{{ number_format((int) $stats['notifications']) }} notification records are currently available.</p>
-            </div>
-
-            <a class="btn" href="{{ route('admin.notifications.index') }}">
-                View Notifications
-            </a>
+            <div><h2>Notifications</h2><p>You have {{ number_format($myUnread) }} unread notification(s).</p></div>
+            <a class="btn" href="{{ route('notifications.index', ['status' => 'unread']) }}">View Notifications</a>
         </div>
     </section>
 @endif

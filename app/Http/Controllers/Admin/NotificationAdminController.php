@@ -14,9 +14,21 @@ use Illuminate\Validation\ValidationException;
 class NotificationAdminController extends Controller
 {
     use ExportsTables;
+
+    /**
+     * Administrators see everyone's notifications; people who may send them see those
+     * they sent. Everyone else goes to their own notifications.
+     */
     public function index(Request $request)
     {
-        $query=UserNotification::with('user')->latest();
+        $user=$request->user();
+        $isAdmin=$user->isSuperAdmin();
+        if(! $isAdmin && ! $user->hasPermission('notifications.send')){
+            return redirect()->route('notifications.index');
+        }
+
+        $visible=fn()=>UserNotification::query()->when(! $isAdmin,fn($q)=>$q->where('data->sent_by',$user->id));
+        $query=$visible()->with('user')->latest();
 
         if($search=trim((string)$request->get('search'))){
             $query->where(function($q) use($search){
@@ -53,16 +65,16 @@ class NotificationAdminController extends Controller
 
         return view('admin.notifications.index',[
             'notifications'=>$query->paginate($perPage)->withQueryString(),
-            'types'=>UserNotification::query()
+            'types'=>$visible()
                 ->select('type')->distinct()->orderBy('type')->pluck('type'),
             'stats'=>[
-                'total'=>UserNotification::count(),
-                'unread'=>UserNotification::whereNull('read_at')->count(),
-                'read'=>UserNotification::whereNotNull('read_at')->count(),
-                'today'=>UserNotification::whereDate('created_at',today())->count(),
+                'total'=>$visible()->count(),
+                'unread'=>$visible()->whereNull('read_at')->count(),
+                'read'=>$visible()->whereNotNull('read_at')->count(),
+                'today'=>$visible()->whereDate('created_at',today())->count(),
             ],
             'canSend' => $request->user()->hasPermission('notifications.send'),
-            'isAdmin' => $request->user()->hasRole(['administrator', 'super-administrator', 'super-admin']),
+            'isAdmin' => $isAdmin,
             'recipientUsers' => $request->user()->hasPermission('notifications.send')
                 ? User::where('status', 'active')->orderBy('name')->limit(1000)->get(['id','name','email','user_type'])
                 : collect(),
@@ -106,17 +118,20 @@ class NotificationAdminController extends Controller
             ]);
         }
 
-        $count = $dispatcher->notifyMany(
-            $recipients,
-            'account_admin_notice',
-            $data['title'],
-            $data['message'],
-            $data['action_url'] ?? null,
-            [
+        // People reached only through a role see which role it was for.
+        $roleNames = Role::whereKey($roleIds)->pluck('name', 'id');
+        $roleUsers->each(fn (User $u) => $u->loadMissing('roles:id,name'));
+        $forRole = $roleUsers->keyBy('id')->diffKeys($directUsers->keyBy('id'))
+            ->map(fn (User $u) => $u->roles->pluck('id')->map(fn ($id) => $roleNames[$id] ?? null)->filter()->implode(', '));
+
+        foreach ($recipients as $recipient) {
+            $dispatcher->notify($recipient, 'account_admin_notice', $data['title'], $data['message'], $data['action_url'] ?? null, array_filter([
                 'sent_by' => $request->user()->id,
                 'recipient_role_ids' => $roleIds,
-            ]
-        );
+                'for_role' => $forRole[$recipient->id] ?? null,
+            ]));
+        }
+        $count = $recipients->count();
 
         return redirect()->route('admin.notifications.index')
             ->with('success', "Notification sent to {$count} selected user(s).");
@@ -124,6 +139,7 @@ class NotificationAdminController extends Controller
 
     public function bulkAction(Request $request)
     {
+        abort_unless($request->user()->isSuperAdmin(), 403);
         $data = $request->validate([
             'ids' => ['required', 'array', 'min:1', 'max:200'],
             'ids.*' => ['required', 'integer', 'distinct', 'exists:user_notifications,id'],
@@ -132,7 +148,6 @@ class NotificationAdminController extends Controller
 
         $query = UserNotification::query()->whereIn('id', $data['ids']);
         if ($data['action'] === 'delete') {
-            abort_unless($request->user()->hasRole(['administrator', 'super-administrator', 'super-admin']), 403);
             $count = $query->delete();
             $message = $count.' notification'.($count === 1 ? '' : 's').' deleted.';
         } else {

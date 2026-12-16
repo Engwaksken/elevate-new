@@ -160,7 +160,7 @@
 
 {{-- 4. Committee --}}
 <section class="admin-panel src-section">
-    <div class="admin-panel-head"><div><h2>4. Committee scoring (optional)</h2><p>You can skip this and go to step 5. Invited staff get a notification and score the quotations under <em>My Evaluations</em>.@if($results) {{ $results['submitted'] }} of {{ $results['invited'] }} have submitted.@endif</p></div>
+    <div class="admin-panel-head"><div><h2>4. Committee scoring (optional)</h2><p>You can skip this and go to step 5. Invited staff get a notification and score the quotations under <em>My Evaluations</em>.@if($results) {{ $results['submitted'] }} of {{ $results['invited'] }} have submitted, {{ $evaluation->evaluators->filter->hasSigned()->count() }} signed.@endif</p></div>
         @if($canCreate && $status === 'open')<form method="POST" action="{{ route('admin.procurement.evaluations.close', $purchaseRequest) }}" onsubmit="return confirm('Close the evaluation? Evaluators who have not submitted can no longer score.')">@csrf<button class="btn btn-outline btn-sm"><i class="fas fa-lock" aria-hidden="true"></i> Close evaluation</button></form>@endif</div>
     @if($evaluation && $evaluation->evaluators->isNotEmpty())
         <div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Evaluator</th><th>Invited</th><th>Status</th><th>Recommends</th>@if($canCreate && in_array($status, ['draft', 'open'], true))<th></th>@endif</tr></thead><tbody>
@@ -168,7 +168,7 @@
             <tr>
                 <td>{{ $evaluator->user?->name }}<small class="admin-cell-hint">{{ $evaluator->user?->email }}</small></td>
                 <td>{{ optional($evaluator->invited_at)->format('d M Y') }}</td>
-                <td>@if($evaluator->hasSubmitted())<span class="status-chip active">Submitted {{ $evaluator->submitted_at->format('d M') }}</span>@else<span class="status-chip draft">Pending</span>@endif</td>
+                <td>@if($evaluator->hasSubmitted())<span class="status-chip {{ $evaluator->hasSigned() ? 'active' : 'pending' }}">{{ $evaluator->hasSigned() ? 'Signed' : 'Submitted, not signed' }} {{ $evaluator->submitted_at->format('d M') }}</span>@else<span class="status-chip draft">Pending</span>@endif</td>
                 <td>{{ $evaluator->hasSubmitted() ? ($purchaseRequest->quotations->firstWhere('id', $evaluator->recommended_quotation_id)?->supplier?->name ?? '-') : '-' }}</td>
                 @if($canCreate && in_array($status, ['draft', 'open'], true))<td>@unless($evaluator->hasSubmitted())<form method="POST" action="{{ route('admin.procurement.evaluations.evaluators.destroy', $evaluator) }}">@csrf @method('DELETE')<button class="btn-icon danger" aria-label="Remove {{ $evaluator->user?->name }}" title="Remove"><i class="fas fa-user-minus" aria-hidden="true"></i></button></form>@endunless</td>@endif
             </tr>
@@ -198,7 +198,7 @@
 @if($purchaseRequest->quotations->isNotEmpty())
 <section class="admin-panel src-section">
     <div class="admin-panel-head"><div><h2>5. Award / contract</h2><p>{{ $scored ? 'Averages of the '.$results['submitted'].' submitted score sheet(s), weighted by the form. Highest total ranks first.' : 'No committee scores. Compare the quotations above and give the reason for your choice.' }}</p></div>
-        <a href="{{ route('admin.procurement.evaluations.report', $purchaseRequest) }}" class="btn btn-outline btn-sm"><i class="fas fa-file-pdf" aria-hidden="true"></i> Evaluation report</a></div>
+        <a href="{{ route('admin.procurement.evaluations.report', $purchaseRequest) }}" class="btn {{ $evaluation?->report_ready_at ? 'btn-primary' : 'btn-outline' }} btn-sm"><i class="fas fa-file-pdf" aria-hidden="true"></i> {{ $evaluation?->report_ready_at ? 'Signed evaluation report' : 'Evaluation report' }}</a></div>
     @if($scored)
     <div class="admin-table-wrap"><table class="admin-table score-matrix">
         <thead><tr><th>Supplier</th>@foreach($evaluation->criteria as $c)<th title="{{ $c->name }}">{{ \Illuminate\Support\Str::limit($c->name, 22) }}<small class="admin-cell-hint">{{ (float) $c->weight }}%</small></th>@endforeach<th>Weighted total</th><th>Recommended by</th><th>Price</th><th>Rank</th></tr></thead>

@@ -148,7 +148,7 @@ class RequisitionService
             ->get()->filter(fn (User $u) => $u->hasPermission($permission));
         $this->notifications->notifyMany($users, 'finance_requisition', $title,
             "{$requisition->requisition_number}: {$requisition->currency} ".number_format((float) $requisition->amount, 2),
-            route('admin.finance.requisitions.index', ['status' => $status]), ['finance_requisition_id' => $requisition->id]);
+            route('admin.finance.requisitions.index', ['status' => $status]), ['finance_requisition_id' => $requisition->id, 'for_role' => 'Finance']);
     }
 
     private function ensureWithinBudget(FinanceRequisition $requisition): void

@@ -35,7 +35,7 @@ class GenerateMealReports extends Command
             if ($recipients->isNotEmpty()) {
                 try {
                     $notify->notifyMany($recipients, 'meal_report', 'New report: '.$report->title,
-                        'The figures are ready. Add the narrative and approve the report.', route('admin.meal.reports.show', $report));
+                        'The figures are ready. Add the narrative and approve the report.', route('admin.meal.reports.show', $report), ['for_role' => 'MEAL']);
                 } catch (Throwable $e) {
                     report($e);
                 }

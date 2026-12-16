@@ -6,10 +6,9 @@ use App\Http\Controllers\Controller;
 use App\Models\ProcurementEvaluation;
 use App\Models\ProcurementEvaluator;
 use App\Models\PurchaseRequest;
-use App\Models\User;
 use App\Services\AuditService;
 use App\Services\NotificationDispatcher;
-use App\Services\Procurement\EvaluationResults;
+use App\Services\Procurement\EvaluationReport;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -93,19 +92,25 @@ class ProcurementEvaluationController extends Controller
             $evaluation->update(['status' => 'open', 'opened_at' => now()]);
         }
 
-        $notifications->notifyMany(
-            User::whereKey($new)->get(),
-            'procurement_evaluation',
-            'You are invited to evaluate quotations',
-            "{$evaluation->title} ({$purchaseRequest->request_number})".($evaluation->due_date ? ' - due '.$evaluation->due_date->format('d M Y') : ''),
-            route('staff.evaluations.index'),
-            ['procurement_evaluation_id' => $evaluation->id]
-        );
+        if ($new) {
+            // The report waits for the new evaluators too.
+            $evaluation->update(['report_ready_at' => null]);
+        }
+        foreach ($evaluation->evaluators()->with('user')->whereIn('user_id', $new)->get() as $evaluator) {
+            $notifications->notify(
+                $evaluator->user,
+                'procurement_evaluation',
+                'You are invited to evaluate quotations',
+                "{$evaluation->title} ({$purchaseRequest->request_number})".($evaluation->due_date ? ' - due '.$evaluation->due_date->format('d M Y') : '').'. Score the quotations, then sign and submit.',
+                route('staff.evaluations.show', $evaluator),
+                ['procurement_evaluation_id' => $evaluation->id]
+            );
+        }
 
         return back()->with('success', count($new) ? count($new).' evaluator(s) invited and notified.' : 'Those staff were already invited.');
     }
 
-    public function removeEvaluator(ProcurementEvaluator $evaluator)
+    public function removeEvaluator(ProcurementEvaluator $evaluator, EvaluationReport $report)
     {
         if ($evaluator->hasSubmitted()) {
             return back()->with('error', 'This evaluator has already submitted their scores.');
@@ -114,17 +119,19 @@ class ProcurementEvaluationController extends Controller
             return back()->with('error', 'The evaluation is closed.');
         }
         $evaluator->delete();
+        $report->announceWhenReady($evaluator->evaluation);
 
         return back()->with('success', 'Evaluator removed.');
     }
 
-    public function close(PurchaseRequest $purchaseRequest)
+    public function close(PurchaseRequest $purchaseRequest, EvaluationReport $report)
     {
         $evaluation = $purchaseRequest->evaluation;
         if (! ($evaluation && $evaluation->isOpen())) {
             return back()->with('error', 'Only an open evaluation can be closed.');
         }
         $evaluation->update(['status' => 'closed', 'closed_at' => now()]);
+        $report->announceWhenReady($evaluation);
 
         return back()->with('success', 'Evaluation closed. Unsubmitted score sheets are no longer accepted.');
     }
@@ -134,7 +141,7 @@ class ProcurementEvaluationController extends Controller
      * optional, but once a committee is scoring the evaluation must be closed first
      * (administrators can award straight away).
      */
-    public function award(Request $request, PurchaseRequest $purchaseRequest, AuditService $audit)
+    public function award(Request $request, PurchaseRequest $purchaseRequest, AuditService $audit, EvaluationReport $report)
     {
         $evaluation = $purchaseRequest->evaluation;
         $scoring = (bool) $evaluation?->isOpen();
@@ -179,6 +186,7 @@ class ProcurementEvaluationController extends Controller
             $evaluation->evaluators()->whereNotNull('submitted_at')->doesntExist() => 'awarded_without_scoring',
             default => 'awarded',
         };
+        $report->announceWhenReady($evaluation);
         $audit->log('procurement_evaluations', $action, $evaluation, [], $evaluation->fresh()->toArray());
 
         return back()->with('success', 'Contract awarded. You can now prepare the contract document and raise the purchase order.'
@@ -186,9 +194,9 @@ class ProcurementEvaluationController extends Controller
     }
 
     /** Full procurement process report: request to payment. */
-    public function report(Request $request, PurchaseRequest $purchaseRequest, EvaluationResults $results)
+    public function report(Request $request, PurchaseRequest $purchaseRequest, EvaluationReport $report)
     {
-        $data = $this->reportData($purchaseRequest, $results);
+        $data = $report->data($purchaseRequest);
 
         if ($request->query('format') === 'pdf') {
             return Pdf::loadView('admin.procurement.report-pdf', $data)
@@ -199,34 +207,13 @@ class ProcurementEvaluationController extends Controller
         return view('admin.procurement.report', $data);
     }
 
-    /** Evaluation report (PDF): quotations, scores if a committee scored, and the award, ready to sign. */
-    public function evaluationReport(PurchaseRequest $purchaseRequest, EvaluationResults $results)
+    /** Evaluation report (PDF): quotations, scores if a committee scored, the award and the evaluators' signatures. */
+    public function evaluationReport(PurchaseRequest $purchaseRequest, EvaluationReport $report)
     {
         if ($purchaseRequest->quotations()->doesntExist()) {
             return back()->with('error', 'Record at least one quotation before generating the evaluation report.');
         }
 
-        return Pdf::loadView('admin.procurement.evaluation-report-pdf', $this->reportData($purchaseRequest, $results))
-            ->setPaper('a4', 'landscape')
-            ->download('evaluation-report-'.$purchaseRequest->request_number.'.pdf');
-    }
-
-    private function reportData(PurchaseRequest $purchaseRequest, EvaluationResults $results): array
-    {
-        $purchaseRequest->load([
-            'items', 'requester:id,name', 'approvals.user:id,name', 'activity:id,title,activity_code', 'budgetLine',
-            'programme:id,name', 'project:id,name',
-            'quotations.supplier', 'quotationRequests.supplier:id,name', 'evaluation.criteria', 'evaluation.evaluators.user:id,name', 'evaluation.evaluators.recommendedQuotation.supplier:id,name',
-            'contract', 'evaluation.awardedQuotation.supplier', 'evaluation.awarder:id,name', 'evaluation.creator:id,name',
-            'purchaseOrders.supplier:id,name', 'purchaseOrders.receipts.receiver:id,name', 'purchaseOrders.receipts.items.orderItem',
-            'purchaseOrders.vouchers.approver:id,name',
-        ]);
-
-        return [
-            'pr' => $purchaseRequest,
-            'evaluation' => $purchaseRequest->evaluation,
-            'results' => $purchaseRequest->evaluation ? $results->for($purchaseRequest->evaluation) : null,
-            'generatedAt' => now(),
-        ];
+        return $report->download($purchaseRequest);
     }
 }

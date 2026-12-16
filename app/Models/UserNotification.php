@@ -47,6 +47,45 @@ class UserNotification extends Model
         return $query->whereNotIn('type', self::PARTICIPANT_HIDDEN_TYPES);
     }
 
+    /** One person's own notifications. Participants do not see staff workflow types. */
+    public function scopeInboxOf(Builder $query, User $user): Builder
+    {
+        return $query->where('user_id', $user->id)
+            ->when($user->user_type === 'participant', fn ($q) => $q->visibleToParticipant());
+    }
+
+    public function typeLabel(): string
+    {
+        return match ($this->type) {
+            'account_admin_notice' => 'Announcement',
+            'esign' => 'E-signature',
+            'hr_policy_shared' => 'HR policy',
+            'it_support_ticket' => 'IT support ticket',
+            'procurement_evaluation', 'procurement_evaluation_report' => 'Quotation evaluation',
+            null, '', 'general' => 'Notification',
+            default => ucfirst(str_replace('_', ' ', $this->type)),
+        };
+    }
+
+    public function icon(): string
+    {
+        foreach ([
+            'account_admin_notice' => 'fa-bullhorn', 'task' => 'fa-list-check', 'leave' => 'fa-umbrella-beach', 'appraisal' => 'fa-chart-line',
+            'performance' => 'fa-chart-line', 'procurement' => 'fa-cart-shopping', 'finance' => 'fa-coins', 'payment' => 'fa-coins', 'payroll' => 'fa-coins',
+            'concept' => 'fa-file-lines', 'esign' => 'fa-file-signature', 'document' => 'fa-folder-open', 'hr_' => 'fa-id-card', 'contract' => 'fa-file-contract',
+            'it_support' => 'fa-life-ring', 'chat' => 'fa-comments', 'certificate' => 'fa-award', 'event' => 'fa-calendar-day', 'appointment' => 'fa-calendar-check',
+            'mentor' => 'fa-handshake', 'job' => 'fa-briefcase', 'recruitment' => 'fa-briefcase', 'assignment' => 'fa-book-open', 'lesson' => 'fa-book-open',
+            'course' => 'fa-book-open', 'assessment' => 'fa-book-open', 'account' => 'fa-user', 'registration' => 'fa-user-plus', 'role' => 'fa-user-shield',
+            'activity' => 'fa-diagram-project', 'workplan' => 'fa-diagram-project', 'milestone' => 'fa-flag', 'deliverable' => 'fa-box',
+        ] as $prefix => $icon) {
+            if (str_starts_with((string) $this->type, $prefix)) {
+                return $icon;
+            }
+        }
+
+        return 'fa-bell';
+    }
+
     public static function participantHiddenTypes(): array
     {
         return self::PARTICIPANT_HIDDEN_TYPES;

@@ -121,6 +121,8 @@ Route::middleware(['auth', 'staff'])
         Route::get('/', 'index')->name('index');
         Route::get('/{evaluator}', 'show')->name('show');
         Route::post('/{evaluator}', 'save')->name('save');
+        Route::post('/{evaluator}/sign', 'signSubmitted')->name('sign');
+        Route::get('/{evaluator}/report', 'report')->name('report');
     });
 
 // Concept notes in the WITU format.

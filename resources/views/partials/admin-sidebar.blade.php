@@ -187,8 +187,9 @@
 
     // Quotation evaluations waiting for this person's scores.
     $evaluationsPending = $sidebarUser && \Illuminate\Support\Facades\Schema::hasTable('procurement_evaluators')
-        ? \App\Models\ProcurementEvaluator::where('user_id', $sidebarUser->id)->whereNull('submitted_at')
-            ->whereHas('evaluation', fn ($e) => $e->where('status', 'open'))->count()
+        ? \App\Models\ProcurementEvaluator::where('user_id', $sidebarUser->id)
+            ->where(fn ($q) => $q->where(fn ($o) => $o->whereNull('submitted_at')->whereHas('evaluation', fn ($e) => $e->where('status', 'open')))
+                ->orWhere(fn ($o) => $o->whereNotNull('submitted_at')->whereNull('signed_at')))->count()
         : 0;
 
     $selfServiceItems = [
@@ -371,7 +372,7 @@
             'section' => 'Administration',
             'items' => [
                 ['route' => 'admin.cms.index', 'label' => 'Frontend Pages', 'icon' => 'fa-file-pen', 'permissions' => ['cms.manage'], 'active' => ['admin.cms.*'], 'keywords' => 'website pages public site'],
-                ['route' => 'admin.notifications.index', 'label' => 'Notifications', 'icon' => 'fa-bell', 'permissions' => ['reports.view'], 'keywords' => 'announcements send messages'],
+                ['route' => 'admin.notifications.index', 'label' => 'Send Notifications', 'icon' => 'fa-bullhorn', 'permissions' => ['notifications.send'], 'keywords' => 'announcements send messages'],
                 ['route' => 'admin.import-centre.index', 'label' => 'Import Centre', 'icon' => 'fa-file-import', 'permissions' => ['settings.manage'], 'keywords' => 'upload excel csv bulk migrate'],
                 ['route' => 'admin.platform-settings.index', 'label' => 'Platform Configuration', 'icon' => 'fa-sliders', 'permissions' => ['settings.manage'], 'keywords' => 'branding ai email'],
                 ['route' => 'admin.settings.index', 'label' => 'System Settings', 'icon' => 'fa-gears', 'permissions' => ['settings.manage'], 'keywords' => 'backup maintenance configuration'],

@@ -218,7 +218,7 @@ class ParticipantAuthController extends Controller
                 'New participant registration',
                 "{$user->name} ({$user->email}) just registered on ElevateHer360.",
                 '/admin/users',
-                ['user_id' => $user->id]
+                ['user_id' => $user->id, 'for_role' => 'User administration']
             );
         } catch (\Throwable $e) {
             report($e);

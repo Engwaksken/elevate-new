@@ -89,7 +89,7 @@ class ConceptNoteService
         $approvers = User::where('user_type', 'staff')->where('status', 'active')->whereKeyNot($note->author_user_id)
             ->get()->filter(fn (User $u) => $u->hasPermission('concept_notes.approve'));
         $this->notifications->notifyMany($approvers, 'concept_note', 'Concept note awaiting approval', "{$note->reference_number}: {$note->title}",
-            route('admin.finance.concept-notes.show', $note), ['concept_note_id' => $note->id]);
+            route('admin.finance.concept-notes.show', $note), ['concept_note_id' => $note->id, 'for_role' => 'Concept note approver']);
     }
 
     public function decide(ConceptNote $note, User $reviewer, string $decision, ?string $notes): void

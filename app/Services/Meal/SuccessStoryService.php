@@ -58,7 +58,7 @@ class SuccessStoryService
             $managers = MealAccess::recipients(true)->reject(fn ($u) => $u->id === $by->id);
             if ($managers->isNotEmpty()) {
                 $this->notify->notifyMany($managers, 'success_story', 'New success story to review',
-                    $by->name.' submitted "'.$story->title.'".', route('admin.meal.stories.index', ['status' => 'submitted']));
+                    $by->name.' submitted "'.$story->title.'".', route('admin.meal.stories.index', ['status' => 'submitted']), ['for_role' => 'MEAL']);
             }
         } catch (Throwable $e) {
             report($e);

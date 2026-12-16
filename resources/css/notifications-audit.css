@@ -117,3 +117,16 @@
 .notification-detail-meta{display:flex;flex-wrap:wrap;gap:8px 16px;margin-top:16px;padding-top:14px;border-top:1px solid #eef0f3;color:#667085;font-size:.74rem}
 .notification-detail-meta i{margin-right:4px}
 .eh-modal-footer form{margin:0}
+
+/* My notifications */
+.notification-tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
+.notification-tabs a{padding:7px 14px;border:1px solid #d0d5dd;border-radius:999px;color:#344054;font-size:.84rem;font-weight:600;text-decoration:none}
+.notification-tabs a.active{border-color:#800000;background:#800000;color:#fff}
+.notification-day{margin:18px 0 8px;color:#667085;font-size:.78rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
+.notification-content{min-width:0}
+.notification-title{display:block;color:#172033;font-size:.92rem;overflow-wrap:anywhere}
+.notification-item.read .notification-title{font-weight:600;color:#475467}
+.notification-new{margin-left:8px;padding:2px 8px;border-radius:999px;background:#800000;color:#fff;font-size:.66rem;font-weight:700;vertical-align:middle}
+.notification-content .notification-detail-message{margin:4px 0 0}
+.notification-meta{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:8px;color:#667085;font-size:.76rem}
+.notification-role{color:#800000;font-weight:600}

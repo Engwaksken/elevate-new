@@ -98,7 +98,7 @@ class HrNotificationObserver implements ShouldHandleEventsAfterCommit
                 : $this->leaveApproverIds();
 
             $this->notifications->sendToMany($approvers, 'leave', 'Leave request to review',
-                "{$name} requested {$type}{$days} for {$period}.", $approvalUrl, $data);
+                "{$name} requested {$type}{$days} for {$period}.", $approvalUrl, $data + ($employee?->supervisor_user_id ? [] : ['for_role' => 'Leave approver']));
 
             if ($leave->attachment_path) {
                 $this->leaveDocument($leave, false);
@@ -121,7 +121,7 @@ class HrNotificationObserver implements ShouldHandleEventsAfterCommit
                 $this->notifications->sendToMany(
                     array_diff($this->leaveApproverIds(), [(int) $employeeUserId]),
                     'leave', 'Leave awaiting HR approval',
-                    "{$name}'s {$type} request for {$period} was approved by the supervisor and needs HR approval.", $approvalUrl, $data);
+                    "{$name}'s {$type} request for {$period} was approved by the supervisor and needs HR approval.", $approvalUrl, $data + ['for_role' => 'Leave approver']);
                 break;
             case 'hr_approved':
             case 'approved':
@@ -170,7 +170,7 @@ class HrNotificationObserver implements ShouldHandleEventsAfterCommit
                 ? "{$name} attached a new supporting document to their {$type} request for {$period}."
                 : "{$name} requested {$type} for {$period} and attached a supporting document. Please check it.",
             $this->route('hr.leave.attachment', $leave),
-            ['leave_request_id' => $leave->id, 'employee_id' => $leave->employee_id],
+            ['leave_request_id' => $leave->id, 'employee_id' => $leave->employee_id, 'for_role' => 'HR'],
         );
     }
 

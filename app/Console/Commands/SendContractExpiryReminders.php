@@ -30,7 +30,7 @@ class SendContractExpiryReminders extends Command
                 $url = $employee ? route('admin.hr.employees.show', $employee) : route('admin.hr.dashboard');
                 $notifications->notify($recipient, 'contract_expiry', 'Contract review due',
                     "{$name}'s employment contract expires on ".$contract->end_date->format('d M Y').'. Please review it and arrange renewal if appropriate.',
-                    $url, ['contract_id' => $contract->id, 'employee_id' => $employee?->id]);
+                    $url, ['contract_id' => $contract->id, 'employee_id' => $employee?->id, 'for_role' => 'HR']);
             }
         }
 

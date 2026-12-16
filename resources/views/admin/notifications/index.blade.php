@@ -6,7 +6,7 @@
 <div>
     <span class="admin-eyebrow">System Administration</span>
     <h1>Notification History</h1>
-    <p>Review sent notifications or send a message to selected users and roles.</p>
+    <p>{{ $isAdmin ? "Everyone's notifications. Your own are under the bell." : 'Notifications you sent.' }} Send a message to selected users or roles.</p>
 </div>
 <div class="admin-page-actions"><x-export-buttons />@if($canSend)<button type="button" class="btn btn-primary" data-modal-open="sendTargetedNotification"><i class="fas fa-paper-plane"></i> Send Notification</button>@endif</div>
 </div>
@@ -33,7 +33,7 @@
     <select name="type">
         <option value="">All types</option>
         @foreach($types as $type)
-        <option value="{{ $type }}" @selected(request('type')===$type)>{{ ucfirst(str_replace('_',' ',$type)) }}</option>
+        <option value="{{ $type }}" @selected(request('type')===$type)>{{ (new \App\Models\UserNotification(['type' => $type]))->typeLabel() }}</option>
         @endforeach
     </select>
 
@@ -84,11 +84,11 @@
 
 <form method="POST" action="{{ route('admin.notifications.bulk-action') }}" id="notificationBulkForm">
 @csrf
-<div class="admin-page-actions" style="justify-content:flex-start;margin:12px 0">
+@if($isAdmin)<div class="admin-page-actions" style="justify-content:flex-start;margin:12px 0">
     <button type="submit" name="action" value="mark_read" class="btn btn-outline btn-sm"><i class="fas fa-envelope-open"></i> Mark selected as read</button>
-    @if($isAdmin)<button type="submit" name="action" value="delete" class="btn btn-danger btn-sm" onclick="return confirm('Delete the selected notifications for all recipients?')"><i class="fas fa-trash"></i> Delete selected</button>@endif
+    <button type="submit" name="action" value="delete" class="btn btn-danger btn-sm" onclick="return confirm('Delete the selected notifications for all recipients?')"><i class="fas fa-trash"></i> Delete selected</button>
     <span class="admin-cell-hint">Select notifications from any recipient on this page.</span>
-</div>
+</div>@endif
 <div class="admin-table-wrap">
 <table class="admin-table">
 <thead><tr><th><input type="checkbox" data-notification-select-all aria-label="Select all notifications on this page"></th><th>Recipient</th><th>Type</th><th>Notification</th><th>Created</th><th>Read</th><th class="table-actions">Details</th></tr></thead>
@@ -97,7 +97,7 @@
 <tr>
     <td><input type="checkbox" name="ids[]" value="{{ $notification->id }}" data-notification-select aria-label="Select notification for {{ data_get($notification,'user.name','unknown user') }}"></td>
     <td><strong>{{ data_get($notification,'user.name','-') }}</strong><small class="admin-cell-hint">{{ data_get($notification,'user.email','') }}</small></td>
-    <td>{{ ucfirst(str_replace('_',' ',$notification->type)) }}</td>
+    <td>{{ $notification->typeLabel() }}</td>
     <td><strong>{{ $notification->title }}</strong><small class="admin-cell-hint">{{ Str::limit($notification->message,100) }}</small></td>
     <td>{{ optional($notification->created_at)->format('d M Y H:i') }}</td>
     <td><span class="status-chip {{ $notification->read_at ? 'active' : 'pending' }}">{{ $notification->read_at ? 'Read' : 'Unread' }}</span></td>
@@ -133,7 +133,7 @@ document.querySelectorAll('[data-notification-select]').forEach((checkbox) => ch
     <div class="eh-modal-header">
         <div>
             <h2 id="notification-{{ $notification->id }}-title">{{ $notification->title }}</h2>
-            <p>{{ ucfirst(str_replace('_',' ',$notification->type)) }}</p>
+            <p>{{ $notification->typeLabel() }}</p>
         </div>
         <button type="button" class="eh-modal-close" data-modal-close aria-label="Close"><i class="fas fa-xmark"></i></button>
     </div>

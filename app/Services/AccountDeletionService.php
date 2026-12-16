@@ -56,7 +56,7 @@ class AccountDeletionService
             ->get();
         foreach ($admins as $admin) {
             $this->notifications->send($admin, 'account_deletion_request', 'Account deletion request',
-                $user->name.' asked for their account to be deleted.', route('admin.account-deletions.index'));
+                $user->name.' asked for their account to be deleted.', route('admin.account-deletions.index'), ['for_role' => 'User administration']);
         }
 
         return $request;
