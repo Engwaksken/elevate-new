@@ -313,14 +313,23 @@ class HrOperationsTest extends TestCase
         $this->actingAs($amy)->get(route('staff.hr.policies.show', $policy))->assertSee('Last page missing');
         $this->post(route('staff.hr.policies.sign', $policy), ['method' => 'upload', 'confirm' => '1', 'signed_file' => $signed()])->assertSessionHasNoErrors();
 
-        // Ben signs on screen: a declaration PDF is made.
+        // Ben puts his signature, name and date on the policy itself.
         $image = imagecreatetruecolor(60, 30);
         ob_start();
         imagepng($image);
         $png = 'data:image/png;base64,'.base64_encode((string) ob_get_clean());
-        $this->actingAs($ben)->post(route('staff.hr.policies.sign', $policy), ['method' => 'screen', 'confirm' => '1'])->assertSessionHasErrors('signature');
-        $this->post(route('staff.hr.policies.sign', $policy), ['method' => 'screen', 'confirm' => '1', 'signature' => $png])->assertSessionHasNoErrors();
-        $this->assertStringStartsWith('%PDF', Storage::disk('local')->get($mine($ben)->signed_path));
+        $page = $this->actingAs($ben)->get(route('staff.hr.policies.show', $policy))->assertOk()
+            ->assertSee('data-esign-tool="signature"', false)->assertSee('data-esign-tool="name"', false)->assertSee('data-esign-tool="date"', false);
+        preg_match('/data-base-hash="(\w+)"/', $page->getContent(), $hash);
+        $this->assertSame(Storage::disk('local')->get($policy->file_path), base64_decode($this->get(route('staff.hr.policies.document', $policy))->assertOk()->getContent()));
+        $placed = fn (string $bytes, string $base) => $this->postJson(route('staff.hr.policies.sign', $policy), [
+            'method' => 'pdf', 'confirm' => '1', 'signature' => $png, 'base_hash' => $base, 'signed_pdf' => UploadedFile::fake()->createWithContent('signed.pdf', $bytes),
+        ]);
+        $placed('not a pdf', $hash[1])->assertStatus(422)->assertJsonValidationErrors('signed_pdf');
+        $placed("%PDF-1.4\nsigned", str_repeat('0', 64))->assertStatus(422)->assertJsonValidationErrors('signed_pdf');
+        $this->post(route('staff.hr.policies.sign', $policy), ['method' => 'screen', 'confirm' => '1', 'signature' => $png])->assertSessionHasErrors('method');
+        $placed("%PDF-1.4\nsigned", $hash[1])->assertOk()->assertJsonStructure(['redirect']);
+        $this->assertSame("%PDF-1.4\nsigned", Storage::disk('local')->get($mine($ben)->signed_path));
 
         $this->actingAs($hr)->get(route('admin.hr.policies.show', [$policy, 'status' => 'submitted']))->assertOk()->assertSee('Approve selected')->assertSee('Amy Staff');
         $this->get(route('admin.hr.policies.signed', [$policy, $mine($ben)]))->assertOk();
@@ -336,6 +345,67 @@ class HrOperationsTest extends TestCase
         Storage::disk('local')->assertExists($document->path);
     }
 
+    private function signaturePng(): string
+    {
+        ob_start();
+        imagepng(imagecreatetruecolor(60, 30));
+
+        return 'data:image/png;base64,'.base64_encode((string) ob_get_clean());
+    }
+
+    public function test_typed_policies_become_a_pdf_to_sign_and_word_policies_use_a_declaration(): void
+    {
+        $amy = $this->staff('Amy Staff');
+        $typed = HrPolicy::create(['title' => 'Code of Conduct', 'body' => "Be kind.\nBe <b>fair</b>."]);
+        Storage::disk('local')->put('hr/policies/x.docx', 'word');
+        $word = HrPolicy::create(['title' => 'Travel', 'file_path' => 'hr/policies/x.docx', 'file_name' => 'travel.docx']);
+        $png = $this->signaturePng();
+
+        $this->actingAs($amy);
+        $this->assertStringStartsWith('%PDF', base64_decode($this->get(route('staff.hr.policies.document', $typed))->assertOk()->getContent()));
+        $this->get(route('staff.hr.policies.file', $typed))->assertOk()->assertDownload('code-of-conduct.pdf');
+        $this->get(route('staff.hr.policies.document', $word))->assertNotFound();
+        $this->get(route('staff.hr.policies.show', $word))->assertOk()->assertSee('Word document')->assertDontSee('data-esign-tool', false);
+        $this->post(route('staff.hr.policies.sign', $word), ['method' => 'screen', 'confirm' => '1', 'signature' => $png])->assertSessionHasNoErrors();
+        $this->assertStringStartsWith('%PDF', Storage::disk('local')->get(HrPolicyAssignment::where('policy_id', $word->id)->where('user_id', $amy->id)->sole()->signed_path));
+    }
+
+    public function test_staff_sign_a_form_from_hr_and_their_own_pdf(): void
+    {
+        $hr = $this->hr();
+        $amy = $this->staff('Amy Staff');
+        $ben = $this->staff('Ben Staff');
+        $pdf = fn (string $text) => UploadedFile::fake()->createWithContent('f.pdf', "%PDF-1.4\n%\xE2\xE3\xCF\xD3\n".$text);
+        $png = $this->signaturePng();
+
+        $this->actingAs($hr)->post(route('admin.hr.compliance.requirements.store'), ['name' => 'Confidentiality', 'is_mandatory' => '1', 'form' => $pdf('form')])->assertSessionHasNoErrors();
+        $form = HrDocumentRequirement::where('name', 'Confidentiality')->sole();
+        $this->get(route('admin.hr.compliance.index'))->assertOk()->assertSee('Replace form to sign');
+
+        $this->actingAs($amy)->get(route('staff.hr.index', ['tab' => 'documents']))->assertOk()->assertSee(route('staff.hr.requirements.sign', $form), false);
+        $this->get(route('staff.hr.requirements.sign', $form))->assertOk()->assertSee('data-esign-tool="date"', false);
+        $sign = fn (string $route, $model, string $path, string $text) => $this->postJson(route($route, $model), ['signed_pdf' => $pdf($text), 'signature' => $png, 'base_hash' => hash('sha256', $path)]);
+        $sign('staff.hr.requirements.sign.store', $form, 'old-form', 'x')->assertStatus(422);
+        $sign('staff.hr.requirements.sign.store', $form, $form->form_path, 'signed once')->assertOk();
+        $document = StaffDocument::where('user_id', $amy->id)->sole();
+        $this->assertSame(['submitted', 'confidentiality-signed.pdf', $form->id], [$document->status, $document->original_name, $document->requirement_id]);
+
+        // HR returns it; Amy signs her own copy again. Nobody else can.
+        $document->update(['status' => 'rejected', 'review_note' => 'No date']);
+        $this->actingAs($ben)->get(route('staff.hr.documents.sign', $document))->assertForbidden();
+        $this->get(route('staff.hr.documents.document', $document))->assertForbidden();
+        $old = $document->path;
+        $this->actingAs($amy);
+        $sign('staff.hr.documents.sign.store', $document, $old, 'signed twice')->assertOk();
+        $this->assertSame('submitted', $document->refresh()->status);
+        $this->assertStringContainsString('signed twice', Storage::disk('local')->get($document->path));
+        Storage::disk('local')->assertMissing($old);
+
+        $document->update(['status' => 'approved']);
+        $this->get(route('staff.hr.documents.sign', $document))->assertStatus(422);
+        $this->get(route('staff.hr.requirements.sign', $form))->assertStatus(422)->assertSee('HR has already approved this document.');
+    }
+
     public function test_staff_who_join_later_get_every_active_policy(): void
     {
         $hr = $this->hr();
@@ -347,7 +417,7 @@ class HrOperationsTest extends TestCase
         $this->assertDatabaseHas('hr_policy_assignments', ['policy_id' => $policy->id, 'user_id' => $nora->id]);
 
         // Opening the policy directly, or the weekday reminder, works without an employee record.
-        $this->actingAs($omar)->get(route('staff.hr.policies.show', $policy))->assertOk()->assertSee('Be kind.');
+        $this->actingAs($omar)->get(route('staff.hr.policies.show', $policy))->assertOk()->assertSee('Code of Conduct');
         $this->get(route('staff.hr.policies.show', $archived))->assertForbidden();
         $this->artisan('hr:send-compliance-reminders')->assertSuccessful();
         $this->assertDatabaseHas('user_notifications', ['user_id' => $pia->id, 'type' => 'hr_compliance_reminder']);

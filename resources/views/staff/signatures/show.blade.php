@@ -29,7 +29,7 @@
     <i class="fas fa-pen-nib" aria-hidden="true"></i>
     <div>
         <strong>It's your turn to {{ $verb }} this document.</strong>
-        <span>@if($myFields) Read it, then create your signature. It goes in the {{ count($myFields) === 1 ? 'box' : count($myFields).' boxes' }} marked for you. @else Read it, create your signature, then tap “Place signature” and tap the page where it should go. @endif When you finish, it goes to {{ $sr->recipients->firstWhere('status', 'waiting')?->user?->name ?? 'nobody else: you are the last person to sign' }}.</span>
+        <span>@if($myFields) Read it, then create your signature. It goes in the {{ count($myFields) === 1 ? 'box' : count($myFields).' boxes' }} marked for you. @else Read it, create your signature, then drag it onto the page where it should go. You can add your name and the date the same way. @endif When you finish, it goes to {{ $sr->recipients->firstWhere('status', 'waiting')?->user?->name ?? 'nobody else: you are the last person to sign' }}.</span>
         @if(filled($sr->message) && ! $isSender)<span class="es-turn-message">“{{ $sr->message }}” — {{ $sr->sender?->name }}</span>@endif
     </div>
 </div>
@@ -47,7 +47,8 @@
             <button type="button" class="btn btn-outline btn-sm" data-esign-zoom="1" aria-label="Zoom in"><i class="fas fa-magnifying-glass-plus" aria-hidden="true"></i></button>
         </span>
     </div>
-    <div class="es-pages" data-esign-viewer
+    @if($myTurn)@include('staff.signatures.partials.tools', ['tools' => $myFields ? ['name', 'date'] : ['signature', 'name', 'date']])@endif
+    <div class="es-pages {{ $myTurn ? 'es-signing' : '' }}" data-esign-viewer
         data-document-url="{{ route('staff.signatures.document', $sr) }}"
         data-base-hash="{{ $sr->current_hash }}"
         data-other-fields="{{ json_encode($otherFields) }}"
@@ -67,32 +68,10 @@
     @if($myTurn)
     <section class="admin-panel es-signpad" aria-labelledby="es-sign-title" data-esign-pad>
         <h2 id="es-sign-title">Your signature</h2>
-        <div class="es-pad-tabs" role="tablist">
-            <button type="button" role="tab" class="es-pad-tab {{ $savedSignature ? '' : 'active' }}" data-esign-mode="draw" aria-selected="{{ $savedSignature ? 'false' : 'true' }}">Draw</button>
-            <button type="button" role="tab" class="es-pad-tab" data-esign-mode="type" aria-selected="false">Type</button>
-            @if($savedSignature)<button type="button" role="tab" class="es-pad-tab active" data-esign-mode="saved" aria-selected="true">Saved</button>@endif
-        </div>
-        <div class="es-pad-panel" data-esign-panel="draw" @if($savedSignature) hidden @endif>
-            <canvas class="es-pad-canvas" width="600" height="200" data-esign-draw aria-label="Draw your signature here with your finger or mouse"></canvas>
-            <button type="button" class="btn btn-outline btn-sm" data-esign-clear><i class="fas fa-eraser" aria-hidden="true"></i> Clear</button>
-        </div>
-        <div class="es-pad-panel" data-esign-panel="type" hidden>
-            <label for="es-typed" class="visually-hidden">Type your name</label>
-            <input id="es-typed" value="{{ auth()->user()->name }}" maxlength="60" data-esign-typed>
-            <canvas class="es-pad-canvas" width="600" height="200" data-esign-typed-preview aria-hidden="true"></canvas>
-        </div>
-        @if($savedSignature)
-        <div class="es-pad-panel" data-esign-panel="saved">
-            <img src="{{ $savedSignature }}" alt="Your saved signature" class="es-saved" data-esign-saved>
-        </div>
-        @endif
-        <label class="es-check"><input type="checkbox" data-esign-remember @checked(! $savedSignature)> <span>Save this signature for next time</span></label>
+        @include('staff.signatures.partials.pad')
 
         @if($myFields)
         <button type="button" class="btn btn-outline es-wide" data-esign-show-field><i class="fas fa-location-crosshairs" aria-hidden="true"></i> Show me where I sign</button>
-        @else
-        <button type="button" class="btn btn-primary es-wide" data-esign-place><i class="fas fa-signature" aria-hidden="true"></i> Place signature</button>
-        <p class="es-hint" data-esign-place-hint>Then tap the page where your signature goes. Drag it to move it, and use the corner to resize it. You can place it on more than one page.</p>
         @endif
         <ul class="es-placed" data-esign-placed aria-live="polite"></ul>
         <p class="es-auto-note" data-esign-auto-note role="status" hidden></p>

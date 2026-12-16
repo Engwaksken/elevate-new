@@ -102,34 +102,30 @@
 @endforeach
 
 <div class="eh-modal" id="requirementsModal" aria-hidden="true"><div class="eh-modal-dialog eh-modal-lg">
-    <div class="eh-modal-header"><div><h2>Required staff documents</h2><p>Every active staff member is asked to upload the mandatory ones.</p></div><button type="button" class="eh-modal-close" data-modal-close aria-label="Close"><i class="fas fa-xmark" aria-hidden="true"></i></button></div>
+    <div class="eh-modal-header"><div><h2>Required staff documents</h2><p>Every active staff member is asked to upload or sign the mandatory ones.</p></div><button type="button" class="eh-modal-close" data-modal-close aria-label="Close"><i class="fas fa-xmark" aria-hidden="true"></i></button></div>
     <div class="eh-modal-body">
-        <div class="admin-table-wrap"><table class="admin-table">
-            <thead><tr><th>Document</th><th>Mandatory</th><th>Approved</th><th>Active</th><th class="table-actions"></th></tr></thead>
-            <tbody>
             @forelse($requirements as $r)
-                <tr>
-                    <td colspan="5" style="padding:0">
-                        <form method="POST" action="{{ route('admin.hr.compliance.requirements.update', $r) }}" style="display:grid;grid-template-columns:2fr auto auto auto auto;gap:8px;align-items:center;padding:8px">@csrf @method('PUT')
-                            <div><input name="name" value="{{ $r->name }}" aria-label="Name" required><input name="description" value="{{ $r->description }}" placeholder="Description / guidance" aria-label="Description" style="margin-top:4px"></div>
+                    <div style="border-bottom:1px solid var(--ad-border,#eee)">
+                        <form method="POST" action="{{ route('admin.hr.compliance.requirements.update', $r) }}" enctype="multipart/form-data" style="display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:10px 8px">@csrf @method('PUT')
+                            <div style="flex:1 1 260px;min-width:0"><input name="name" value="{{ $r->name }}" aria-label="Name" required><input name="description" value="{{ $r->description }}" placeholder="Description / guidance" aria-label="Description" style="margin-top:4px"></div>
+                            <div style="flex:1 1 240px;min-width:0"><label style="font-weight:500" for="rq-f{{ $r->id }}">{{ $r->form_path ? 'Replace form to sign (PDF)' : 'Form to sign (PDF, optional)' }}</label><input id="rq-f{{ $r->id }}" type="file" name="form" accept=".pdf,application/pdf">
+                                @if($r->form_path)<small class="admin-cell-hint">Current: {{ $r->form_name }}</small><label style="display:flex;gap:4px;align-items:center;font-weight:500"><input type="checkbox" name="remove_form" value="1" style="width:auto"> Remove this form</label>@endif</div>
                             <label style="display:flex;gap:4px;align-items:center;font-weight:500"><input type="checkbox" name="is_mandatory" value="1" @checked($r->is_mandatory) style="width:auto"> Mandatory</label>
                             <span class="admin-cell-hint">{{ $r->approved_count }} approved</span>
                             <label style="display:flex;gap:4px;align-items:center;font-weight:500"><input type="hidden" name="is_active" value="0"><input type="checkbox" name="is_active" value="1" @checked($r->is_active) style="width:auto"> Active</label>
                             <button class="btn btn-outline btn-sm">Save</button>
                         </form>
-                    </td>
-                </tr>
+                    </div>
             @empty
-                <tr><td colspan="5"><div class="admin-empty">None yet.</div></td></tr>
+                <div class="admin-empty">None yet.</div>
             @endforelse
-            </tbody>
-        </table></div>
-        <h3 style="font-size:1rem">Add a required document</h3>
-        <form method="POST" action="{{ route('admin.hr.compliance.requirements.store') }}">@csrf
+        <h3 style="font-size:1rem;margin-top:18px">Add a required document</h3>
+        <form method="POST" action="{{ route('admin.hr.compliance.requirements.store') }}" enctype="multipart/form-data">@csrf
             <div class="modal-grid">
                 <div class="form-group"><label for="rq-n">Name *</label><input id="rq-n" name="name" required placeholder="e.g. National ID copy"></div>
                 <div class="form-group"><label for="rq-d">Description</label><input id="rq-d" name="description" placeholder="e.g. Both sides, clearly readable"></div>
                 <div class="form-group"><label style="display:flex;gap:8px;align-items:center;margin-top:24px"><input type="checkbox" name="is_mandatory" value="1" checked style="width:auto"> Mandatory</label></div>
+                <div class="form-group" style="grid-column:1/-1"><label for="rq-f">Form to sign (PDF, optional)</label><input id="rq-f" type="file" name="form" accept=".pdf,application/pdf"><small class="form-hint">Attach a form, e.g. a confidentiality agreement, and staff drag their signature, name and the date onto it. Leave empty if they upload their own document.</small></div>
             </div>
             <button class="btn btn-primary btn-sm">Add</button>
         </form>

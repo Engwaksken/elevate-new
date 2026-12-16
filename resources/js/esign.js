@@ -3,7 +3,9 @@
 //   marking where each of them signs (esign-fields.js).
 // - Request page: shows the PDF; the person whose turn it is creates a
 //   signature (draw, type or saved). It goes in the boxes the sender marked, or
-//   where the person places it if there are none. The browser stamps it into the PDF with pdf-lib before uploading the signed file.
+//   where the person drags it. They can also drag on their name and the date.
+//   The browser stamps it all into the PDF with pdf-lib before uploading the signed file.
+// - Policies and HR documents (staff/hr/sign-document) use the same viewer.
 // Legacy pdf.js build: supports the older phone browsers many staff use.
 import * as pdfjsLib from 'pdfjs-dist/legacy/build/pdf.mjs';
 import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
@@ -11,6 +13,9 @@ import { PDFDocument, StandardFonts, degrees, rgb } from 'pdf-lib';
 import { initFieldPlacement } from './esign-fields';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = workerUrl;
+
+/** Height of a name or date box, for text of size 1. */
+const TEXT_LINE = 1.35;
 
 /* ------------------------------------------------------------------ */
 /* Request form: people lists and signature boxes                       */
@@ -62,7 +67,7 @@ if (viewer) {
     let pages = [];
     /** Placed signatures, in page fractions so they survive zooming. */
     const stamps = [];
-    let placing = false;
+    let placing = null; // what the next tap adds: signature, name or date
     let signatureUrl = null; // PNG data URL of the signature in use
 
     const showStatus = (text, isError = false) => {
@@ -180,6 +185,7 @@ if (viewer) {
         stamp.el.style.top = stamp.fy * h + 'px';
         stamp.el.style.width = stamp.fw * w + 'px';
         stamp.el.style.height = stamp.fh * h + 'px';
+        if (stamp.kind !== 'signature') stamp.el.style.fontSize = stamp.fh * h / TEXT_LINE + 'px';
     }
 
     const ready = open();
@@ -193,7 +199,11 @@ if (viewer) {
         const typedInput = pad.querySelector('[data-esign-typed]');
         const typedCanvas = pad.querySelector('[data-esign-typed-preview]');
         const savedImg = pad.querySelector('[data-esign-saved]');
-        const placeButton = pad.querySelector('[data-esign-place]');
+        const tools = [...document.querySelectorAll('[data-esign-tool]')];
+        const toolHint = document.querySelector('[data-esign-tool-hint]');
+        const confirmBox = pad.querySelector('[data-esign-confirm]');
+        const required = (viewer.dataset.require || '').split(',').filter(Boolean);
+        const captioned = viewer.dataset.caption !== 'off';
         const finishButton = pad.querySelector('[data-esign-finish]');
         const placedList = pad.querySelector('[data-esign-placed]');
         const errorEl = pad.querySelector('[data-esign-error]');
@@ -238,8 +248,9 @@ if (viewer) {
             else signatureUrl = savedImg?.src || null;
 
             stamps.forEach((stamp) => {
+                if (stamp.kind !== 'signature') return;
                 stamp.img.src = signatureUrl || '';
-                stamp.el.classList.toggle('es-stamp-empty', Boolean(stamp.fixed) && !signatureUrl);
+                stamp.el.classList.toggle('es-stamp-empty', !signatureUrl);
             });
             updateFinish();
         };
@@ -323,72 +334,165 @@ if (viewer) {
 
         /* ---------------- Placing signatures ---------------- */
 
-        const STAMP_ASPECT = 2.6; // width : height on screen
+        const STAMP_ASPECT = 2.6; // signature box, width : height on screen
+        const LABELS = { signature: 'Signature', name: 'Name', date: 'Date' };
+        const ICONS = { signature: 'fa-signature', name: 'fa-user', date: 'fa-calendar-day' };
+        const texts = { name: latin1(viewer.dataset.signerName || ''), date: formatToday() };
+        const has = (kind) => stamps.some((stamp) => stamp.kind === kind);
+        const missing = () => ['signature', ...required.filter((kind) => kind !== 'signature')].filter((kind) => !has(kind));
 
         const updateFinish = () => {
-            finishButton.disabled = !signatureUrl || stamps.length === 0;
+            finishButton.disabled = !signatureUrl || missing().length > 0;
             placedList.innerHTML = '';
-            stamps.forEach((stamp, i) => {
+            stamps.forEach((stamp) => {
                 const li = document.createElement('li');
-                li.innerHTML = `<i class="fas fa-signature" aria-hidden="true"></i> Signature ${i + 1} on page ${stamp.page}`;
+                li.innerHTML = `<i class="fas ${ICONS[stamp.kind]}" aria-hidden="true"></i> ${LABELS[stamp.kind]} on page ${stamp.page}`;
                 placedList.appendChild(li);
             });
+            tools.forEach((tool) => tool.classList.toggle('is-placed', has(tool.dataset.esignTool)));
+            if (!toolHint || placing) return;
+            const left = missing().map((kind) => LABELS[kind].toLowerCase());
+            if (left.length) toolHint.textContent = `Drag your ${left.join(', ').replace(/, ([^,]+)$/, ' and $1')} onto the page, or tap one and then tap the page.`;
+            else if (!signatureUrl) toolHint.textContent = 'Now draw, type or choose your signature.';
+            else toolHint.textContent = 'Drag anything to move it, or pull its corner to resize it.';
         };
 
-        const setPlacing = (on) => {
-            placing = on;
-            viewer.classList.toggle('es-placing', on);
-            if (!placeButton) return;
-            placeButton.classList.toggle('btn-outline', on);
-            placeButton.innerHTML = on
-                ? '<i class="fas fa-hand-pointer" aria-hidden="true"></i> Tap a page to place it…'
-                : '<i class="fas fa-signature" aria-hidden="true"></i> Place signature';
+        const setPlacing = (kind) => {
+            placing = kind;
+            viewer.classList.toggle('es-placing', Boolean(kind));
+            tools.forEach((tool) => tool.setAttribute('aria-pressed', tool.dataset.esignTool === kind ? 'true' : 'false'));
+            if (kind && toolHint) toolHint.textContent = `Tap the page where your ${LABELS[kind].toLowerCase()} goes.`;
+            else updateFinish();
         };
 
-        placeButton?.addEventListener('click', () => {
-            refreshSignature();
-            if (!signatureUrl) {
-                showError('Draw, type or choose your signature first.');
-                return;
-            }
-            showError('');
-            setPlacing(!placing);
+        // The page that fills most of the viewer, for people using the keyboard.
+        const pageInView = () => {
+            const box = viewer.getBoundingClientRect();
+            const seen = (page) => {
+                const rect = page.el.getBoundingClientRect();
+                return Math.min(rect.bottom, box.bottom, window.innerHeight) - Math.max(rect.top, box.top, 0);
+            };
+            return pages.reduce((best, page) => (!best || seen(page) > seen(best) ? page : best), null);
+        };
+
+        tools.forEach((tool) => {
+            const kind = tool.dataset.esignTool;
+            let dragged = false;
+
+            tool.addEventListener('pointerdown', (event) => {
+                if (event.button || !pages.length) return;
+                dragged = false;
+                tool.setPointerCapture(event.pointerId);
+                const start = { x: event.clientX, y: event.clientY };
+                let at = start;
+                let ghost = null;
+                let frame = 0;
+                // Holding near the top or bottom edge scrolls to other pages.
+                const scroll = () => {
+                    const box = viewer.getBoundingClientRect();
+                    if (at.x > box.left && at.x < box.right) {
+                        const bottom = Math.min(box.bottom, window.innerHeight);
+                        if (at.y > bottom - 50 && at.y < bottom + 30) viewer.scrollTop += 9;
+                        else if (at.y > box.top && at.y < box.top + 40) viewer.scrollTop -= 9;
+                    }
+                    frame = requestAnimationFrame(scroll);
+                };
+                const move = (e) => {
+                    at = { x: e.clientX, y: e.clientY };
+                    if (!ghost) {
+                        if (Math.hypot(at.x - start.x, at.y - start.y) < 6) return;
+                        dragged = true;
+                        setPlacing(null);
+                        ghost = document.createElement('div');
+                        ghost.className = 'es-ghost';
+                        if (kind === 'signature' && signatureUrl) {
+                            const img = document.createElement('img');
+                            img.alt = '';
+                            img.src = signatureUrl;
+                            ghost.appendChild(img);
+                        } else ghost.textContent = texts[kind] || 'Sign here';
+                        document.body.appendChild(ghost);
+                        scroll();
+                    }
+                    ghost.style.transform = `translate(${at.x}px, ${at.y}px) translate(-50%, -50%)`;
+                };
+                const end = (e) => {
+                    tool.removeEventListener('pointermove', move);
+                    tool.removeEventListener('pointerup', end);
+                    tool.removeEventListener('pointercancel', end);
+                    cancelAnimationFrame(frame);
+                    ghost?.remove();
+                    if (!dragged || e.type === 'pointercancel') return;
+                    const pageEl = document.elementFromPoint(e.clientX, e.clientY)?.closest('.es-page');
+                    if (pageEl && viewer.contains(pageEl)) addStamp(pageEl, e.clientX, e.clientY, false, kind);
+                };
+                tool.addEventListener('pointermove', move);
+                tool.addEventListener('pointerup', end);
+                tool.addEventListener('pointercancel', end);
+            });
+
+            tool.addEventListener('click', (event) => {
+                if (dragged) {
+                    dragged = false;
+                    return;
+                }
+                if (event.detail === 0) {
+                    const page = pageInView();
+                    const rect = page?.el.getBoundingClientRect();
+                    if (page) addStamp(page.el, rect.left + rect.width / 2, rect.top + rect.height / 2, false, kind);
+                    return;
+                }
+                setPlacing(placing === kind ? null : kind);
+            });
         });
 
         const captionLines = () => [`${viewer.dataset.signerName} · ${viewer.dataset.roleAction}`, formatNow()];
 
         // `auto` places it at the bottom right of the page instead of where it was tapped.
-        const addStamp = (pageEl, clientX, clientY, auto = false) => {
+        const addStamp = (pageEl, clientX, clientY, auto = false, kind = 'signature') => {
             const pageNumber = Number(pageEl.dataset.page);
             const rect = pageEl.getBoundingClientRect();
-            const fw = Math.min(0.4, Math.max(0.18, 200 / rect.width));
-            const fh = (fw * rect.width / STAMP_ASPECT) / rect.height;
+            const isText = kind !== 'signature';
+            const aspect = isText ? textWidth(texts[kind]) / TEXT_LINE : STAMP_ASPECT;
+            // Text starts at 12 points, like ordinary document text.
+            const fw = isText
+                ? Math.min(0.9, (12 * textWidth(texts[kind])) / pages[pageNumber - 1].base.width)
+                : Math.min(0.4, Math.max(0.18, 200 / rect.width));
+            const fh = (fw * rect.width / aspect) / rect.height;
             const fx = auto ? Math.max(0, 1 - fw - 0.07) : Math.min(1 - fw, Math.max(0, (clientX - rect.left) / rect.width - fw / 2));
             const fy = auto ? Math.max(0, 1 - fh - 0.08) : Math.min(1 - fh, Math.max(0, (clientY - rect.top) / rect.height - fh / 2));
 
             const el = document.createElement('div');
-            el.className = 'es-stamp';
+            el.className = isText ? 'es-stamp es-stamp-text' : 'es-stamp';
             el.tabIndex = 0;
-            el.setAttribute('aria-label', 'Your signature. Drag to move.');
+            el.setAttribute('role', 'group');
+            el.setAttribute('aria-label', `Your ${LABELS[kind].toLowerCase()}. Drag or use the arrow keys to move it, Delete removes it.`);
             const img = document.createElement('img');
             img.alt = '';
-            img.src = signatureUrl;
+            if (!isText && signatureUrl) img.src = signatureUrl;
             const caption = document.createElement('span');
             caption.className = 'es-stamp-caption';
-            caption.innerHTML = '';
-            captionLines().forEach((line) => { const span = document.createElement('span'); span.textContent = line; caption.appendChild(span); });
+            if (captioned) captionLines().forEach((line) => { const span = document.createElement('span'); span.textContent = line; caption.appendChild(span); });
             const remove = document.createElement('button');
             remove.type = 'button';
             remove.className = 'es-stamp-remove';
-            remove.setAttribute('aria-label', 'Remove this signature');
+            remove.setAttribute('aria-label', `Remove this ${LABELS[kind].toLowerCase()}`);
             remove.innerHTML = '<i class="fas fa-xmark" aria-hidden="true"></i>';
             const handle = document.createElement('span');
             handle.className = 'es-stamp-resize';
             handle.setAttribute('aria-hidden', 'true');
-            el.append(img, caption, remove, handle);
+            if (isText) {
+                const text = document.createElement('span');
+                text.textContent = texts[kind];
+                el.append(text, remove, handle);
+            } else {
+                el.append(img, ...(captioned ? [caption] : []), remove, handle);
+                el.classList.toggle('es-stamp-plain', !captioned);
+                el.classList.toggle('es-stamp-empty', !signatureUrl);
+            }
             pageEl.appendChild(el);
 
-            const stamp = { page: pageNumber, fx, fy, fw, fh, el, img };
+            const stamp = { kind, page: pageNumber, fx, fy, fw, fh, el, img };
             stamps.push(stamp);
             positionStamp(stamp);
 
@@ -403,6 +507,7 @@ if (viewer) {
             el.addEventListener('pointerdown', (event) => {
                 if (event.target === handle || event.target.closest('.es-stamp-remove')) return;
                 event.preventDefault();
+                el.focus({ preventScroll: true });
                 el.setPointerCapture(event.pointerId);
                 const start = { x: event.clientX, y: event.clientY, fx: stamp.fx, fy: stamp.fy };
                 const move = (e) => {
@@ -443,8 +548,8 @@ if (viewer) {
                 const start = { x: event.clientX, fw: stamp.fw };
                 const move = (e) => {
                     const r = pageEl.getBoundingClientRect();
-                    const fw = Math.min(1 - stamp.fx, Math.max(0.08, start.fw + (e.clientX - start.x) / r.width));
-                    const fh = (fw * r.width / STAMP_ASPECT) / r.height;
+                    const fw = Math.min(1 - stamp.fx, Math.max(isText ? 0.04 : 0.08, start.fw + (e.clientX - start.x) / r.width));
+                    const fh = (fw * r.width / aspect) / r.height;
                     if (stamp.fy + fh > 1) return;
                     stamp.fw = fw;
                     stamp.fh = fh;
@@ -460,9 +565,8 @@ if (viewer) {
                 handle.addEventListener('pointercancel', up);
             });
 
-            setPlacing(false);
-            updateFinish();
-            if (!auto) el.focus();
+            setPlacing(null);
+            if (!auto) el.focus({ preventScroll: true });
         };
 
         // The sender marked where this person signs: their signature fills those
@@ -485,7 +589,7 @@ if (viewer) {
                 if (!signatureUrl) pad.scrollIntoView({ behavior: 'smooth', block: 'center' });
             });
             pageEl.appendChild(el);
-            const stamp = { page: field.page, fx: field.x, fy: field.y, fw: field.w, fh: field.h, el, img, fixed: true };
+            const stamp = { kind: 'signature', page: field.page, fx: field.x, fy: field.y, fw: field.w, fh: field.h, el, img, fixed: true };
             stamps.push(stamp);
             positionStamp(stamp);
         };
@@ -506,7 +610,7 @@ if (viewer) {
 
         // A saved signature (from My Profile or an earlier document) goes straight onto the
         // last page, so signing can be one click. It can still be moved, removed or added to.
-        if (!myFields.length && savedImg && mode === 'saved') {
+        if (!myFields.length && !required.length && savedImg && mode === 'saved') {
             ready.then(() => {
                 const last = pages[pages.length - 1];
                 if (!last || stamps.length > 0) return;
@@ -537,15 +641,20 @@ if (viewer) {
             if (!placing) return;
             const pageEl = event.target.closest('.es-page');
             if (!pageEl || event.target.closest('.es-stamp')) return;
-            addStamp(pageEl, event.clientX, event.clientY);
+            addStamp(pageEl, event.clientX, event.clientY, false, placing);
         });
 
         /* ---------------- Stamping and upload ---------------- */
 
         finishButton.addEventListener('click', async () => {
             refreshSignature();
-            if (!signatureUrl || stamps.length === 0) {
+            if (!signatureUrl || missing().length) {
                 showError('Place your signature on the document first.');
+                return;
+            }
+            if (confirmBox && !confirmBox.checked) {
+                showError('Tick the box to confirm before you finish.');
+                confirmBox.focus();
                 return;
             }
             showError('');
@@ -559,6 +668,8 @@ if (viewer) {
                 form.append('signed_pdf', new Blob([signed], { type: 'application/pdf' }), 'signed.pdf');
                 form.append('signature', signatureUrl);
                 form.append('base_hash', viewer.dataset.baseHash);
+                form.append('method', 'pdf');
+                if (confirmBox) form.append('confirm', '1');
                 form.append('remember', pad.querySelector('[data-esign-remember]')?.checked ? '1' : '0');
                 form.append('comment', pad.querySelector('[data-esign-comment]')?.value || '');
 
@@ -587,7 +698,7 @@ if (viewer) {
             try {
                 doc = await PDFDocument.load(pdfBytes);
             } catch (error) {
-                throw new Error('This PDF is password-protected or damaged, so it cannot be signed here. Ask the sender for an unprotected copy.');
+                throw new Error('This PDF is password-protected or damaged, so it cannot be signed here. Ask for an unprotected copy.');
             }
             const font = await doc.embedFont(StandardFonts.Helvetica);
             const image = await doc.embedPng(signatureUrl);
@@ -602,21 +713,30 @@ if (viewer) {
                 const y0 = stamp.fy * vp.height;
                 const w = stamp.fw * vp.width;
                 const h = stamp.fh * vp.height;
-                const imageH = h * 0.68;
+                const imageH = captioned ? h * 0.68 : h;
 
                 // Convert viewer points to PDF space; this also handles rotated pages.
                 const [ax, ay] = vp.convertToPdfPoint(x0, y0 + imageH);
                 const [bx, by] = vp.convertToPdfPoint(x0 + w, y0 + imageH);
                 const angle = Math.atan2(by - ay, bx - ax) * 180 / Math.PI;
 
+                if (stamp.kind !== 'signature') {
+                    const text = texts[stamp.kind];
+                    const size = Math.min(h / TEXT_LINE, w / font.widthOfTextAtSize(text, 1));
+                    const [tx, ty] = vp.convertToPdfPoint(x0, y0 + h / 2 + size * 0.36);
+                    page.drawText(text, { x: tx, y: ty, size, font, color: rgb(0.04, 0.12, 0.3), rotate: degrees(angle) });
+                    continue;
+                }
+
                 // Keep the signature's own shape inside the placed box.
                 const ratio = image.width / image.height;
                 let drawW = w, drawH = w / ratio;
                 if (drawH > imageH) { drawH = imageH; drawW = imageH * ratio; }
                 const offset = (w - drawW) / 2;
-                const [ix, iy] = vp.convertToPdfPoint(x0 + offset, y0 + imageH);
+                const [ix, iy] = vp.convertToPdfPoint(x0 + offset, y0 + (imageH + drawH) / 2);
                 page.drawImage(image, { x: ix, y: iy, width: drawW, height: drawH, rotate: degrees(angle) });
 
+                if (!captioned) continue;
                 // Two lines under the signature: who and what, then when.
                 const size = Math.max(4.5, Math.min(8, h * 0.12));
                 lines.forEach((line, i) => {
@@ -629,7 +749,24 @@ if (viewer) {
             return doc.save();
         };
 
+        tools.forEach((tool) => { tool.disabled = true; });
+        ready.then(() => tools.forEach((tool) => { tool.disabled = !pages.length; }));
         refreshSignature();
+    }
+}
+
+/** Width of Helvetica text at size 1, measured with the browser's closest font. */
+function textWidth(text) {
+    const ctx = document.createElement('canvas').getContext('2d');
+    ctx.font = '100px Helvetica, Arial, sans-serif';
+    return Math.max(1, ctx.measureText(text).width / 100);
+}
+
+function formatToday() {
+    try {
+        return new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Africa/Kampala' }).format(new Date());
+    } catch {
+        return new Date().toISOString().slice(0, 10);
     }
 }
 

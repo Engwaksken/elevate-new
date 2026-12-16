@@ -18,6 +18,7 @@ class StaffDocument extends Model
 
     protected $casts = ['reviewed_at' => 'datetime'];
 
+    public function isPdf(): bool { return strtolower(pathinfo((string) $this->path, PATHINFO_EXTENSION)) === 'pdf'; }
     public function user() { return $this->belongsTo(User::class); }
     public function requirement() { return $this->belongsTo(HrDocumentRequirement::class, 'requirement_id'); }
     public function reviewer() { return $this->belongsTo(User::class, 'reviewed_by'); }

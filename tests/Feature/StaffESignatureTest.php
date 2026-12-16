@@ -155,13 +155,13 @@ class StaffESignatureTest extends TestCase
 
         // The reviewer signs in their own box and sees the authoriser's outlined.
         $page = $this->actingAs($reviewer)->get(route('staff.signatures.show', $request))->assertOk()
-            ->assertSee('Show me where I sign')->assertDontSee('data-esign-place>', false);
+            ->assertSee('Show me where I sign')->assertDontSee('data-esign-tool="signature"', false)->assertSee('data-esign-tool="date"', false);
         $this->assertCount(1, $page->viewData('myFields'));
         $this->assertSame(['Authoriser', 'Authoriser'], array_column($page->viewData('otherFields'), 'role'));
         $this->signAs($reviewer, $request)->assertOk();
 
         // No box for the approver: they choose where to sign.
-        $this->actingAs($approver)->get(route('staff.signatures.show', $request))->assertOk()->assertSee('data-esign-place>', false);
+        $this->actingAs($approver)->get(route('staff.signatures.show', $request))->assertOk()->assertSee('data-esign-tool="signature"', false);
         $this->signAs($approver, $request)->assertOk();
 
         Mail::assertSent(SystemMail::class, fn (SystemMail $mail) => $mail->hasTo($authoriser->email) && str_contains($mail->subjectLine, 'authorise'));

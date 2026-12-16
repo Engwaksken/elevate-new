@@ -16,7 +16,8 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Staff sign a policy (on screen, or by uploading a signed copy) and it goes
+ * Staff sign a policy (dragging their signature, name and date onto it, or
+ * uploading a signed copy) and it goes
  * to HR, who approve it or return it with a reason. An approved copy is also
  * filed in the person's HR documents, so it survives a new policy version.
  */
@@ -28,6 +29,40 @@ class PolicySigningService
     ) {
     }
 
+    /** Whether the policy can be opened and signed on screen: a PDF, or typed text. Word files cannot. */
+    public function isPdf(HrPolicy $policy): bool
+    {
+        return $policy->file_path
+            ? strtolower(pathinfo($policy->file_path, PATHINFO_EXTENSION)) === 'pdf' && Storage::disk(HrPolicy::DISK)->exists($policy->file_path)
+            : filled($policy->body);
+    }
+
+    /** The PDF staff read and sign. Typed policies get one with lines for the signature, name and date. */
+    public function pdf(HrPolicy $policy): string
+    {
+        return $policy->file_path
+            ? (string) Storage::disk(HrPolicy::DISK)->get($policy->file_path)
+            : Pdf::loadView('staff.hr.policy-text-pdf', ['policy' => $policy])->setPaper('a4')->output();
+    }
+
+    /** Changes whenever the policy does, so nobody signs a version HR has since replaced. */
+    public function contentHash(HrPolicy $policy): string
+    {
+        return hash('sha256', implode('|', [$policy->file_path, $policy->title, $policy->version, $policy->file_path ? '' : $policy->body]));
+    }
+
+    /** The signature, name and date were placed on the policy itself, in the browser. */
+    public function signOnDocument(HrPolicyAssignment $assignment, UploadedFile $pdf, string $baseHash): void
+    {
+        $this->ensureCanSign($assignment);
+        $policy = $assignment->policy;
+        if (! hash_equals($this->contentHash($policy), $baseHash)) {
+            throw ValidationException::withMessages(['signed_pdf' => 'This policy changed while you had it open. Reload the page and sign the latest version.']);
+        }
+        $path = $pdf->storeAs($this->folder($assignment), Str::uuid().'.pdf', HrPolicy::DISK);
+        $this->submit($assignment, $path, $this->signedName($policy));
+    }
+
     public function signWithUpload(HrPolicyAssignment $assignment, UploadedFile $file): void
     {
         $this->ensureCanSign($assignment);
@@ -35,7 +70,7 @@ class PolicySigningService
         $this->submit($assignment, $path, mb_substr($file->getClientOriginalName(), 0, 255));
     }
 
-    /** Signed on screen: the signature goes on a declaration page naming the policy and version. */
+    /** Word policies cannot be opened on screen: the signature goes on a declaration page naming the policy and version. */
     public function signOnScreen(HrPolicyAssignment $assignment, string $signaturePng): void
     {
         $this->ensureCanSign($assignment);
@@ -53,7 +88,7 @@ class PolicySigningService
 
         $path = $this->folder($assignment).'/'.Str::uuid().'.pdf';
         $disk->put($path, $pdf);
-        $this->submit($assignment, $path, Str::limit(Str::slug($policy->title), 80, '').'-signed.pdf');
+        $this->submit($assignment, $path, $this->signedName($policy));
     }
 
     public function approve(HrPolicyAssignment $assignment, User $by): bool
@@ -184,6 +219,11 @@ class PolicySigningService
     private function log(string $action, HrPolicyAssignment $assignment): void
     {
         $this->audit->log('hr_policies', $action, $assignment, [], ['policy' => $assignment->policy->title, 'staff' => $assignment->user->name]);
+    }
+
+    private function signedName(HrPolicy $policy): string
+    {
+        return Str::limit(Str::slug($policy->title), 80, '').'-signed.pdf';
     }
 
     private function folder(HrPolicyAssignment $assignment): string

@@ -314,6 +314,13 @@ class SignatureRequestService
         $this->audit->log('esign', 'signature_saved', $user, [], ['user_id' => $user->id]);
     }
 
+    /** Checks a PDF signed in the browser and its signature, which is kept on the profile when asked. */
+    public function checkSigned(User $user, UploadedFile $pdf, string $signatureDataUrl, bool $remember): void
+    {
+        $this->assertPdf((string) file_get_contents($pdf->getRealPath()), 'signed_pdf');
+        $this->signatureToUse($user, $signatureDataUrl, $remember);
+    }
+
     /** The PNG to sign with: a new signature (kept on the profile when asked), or the saved one. */
     public function signatureToUse(User $user, ?string $dataUrl, bool $remember): string
     {

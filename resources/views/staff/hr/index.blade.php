@@ -18,7 +18,7 @@
     ];
 @endphp
 <div class="admin-page-header">
-    <div><span class="admin-eyebrow">Self-service</span><h1>My HR</h1><p>Read and sign organisation policies, and upload the documents HR needs for your staff file.</p></div>
+    <div><span class="admin-eyebrow">Self-service</span><h1>My HR</h1><p>Read and sign organisation policies, and upload or sign the documents HR needs for your staff file.</p></div>
     <div class="admin-page-actions">
         <button type="button" class="btn btn-primary" data-modal-open="uploadOtherModal"><i class="fas fa-upload" aria-hidden="true"></i> Upload another document</button>
     </div>
@@ -103,7 +103,7 @@
     <div class="admin-tab-pane {{ $tab === 'documents' ? 'active' : '' }}" role="tabpanel" id="pane-documents" aria-labelledby="tab-documents" tabindex="0" style="padding-top:14px">
         <h2 style="font-size:1rem;margin:0 0 8px">Required by HR</h2>
         <div class="admin-table-wrap"><table class="admin-table">
-            <thead><tr><th>Document</th><th>Status</th><th>Your upload</th><th class="table-actions">Upload</th></tr></thead>
+            <thead><tr><th>Document</th><th>Status</th><th>Your copy</th><th class="table-actions">Sign or upload</th></tr></thead>
             <tbody>
             @forelse($requirements as $r)
                 @php $latest = ($mine[$r->id] ?? collect())->first(); @endphp
@@ -118,10 +118,12 @@
                     <td>@if($latest)<a href="{{ route('staff.hr.documents.download', $latest) }}">{{ $latest->original_name }}</a><small class="admin-cell-hint">{{ $latest->created_at->format('d M Y') }}</small>@else - @endif</td>
                     <td class="table-actions">
                         @if(! $latest || $latest->status !== 'approved')
-                        <form method="POST" action="{{ route('staff.hr.documents.store') }}" enctype="multipart/form-data" style="display:flex;gap:6px;justify-content:flex-end;align-items:center;flex-wrap:wrap">@csrf
+                        @php $signUrl = $r->form_path ? route('staff.hr.requirements.sign', $r) : ($latest?->isPdf() ? route('staff.hr.documents.sign', $latest) : null); @endphp
+                        @if($signUrl)<p style="margin:0 0 8px"><a href="{{ $signUrl }}" class="btn btn-primary btn-sm"><i class="fas fa-signature" aria-hidden="true"></i> {{ $r->form_path ? ($latest ? 'Sign form again' : 'Sign form') : 'Sign this PDF' }}</a></p>@endif
+                        <form method="POST" action="{{ route('staff.hr.documents.store') }}" enctype="multipart/form-data" style="display:flex;gap:6px;justify-content:flex-start;align-items:center;flex-wrap:wrap">@csrf
                             <input type="hidden" name="requirement_id" value="{{ $r->id }}">
                             <input type="file" name="file" required accept=".pdf,.doc,.docx,.jpg,.jpeg,.png" aria-label="File for {{ $r->name }}" style="max-width:220px">
-                            <button class="btn btn-primary btn-sm">{{ $latest ? 'Replace' : 'Upload' }}</button>
+                            <button class="btn btn-outline btn-sm">{{ $latest ? 'Replace' : 'Upload' }}</button>
                         </form>
                         @endif
                     </td>
@@ -149,7 +151,8 @@
                         <td><span class="status-chip {{ ['approved' => 'active', 'rejected' => 'cancelled'][$doc->status] ?? 'draft' }}">{{ $doc->status === 'submitted' ? 'Awaiting HR review' : ucfirst($doc->status) }}</span></td>
                         <td class="table-actions">
                             @if($doc->status !== 'approved')
-                                <form method="POST" action="{{ route('staff.hr.documents.destroy', $doc) }}" onsubmit="return confirm('Remove this document?')">@csrf @method('DELETE')<button class="btn btn-outline btn-sm">Remove</button></form>
+                                <div class="action-group">@if($doc->isPdf())<a href="{{ route('staff.hr.documents.sign', $doc) }}" class="btn btn-primary btn-sm"><i class="fas fa-signature" aria-hidden="true"></i> Sign</a>@endif
+                                <form method="POST" action="{{ route('staff.hr.documents.destroy', $doc) }}" onsubmit="return confirm('Remove this document?')">@csrf @method('DELETE')<button class="btn btn-outline btn-sm">Remove</button></form></div>
                             @endif
                         </td>
                     </tr>

@@ -9,6 +9,7 @@ use App\Models\StaffDocument;
 use App\Models\HrDocumentRequirement;
 use App\Models\HrPolicy;
 use App\Models\HrPolicyAssignment;
+use App\Models\User;
 use App\Services\HR\HrComplianceService;
 use App\Services\HR\PolicySigningService;
 use App\Services\SignatureRequestService;
@@ -43,7 +44,7 @@ class MyHrController extends Controller
         ]);
     }
 
-    public function policy(Request $request, HrPolicy $policy, SignatureRequestService $signatures)
+    public function policy(Request $request, HrPolicy $policy, SignatureRequestService $signatures, PolicySigningService $signing)
     {
         $assignment = $this->assignment($request, $policy);
         if ($assignment && ! $assignment->viewed_at) {
@@ -52,12 +53,25 @@ class MyHrController extends Controller
 
         return view('staff.hr.policy', [
             'policy' => $policy, 'assignment' => $assignment, 'savedSignature' => $signatures->savedSignature($request->user()),
+            'onScreen' => $signing->isPdf($policy), 'baseHash' => $signing->contentHash($policy),
         ]);
     }
 
-    public function file(Request $request, HrPolicy $policy)
+    /** The PDF shown on the page, as text (see HrDocumentSigningController::pdfAsText). */
+    public function policyDocument(Request $request, HrPolicy $policy, PolicySigningService $signing)
     {
         $this->assignment($request, $policy);
+        abort_unless($signing->isPdf($policy), 404);
+
+        return HrDocumentSigningController::pdfAsText($signing->pdf($policy));
+    }
+
+    public function file(Request $request, HrPolicy $policy, PolicySigningService $signing)
+    {
+        $this->assignment($request, $policy);
+        if (! $policy->file_path && $signing->isPdf($policy)) {
+            return response()->streamDownload(fn () => print($signing->pdf($policy)), Str::slug($policy->title).'.pdf', ['Content-Type' => 'application/pdf']);
+        }
         abort_unless($policy->file_path && Storage::disk(HrPolicy::DISK)->exists($policy->file_path), 404);
 
         $name = $policy->file_name ?: Str::slug($policy->title).'.pdf';
@@ -67,14 +81,19 @@ class MyHrController extends Controller
             : Storage::disk(HrPolicy::DISK)->response($policy->file_path, $name);
     }
 
-    /** Sign on screen, or upload a copy signed on paper. Either way it goes to HR to approve. */
+    /**
+     * Sign on the policy itself (pdf), upload a copy signed on paper (upload), or sign a
+     * declaration (screen) when the policy is a Word file. Each goes to HR to approve.
+     */
     public function sign(Request $request, HrPolicy $policy, PolicySigningService $signing, SignatureRequestService $signatures)
     {
         $data = $request->validate([
-            'method' => ['required', Rule::in(['screen', 'upload'])],
+            'method' => ['required', Rule::in(['pdf', 'screen', 'upload'])],
             'confirm' => ['accepted'],
             'signed_file' => ['required_if:method,upload', 'file', 'mimes:pdf,doc,docx,jpg,jpeg,png', 'max:20480'],
-            'signature' => ['nullable', 'string', 'max:1500000'],
+            'signed_pdf' => ['required_if:method,pdf', 'file', 'max:'.SignatureRequestService::MAX_PDF_KB],
+            'base_hash' => ['required_if:method,pdf', 'string'],
+            'signature' => ['required_if:method,pdf', 'nullable', 'string', 'max:1500000'],
             'signature_source' => ['nullable', Rule::in(['saved', 'new'])],
         ], [
             'confirm.accepted' => 'Tick the box to confirm you have read and understood the policy.',
@@ -84,8 +103,13 @@ class MyHrController extends Controller
         abort_unless($assignment, 403);
         $assignment->setRelation('policy', $policy)->setRelation('user', $request->user());
 
-        if ($data['method'] === 'upload') {
+        if ($data['method'] === 'pdf') {
+            $signatures->checkSigned($request->user(), $request->file('signed_pdf'), $data['signature'], $request->boolean('remember'));
+            $signing->signOnDocument($assignment, $request->file('signed_pdf'), $data['base_hash']);
+        } elseif ($data['method'] === 'upload') {
             $signing->signWithUpload($assignment, $request->file('signed_file'));
+        } elseif ($signing->isPdf($policy)) {
+            throw ValidationException::withMessages(['method' => 'Place your signature, name and the date on the policy itself.']);
         } else {
             $useSaved = ($data['signature_source'] ?? 'new') === 'saved';
             if (! $useSaved && blank($data['signature'] ?? null)) {
@@ -94,8 +118,10 @@ class MyHrController extends Controller
             $signing->signOnScreen($assignment, $signatures->signatureToUse($request->user(), $useSaved ? null : $data['signature'], $request->boolean('remember_signature')));
         }
 
-        return redirect()->route('staff.hr.index', ['tab' => 'policies'])
-            ->with('success', 'Your signed copy of "'.$policy->title.'" has been sent to HR for approval.');
+        session()->flash('success', 'Your signed copy of "'.$policy->title.'" has been sent to HR for approval.');
+        $next = route('staff.hr.index', ['tab' => 'policies']);
+
+        return $request->expectsJson() ? response()->json(['redirect' => $next]) : redirect($next);
     }
 
     public function signedCopy(Request $request, HrPolicy $policy)
@@ -115,17 +141,23 @@ class MyHrController extends Controller
 
         // A new upload for a requirement replaces earlier copies HR has not approved.
         if (! empty($data['requirement_id'])) {
-            StaffDocument::where('user_id', $request->user()->id)->where('requirement_id', $data['requirement_id'])
-                ->where('status', '!=', 'approved')->get()
-                ->each(function (StaffDocument $old) {
-                    Storage::disk(StaffDocument::DISK)->delete($old->path);
-                    $old->delete();
-                });
+            self::replaceUnapproved($request->user(), (int) $data['requirement_id']);
         }
 
         HrComplianceController::storeDocument($request->user(), $request->file('file'), $data);
 
         return redirect()->route('staff.hr.index', ['tab' => 'documents'])->with('success', 'Document uploaded. HR will review it.');
+    }
+
+    /** A new copy of a required document takes the place of earlier ones HR has not approved. */
+    public static function replaceUnapproved(User $user, int $requirementId): void
+    {
+        StaffDocument::where('user_id', $user->id)->where('requirement_id', $requirementId)
+            ->where('status', '!=', 'approved')->get()
+            ->each(function (StaffDocument $old) {
+                Storage::disk(StaffDocument::DISK)->delete($old->path);
+                $old->delete();
+            });
     }
 
     public function download(Request $request, StaffDocument $document)

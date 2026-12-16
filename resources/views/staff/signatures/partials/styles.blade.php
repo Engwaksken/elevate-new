@@ -128,5 +128,29 @@
 .es-auto-note{margin:8px 0;padding:10px 12px;border-radius:10px;background:#ecfdf3;border:1px solid #abefc6;color:#05603a;font-size:.85rem}.es-auto-note .btn-link{font-weight:700;color:#05603a;text-decoration:underline}
 .btn-link{background:none;border:0;color:#667085;text-decoration:underline;cursor:pointer;font-size:.78rem}
 @media(max-width:1100px){.es-layout{grid-template-columns:1fr}.es-pages{max-height:none}}
-@media(max-width:560px){.es-item{flex-wrap:wrap}.es-item-meta{width:100%;align-items:flex-start;text-align:left;padding-left:50px}}
+@media(max-width:1100px){.es-pages.es-signing{max-height:70vh}}
+.es-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid #e4e7ec;background:#fcfcfd}
+.es-tool{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:8px 14px;border:1px dashed #800000;border-radius:8px;background:#fff;color:#800000;font:inherit;font-size:.85rem;font-weight:700;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+.es-tool:hover,.es-tool[aria-pressed="true"]{background:#fff3f3}
+.es-tool[aria-pressed="true"]{border-style:solid;box-shadow:0 0 0 1px #800000}
+.es-tool:focus-visible{outline:2px solid #800000;outline-offset:2px}
+.es-tool:disabled{opacity:.5;cursor:default}
+.es-tool.is-placed{border-color:#067647;color:#067647}
+.es-tool.is-placed::after{content:'\2713'}
+.es-tool-hint{flex:1 1 220px;margin:0;font-size:.82rem;color:#475467}
+.es-ghost{position:fixed;top:0;left:0;z-index:100000;padding:4px 10px;border:2px dashed #800000;border-radius:4px;background:rgba(255,255,255,.9);color:#0b1f4d;font:600 14px Helvetica,Arial,sans-serif;white-space:nowrap;pointer-events:none}
+.es-ghost img{display:block;max-width:170px;max-height:62px}
+.es-stamp.es-stamp-plain img{height:100%}
+.es-stamp.es-stamp-text{border-width:1px;color:#0b1f4d;font-family:Helvetica,Arial,sans-serif;line-height:1.35;white-space:nowrap;box-sizing:border-box}
+.es-stamp-text>span:first-child{position:absolute;inset:-1px auto auto -1px;pointer-events:none}
+.es-stamp-text:focus-visible{outline-offset:3px}
+.es-stamp-text::after{content:'';position:absolute;inset:-12px}
+.es-stamp-text>.es-stamp-remove,.es-stamp-text>.es-stamp-resize{display:none;z-index:1}
+.es-stamp-text:is(:hover,:focus,:focus-within)>.es-stamp-remove,.es-stamp-text:is(:hover,:focus,:focus-within)>.es-stamp-resize{display:block}
+.es-stamp-text>.es-stamp-remove{top:auto;right:auto;bottom:calc(100% + 3px);left:calc(100% + 1px)}
+.es-stamp-text>.es-stamp-resize{right:auto;bottom:auto;top:calc(100% + 1px);left:calc(100% + 1px)}
+.es-signpad [data-esign-finish]:disabled{opacity:.5;cursor:not-allowed}
+.es-stamp.es-stamp-empty:not(.es-stamp-fixed){cursor:move}
+.es-stamp.es-stamp-empty:not(.es-stamp-fixed)>.es-stamp-remove,.es-stamp.es-stamp-empty:not(.es-stamp-fixed)>.es-stamp-resize{display:block}
+@media(max-width:560px){.es-tool{flex:1;justify-content:center;padding:8px 6px}.es-item{flex-wrap:wrap}.es-item-meta{width:100%;align-items:flex-start;text-align:left;padding-left:50px}}
 </style>

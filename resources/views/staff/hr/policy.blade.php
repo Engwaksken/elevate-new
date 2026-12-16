@@ -2,7 +2,6 @@
 @section('title',$policy->title.' | My HR')
 @section('content')
 @php
-    $isPdf = $policy->file_name && str_ends_with(strtolower($policy->file_name), '.pdf');
     $canSign = $assignment && $policy->is_active && $policy->requires_acknowledgement && $assignment->status !== 'approved';
     $statement = 'I have read and understood the '.$policy->title.($policy->version ? ' (version '.$policy->version.')' : '').' and agree to comply with it.';
 @endphp
@@ -13,7 +12,7 @@
         <p>{{ collect([$policy->category, $policy->version ? 'Version '.$policy->version : null, $policy->effective_date ? 'Effective '.$policy->effective_date->format('d M Y') : null])->filter()->join(' · ') }}</p>
     </div>
     <div class="admin-page-actions">
-        @if($policy->file_path)<a href="{{ route('staff.hr.policies.file', [$policy, 'download' => 1]) }}" class="btn btn-outline"><i class="fas fa-file-arrow-down" aria-hidden="true"></i> Download</a>@endif
+        @if($policy->file_path || $onScreen)<a href="{{ route('staff.hr.policies.file', [$policy, 'download' => 1]) }}" class="btn btn-outline"><i class="fas fa-file-arrow-down" aria-hidden="true"></i> Download</a>@endif
         @if($canSign && $assignment->status !== 'submitted')<a href="#sign" class="btn btn-primary"><i class="fas fa-signature" aria-hidden="true"></i> Sign</a>@endif
     </div>
 </div>
@@ -31,21 +30,25 @@
 
 @if($policy->summary)<div class="admin-panel"><strong>Summary</strong><p style="margin:4px 0 0">{{ $policy->summary }}</p></div>@endif
 
-@if($policy->file_path)
-<div class="admin-panel">
-    @if($isPdf)
-        <iframe src="{{ route('staff.hr.policies.file', $policy) }}" title="{{ $policy->title }}" style="width:100%;height:75vh;border:1px solid var(--ad-border,#e3e5ea);border-radius:8px"></iframe>
-    @else
-        <p>This policy is a Word document. <a href="{{ route('staff.hr.policies.file', [$policy, 'download' => 1]) }}">Download {{ $policy->file_name }}</a> to read it.</p>
-    @endif
-</div>
+@if($onScreen)
+    @if($canSign)<p class="admin-cell-hint" style="margin:12px 0">Read the policy, then drag your signature, name and the date onto it.{{ $assignment->status === 'submitted' ? ' Signing again replaces the copy you sent.' : '' }}</p>@endif
+    @include('staff.hr.partials.signer', [
+        'documentUrl' => route('staff.hr.policies.document', $policy),
+        'fileName' => $policy->file_path ? $policy->file_name : $policy->title,
+        'signUrl' => $canSign ? route('staff.hr.policies.sign', $policy) : null,
+        'require' => 'signature,name,date',
+        'alternative' => 'staff.hr.partials.policy-upload',
+        'alternativeData' => ['heading' => 'Signed on paper instead?'],
+    ])
+@elseif($policy->file_path)
+<div class="admin-panel"><p style="margin:0">This policy is a Word document. <a href="{{ route('staff.hr.policies.file', [$policy, 'download' => 1]) }}">Download {{ $policy->file_name }}</a> to read it{{ $canSign ? ', then sign below' : '' }}.</p></div>
 @endif
 
-@if($policy->body)
-<div class="admin-panel" data-no-collapse><div style="white-space:pre-line;max-width:80ch">{{ $policy->body }}</div></div>
+@if($policy->file_path && $policy->body)
+<div class="admin-panel" style="margin-top:16px" data-no-collapse><div style="white-space:pre-line;max-width:80ch">{{ $policy->body }}</div></div>
 @endif
 
-@if($canSign)
+@if($canSign && ! $onScreen)
 <div id="sign" style="margin-top:16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr));gap:16px;align-items:start">
     <form method="POST" action="{{ route('staff.hr.policies.sign', $policy) }}" class="admin-panel" style="margin:0" data-no-collapse>@csrf
         <input type="hidden" name="method" value="screen">
@@ -68,14 +71,7 @@
         <button class="btn btn-primary">Sign and send to HR</button>
     </form>
 
-    <form method="POST" action="{{ route('staff.hr.policies.sign', $policy) }}" enctype="multipart/form-data" class="admin-panel" style="margin:0" data-no-collapse>@csrf
-        <input type="hidden" name="method" value="upload">
-        <h2 style="margin-top:0;font-size:1.05rem">Or upload a signed copy</h2>
-        <p class="form-hint">{{ $policy->file_path ? 'Download the policy, sign it' : 'Print this page, sign it' }}, then upload a scan or a clear photo.</p>
-        <div class="form-group"><label for="signed-file">Signed copy *</label><input id="signed-file" type="file" name="signed_file" required accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"><small class="form-hint">PDF, Word, JPG or PNG, up to 20 MB.</small></div>
-        <label class="modal-check" style="margin:12px 0"><input type="checkbox" name="confirm" value="1" required> <span>{{ $statement }}</span></label>
-        <button class="btn btn-primary">Upload and send to HR</button>
-    </form>
+    @include('staff.hr.partials.policy-upload', ['heading' => 'Or upload a signed copy'])
 </div>
 @endif
 @endsection

@@ -104,10 +104,20 @@ Route::middleware(['auth', 'staff'])->prefix('staff')->name('staff.')->group(fun
     Route::get('/hr/policies/{policy}', [MyHrController::class, 'policy'])->name('hr.policies.show');
     Route::get('/hr/policies/{policy}/file', [MyHrController::class, 'file'])->name('hr.policies.file');
     Route::post('/hr/policies/{policy}/sign', [MyHrController::class, 'sign'])->middleware('throttle:20,1')->name('hr.policies.sign');
+    Route::get('/hr/policies/{policy}/document', [MyHrController::class, 'policyDocument'])->name('hr.policies.document');
     Route::get('/hr/policies/{policy}/signed', [MyHrController::class, 'signedCopy'])->name('hr.policies.signed');
     Route::post('/hr/documents', [MyHrController::class, 'upload'])->middleware('throttle:20,1')->name('hr.documents.store');
     Route::get('/hr/documents/{document}', [MyHrController::class, 'download'])->name('hr.documents.download');
     Route::delete('/hr/documents/{document}', [MyHrController::class, 'destroy'])->name('hr.documents.destroy');
+    // Signing on screen: a form HR attached to a required document, or the person's own PDF.
+    Route::controller(\App\Http\Controllers\Staff\HrDocumentSigningController::class)->group(function () {
+        Route::get('/hr/requirements/{requirement}/sign', 'form')->name('hr.requirements.sign');
+        Route::get('/hr/requirements/{requirement}/document', 'formDocument')->name('hr.requirements.document');
+        Route::post('/hr/requirements/{requirement}/sign', 'signForm')->middleware('throttle:20,1')->name('hr.requirements.sign.store');
+        Route::get('/hr/documents/{document}/sign', 'own')->name('hr.documents.sign');
+        Route::get('/hr/documents/{document}/document', 'ownDocument')->name('hr.documents.document');
+        Route::post('/hr/documents/{document}/sign', 'signOwn')->middleware('throttle:20,1')->name('hr.documents.sign.store');
+    });
 
     Route::get('/interviews', [InterviewPanelController::class, 'index'])->name('interviews.index');
     Route::get('/interviews/{interview}', [InterviewPanelController::class, 'show'])->name('interviews.show');

@@ -89,14 +89,25 @@ class HrComplianceController extends Controller
 
     public function updateRequirement(Request $request, HrDocumentRequirement $requirement)
     {
+        $old = $requirement->form_path;
         $requirement->update($this->validatedRequirement($request));
+        if ($old && $old !== $requirement->form_path) {
+            Storage::disk(StaffDocument::DISK)->delete($old);
+        }
 
         return back()->with('success', 'Document requirement updated.');
     }
 
     public function destroyRequirement(HrDocumentRequirement $requirement)
     {
-        $requirement->documents()->exists() ? $requirement->update(['is_active' => false]) : $requirement->delete();
+        if ($requirement->documents()->exists()) {
+            $requirement->update(['is_active' => false]);
+        } else {
+            $requirement->delete();
+            if ($requirement->form_path) {
+                Storage::disk(StaffDocument::DISK)->delete($requirement->form_path);
+            }
+        }
 
         return back()->with('success', 'Document requirement removed.');
     }
@@ -171,7 +182,15 @@ class HrComplianceController extends Controller
             'is_mandatory' => ['nullable', 'boolean'],
             'is_active' => ['nullable', 'boolean'],
             'due_days' => ['nullable', 'integer', 'min:1', 'max:365'],
-        ]);
+            'form' => ['nullable', 'file', 'mimes:pdf', 'max:20480'],
+        ], [], ['form' => 'form to sign']);
+        unset($data['form']);
+        if ($file = $request->file('form')) {
+            $data['form_path'] = $file->storeAs('hr/forms', Str::uuid().'.pdf', StaffDocument::DISK);
+            $data['form_name'] = mb_substr($file->getClientOriginalName(), 0, 255);
+        } elseif ($request->boolean('remove_form')) {
+            $data['form_path'] = $data['form_name'] = null;
+        }
         $data['is_mandatory'] = $request->boolean('is_mandatory');
         $data['is_active'] = $request->boolean('is_active', true);
         $data['due_days'] = $data['due_days'] ?? 14;
