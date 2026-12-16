@@ -212,7 +212,7 @@ Route::middleware(['auth', 'staff'])
     ->name('staff.support.')
     ->group(function () {
         Route::get('/', [\App\Http\Controllers\Staff\StaffSupportController::class, 'index'])->name('index');
-        Route::post('/', [\App\Http\Controllers\Staff\StaffSupportController::class, 'store'])->middleware('throttle:10,1')->name('store');
+        Route::post('/', [\App\Http\Controllers\Staff\StaffSupportController::class, 'store'])->middleware('throttle:10,1,support-tickets')->name('store');
     });
 
 // E-signatures (My Work): send PDFs to reviewers and approvers and sign what is waiting.

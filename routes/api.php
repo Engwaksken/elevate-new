@@ -27,7 +27,7 @@ Route::prefix('v1')->group(function () {
         Route::get('/reports/volume', [ItSupportTicketController::class, 'volumeReport'])->name('reports.volume');
         Route::get('/tickets', [ItSupportTicketController::class, 'index'])->name('tickets.index');
         Route::post('/tickets', [ItSupportTicketController::class, 'store'])
-            ->middleware('throttle:10,1')->name('tickets.store');
+            ->middleware('throttle:10,1,support-tickets')->name('tickets.store');
         Route::get('/tickets/{ticket}', [ItSupportTicketController::class, 'show'])->name('tickets.show');
         Route::patch('/tickets/{ticket}/status', [ItSupportTicketController::class, 'status'])->name('tickets.status');
         Route::patch('/tickets/{ticket}/assignee', [ItSupportTicketController::class, 'assignee'])->name('tickets.assignee');

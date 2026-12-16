@@ -342,7 +342,7 @@ Route::middleware('auth')->group(function () {
     // priority (optional). StoreBrowserSupportTicketRequest applies the create
     // policy; the controller assigns requester_id from the session user.
     Route::post('/support/tickets', [SupportTicketController::class, 'store'])
-        ->middleware('throttle:10,1')
+        ->middleware('throttle:10,1,support-tickets')
         ->name('participant.support-tickets.store');
 
     Route::get('/email/verify', function (Request $request) {
