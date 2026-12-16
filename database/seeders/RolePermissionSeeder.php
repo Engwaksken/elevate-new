@@ -34,7 +34,7 @@ class RolePermissionSeeder extends Seeder {
         $employeePermissions=Permission::whereIn('slug',['employees.view','employees.manage'])->pluck('id');
         Role::whereIn('slug',\App\Support\EmployeeDirectoryAccess::MANAGER_ROLES)->each(fn (Role $role) => $role->permissions()->syncWithoutDetaching($employeePermissions));
         // Finance module (see the 2026_12_19 migration).
-        foreach (['finance'=>['finance.view','finance.manage','finance.approve'],'accountant'=>['finance.view','finance.manage','procurement.view'],'executive-director'=>['finance.view','finance.approve'],'operations-lead'=>['finance.view'],'procurement-officer'=>['finance.view']] as $slug=>$grants) {
+        foreach (['finance'=>['finance.view','finance.manage','finance.approve'],'accountant'=>['finance.view','finance.manage','procurement.view'],'executive-director'=>['finance.view','finance.approve'],'operations-lead'=>['finance.view']] as $slug=>$grants) {
             Role::where('slug',$slug)->first()?->permissions()->syncWithoutDetaching(Permission::whereIn('slug',$grants)->pluck('id'));
         }
         // Payroll: HR prepares it, finance processes it (see App\Support\PayrollAccess).

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin\Finance;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Staff\StaffConceptNoteController;
 use App\Models\ConceptNote;
+use App\Models\User;
 use App\Services\AuditService;
 use App\Services\Finance\ConceptNoteService;
 use Illuminate\Http\Request;
@@ -34,7 +35,7 @@ class ConceptNoteController extends Controller
 
     public function show(ConceptNote $conceptNote)
     {
-        abort_if($conceptNote->status === 'draft', 404);
+        $this->authorizeView($conceptNote);
 
         return view('admin.finance.concept-note-show', ['note' => $conceptNote->load('scheduleItems', 'budgetItems', 'author', 'reviewer', 'activity', 'requisitions')]);
     }
@@ -58,8 +59,20 @@ class ConceptNoteController extends Controller
 
     public function pdf(ConceptNote $conceptNote)
     {
-        abort_if($conceptNote->status === 'draft', 404);
+        $this->authorizeView($conceptNote);
 
         return StaffConceptNoteController::renderPdf($conceptNote);
+    }
+
+    /** Finance and approvers see every submitted note; procurement sees approved ones. */
+    private function authorizeView(ConceptNote $conceptNote): void
+    {
+        abort_if($conceptNote->status === 'draft', 404);
+        abort_unless($conceptNote->status === 'approved' || self::seesAll(auth()->user()), 403);
+    }
+
+    public static function seesAll(User $user): bool
+    {
+        return $user->hasAnyPermission(['concept_notes.approve', 'finance.view', 'finance.manage', 'finance.approve']);
     }
 }

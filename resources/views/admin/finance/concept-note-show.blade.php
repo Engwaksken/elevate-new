@@ -19,7 +19,7 @@
 .cn-doc .approval{margin-top:24px;font-size:12px;color:#333;border-top:1px solid #999;padding-top:6px}
 </style>
 <div class="admin-page-header">
-    <div><span class="admin-eyebrow"><a href="{{ route('admin.finance.concept-notes.index') }}">Concept notes</a></span><h1>{{ $note->reference_number }}</h1>
+    <div><span class="admin-eyebrow">@if(\App\Http\Controllers\Admin\Finance\ConceptNoteController::seesAll($user))<a href="{{ route('admin.finance.concept-notes.index') }}">Concept notes</a>@else<a href="{{ route('admin.procurement.dashboard') }}">Procurement dashboard</a>@endif</span><h1>{{ $note->reference_number }}</h1>
         <p>By {{ $note->author?->name }} · {{ \App\Models\ConceptNote::STATUS_LABELS[$note->status] ?? $note->status }}@if($note->reviewer) · {{ $note->status === 'approved' ? 'approved' : 'reviewed' }} by {{ $note->reviewer->name }}@endif</p></div>
     <div class="admin-page-actions">
         <a class="btn btn-outline" href="{{ route('admin.finance.concept-notes.pdf', $note) }}"><i class="fas fa-file-pdf" aria-hidden="true"></i> Download PDF</a>
@@ -41,7 +41,7 @@
 <div class="alert alert-info" role="status"><strong>Comments:</strong> {{ $note->review_notes }}</div>
 @endif
 
-@if($note->requisitions->isNotEmpty())
+@if(\App\Support\FinanceAccess::canView($user) && $note->requisitions->isNotEmpty())
 <div class="admin-panel" style="margin-bottom:16px"><strong>Requisitions:</strong> @foreach($note->requisitions as $r)<a href="{{ route('admin.finance.requisitions.index', ['search' => $r->requisition_number]) }}">{{ $r->requisition_number }}</a> ({{ \App\Models\FinanceRequisition::STATUS_LABELS[$r->status] ?? $r->status }})@if(! $loop->last), @endif @endforeach</div>
 @endif
 

@@ -7,7 +7,7 @@
     $money = fn (array $totals) => collect($totals)->map(fn ($n, $c) => $c.' '.\App\Support\FinanceAccess::compact($n))->implode(' · ');
     $exact = fn (array $totals) => collect($totals)->map(fn ($n, $c) => $c.' '.number_format($n, 2))->implode(' · ');
     $chips = ['delivered' => 'approved', 'partial' => 'submitted', 'overdue' => 'rejected', 'awaiting' => 'pending', 'cancelled' => 'inactive', 'paid' => 'approved', 'part_paid' => 'submitted', 'approved' => 'submitted', 'requested' => 'pending', 'none' => 'draft'];
-    $opensNotes = auth()->user()->hasAnyPermission(['concept_notes.approve', 'finance.view', 'finance.manage', 'finance.approve']);
+    $listsNotes = \App\Http\Controllers\Admin\Finance\ConceptNoteController::seesAll(auth()->user());
     $orderLink = fn (array $query) => route('admin.procurement.dashboard', ['year' => $year] + $query).'#orders';
 @endphp
 <style>
@@ -87,13 +87,13 @@
 </section>
 
 <section class="admin-panel pd">
-    <div class="admin-panel-head"><div><h2>Concept notes approved</h2>@if($noteCount > 10)<p>The latest 10 of {{ $noteCount }}.</p>@endif</div>@if($opensNotes)<a class="btn btn-outline btn-sm" href="{{ route('admin.finance.concept-notes.index', ['status' => 'approved']) }}">All approved</a>@endif</div>
+    <div class="admin-panel-head"><div><h2>Concept notes approved</h2>@if($noteCount > 10)<p>The latest 10 of {{ $noteCount }}.</p>@endif</div>@if($listsNotes)<a class="btn btn-outline btn-sm" href="{{ route('admin.finance.concept-notes.index', ['status' => 'approved']) }}">All approved</a>@endif</div>
     <div class="admin-table-wrap"><table class="admin-table">
         <thead><tr><th>Concept note</th><th>Prepared by</th><th>Activity</th><th>Approved</th><th class="num">Budget</th></tr></thead>
         <tbody>
         @forelse($notes as $note)
             <tr>
-                <td>@if($opensNotes)<a href="{{ route('admin.finance.concept-notes.show', $note) }}"><strong>{{ $note->title }}</strong></a>@else<strong>{{ $note->title }}</strong>@endif<small class="admin-cell-hint">{{ $note->reference_number }}</small></td>
+                <td><a href="{{ route('admin.finance.concept-notes.show', $note) }}"><strong>{{ $note->title }}</strong></a><small class="admin-cell-hint">{{ $note->reference_number }}</small></td>
                 <td>{{ $note->author?->name ?? '-' }}</td>
                 <td>{{ $note->activity?->title ?? '-' }}</td>
                 <td>{{ $note->reviewed_at?->format('d M Y') }}</td>

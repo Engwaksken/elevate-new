@@ -1921,8 +1921,9 @@ Route::prefix('admin/finance')->name('admin.finance.')->middleware(['auth', 'sta
     Route::controller(\App\Http\Controllers\Admin\Finance\ConceptNoteController::class)->prefix('concept-notes')->name('concept-notes.')->group(function () {
         $see = 'permission:concept_notes.approve|finance.view|finance.manage|finance.approve';
         Route::get('/', 'index')->middleware($see)->name('index');
-        Route::get('/{conceptNote}', 'show')->middleware($see)->name('show');
-        Route::get('/{conceptNote}/pdf', 'pdf')->middleware($see)->name('pdf');
+        // Procurement opens approved notes only (checked in the controller).
+        Route::get('/{conceptNote}', 'show')->middleware($see.'|procurement.view')->name('show');
+        Route::get('/{conceptNote}/pdf', 'pdf')->middleware($see.'|procurement.view')->name('pdf');
         Route::post('/{conceptNote}/decide', 'decide')->middleware('permission:concept_notes.approve')->name('decide');
         Route::post('/{conceptNote}/add-to-budget', 'addToBudget')->middleware('permission:finance.manage')->name('add-to-budget');
     });
