@@ -6,7 +6,7 @@
     </div>
     <div class="admin-panel">
         @include('mentorship.partials.list-filters', ['prefix' => 'mg_', 'tab' => 'mentee-goals', 'placeholder' => 'Search goal, description or mentee...', 'periodLabel' => 'Due'])
-        @if($menteeGoals->total() > 0)<p class="admin-cell-hint" style="margin:0 0 10px">Showing {{ $menteeGoals->firstItem() }}–{{ $menteeGoals->lastItem() }} of {{ number_format($menteeGoals->total()) }} goals</p>@endif
+        @if($menteeGoals->total() > 0 && ! $menteeGoals->hasPages())<p class="admin-cell-hint" style="margin:0 0 10px">Showing {{ $menteeGoals->firstItem() }}–{{ $menteeGoals->lastItem() }} of {{ number_format($menteeGoals->total()) }} goals</p>@endif
         <div class="admin-table-wrap"><table class="admin-table">
             <thead><tr><th>Mentee</th><th>Goal</th><th>Progress</th><th>Due</th><th>Status</th><th>Your last feedback</th><th class="table-actions">Actions</th></tr></thead>
             <tbody>

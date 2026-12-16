@@ -287,6 +287,14 @@ class CertificateRecommendationTest extends TestCase
         $this->assertCount(0, $ids(['status' => 'open']));
     }
 
+    public function test_admin_lists_show_page_numbers(): void
+    {
+        User::factory()->count(60)->create(['user_type' => 'participant', 'status' => 'active']);
+
+        $this->actingAs($this->admin)->get(route('admin.users.index', ['per_page' => 10, 'page' => 2]))->assertOk()
+            ->assertSee('class="admin-pager"', false)->assertSee('aria-current="page">2<', false)->assertSee('aria-label="Page 3"', false);
+    }
+
     public function test_event_participants_are_filtered_by_their_cohort(): void
     {
         $cohort = Cohort::create(['name' => 'Gulu 2026', 'code' => 'G26', 'status' => 'active']);

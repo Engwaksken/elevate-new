@@ -8,7 +8,7 @@
     $shown = collect();
     $isCurrentWeek = $weekStart->isSameDay(today()->startOfWeek());
     $groupLabels = [
-        'overdue' => ['Overdue', 'fa-triangle-exclamation', 'Still open past their due date.'],
+        'overdue' => ['Overdue', 'fa-triangle-exclamation', 'Still open past their due date or time.'],
         'due_today' => ['Due today', 'fa-sun', null],
         'assigned_today' => ['Assigned today', 'fa-calendar-plus', null],
         'undated' => ['No due date', 'fa-inbox', null],
@@ -26,6 +26,7 @@
     <x-export-buttons />
     <a href="{{ route('staff.kpis.index') }}" class="btn btn-outline"><i class="fas fa-bullseye"></i> My KPIs</a>
     <a href="{{ route('staff.tasks.weekly-report', array_filter(['week' => $weekStart->toDateString(), 'member' => $view === 'team' ? request('member') : null])) }}" class="btn btn-outline"><i class="fas fa-file-pdf"></i> Weekly report (PDF)</a>
+    <button type="button" class="btn btn-outline" data-modal-open="monday-import"><i class="fas fa-file-import"></i> Import from monday.com</button>
     <button type="button" class="btn btn-primary" data-modal-open="task-new"><i class="fas fa-plus"></i> New tasks</button>
 </div>
 </div>
@@ -187,6 +188,8 @@
 </aside>
 </div>
 
+@include('staff.tasks._import-modal', ['action' => route('staff.tasks.import.upload')])
+
 {{-- New tasks (one or several) --}}
 @php $newTaskErrors = $errors->any() && ! old('task_id'); @endphp
 <div class="eh-modal" id="task-new" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="task-new-title" @if($newTaskErrors) data-modal-autoopen @endif>
@@ -194,7 +197,7 @@
 <form method="POST" action="{{ route('staff.tasks.store') }}">
     @csrf
     <div class="eh-modal-header">
-        <div><h2 id="task-new-title">New tasks</h2><p>Add one or several tasks at once. Give each its own dates and the KPI it moves forward.</p></div>
+        <div><h2 id="task-new-title">New tasks</h2><p>Add one or several tasks at once. Give each its own dates, times and the KPI it moves forward.</p></div>
         <button type="button" class="eh-modal-close" data-modal-close aria-label="Close"><i class="fas fa-xmark"></i></button>
     </div>
     <div class="eh-modal-body">

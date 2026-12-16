@@ -39,6 +39,7 @@ use App\Observers\HrNotificationObserver;
 use App\Observers\LearningNotificationObserver;
 use App\Observers\OperationalNotificationObserver;
 use Illuminate\Auth\Notifications\VerifyEmail;
+use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 
@@ -56,6 +57,9 @@ class AppServiceProvider extends ServiceProvider
     {
         // Super administrators may perform every ability checked through Gates/Policies.
         Gate::before(fn ($user) => method_exists($user,'isSuperAdmin') && $user->isSuperAdmin() ? true : null);
+
+        // Laravel's own pager needs Tailwind classes this site does not load.
+        Paginator::defaultView('partials.admin-pager');
 
         // Event registration / check-in links: at a venue many attendees share one Wi-Fi
         // address, so the limit is generous and counted per address, event and action.

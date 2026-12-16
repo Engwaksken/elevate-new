@@ -1077,6 +1077,9 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff'])->group(fun
     Route::delete('/tasks/bulk-delete',[TaskController::class,'bulkDestroy'])->middleware('permission:tasks.manage')->name('tasks.bulk-destroy');
     Route::post('/activities/{activity}/tasks',[TaskController::class,'store'])->middleware('permission:tasks.manage')->name('tasks.store');
     Route::put('/tasks/{task}',[TaskController::class,'update'])->middleware('permission:tasks.manage')->name('tasks.update');
+    Route::post('/tasks/import',[\App\Http\Controllers\Staff\MondayImportController::class,'upload'])->middleware(['permission:tasks.manage','throttle:20,1'])->name('tasks.import.upload');
+    Route::get('/tasks/import/{token}',[\App\Http\Controllers\Staff\MondayImportController::class,'preview'])->middleware('permission:tasks.manage')->name('tasks.import.preview');
+    Route::post('/tasks/import/{token}',[\App\Http\Controllers\Staff\MondayImportController::class,'import'])->middleware(['permission:tasks.manage','throttle:20,1'])->name('tasks.import.store');
 
     Route::get('/deliverables',[DeliverableController::class,'index'])->middleware('permission:tasks.manage')->name('deliverables.index');
     Route::delete('/deliverables/bulk-delete',[DeliverableController::class,'bulkDestroy'])->middleware('permission:tasks.manage')->name('deliverables.bulk-destroy');

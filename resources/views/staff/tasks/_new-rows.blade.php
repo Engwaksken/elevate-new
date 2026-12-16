@@ -22,9 +22,9 @@
     @endif
 
     <div class="tm-quick">
-        <span>Set dates for all rows:</span>
-        <label>Start <input type="date" data-all-start aria-label="Start date for all tasks"></label>
-        <label>Due <input type="date" data-all-due aria-label="Due date for all tasks"></label>
+        <span>Set date and time for all rows:</span>
+        <div class="tm-quick-field"><span>Start</span><div class="dt-pair"><input type="date" data-all-start aria-label="Start date for all tasks"><input type="time" data-all-start-time aria-label="Start time for all tasks"></div></div>
+        <div class="tm-quick-field"><span>Due</span><div class="dt-pair"><input type="date" data-all-due aria-label="Due date for all tasks"><input type="time" data-all-due-time aria-label="Due time for all tasks"></div></div>
         <button type="button" class="btn btn-outline btn-sm" data-apply-dates>Apply</button>
     </div>
 
@@ -43,17 +43,21 @@
 
 <style>
 .tm-quick{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:10px 12px;margin-bottom:12px;border:1px dashed #d0d5dd;border-radius:10px;background:#fafafb;font-size:.8rem;color:#475467}
-.tm-quick label{display:inline-flex;align-items:center;gap:6px;margin:0;font-weight:600}
+.tm-quick>span{flex:1 0 100%}
+.tm-quick-field{display:flex;align-items:center;gap:6px;flex:1 1 230px;min-width:0;font-weight:600}
+.tm-quick-field .dt-pair{flex:1;min-width:0}
 .tm-quick input{min-height:34px;padding:4px 8px;border:1px solid #d0d5dd;border-radius:8px;font:inherit}
 .tm-row{position:relative;border:1px solid #e4e7ec;border-radius:12px;padding:12px 12px 4px;margin-bottom:12px;background:#fff}
 .tm-row-head{display:flex;justify-content:space-between;align-items:center;margin:-2px 0 8px;font-size:.75rem;font-weight:700;color:#800000;text-transform:uppercase;letter-spacing:.04em}
 .tm-remove{border:0;background:none;color:#b42318;cursor:pointer;font-size:.8rem;padding:4px 6px}
-.tm-row .modal-grid{grid-template-columns:2fr 1fr 1fr 1fr}
+.dt-pair{display:flex;gap:6px}.dt-pair input[type=date]{flex:1 1 60%!important;min-width:0!important;width:auto!important}.dt-pair input[type=time]{flex:1 1 40%!important;min-width:0!important;width:auto!important}
+.tm-row .modal-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+.tm-row .tm-when{grid-column:span 2}
 .tm-row .tm-title{grid-column:1/-1}
-.tm-row .tm-kpi{grid-column:1/2}
+.tm-row .tm-kpi{grid-column:span 3}
 .tm-row details{grid-column:1/-1;margin:0 0 8px}
 .tm-row details summary{cursor:pointer;font-size:.78rem;color:#475467}
-@media(max-width:760px){.tm-row .modal-grid{grid-template-columns:1fr 1fr}.tm-row .tm-kpi{grid-column:1/-1}}
+@media(max-width:760px){.tm-row .modal-grid{grid-template-columns:minmax(0,1fr)}.tm-row .tm-kpi,.tm-row .tm-when{grid-column:1/-1}.tm-quick-field{flex-basis:100%}.tm-quick-field>span{width:38px}}
 </style>
 
 <script>
@@ -103,11 +107,10 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     root.querySelector('[data-apply-dates]').addEventListener('click', () => {
-        const start = root.querySelector('[data-all-start]').value;
-        const due = root.querySelector('[data-all-due]').value;
-        list.querySelectorAll('.tm-row').forEach(row => {
-            if (start) row.querySelector('input[name$="[start_date]"]').value = start;
-            if (due) row.querySelector('input[name$="[due_date]"]').value = due;
+        const values = { start_date: '[data-all-start]', start_time: '[data-all-start-time]', due_date: '[data-all-due]', due_time: '[data-all-due-time]' };
+        Object.entries(values).forEach(([field, selector]) => {
+            const value = root.querySelector(selector).value;
+            if (value) list.querySelectorAll(`input[name$="[${field}]"]`).forEach(input => { input.value = value; });
         });
     });
 

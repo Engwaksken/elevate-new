@@ -1,7 +1,7 @@
 {{-- One open task with Done / Tomorrow actions. Expects $task, $canAct; optional $rank. --}}
 @php
     $details = array_filter([
-        $task->due_date ? ($task->isOverdue() ? 'Overdue since '.$task->due_date->format('D d M') : 'Due '.($task->due_date->isToday() ? 'today' : $task->due_date->format('D d M'))) : null,
+        $task->due_date ? ($task->isOverdue() ? 'Overdue since '.$task->whenLabel('due') : 'Due '.($task->due_date->isToday() ? 'today'.($task->timeOf('due') ? ', '.$task->timeOf('due') : '') : $task->whenLabel('due'))) : null,
         $task->priority ? ucfirst($task->priority).' priority' : null,
         $task->kpiTitle() ? 'KPI: '.\Illuminate\Support\Str::limit($task->kpiTitle(), 60) : null,
         $task->activity ? \Illuminate\Support\Str::limit($task->activity->title, 50) : null,

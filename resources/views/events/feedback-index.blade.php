@@ -40,7 +40,7 @@
         <button class="btn btn-primary btn-sm"><i class="fas fa-filter"></i> Apply</button>
         <a class="btn btn-outline btn-sm" href="{{ route('participant.feedback.index') }}">Reset</a>
     </form>
-    @if($feedbackItems->total() > 0)<p class="admin-cell-hint" style="margin:0 0 10px">Showing {{ $feedbackItems->firstItem() }}–{{ $feedbackItems->lastItem() }} of {{ number_format($feedbackItems->total()) }}. Items waiting for your feedback are listed first.</p>@endif
+    @if($feedbackItems->total() > 0 && ! $feedbackItems->hasPages())<p class="admin-cell-hint" style="margin:0 0 10px">Showing {{ $feedbackItems->firstItem() }}–{{ $feedbackItems->lastItem() }} of {{ number_format($feedbackItems->total()) }}. Items waiting for your feedback are listed first.</p>@endif
 
     <div class="admin-table-wrap"><table class="admin-table">
         <thead><tr><th>Type</th><th>Course or event</th><th>Date</th><th>Status</th><th>Your rating</th><th class="table-actions">Actions</th></tr></thead>

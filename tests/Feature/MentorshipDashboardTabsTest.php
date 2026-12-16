@@ -55,7 +55,7 @@ class MentorshipDashboardTabsTest extends TestCase
 
         $this->get(route('mentorship.dashboard'))->assertOk()
             ->assertSee('data-eh-tab="action-plan"', false)->assertSee('data-eh-tab="saved-answers"', false)
-            ->assertSee('Showing 1–10 of 15 steps')->assertSee('plan_page=2', false)
+            ->assertSee('Showing 1–10 of 15')->assertSee('plan_page=2', false)
             ->assertDontSee('data-eh-tab="mentee-goals"', false);
 
         $this->get(route('mentorship.dashboard', ['plan_period' => 'week']))->assertSee('Polish CV')->assertDontSee('Apply to Andela')->assertDontSee('Bulk step');
@@ -63,7 +63,7 @@ class MentorshipDashboardTabsTest extends TestCase
         $this->get(route('mentorship.dashboard', ['plan_status' => 'completed']))->assertSee('Old networking task')->assertDontSee('Polish CV');
         $this->get(route('mentorship.dashboard', ['plan_period' => 'custom', 'plan_from' => '2026-11-01', 'plan_to' => '2026-11-30']))
             ->assertSee('Apply to Andela')->assertDontSee('Polish CV');
-        $this->get(route('mentorship.dashboard', ['plan_page' => 2]))->assertSee('Bulk step 12')->assertSee('Showing 11–15 of 15 steps');
+        $this->get(route('mentorship.dashboard', ['plan_page' => 2]))->assertSee('Bulk step 12')->assertSee('Showing 11–15 of 15');
 
         // The chat history on the same page also shows these answers, so check the saved list itself.
         $saved = fn (array $query) => $this->get(route('mentorship.dashboard', $query))->viewData('aiSaved')->pluck('content')->all();

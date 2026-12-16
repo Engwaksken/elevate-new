@@ -56,7 +56,9 @@ class StaffTaskController extends Controller
                 'Activity' => 'activity.title',
                 'Priority' => fn ($r) => str_replace('_', ' ', (string) $r->priority),
                 'Start' => 'start_date',
+                'Start time' => fn (Task $t) => $t->timeOf('start'),
                 'Due' => 'due_date',
+                'Due time' => fn (Task $t) => $t->timeOf('due'),
                 'Progress %' => 'progress_percent',
                 'Status' => fn ($r) => str_replace('_', ' ', (string) $r->status),
                 'Completed At' => 'completed_at',
@@ -116,13 +118,18 @@ class StaffTaskController extends Controller
             'tasks.*.description' => ['nullable', 'string', 'max:5000'],
             'tasks.*.kpi' => ['nullable', 'string', 'max:30'],
             'tasks.*.priority' => ['nullable', Rule::in(Task::PRIORITIES)],
-            'tasks.*.start_date' => ['nullable', 'date'],
-            'tasks.*.due_date' => ['nullable', 'date'],
-        ], [], ['tasks.*.title' => 'task title', 'tasks.*.start_date' => 'start date', 'tasks.*.due_date' => 'due date']);
+            'tasks.*.start_date' => ['nullable', 'date', 'required_with:tasks.*.start_time'],
+            'tasks.*.start_time' => ['nullable', 'date_format:H:i'],
+            'tasks.*.due_date' => ['nullable', 'date', 'required_with:tasks.*.due_time'],
+            'tasks.*.due_time' => ['nullable', 'date_format:H:i'],
+        ], [
+            'tasks.*.start_date.required_with' => 'Choose a start date to go with the start time.',
+            'tasks.*.due_date.required_with' => 'Choose a due date to go with the due time.',
+        ], ['tasks.*.title' => 'task title', 'tasks.*.start_date' => 'start date', 'tasks.*.due_date' => 'due date', 'tasks.*.start_time' => 'start time', 'tasks.*.due_time' => 'due time']);
 
         $prepared = $rows->map(function (array $row, int $i) use ($request) {
-            if (filled($row['start_date'] ?? null) && filled($row['due_date'] ?? null) && $row['due_date'] < $row['start_date']) {
-                throw ValidationException::withMessages(['tasks' => 'Task '.($i + 1).' (“'.$row['title'].'”): the due date cannot be before the start date.']);
+            if (Task::startsAfterDue($row['start_date'] ?? null, $row['start_time'] ?? null, $row['due_date'] ?? null, $row['due_time'] ?? null)) {
+                throw ValidationException::withMessages(['tasks' => 'Task '.($i + 1).' (“'.$row['title'].'”): it cannot be due before it starts.']);
             }
 
             return $this->prepare([
@@ -131,7 +138,9 @@ class StaffTaskController extends Controller
                 'assigned_to' => $request->input('assigned_to'),
                 'kpi' => $row['kpi'] ?? null,
                 'start_date' => $row['start_date'] ?? null,
+                'start_time' => $row['start_time'] ?? null,
                 'due_date' => $row['due_date'] ?? null,
+                'due_time' => $row['due_time'] ?? null,
                 'priority' => $row['priority'] ?? 'medium',
             ], $request->user());
         });
@@ -234,10 +243,15 @@ class StaffTaskController extends Controller
             'description' => ['nullable', 'string', 'max:5000'],
             'assigned_to' => ['nullable', 'integer'],
             'kpi' => ['nullable', 'string', 'max:30'],
-            'start_date' => ['nullable', 'date'],
-            'due_date' => ['nullable', 'date', 'after_or_equal:start_date'],
+            'start_date' => ['nullable', 'date', 'required_with:start_time'],
+            'start_time' => ['nullable', 'date_format:H:i'],
+            'due_date' => ['nullable', 'date', 'after_or_equal:start_date', 'required_with:due_time'],
+            'due_time' => ['nullable', 'date_format:H:i'],
             'priority' => ['required', Rule::in(Task::PRIORITIES)],
         ]);
+        if (Task::startsAfterDue($data['start_date'] ?? null, $data['start_time'] ?? null, $data['due_date'] ?? null, $data['due_time'] ?? null)) {
+            throw ValidationException::withMessages(['due_time' => 'The task cannot be due before it starts.']);
+        }
 
         return $this->prepare($data, $request->user(), $task);
     }

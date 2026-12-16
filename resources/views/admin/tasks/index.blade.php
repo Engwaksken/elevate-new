@@ -3,7 +3,7 @@
 @section('content')
 <div class="admin-page-header">
 <div><span class="admin-eyebrow">Planning & Delivery</span><h1>Tasks</h1><p>Manage activity tasks, assignees, priorities, due dates and progress.</p></div>
-<div class="admin-page-actions"><x-export-buttons /><button type="button" class="btn btn-primary" data-modal-open="createTaskModal"><i class="fas fa-plus"></i> New Task</button></div>
+<div class="admin-page-actions"><x-export-buttons /><button type="button" class="btn btn-outline" data-modal-open="monday-import"><i class="fas fa-file-import"></i> Import from monday.com</button><button type="button" class="btn btn-primary" data-modal-open="createTaskModal"><i class="fas fa-plus"></i> New Task</button></div>
 </div>
 
 <div class="admin-stats-grid compact">
@@ -37,7 +37,7 @@ $bulkTableId = 'tasksTable';
 <td>{{ data_get($task,'activity.title','-') }}</td>
 <td>{{ data_get($task,'assignee.name','-') }}</td>
 <td>{{ $task->priority ?: '-' }}</td>
-<td>{{ optional($task->due_date)->format('d M Y') ?: '-' }}</td>
+<td>{{ $task->whenLabel('due', 'd M Y') ?: '-' }}</td>
 <td><strong>{{ number_format((float)$task->progress_percent,0) }}%</strong><div style="height:5px;background:#eee;border-radius:5px;margin-top:5px;overflow:hidden"><div style="height:100%;width:{{ min(100,(float)$task->progress_percent) }}%;background:#800000"></div></div></td>
 <td><span class="status-chip {{ $task->status }}">{{ ucfirst(str_replace('_',' ',$task->status)) }}</span></td>
 <td class="table-actions"><button type="button" class="btn btn-outline btn-sm" data-modal-open="updateTask{{ $task->id }}"><i class="fas fa-pen"></i> Update</button></td>
@@ -47,6 +47,9 @@ $bulkTableId = 'tasksTable';
 <div class="admin-pagination">{{ $tasks->links() }}</div>
 </div>
 
+<style>.dt-pair{display:flex;gap:6px}.dt-pair input[type=date]{flex:1 1 60%!important;min-width:0!important;width:auto!important}.dt-pair input[type=time]{flex:1 1 40%!important;min-width:0!important;width:auto!important}</style>
+@include('staff.tasks._import-modal', ['action' => route('admin.tasks.import.upload')])
+
 <div class="eh-modal" id="createTaskModal" aria-hidden="true"><div class="eh-modal-dialog eh-modal-lg">
 <div class="eh-modal-header"><div><h2>New Task</h2><p>Create a task under an existing activity.</p></div><button type="button" class="eh-modal-close" data-modal-close><i class="fas fa-xmark"></i></button></div>
 <form method="POST" id="createTaskForm" action="">@csrf
@@ -55,8 +58,8 @@ $bulkTableId = 'tasksTable';
 <div class="form-group full"><label>Title *</label><input name="title" required></div>
 <div class="form-group"><label>Assigned To</label><select name="assigned_to"><option value="">Unassigned</option>@foreach($users as $u)<option value="{{ $u->id }}">{{ $u->name }}</option>@endforeach</select></div>
 <div class="form-group"><label>Priority</label><select name="priority"><option value="">None</option>@foreach(['Low','Medium','High','Critical'] as $p)<option value="{{ $p }}">{{ $p }}</option>@endforeach</select></div>
-<div class="form-group"><label>Start Date</label><input type="date" name="start_date"></div>
-<div class="form-group"><label>Due Date</label><input type="date" name="due_date"></div>
+<div class="form-group"><label for="ct-start">Start date and time</label><div class="dt-pair"><input id="ct-start" type="date" name="start_date" value="{{ old('start_date') }}"><input type="time" name="start_time" value="{{ old('start_time') }}" aria-label="Start time (optional)"></div></div>
+<div class="form-group"><label for="ct-due">Due date and time</label><div class="dt-pair"><input id="ct-due" type="date" name="due_date" value="{{ old('due_date') }}"><input type="time" name="due_time" value="{{ old('due_time') }}" aria-label="Due time (optional)"></div></div>
 <div class="form-group full"><label>Description</label><textarea name="description"></textarea></div>
 </div></div>
 <div class="eh-modal-footer"><button type="button" class="btn btn-outline" data-modal-close>Cancel</button><button class="btn btn-primary">Create Task</button></div>

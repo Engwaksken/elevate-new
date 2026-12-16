@@ -22,7 +22,9 @@ class Task extends Model
         'assigned_to',
         'created_by',
         'start_date',
+        'start_time',
         'due_date',
+        'due_time',
         'priority',
         'status',
         'progress_percent',
@@ -30,6 +32,7 @@ class Task extends Model
         'outcome',
         'reminder_at',
         'escalation_at',
+        'external_ref',
     ];
 
     protected $casts=[
@@ -91,9 +94,52 @@ class Task extends Model
 
     /**
      * Overdue is worked out from the due date rather than stored, so it is always current.
+     * A task with a due time is overdue from that time on its due day.
      */
     public function isOverdue(): bool
     {
-        return $this->isOpen() && $this->due_date !== null && $this->due_date->lt(today());
+        return $this->isOpen() && $this->due_date !== null
+            && ($this->due_date->lt(today()) || ($this->due_time && $this->dueAt()->isPast()));
+    }
+
+    /** Open tasks past their due date, or past their due time today. */
+    public function scopeOverdue(Builder $query): Builder
+    {
+        return $query->open()->where(fn (Builder $q) => $q->whereDate('due_date', '<', today())
+            ->orWhere(fn (Builder $late) => $late->whereDate('due_date', today())->where('due_time', '<', now()->format('H:i:s'))));
+    }
+
+    /** The moment it is due: its due time, or the end of its due day. */
+    public function dueAt(): ?\Illuminate\Support\Carbon
+    {
+        return $this->due_date === null ? null
+            : ($this->due_time ? $this->due_date->copy()->setTimeFromTimeString($this->due_time) : $this->due_date->copy()->endOfDay());
+    }
+
+    /** "14:30", or null when only a date is set. */
+    public function timeOf(string $which): ?string
+    {
+        $time = $this->getAttribute($which.'_time');
+
+        return $time ? substr($time, 0, 5) : null;
+    }
+
+    /** "Mon 16 Dec, 14:30"; $which is "start" or "due". */
+    public function whenLabel(string $which, string $format = 'D d M'): ?string
+    {
+        $date = $this->getAttribute($which.'_date');
+
+        return $date ? $date->format($format).(($time = $this->timeOf($which)) ? ', '.$time : '') : null;
+    }
+
+    /** Whether the start (date and optional time) is after the due one. */
+    public static function startsAfterDue(?string $startDate, ?string $startTime, ?string $dueDate, ?string $dueTime): bool
+    {
+        if (blank($startDate) || blank($dueDate)) {
+            return false;
+        }
+        [$start, $due] = [\Illuminate\Support\Carbon::parse($startDate)->toDateString(), \Illuminate\Support\Carbon::parse($dueDate)->toDateString()];
+
+        return $start > $due || ($start === $due && filled($startTime) && filled($dueTime) && substr($startTime, 0, 5) > substr($dueTime, 0, 5));
     }
 }

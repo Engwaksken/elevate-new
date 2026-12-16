@@ -50,7 +50,7 @@ class StaffTaskBatchAndReportTest extends TestCase
     public function test_several_tasks_are_added_at_once_with_their_own_dates_and_kpis(): void
     {
         $this->actingAs($this->staff)->get(route('staff.tasks.index'))->assertOk()
-            ->assertSee('New tasks')->assertSee('Add another task')->assertSee('Set dates for all rows');
+            ->assertSee('New tasks')->assertSee('Add another task')->assertSee('Set date and time for all rows');
 
         $this->post(route('staff.tasks.store'), ['tasks' => [
             ['title' => 'Call 10 graduates', 'kpi' => 'a:'.$this->kpi->id, 'priority' => 'high', 'start_date' => '2026-10-01', 'due_date' => '2026-10-02'],

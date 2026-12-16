@@ -136,11 +136,13 @@ class StaffTaskService
                 ->orWhereDate('completed_at', today()))
             ->orderByRaw('due_date is null')
             ->orderBy('due_date')
+            ->orderByRaw('due_time is null')
+            ->orderBy('due_time')
             ->get();
 
         return collect([
             'overdue' => $tasks->filter->isOverdue(),
-            'due_today' => $tasks->filter(fn (Task $task) => $task->isOpen() && $task->due_date?->isToday()),
+            'due_today' => $tasks->filter(fn (Task $task) => $task->isOpen() && $task->due_date?->isToday() && ! $task->isOverdue()),
             'assigned_today' => $tasks->filter(fn (Task $task) => $task->isOpen()
                 && $task->start_date?->isToday()
                 && ! $task->due_date?->isToday()
@@ -167,7 +169,7 @@ class StaffTaskService
             ->sortBy([
                 fn ($a, $b) => $a[0] <=> $b[0],
                 fn ($a, $b) => ($priority[$a[1]->priority] ?? 2) <=> ($priority[$b[1]->priority] ?? 2),
-                fn ($a, $b) => ($a[1]->due_date?->timestamp ?? PHP_INT_MAX) <=> ($b[1]->due_date?->timestamp ?? PHP_INT_MAX),
+                fn ($a, $b) => ($a[1]->dueAt()?->timestamp ?? PHP_INT_MAX) <=> ($b[1]->dueAt()?->timestamp ?? PHP_INT_MAX),
                 fn ($a, $b) => $a[1]->id <=> $b[1]->id,
             ])
             ->map(fn ($pair) => $pair[1])
@@ -191,6 +193,8 @@ class StaffTaskService
                 ->orWhereBetween('start_date', [$weekStart->toDateString(), $weekEnd->toDateString()])
                 ->orWhereBetween('completed_at', [$weekStart, $weekEnd]))
             ->orderBy('due_date')
+            ->orderByRaw('due_time is null')
+            ->orderBy('due_time')
             ->get();
 
         // Place each task on its assigned (start) day when that falls in this
@@ -244,7 +248,7 @@ class StaffTaskService
             ->where(fn (Builder $query) => $query
                 ->whereIn('staff_kpi_id', $kpis->where('type', 'staff')->pluck('id'))
                 ->orWhereIn('appraisal_kpi_id', $kpis->where('type', 'appraisal')->pluck('id')))
-            ->get(['id', 'staff_kpi_id', 'appraisal_kpi_id', 'status', 'progress_percent', 'start_date', 'due_date', 'completed_at']);
+            ->get(['id', 'staff_kpi_id', 'appraisal_kpi_id', 'status', 'progress_percent', 'start_date', 'due_date', 'due_time', 'completed_at']);
 
         $progress = fn (Collection $list) => $list->isEmpty()
             ? 0
@@ -277,7 +281,7 @@ class StaffTaskService
         $days = $this->week($userIds, $weekStart);
         $tasks = $days->flatten(1)->unique('id')->values();
         $completed = $tasks->where('status', 'completed');
-        $onTime = $completed->filter(fn (Task $task) => ! $task->due_date || $task->completed_at?->toDateString() <= $task->due_date->toDateString());
+        $onTime = $completed->filter(fn (Task $task) => ! $task->due_date || ! $task->completed_at || $task->completed_at->startOfMinute()->lte($task->dueAt()));
 
         // Open work from before this week that is still not done.
         $carriedOver = $this->base($userIds)->open()
@@ -345,8 +349,9 @@ class StaffTaskService
         $weekEnd = $weekStart->copy()->endOfWeek();
 
         return [
-            'due_today' => $this->base($userIds)->open()->whereDate('due_date', today())->count(),
-            'overdue' => $this->base($userIds)->open()->whereDate('due_date', '<', today())->count(),
+            'due_today' => $this->base($userIds)->open()->whereDate('due_date', today())
+                ->where(fn (Builder $q) => $q->whereNull('due_time')->orWhere('due_time', '>=', now()->format('H:i:s')))->count(),
+            'overdue' => $this->base($userIds)->overdue()->count(),
             'week_done' => $this->base($userIds)->where('status', 'completed')->whereBetween('completed_at', [$weekStart, $weekEnd])->count(),
             'week_total' => $this->base($userIds)->whereBetween('due_date', [$weekStart->toDateString(), $weekEnd->toDateString()])->count(),
         ];

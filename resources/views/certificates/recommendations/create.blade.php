@@ -134,7 +134,7 @@
     </tbody>
     </table>
     </div>
-    <div class="admin-pagination">{{ $participants->links('partials.admin-pager') }}</div>
+    <div class="admin-pagination">{{ $participants->links() }}</div>
 
     <div class="cert-submit">
         <div class="form-group">

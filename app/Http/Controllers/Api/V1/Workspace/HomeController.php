@@ -47,7 +47,7 @@ class HomeController extends Controller
         if ($staff) {
             $counts['tasks_open'] = $this->safe(fn () => Task::where('assigned_to', $user->id)->open()
                 ->where(fn ($q) => $q->whereNull('due_date')->orWhereDate('due_date', '<=', today()))->count());
-            $counts['tasks_overdue'] = $this->safe(fn () => Task::where('assigned_to', $user->id)->open()->whereDate('due_date', '<', today())->count());
+            $counts['tasks_overdue'] = $this->safe(fn () => Task::where('assigned_to', $user->id)->overdue()->count());
             $counts['leave_to_approve'] = $this->safe(fn () => LeaveApprovalAccess::canAccess($user)
                 ? LeaveApprovalAccess::scope(LeaveRequest::query(), $user)
                     ->where(fn ($q) => $q->whereIn('status', LeaveApprovalAccess::AWAITING_SUPERVISOR)

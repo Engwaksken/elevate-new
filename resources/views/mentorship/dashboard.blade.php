@@ -334,7 +334,7 @@
                     </div>
                     <div class="admin-panel">
                     @include('mentorship.partials.list-filters', ['prefix' => 'plan_', 'tab' => 'action-plan', 'placeholder' => 'Search steps or goals...', 'periodLabel' => 'Due', 'statuses' => ['' => 'All statuses', 'approved' => 'Planned', 'completed' => 'Done']])
-                    @if($actionPlan->total() > 0)<p class="admin-cell-hint" style="margin:0 0 10px">Showing {{ $actionPlan->firstItem() }}–{{ $actionPlan->lastItem() }} of {{ number_format($actionPlan->total()) }} steps</p>@endif
+                    @if($actionPlan->total() > 0 && ! $actionPlan->hasPages())<p class="admin-cell-hint" style="margin:0 0 10px">Showing {{ $actionPlan->firstItem() }}–{{ $actionPlan->lastItem() }} of {{ number_format($actionPlan->total()) }} steps</p>@endif
                     <div class="admin-table-wrap"><table class="admin-table">
                         <thead><tr><th>Step</th><th>Goal</th><th>Due</th><th>Status</th><th class="table-actions">Actions</th></tr></thead>
                         <tbody data-action-plan>
@@ -362,7 +362,7 @@
                     <div class="eh-tab-section-header"><div><h2>Saved answers</h2><p>Answers you saved stay here even when you clear the chat.</p></div></div>
                     <div class="admin-panel">
                     @include('mentorship.partials.list-filters', ['prefix' => 'saved_', 'tab' => 'saved-answers', 'placeholder' => 'Search saved answers...', 'periodLabel' => 'Saved'])
-                    @if($aiSaved->total() > 0)<p class="admin-cell-hint" style="margin:0 0 10px">Showing {{ $aiSaved->firstItem() }}–{{ $aiSaved->lastItem() }} of {{ number_format($aiSaved->total()) }} answers</p>@endif
+                    @if($aiSaved->total() > 0 && ! $aiSaved->hasPages())<p class="admin-cell-hint" style="margin:0 0 10px">Showing {{ $aiSaved->firstItem() }}–{{ $aiSaved->lastItem() }} of {{ number_format($aiSaved->total()) }} answers</p>@endif
                     <div class="admin-table-wrap"><table class="admin-table">
                         <thead><tr><th>Answer</th><th>Saved</th><th class="table-actions">Actions</th></tr></thead>
                         <tbody>

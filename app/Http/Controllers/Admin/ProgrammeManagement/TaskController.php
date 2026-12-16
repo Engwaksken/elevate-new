@@ -9,6 +9,7 @@ use App\Models\Activity;
 use App\Models\Task;
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 
 class TaskController extends Controller
 {
@@ -53,7 +54,9 @@ class TaskController extends Controller
                 'Assignee'=>'assignee.name',
                 'Priority'=>fn($r)=>str_replace('_',' ',(string)$r->priority),
                 'Start'=>'start_date',
+                'Start time'=>fn($r)=>$r->timeOf('start'),
                 'Due'=>'due_date',
+                'Due time'=>fn($r)=>$r->timeOf('due'),
                 'Progress %'=>'progress_percent',
                 'Status'=>fn($r)=>str_replace('_',' ',(string)$r->status),
                 'Completed At'=>'completed_at',
@@ -79,14 +82,21 @@ class TaskController extends Controller
 
     public function store(Request $request, Activity $activity)
     {
-        $activity->tasks()->create($request->validate([
+        $data=$request->validate([
             'title'=>['required','string','max:190'],
             'description'=>['nullable','string'],
             'assigned_to'=>['nullable','exists:users,id'],
-            'start_date'=>['nullable','date'],
-            'due_date'=>['nullable','date','after_or_equal:start_date'],
+            'start_date'=>['nullable','date','required_with:start_time'],
+            'start_time'=>['nullable','date_format:H:i'],
+            'due_date'=>['nullable','date','after_or_equal:start_date','required_with:due_time'],
+            'due_time'=>['nullable','date_format:H:i'],
             'priority'=>['nullable','string','max:50'],
-        ])+[
+        ]);
+        if(Task::startsAfterDue($data['start_date']??null,$data['start_time']??null,$data['due_date']??null,$data['due_time']??null)){
+            throw ValidationException::withMessages(['due_time'=>'The task cannot be due before it starts.']);
+        }
+
+        $activity->tasks()->create($data+[
             'status'=>'not_started',
             'progress_percent'=>0,
         ]);

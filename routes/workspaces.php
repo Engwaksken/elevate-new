@@ -79,6 +79,9 @@ Route::middleware(['auth', 'staff'])
         Route::post('/', [\App\Http\Controllers\Staff\StaffTaskController::class, 'store'])->name('store');
         Route::get('/weekly-report', [\App\Http\Controllers\Staff\StaffTaskController::class, 'weeklyReport'])->name('weekly-report');
         Route::post('/move-pending', [\App\Http\Controllers\Staff\StaffTaskController::class, 'moveAllPending'])->name('move-pending');
+        Route::post('/import', [\App\Http\Controllers\Staff\MondayImportController::class, 'upload'])->middleware('throttle:20,1')->name('import.upload');
+        Route::get('/import/{token}', [\App\Http\Controllers\Staff\MondayImportController::class, 'preview'])->name('import.preview');
+        Route::post('/import/{token}', [\App\Http\Controllers\Staff\MondayImportController::class, 'import'])->middleware('throttle:20,1')->name('import.store');
         Route::post('/{task}/move', [\App\Http\Controllers\Staff\StaffTaskController::class, 'moveToNextDay'])->name('move');
         Route::put('/{task}', [\App\Http\Controllers\Staff\StaffTaskController::class, 'update'])->name('update');
         Route::patch('/{task}/complete', [\App\Http\Controllers\Staff\StaffTaskController::class, 'complete'])->name('complete');

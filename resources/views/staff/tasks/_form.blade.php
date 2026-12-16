@@ -44,8 +44,8 @@
         <small class="form-hint">Contract KPIs are set under <a href="{{ route('staff.kpis.index') }}">My KPIs</a>; KPIs added directly to a current appraisal are listed too.</small>
     </div>
 
-    <div class="form-group"><label for="{{ $prefix }}-start">Start date</label><input id="{{ $prefix }}-start" type="date" name="start_date" value="{{ $task?->start_date?->toDateString() }}"></div>
-    <div class="form-group"><label for="{{ $prefix }}-due">Due date</label><input id="{{ $prefix }}-due" type="date" name="due_date" value="{{ $task?->due_date?->toDateString() ?? ($task ? '' : today()->toDateString()) }}"></div>
+    <div class="form-group"><label for="{{ $prefix }}-start">Start date and time</label><div class="dt-pair"><input id="{{ $prefix }}-start" type="date" name="start_date" value="{{ $task?->start_date?->toDateString() }}"><input type="time" name="start_time" value="{{ $task?->timeOf('start') }}" aria-label="Start time (optional)"></div></div>
+    <div class="form-group"><label for="{{ $prefix }}-due">Due date and time</label><div class="dt-pair"><input id="{{ $prefix }}-due" type="date" name="due_date" value="{{ $task?->due_date?->toDateString() ?? ($task ? '' : today()->toDateString()) }}"><input type="time" name="due_time" value="{{ $task?->timeOf('due') }}" aria-label="Due time (optional)"></div></div>
 
     <div class="form-group full"><label for="{{ $prefix }}-description">Details</label><textarea id="{{ $prefix }}-description" name="description" rows="3" maxlength="5000">{{ $task?->description }}</textarea></div>
 

@@ -100,7 +100,7 @@
                     <td>{{ $task->title }}@if($task->outcome)<div class="outcome">{{ \Illuminate\Support\Str::limit($task->outcome, 300) }}</div>@endif</td>
                     <td>{{ $task->kpiTitle() ?? $task->activity?->title ?? '–' }}</td>
                     <td>{{ ucfirst($task->priority ?: 'medium') }}</td>
-                    <td>{{ $task->due_date?->format('D d M') ?? '–' }}</td>
+                    <td>{{ $task->whenLabel('due') ?? '–' }}</td>
                     <td>{{ $task->status === 'completed' ? 100 : round((float) $task->progress_percent) }}%</td>
                     <td class="{{ $class }}">{{ $label }}</td>
                 </tr>
@@ -119,7 +119,7 @@
             <tr>
                 <td>{{ $task->title }}</td>
                 <td>{{ $task->kpiTitle() ?? $task->activity?->title ?? '–' }}</td>
-                <td class="late">{{ $task->due_date?->format('D d M Y') }}</td>
+                <td class="late">{{ $task->whenLabel('due', 'D d M Y') }}</td>
                 <td>{{ round((float) $task->progress_percent) }}%</td>
             </tr>
         @endforeach

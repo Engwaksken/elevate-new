@@ -59,10 +59,15 @@ class TaskController extends Controller
             'title' => ['required', 'string', 'max:190'],
             'description' => ['nullable', 'string', 'max:5000'],
             'kpi' => ['nullable', 'string', 'max:30'],
-            'start_date' => ['nullable', 'date'],
-            'due_date' => ['nullable', 'date', 'after_or_equal:start_date'],
+            'start_date' => ['nullable', 'date', 'required_with:start_time'],
+            'start_time' => ['nullable', 'date_format:H:i'],
+            'due_date' => ['nullable', 'date', 'after_or_equal:start_date', 'required_with:due_time'],
+            'due_time' => ['nullable', 'date_format:H:i'],
             'priority' => ['nullable', Rule::in(Task::PRIORITIES)],
         ]);
+        if (Task::startsAfterDue($data['start_date'] ?? null, $data['start_time'] ?? null, $data['due_date'] ?? null, $data['due_time'] ?? null)) {
+            throw ValidationException::withMessages(['due_time' => 'The task cannot be due before it starts.']);
+        }
 
         $columns = $this->tasks->kpiColumns($data['kpi'] ?? null, $user->id);
         if ($columns === null) {
@@ -116,7 +121,9 @@ class TaskController extends Controller
             'status' => $t->status,
             'progress_percent' => (float) $t->progress_percent,
             'start_date' => $t->start_date?->toDateString(),
+            'start_time' => $t->timeOf('start'),
             'due_date' => $t->due_date?->toDateString(),
+            'due_time' => $t->timeOf('due'),
             'completed_at' => $t->completed_at?->toIso8601String(),
             'overdue' => $t->isOverdue(),
             'outcome' => $t->outcome,

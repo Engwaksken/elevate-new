@@ -30,13 +30,13 @@
                 @endforeach
             </select>
         </div>
-        <div class="form-group">
-            <label for="task-new-{{ $i }}-start">Start date</label>
-            <input id="task-new-{{ $i }}-start" type="date" name="tasks[{{ $i }}][start_date]" value="{{ $row['start_date'] ?? '' }}">
+        <div class="form-group tm-when">
+            <label for="task-new-{{ $i }}-start">Start date and time</label>
+            <div class="dt-pair"><input id="task-new-{{ $i }}-start" type="date" name="tasks[{{ $i }}][start_date]" value="{{ $row['start_date'] ?? '' }}"><input type="time" name="tasks[{{ $i }}][start_time]" value="{{ $row['start_time'] ?? '' }}" aria-label="Start time (optional)"></div>
         </div>
-        <div class="form-group">
-            <label for="task-new-{{ $i }}-due">Due date</label>
-            <input id="task-new-{{ $i }}-due" type="date" name="tasks[{{ $i }}][due_date]" value="{{ $row['due_date'] ?? '' }}">
+        <div class="form-group tm-when">
+            <label for="task-new-{{ $i }}-due">Due date and time</label>
+            <div class="dt-pair"><input id="task-new-{{ $i }}-due" type="date" name="tasks[{{ $i }}][due_date]" value="{{ $row['due_date'] ?? '' }}"><input type="time" name="tasks[{{ $i }}][due_time]" value="{{ $row['due_time'] ?? '' }}" aria-label="Due time (optional)"></div>
         </div>
         <details @if(! empty($row['description'])) open @endif>
             <summary>Add details</summary>

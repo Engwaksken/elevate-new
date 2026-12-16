@@ -14,8 +14,9 @@
         <div class="st-task-meta">
             <span class="st-priority st-priority-{{ $task->priority }}">{{ ucfirst($task->priority ?: 'medium') }}</span>
             @if(! empty($showAssignee))<span><i class="fas fa-user"></i> {{ $task->assignee?->name }}</span>@endif
+            @if($task->start_date && $task->timeOf('start') && ! $done)<span><i class="fas fa-clock"></i> Starts {{ $task->start_date->isToday() ? 'today, '.$task->timeOf('start') : $task->whenLabel('start') }}</span>@endif
             @if($task->due_date)
-                <span class="st-due {{ $overdue ? 'st-overdue' : '' }}"><i class="fas fa-calendar-day"></i> {{ $overdue ? 'Overdue · ' : '' }}{{ $task->due_date->isToday() ? 'Today' : $task->due_date->format('D d M') }}</span>
+                <span class="st-due {{ $overdue ? 'st-overdue' : '' }}"><i class="fas fa-calendar-day"></i> {{ $overdue ? 'Overdue · ' : '' }}{{ $task->due_date->isToday() ? 'Today'.($task->timeOf('due') ? ', '.$task->timeOf('due') : '') : $task->whenLabel('due') }}</span>
             @endif
             @if($done && $task->completed_at)<span><i class="fas fa-circle-check"></i> Done {{ $task->completed_at->format('d M H:i') }}</span>@endif
             @if($task->isOpen() && (float) $task->progress_percent > 0)<span><i class="fas fa-bars-progress"></i> {{ round((float) $task->progress_percent) }}%</span>@endif
