@@ -1279,8 +1279,9 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff'])->group(fun
         ->middleware('permission:settings.manage')->name('settings.bulk-destroy');
     Route::delete('/settings/{setting}',[SettingsController::class,'destroy'])
         ->middleware('permission:settings.manage')->name('settings.destroy');
+    // Administrators (always let through by the role check) and IT only, whatever permissions others hold.
     Route::get('/audit-logs',[AuditLogController::class,'index'])
-        ->middleware('permission:reports.view')->name('audit-logs.index');
+        ->middleware('role:'.implode(',', \App\Services\ItSupportTicketService::SUPPORT_ROLES))->name('audit-logs.index');
 
     // Who sees what is decided in the controller: others are sent to their own notifications.
     Route::get('/notifications',[NotificationAdminController::class,'index'])->name('notifications.index');

@@ -39,7 +39,7 @@ final class RoleGroups
         'accountant' => 'Budget lines, requisition review and vouchers',
         'procurement-officer' => 'Raises and processes purchases',
         'asset-stores-officer' => 'Manages assets and stores',
-        'it-lead' => 'Works the IT support queue',
+        'it-lead' => 'Works the IT support queue and sees the audit logs',
         'student' => 'Learner on a course',
         'alumni' => 'Graduate of a programme',
         'job-seeker' => 'Uses the job board',

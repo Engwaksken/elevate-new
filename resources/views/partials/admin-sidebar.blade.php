@@ -360,7 +360,7 @@
                 ['route' => 'admin.users.index', 'label' => 'Users', 'icon' => 'fa-users', 'permissions' => ['users.edit'], 'keywords' => 'accounts logins staff create user'],
                 ['route' => 'admin.roles.index', 'label' => 'Roles & Permissions', 'icon' => 'fa-user-shield', 'permissions' => ['roles.manage', 'permissions.manage'], 'keywords' => 'access rights'],
                 ['route' => 'admin.account-deletions.index', 'label' => 'Account Deletions', 'icon' => 'fa-user-xmark', 'permissions' => ['users.delete'], 'keywords' => 'delete requests privacy'],
-                ['route' => 'admin.audit-logs.index', 'label' => 'Audit Logs', 'icon' => 'fa-clock-rotate-left', 'permissions' => ['reports.view'], 'keywords' => 'history activity security'],
+                ['route' => 'admin.audit-logs.index', 'label' => 'Audit Logs', 'icon' => 'fa-clock-rotate-left', 'permissions' => [], 'roles' => \App\Services\ItSupportTicketService::SUPPORT_ROLES, 'keywords' => 'activity logs history security'],
             ],
         ],
         [

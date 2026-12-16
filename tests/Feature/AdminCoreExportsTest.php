@@ -75,6 +75,24 @@ class AdminCoreExportsTest extends TestCase
             ->assertForbidden();
     }
 
+    public function test_only_administrators_and_it_open_the_audit_logs(): void
+    {
+        $url = route('admin.audit-logs.index');
+        $it = User::factory()->create(['user_type' => 'staff', 'status' => 'active']);
+        $it->roles()->attach(Role::firstOrCreate(['slug' => 'it-lead'], ['name' => 'IT Support']));
+
+        foreach ([$this->admin(), $it] as $allowed) {
+            $this->actingAs($allowed)->get($url)->assertOk()->assertSee('href="'.$url.'"', false);
+            $this->get($url.'?export=csv')->assertOk();
+        }
+
+        // Being able to see reports is not enough.
+        $other = $this->staffWith(['reports.view', 'reports.export', 'users.edit', 'settings.manage']);
+        $this->actingAs($other)->get($url)->assertForbidden();
+        $this->get($url.'?export=csv')->assertForbidden();
+        $this->get(route('admin.settings.index'))->assertOk()->assertDontSee($url, false);
+    }
+
     public function test_settings_export_never_reveals_encrypted_values(): void
     {
         app(SettingsService::class)->set('integrations.secret_key', 'top-secret-value', 'string', 'integrations', false, true);
