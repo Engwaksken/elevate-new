@@ -76,7 +76,15 @@ class QuotationController extends Controller
             'emails.*' => ['nullable', 'email', 'max:190'],
             'due_date' => ['required', 'date', 'after_or_equal:today'],
             'message' => ['nullable', 'string', 'max:2000'],
-        ], ['supplier_ids.required' => 'Choose at least one supplier.', 'supplier_ids.*.in' => 'Choose pre-qualified suppliers only.', 'emails.*.email' => 'One of the chosen suppliers has an email address that is not valid.']);
+            'rfq_files' => ['nullable', 'array', 'max:'.QuotationRequest::MAX_FILES],
+            'rfq_files.*' => ['file', 'mimes:pdf,doc,docx,xls,xlsx,jpg,jpeg,png', 'max:10240'],
+            'with_form' => ['nullable', 'boolean'],
+        ], [
+            'rfq_files.max' => 'Attach up to '.QuotationRequest::MAX_FILES.' RFQ files.',
+            'rfq_files.*.mimes' => 'Attach PDF, Word, Excel or image files only.',
+            'rfq_files.*.max' => 'Each RFQ file must be 10 MB or smaller.',
+            'rfq_files.*.uploaded' => 'An RFQ file failed to upload. It may be larger than the server allows.',
+            'supplier_ids.required' => 'Choose at least one supplier.', 'supplier_ids.*.in' => 'Choose pre-qualified suppliers only.', 'emails.*.email' => 'One of the chosen suppliers has an email address that is not valid.']);
 
         $suppliers = Supplier::whereKey($data['supplier_ids'])->orderBy('name')->get();
         $emails = $suppliers->mapWithKeys(fn ($s) => [$s->id => ($data['emails'][$s->id] ?? null) ?: $s->email]);
@@ -84,7 +92,15 @@ class QuotationController extends Controller
             throw ValidationException::withMessages(['emails' => "Enter an email address for {$missing}."]);
         }
 
-        [$sent, $failed] = $suppliers->partition(fn ($s) => $sender->send($purchaseRequest, $s, $emails[$s->id], Carbon::parse($data['due_date']), $data['message'] ?? null, $request->user()));
+        $files = collect($request->file('rfq_files', []));
+        if ($files->sum(fn ($f) => $f->getSize()) > QuotationRequest::MAX_TOTAL_MB * 1024 * 1024) {
+            throw ValidationException::withMessages(['rfq_files' => 'The RFQ files add up to more than '.QuotationRequest::MAX_TOTAL_MB.' MB, which is too large to email.']);
+        }
+        $documents = $files->map(fn ($f) => ['path' => $f->store('procurement/rfqs', 'local'), 'name' => mb_substr($f->getClientOriginalName(), -180)])->values()->all();
+        $replaced = $purchaseRequest->quotationRequests()->get()->flatMap(fn ($rfq) => array_column($rfq->documents ?? [], 'path'))->all();
+
+        [$sent, $failed] = $suppliers->partition(fn ($s) => $sender->send($purchaseRequest, $s, $emails[$s->id], Carbon::parse($data['due_date']), $data['message'] ?? null, $request->user(), $documents, $request->boolean('with_form')));
+        $sender->prune($purchaseRequest, [...$replaced, ...array_column($documents, 'path')]);
 
         if ($sent->isNotEmpty() && $purchaseRequest->status !== 'sourcing') {
             $purchaseRequest->update(['status' => 'sourcing']);
@@ -121,7 +137,7 @@ class QuotationController extends Controller
     }
 
     /** Remove a request made by mistake. Once the contract is awarded the record is kept. */
-    public function destroyRequest(QuotationRequest $quotationRequest, AuditService $audit)
+    public function destroyRequest(QuotationRequest $quotationRequest, AuditService $audit, QuotationRequestSender $sender)
     {
         $name = $quotationRequest->supplier->name;
         $purchaseRequest = $quotationRequest->purchaseRequest;
@@ -134,8 +150,18 @@ class QuotationController extends Controller
 
         $audit->log('quotation_requests', 'deleted', $quotationRequest, $quotationRequest->only(['supplier_id', 'sent_to', 'sent_at', 'due_date', 'cancelled_at']), ['request_number' => $purchaseRequest->request_number, 'supplier' => $name]);
         $quotationRequest->delete();
+        $sender->prune($purchaseRequest, array_column($quotationRequest->documents ?? [], 'path'));
 
         return back()->with('success', "Quotation request to {$name} deleted.");
+    }
+
+    /** An RFQ file that was attached to the request. */
+    public function requestDocument(QuotationRequest $quotationRequest, int $file)
+    {
+        $document = $quotationRequest->documents[$file] ?? null;
+        abort_unless($document && Storage::disk('local')->exists($document['path']), 404, 'This file is not attached to the request.');
+
+        return Storage::disk('local')->download($document['path'], str_replace(['/', '\\'], '-', $document['name']));
     }
 
     public function store(Request $request, PurchaseRequest $purchaseRequest)

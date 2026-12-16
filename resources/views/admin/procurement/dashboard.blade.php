@@ -29,9 +29,8 @@
         ['Concept notes approved', number_format($noteCount), $exact($noteValue), 'fa-file-circle-check'],
         ['Purchase orders', number_format($orderCount), '', 'fa-file-invoice'],
         ['Purchase order value', $money($orderValue), $exact($orderValue), 'fa-coins'],
-        ['Delivered', number_format($deliveryCounts['delivered'] ?? 0).' of '.number_format($orderCount), '', 'fa-truck'],
-        ['Paid', $money($paidValue), $exact($paidValue), 'fa-circle-check'],
-        ['Still to pay', $money($unpaidValue), $exact($unpaidValue), 'fa-hourglass-half'],
+        ['Delivery status', number_format($deliveryCounts['delivered'] ?? 0).' of '.number_format($orderCount).' delivered', '', 'fa-truck'],
+        ['Payment status', number_format($paymentCounts['paid'] ?? 0).' of '.number_format($orderCount).' paid', '', 'fa-money-check-dollar'],
     ] as [$label, $value, $title, $icon])
     <div class="admin-stat" data-no-link><span class="admin-stat-icon"><i class="fas {{ $icon }}" aria-hidden="true"></i></span><div><small>{{ $label }}</small><strong title="{{ $title }}">{{ $value }}</strong></div></div>
     @endforeach

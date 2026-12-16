@@ -8,9 +8,13 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /** A request for quotation (RFQ) emailed to one supplier for one purchase request. */
 class QuotationRequest extends Model
 {
-    protected $fillable = ['purchase_request_id', 'supplier_id', 'due_date', 'message', 'sent_to', 'sent_at', 'sent_by', 'cancelled_at', 'cancelled_by', 'cancel_reason'];
+    /** Files that can be attached to one request, and their total size: larger emails are often refused. */
+    public const MAX_FILES = 5;
+    public const MAX_TOTAL_MB = 15;
 
-    protected $casts = ['due_date' => 'date', 'sent_at' => 'datetime', 'cancelled_at' => 'datetime'];
+    protected $fillable = ['purchase_request_id', 'supplier_id', 'due_date', 'message', 'sent_to', 'sent_at', 'sent_by', 'cancelled_at', 'cancelled_by', 'cancel_reason', 'documents'];
+
+    protected $casts = ['due_date' => 'date', 'sent_at' => 'datetime', 'cancelled_at' => 'datetime', 'documents' => 'array'];
 
     public function purchaseRequest(): BelongsTo { return $this->belongsTo(PurchaseRequest::class); }
     public function supplier(): BelongsTo { return $this->belongsTo(Supplier::class); }

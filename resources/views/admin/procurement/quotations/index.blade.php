@@ -79,7 +79,7 @@
         <tbody>
         @foreach($purchaseRequest->quotationRequests as $rfq)
             @php $replied = $purchaseRequest->quotations->contains('supplier_id', $rfq->supplier_id); $late = ! $replied && $rfq->due_date->lt(today()); @endphp
-            <tr><td><strong>{{ $rfq->supplier?->name }}</strong><small class="admin-cell-hint">{{ $rfq->sent_to }}</small></td><td>{{ $rfq->sent_at->format('d M Y H:i') }}</td><td>{{ $rfq->due_date->format('d M Y') }}</td>
+            <tr><td><strong>{{ $rfq->supplier?->name }}</strong><small class="admin-cell-hint">{{ $rfq->sent_to }}</small>@foreach($rfq->documents ?? [] as $n => $file)<a href="{{ route('admin.procurement.quotations.request.document', [$rfq, $n]) }}" style="display:block"><i class="fas fa-paperclip" aria-hidden="true"></i> {{ $file['name'] }}</a>@endforeach</td><td>{{ $rfq->sent_at->format('d M Y H:i') }}</td><td>{{ $rfq->due_date->format('d M Y') }}</td>
                 <td><span class="status-chip {{ $replied ? 'approved' : ($rfq->isCancelled() ? 'cancelled' : ($late ? 'inactive' : 'pending')) }}">{{ $replied ? 'Quotation recorded' : ($rfq->isCancelled() ? 'Cancelled' : ($late ? 'No reply by the deadline' : 'Waiting')) }}</span>
                     @if($rfq->isCancelled())<small class="admin-cell-hint">{{ $rfq->cancelled_at->format('d M Y') }}{{ $rfq->canceller ? ' by '.$rfq->canceller->name : '' }}{{ $rfq->cancel_reason ? ': '.$rfq->cancel_reason : '' }}</small>@endif</td>
                 @if($canCreate)<td class="table-actions"><div class="action-group">
@@ -283,7 +283,7 @@
 </form></div></div>
 @endforeach
 <div class="eh-modal" id="requestQuotationsModal" aria-hidden="true" @if($reopen('request')) data-modal-autoopen @endif><div class="eh-modal-dialog eh-modal-lg">
-<div class="eh-modal-header"><div><h2>Request quotations</h2><p>Each supplier gets their own email with the items and quantities as a PDF. Your estimate and the other suppliers are not shown.</p></div><button type="button" class="eh-modal-close" data-modal-close aria-label="Close"><i class="fas fa-xmark" aria-hidden="true"></i></button></div>
+<div class="eh-modal-header"><div><h2>Request quotations</h2><p>Each supplier gets their own email with the items and quantities as a PDF, your own RFQ, or both. Your estimate and the other suppliers are not shown.</p></div><button type="button" class="eh-modal-close" data-modal-close aria-label="Close"><i class="fas fa-xmark" aria-hidden="true"></i></button></div>
 @if($requestBlock || $toAsk->isEmpty())
 <div class="eh-modal-body">
     @if($requestBlock)
@@ -296,7 +296,7 @@
 </div>
 <div class="eh-modal-footer"><button type="button" class="btn btn-outline" data-modal-close>Close</button></div>
 @else
-<form method="POST" action="{{ route('admin.procurement.quotations.request', $purchaseRequest) }}" data-rfq-form>@csrf<input type="hidden" name="_form" value="request">
+<form method="POST" action="{{ route('admin.procurement.quotations.request', $purchaseRequest) }}" enctype="multipart/form-data" data-rfq-form>@csrf<input type="hidden" name="_form" value="request">
 <div class="eh-modal-body">
 @if($reopen('request'))<div class="alert alert-danger" role="alert">@foreach($errors->all() as $e)<div>{{ $e }}</div>@endforeach</div>@endif
 <div class="admin-table-wrap" style="max-height:300px;overflow:auto"><table class="admin-table"><thead><tr><th>Supplier (up to 15)</th><th>Email</th></tr></thead><tbody>
@@ -309,6 +309,8 @@
 <div class="modal-grid" style="margin-top:12px">
 <div class="form-group"><label for="rfq-due">Quote by *</label><input id="rfq-due" type="date" name="due_date" min="{{ now()->format('Y-m-d') }}" value="{{ old('_form') === 'request' ? old('due_date') : now()->addDays(7)->format('Y-m-d') }}" required></div>
 <div class="form-group full"><label for="rfq-msg">Message to suppliers</label><textarea id="rfq-msg" name="message" rows="3" maxlength="2000" placeholder="e.g. Deliver to our Bukoto office. Include a one-year warranty.">{{ old('message') }}</textarea></div>
+<div class="form-group full"><label for="rfq-files">Attach RFQ</label><input id="rfq-files" type="file" name="rfq_files[]" multiple data-max-files="{{ \App\Models\QuotationRequest::MAX_FILES }}" accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png"><small class="form-hint">Your own RFQ document, specifications or drawings. Up to {{ \App\Models\QuotationRequest::MAX_FILES }} PDF, Word, Excel or image files, {{ \App\Models\QuotationRequest::MAX_TOTAL_MB }} MB together. Every supplier you tick gets them.</small>
+<label class="modal-check" style="margin-top:8px" data-rfq-with-form><input type="hidden" name="with_form" value="0"><input type="checkbox" name="with_form" value="1" @checked(old('with_form', '1') === '1')> <span>Also send the RFQ form made from this purchase request</span></label></div>
 </div></div>
 <div class="eh-modal-footer"><button type="button" class="btn btn-outline" data-modal-close>Cancel</button><button class="btn btn-primary">Send requests</button></div>
 </form>
@@ -368,6 +370,12 @@ document.addEventListener('DOMContentLoaded', function () {
         const sync = () => { email.disabled = !box.checked; email.required = box.checked; };
         box.addEventListener('change', sync); sync();
     });
+    // The form can only be left out when an RFQ is attached.
+    const rfqFiles = document.getElementById('rfq-files'), withForm = document.querySelector('[data-rfq-with-form]');
+    if (rfqFiles) {
+        const show = () => { withForm.hidden = !rfqFiles.files.length; withForm.style.display = rfqFiles.files.length ? '' : 'none'; };
+        rfqFiles.addEventListener('change', () => setTimeout(show)); rfqFiles.closest('form').addEventListener('click', () => setTimeout(show)); show();
+    }
     const filter = document.querySelector('[data-staff-filter]');
     filter?.addEventListener('input', () => document.querySelectorAll('[data-staff-option]').forEach(o => { o.hidden = !o.dataset.staffOption.includes(filter.value.toLowerCase()); }));
     const sub = document.querySelector('[data-q-subtotal]'), tax = document.querySelector('[data-q-tax]'), tot = document.querySelector('[data-q-total]');

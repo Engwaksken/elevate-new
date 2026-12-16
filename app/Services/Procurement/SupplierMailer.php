@@ -16,8 +16,9 @@ class SupplierMailer
      *
      * @param  list<?string>  $lines
      * @param  (callable(): string)|null  $pdf
+     * @param  list<array{data:string,name:string,mime:string}>  $files  More files to attach.
      */
-    public function send(Supplier $supplier, string $email, User $by, string $heading, array $lines, ?callable $pdf = null, string $file = ''): bool
+    public function send(Supplier $supplier, string $email, User $by, string $heading, array $lines, ?callable $pdf = null, string $file = '', array $files = []): bool
     {
         try {
             $mail = new SystemMail(
@@ -25,7 +26,7 @@ class SupplierMailer
                 heading: $heading,
                 lines: array_values(array_filter($lines)),
                 greeting: 'Dear '.($supplier->contact_person ?: $supplier->name),
-                files: $pdf ? [['data' => $pdf(), 'name' => $file, 'mime' => 'application/pdf']] : [],
+                files: [...($pdf ? [['data' => $pdf(), 'name' => $file, 'mime' => 'application/pdf']] : []), ...$files],
                 footer: "Questions? Reply to this email to reach {$by->name}.",
             );
             Mail::to($email)->send($mail->replyTo($by->email, $by->name));

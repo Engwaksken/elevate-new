@@ -1180,6 +1180,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff'])->group(fun
         Route::post('/requests/{purchaseRequest}/quotations',[QuotationController::class,'store'])->middleware('permission:procurement.create')->name('quotations.store');
         Route::post('/requests/{purchaseRequest}/quotation-requests',[QuotationController::class,'requestQuotations'])->middleware(['permission:procurement.create','throttle:10,1,quotation-requests'])->name('quotations.request');
         Route::post('/quotation-requests/{quotationRequest}/cancel',[QuotationController::class,'cancelRequest'])->middleware(['permission:procurement.create','throttle:20,1,quotation-request-cancel'])->name('quotations.request.cancel');
+        Route::get('/quotation-requests/{quotationRequest}/document/{file}',[QuotationController::class,'requestDocument'])->whereNumber('file')->middleware('permission:procurement.view')->name('quotations.request.document');
         Route::delete('/quotation-requests/{quotationRequest}',[QuotationController::class,'destroyRequest'])->middleware('permission:procurement.create')->name('quotations.request.destroy');
         Route::delete('/quotations/{quotation}',[QuotationController::class,'destroy'])->middleware('permission:procurement.create')->name('quotations.destroy');
         // Procurement staff or an invited evaluator (checked in the controller).

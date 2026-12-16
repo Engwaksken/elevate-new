@@ -366,6 +366,49 @@ class ProcurementEvaluationFlowTest extends TestCase
         $this->assertModelExists($silent);
     }
 
+    public function test_our_own_rfq_can_be_attached_to_the_request(): void
+    {
+        Storage::fake('local');
+        $pr = $this->request();
+        [$a, $b] = [$this->supplier('A Ltd'), $this->supplier('B Ltd')];
+        $pdf = fn ($name, $kb = 20) => UploadedFile::fake()->create($name, $kb, 'application/pdf');
+        $ask = fn (array $suppliers, array $extra = []) => $this->actingAs($this->officer)->post(route('admin.procurement.quotations.request', $pr), $extra + ['supplier_ids' => array_column($suppliers, 'id'), 'emails' => collect($suppliers)->mapWithKeys(fn ($s) => [$s->id => 'sales@supplier.test'])->all(), 'due_date' => now()->addWeek()->toDateString(), 'with_form' => '1']);
+        $attached = fn () => array_map(fn ($part) => $part->getFilename(), app('mailer')->getSymfonyTransport()->messages()->filter(fn ($m) => str_starts_with($m->getOriginalMessage()->getSubject(), "Request for quotation"))->last()->getOriginalMessage()->getAttachments());
+        $stored = fn () => count(Storage::disk('local')->allFiles('procurement/rfqs'));
+
+        $ask([$a], ['rfq_files' => [UploadedFile::fake()->create('bad.exe', 5)]])->assertSessionHasErrors('rfq_files.0');
+        $ask([$a], ['rfq_files' => [$pdf('1.pdf', 9000), $pdf('2.pdf', 9000)]])->assertSessionHasErrors('rfq_files');
+        $this->assertSame(0, $stored());
+
+        // Both suppliers get the files, which are stored once.
+        $ask([$a, $b], ['rfq_files' => [$pdf('Our RFQ.pdf'), $pdf('Drawings.pdf')]])->assertSessionHas('success');
+        $this->assertSame(['RFQ-PR-TEST-0001.pdf', 'Our RFQ.pdf', 'Drawings.pdf'], $attached());
+        $this->assertSame(2, $stored());
+        [$toA, $toB] = $pr->quotationRequests()->orderBy('supplier_id')->get()->all();
+        $this->actingAs($this->officer)->get(route('admin.procurement.quotations.index', $pr))->assertOk()->assertSee('Drawings.pdf');
+        $url = route('admin.procurement.quotations.request.document', [$toB, 0]);
+        $this->actingAs($this->officer)->get($url)->assertOk()->assertDownload('Our RFQ.pdf');
+        $this->actingAs($this->officer)->get(route('admin.procurement.quotations.request.document', [$toB, 5]))->assertNotFound();
+        $this->actingAs($this->staff())->get($url)->assertForbidden();
+
+        // Deleting one request keeps the files the other still uses.
+        $this->actingAs($this->officer)->delete(route('admin.procurement.quotations.request.destroy', $toA))->assertSessionHas('success');
+        $this->assertSame(2, $stored());
+
+        // Our RFQ alone replaces the earlier files; with no file the form always goes.
+        $ask([$b], ['rfq_files' => [$pdf('New.pdf')], 'with_form' => '0'])->assertSessionHas('success');
+        $this->assertSame(['New.pdf'], $attached());
+        $this->assertSame(1, $stored());
+        $ask([$b], ['with_form' => '0'])->assertSessionHas('success');
+        $this->assertSame(['RFQ-PR-TEST-0001.pdf'], $attached());
+        $this->assertSame(0, $stored());
+
+        // Nothing is kept when no email goes out.
+        config(['mail.default' => 'log']);
+        $ask([$a], ['rfq_files' => [$pdf('Lost.pdf')]])->assertSessionHas('error');
+        $this->assertSame(0, $stored());
+    }
+
     public function test_a_quotation_carries_several_documents(): void
     {
         Storage::fake('local');
@@ -561,11 +604,9 @@ class ProcurementEvaluationFlowTest extends TestCase
 
         $page = $this->actingAs($this->officer)->get(route('admin.procurement.dashboard'))->assertOk()
             ->assertSee('Western field visit')->assertDontSee('Unapproved idea')
-            ->assertSeeInOrder(['Purchase orders', 'Purchase order value', 'Delivered', 'Paid', 'Still to pay']);
+            ->assertSeeInOrder(['Purchase orders', 'Purchase order value', 'Delivery status', '1 of 4 delivered', 'Payment status', '1 of 4 paid'])->assertDontSee('Still to pay');
         $this->assertSame(4, $page->viewData('orderCount'));
         $this->assertEquals(['UGX' => 3000, 'USD' => 300], $page->viewData('orderValue'));
-        $this->assertEquals(['UGX' => 1400, 'USD' => 0], $page->viewData('paidValue'));
-        $this->assertEquals(['UGX' => 1600, 'USD' => 300], $page->viewData('unpaidValue'));
         $this->assertEquals(['delivered' => 1, 'overdue' => 1, 'partial' => 1, 'awaiting' => 1], $page->viewData('deliveryCounts')->all());
         $this->assertEquals(['paid' => 1, 'approved' => 1, 'part_paid' => 1, 'none' => 1], $page->viewData('paymentCounts')->all());
 

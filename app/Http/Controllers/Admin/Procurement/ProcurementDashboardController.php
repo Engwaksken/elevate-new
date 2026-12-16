@@ -43,8 +43,6 @@ class ProcurementDashboardController extends Controller
             'noteValue' => $this->money((clone $notes)->get(['currency', 'total_amount']), fn ($n) => (float) $n->total_amount),
             'orderCount' => $active->count(),
             'orderValue' => $this->money($active, fn ($o) => (float) $o->total_amount),
-            'paidValue' => $this->money($active, fn ($o) => $o->paidAmount()),
-            'unpaidValue' => $this->money($active, fn ($o) => max(0.0, (float) $o->total_amount - $o->paidAmount())),
             'deliveryCounts' => $active->countBy(fn ($o) => $o->deliveryStatus()),
             'paymentCounts' => $active->countBy(fn ($o) => $o->paymentStatus()),
             'orders' => new LengthAwarePaginator($shown->forPage($page, self::PER_PAGE), $shown->count(), self::PER_PAGE, $page, ['path' => $request->url(), 'query' => $request->query()]),
