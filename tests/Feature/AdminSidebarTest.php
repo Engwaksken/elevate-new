@@ -27,7 +27,7 @@ class AdminSidebarTest extends TestCase
                 'Workspace', 'Overview', 'My Work', 'Self-Service', 'Approvals &amp; Queues',
                 'Programme delivery', 'Programmes &amp; Projects', 'Learning', 'Participants',
                 'Monitoring &amp; evaluation', 'MEAL &amp; Reporting',
-                'Organisation', 'HR &amp; People', 'Finance &amp; Operations',
+                'Organisation', 'HR &amp; People', 'Procurement', 'Purchase Orders', 'Finance &amp; Operations',
                 'Administration', 'Users &amp; Access', 'Platform &amp; Settings', 'Account',
             ], false)
             ->getContent();

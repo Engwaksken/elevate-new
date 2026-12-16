@@ -150,7 +150,17 @@ class ProcurementEvaluationController extends Controller
             'award_justification' => ['required', 'string', 'max:5000'],
         ]);
 
-        DB::transaction(function () use ($purchaseRequest, &$evaluation, $data, $request) {
+        // A contract names the supplier: a signed one fixes the award, an unsigned one goes when the award moves.
+        $contract = $purchaseRequest->contract;
+        $moved = $contract && (int) $contract->quotation_id !== (int) $data['quotation_id'];
+        if ($moved && $contract->isSigned()) {
+            return back()->with('error', "Contract {$contract->contract_number} is signed, so the award cannot move to another supplier.");
+        }
+
+        DB::transaction(function () use ($purchaseRequest, &$evaluation, $data, $request, $contract, $moved) {
+            if ($moved) {
+                $contract->delete();
+            }
             $evaluation ??= $purchaseRequest->evaluation()->create(['title' => 'Award without committee scoring', 'created_by' => $request->user()->id]);
             $purchaseRequest->quotations()->update(['status' => 'not_selected']);
             $purchaseRequest->quotations()->whereKey($data['quotation_id'])->update(['status' => 'selected']);
@@ -171,7 +181,8 @@ class ProcurementEvaluationController extends Controller
         };
         $audit->log('procurement_evaluations', $action, $evaluation, [], $evaluation->fresh()->toArray());
 
-        return back()->with('success', 'Contract awarded. You can now raise the purchase order and send it to the supplier.');
+        return back()->with('success', 'Contract awarded. You can now prepare the contract document and raise the purchase order.'
+            .($moved ? " Contract {$contract->contract_number} was withdrawn".($contract->sent_at ? ': tell the first supplier not to sign it.' : '.') : ''));
     }
 
     /** Full procurement process report: request to payment. */
@@ -206,7 +217,7 @@ class ProcurementEvaluationController extends Controller
             'items', 'requester:id,name', 'approvals.user:id,name', 'activity:id,title,activity_code', 'budgetLine',
             'programme:id,name', 'project:id,name',
             'quotations.supplier', 'quotationRequests.supplier:id,name', 'evaluation.criteria', 'evaluation.evaluators.user:id,name', 'evaluation.evaluators.recommendedQuotation.supplier:id,name',
-            'evaluation.awardedQuotation.supplier', 'evaluation.awarder:id,name', 'evaluation.creator:id,name',
+            'contract', 'evaluation.awardedQuotation.supplier', 'evaluation.awarder:id,name', 'evaluation.creator:id,name',
             'purchaseOrders.supplier:id,name', 'purchaseOrders.receipts.receiver:id,name', 'purchaseOrders.receipts.items.orderItem',
             'purchaseOrders.vouchers.approver:id,name',
         ]);

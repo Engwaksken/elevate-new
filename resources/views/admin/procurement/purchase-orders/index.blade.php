@@ -17,7 +17,7 @@
 <div class="admin-panel">
 <form method="GET" class="admin-toolbar" data-auto-filter>
 <div class="search-box"><i class="fas fa-magnifying-glass"></i><input name="search" value="{{ request('search') }}" placeholder="Search PO number or supplier..."></div>
-<select name="status"><option value="">All statuses</option>@foreach(['issued','received','cancelled'] as $s)<option value="{{ $s }}" @selected(request('status')===$s)>{{ ucfirst($s) }}</option>@endforeach</select>
+<select name="status"><option value="">All statuses</option>@foreach(['issued','partially_received','received','cancelled'] as $s)<option value="{{ $s }}" @selected(request('status')===$s)>{{ ucfirst(str_replace('_',' ',$s)) }}</option>@endforeach</select>
 <select name="per_page">@foreach([10,20,25,50,100] as $n)<option value="{{ $n }}" @selected((int)request('per_page',20)===$n)>{{ $n }}/page</option>@endforeach</select>
 <button class="btn btn-primary btn-sm">Apply</button><a href="{{ route('admin.procurement.purchase-orders.index') }}" class="btn btn-outline btn-sm">Reset</a>
 </form>
@@ -35,7 +35,7 @@
 <td><span class="status-chip {{ $po->status }}">{{ ucfirst(str_replace('_',' ',$po->status)) }}</span><small class="admin-cell-hint">{{ $po->sent_at ? 'LPO sent '.$po->sent_at->format('d M Y') : 'LPO not sent' }}</small></td>
 <td class="table-actions"><div class="action-group"><a class="btn-icon" href="{{ route('admin.procurement.purchase-orders.pdf', $po) }}" aria-label="Download LPO {{ $po->po_number }}" title="Download LPO"><i class="fas fa-file-pdf" aria-hidden="true"></i></a>
 @if($canSend && ! in_array($po->status, ['draft', 'cancelled'], true))<button type="button" class="btn btn-outline btn-sm" data-modal-open="sendPO{{ $po->id }}"><i class="fas fa-paper-plane" aria-hidden="true"></i> Send LPO</button>@endif
-@if($po->status==='issued')<button type="button" class="btn btn-outline btn-sm" data-modal-open="receivePO{{ $po->id }}"><i class="fas fa-box-open"></i> Receive</button>@endif</div></td>
+@if(in_array($po->status,['issued','partially_received'],true))<button type="button" class="btn btn-outline btn-sm" data-modal-open="receivePO{{ $po->id }}"><i class="fas fa-box-open"></i> Receive</button>@endif</div></td>
 </tr>
 @if($po->items->count())
 <tr><td colspan="7"><details><summary><strong>View PO items</strong></summary>
@@ -75,7 +75,7 @@
 <div class="eh-modal-footer"><button type="button" class="btn btn-outline" data-modal-close>Cancel</button><button class="btn btn-primary">{{ $po->sent_at ? 'Send again' : 'Send LPO' }}</button></div>
 </form></div></div>
 @endif
-@if($po->status==='issued')
+@if(in_array($po->status,['issued','partially_received'],true))
 <div class="eh-modal" id="receivePO{{ $po->id }}" aria-hidden="true"><div class="eh-modal-dialog eh-modal-lg">
 <div class="eh-modal-header"><div><h2>Receive Goods</h2><p>{{ $po->po_number }}</p></div><button type="button" class="eh-modal-close" data-modal-close><i class="fas fa-xmark"></i></button></div>
 <form method="POST" action="{{ route('admin.procurement.receipts.store',$po) }}">@csrf
@@ -87,11 +87,12 @@
 </div>
 <div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Item</th><th>Ordered</th><th>Received</th><th>Accepted</th><th>Rejected</th><th>Condition Notes</th></tr></thead><tbody>
 @foreach($po->items as $i=>$item)
+@php $left=max(0,round((float)$item->quantity-$item->accepted(),2)); @endphp
 <tr>
 <td>{{ $item->item_name }}<input type="hidden" name="items[{{ $i }}][purchase_order_item_id]" value="{{ $item->id }}"></td>
-<td>{{ $item->quantity }}</td>
-<td><input type="number" step=".01" min="0" name="items[{{ $i }}][quantity_received]" value="{{ $item->quantity }}" required></td>
-<td><input type="number" step=".01" min="0" name="items[{{ $i }}][quantity_accepted]" value="{{ $item->quantity }}" required></td>
+<td>{{ $item->quantity }}@if($item->accepted()>0)<small class="admin-cell-hint">{{ $item->accepted() }} accepted before</small>@endif</td>
+<td><input type="number" step=".01" min="0" name="items[{{ $i }}][quantity_received]" value="{{ $left }}" required></td>
+<td><input type="number" step=".01" min="0" name="items[{{ $i }}][quantity_accepted]" value="{{ $left }}" required></td>
 <td><input type="number" step=".01" min="0" name="items[{{ $i }}][quantity_rejected]" value="0"></td>
 <td><input name="items[{{ $i }}][condition_notes]"></td>
 </tr>

@@ -29,6 +29,7 @@ class PurchaseRequest extends Model
     public function approvals(){ return $this->hasMany(PurchaseRequestApproval::class); }
     public function quotations(){ return $this->hasMany(Quotation::class); }
     public function quotationRequests(){ return $this->hasMany(QuotationRequest::class); }
+    public function contract(){ return $this->hasOne(ProcurementContract::class); }
     public function evaluation(){ return $this->hasOne(ProcurementEvaluation::class); }
     public function purchaseOrders(){ return $this->hasMany(PurchaseOrder::class); }
     public function activity(){ return $this->belongsTo(Activity::class); }

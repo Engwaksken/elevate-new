@@ -1158,6 +1158,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff'])->group(fun
 
 Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff'])->group(function () {
     Route::prefix('procurement')->name('procurement.')->group(function () {
+        Route::get('/',\App\Http\Controllers\Admin\Procurement\ProcurementDashboardController::class)->middleware('permission:procurement.view')->name('dashboard');
         Route::get('/suppliers',[SupplierController::class,'index'])->middleware('permission:procurement.view')->name('suppliers.index');
         Route::delete('/suppliers/bulk-delete',[SupplierController::class,'bulkDestroy'])->middleware('permission:procurement.create')->name('suppliers.bulk-destroy');
         // Administrators and procurement officers add and edit suppliers; pre-qualifying needs procurement.approve.
@@ -1191,6 +1192,15 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff'])->group(fun
             Route::delete('/evaluators/{evaluator}','removeEvaluator')->middleware('permission:procurement.create')->name('evaluations.evaluators.destroy');
             Route::get('/requests/{purchaseRequest}/evaluation-report','evaluationReport')->middleware('permission:procurement.view')->name('evaluations.report');
             Route::get('/requests/{purchaseRequest}/report','report')->middleware('permission:procurement.view')->name('report');
+        });
+
+        // Contract with the awarded supplier, printed or emailed for signing.
+        Route::controller(\App\Http\Controllers\Admin\Procurement\ProcurementContractController::class)->group(function () {
+            Route::post('/requests/{purchaseRequest}/contract','save')->middleware('permission:procurement.approve')->name('contracts.save');
+            Route::get('/contracts/{contract}/pdf','pdf')->middleware('permission:procurement.view')->name('contracts.pdf');
+            Route::post('/contracts/{contract}/send','send')->middleware(['permission:procurement.approve','throttle:10,1,supplier-contracts'])->name('contracts.send');
+            Route::post('/contracts/{contract}/signed','signed')->middleware('permission:procurement.approve')->name('contracts.signed');
+            Route::get('/contracts/{contract}/signed-copy','signedCopy')->middleware('permission:procurement.view')->name('contracts.signed-copy');
         });
 
         Route::get('/purchase-orders',[PurchaseOrderController::class,'index'])->middleware('permission:procurement.view')->name('purchase-orders.index');

@@ -32,6 +32,11 @@ class FinanceNumbers
         return $this->next('payroll_runs', 'reference', 'PAY');
     }
 
+    public function contract(): string
+    {
+        return $this->next('procurement_contracts', 'contract_number', 'CON');
+    }
+
     private function next(string $table, string $column, string $prefix): string
     {
         $stem = $prefix.'-'.now()->format('Y').'-';

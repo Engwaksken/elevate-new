@@ -41,7 +41,7 @@ class QuotationController extends Controller
             ], ['Purchase Request' => $purchaseRequest->request_number]);
         }
 
-        $purchaseRequest->load(['quotations.supplier', 'quotationRequests.supplier', 'items', 'requester:id,name', 'evaluation.criteria', 'evaluation.evaluators.user:id,name,email', 'purchaseOrders']);
+        $purchaseRequest->load(['quotations.supplier', 'quotationRequests.supplier', 'items', 'requester:id,name', 'evaluation.criteria', 'evaluation.evaluators.user:id,name,email', 'purchaseOrders', 'contract']);
         $evaluation = $purchaseRequest->evaluation;
 
         return view('admin.procurement.quotations.index', [

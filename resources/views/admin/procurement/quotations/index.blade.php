@@ -11,6 +11,7 @@
     $po = $purchaseRequest->purchaseOrders->first();
     // Scoring is optional. Once a committee is scoring, only administrators can award before it is closed.
     $canAward = $canApprove && ! $po && $purchaseRequest->quotations->isNotEmpty() && ($user->isSuperAdmin() || $status !== 'open');
+    $supplierEmail = $awarded ? ($awarded->supplier?->email ?: $purchaseRequest->quotationRequests->firstWhere('supplier_id', $awarded->supplier_id)?->sent_to) : null;
     $scored = ($results['submitted'] ?? 0) > 0;
     $canRequest = $canCreate && $editable && in_array($purchaseRequest->status, \App\Models\PurchaseRequest::SOURCING_STATUSES, true);
     $awardRows = $results['rows'] ?? $purchaseRequest->quotations->map(fn ($q) => ['quotation' => $q, 'rank' => null]);
@@ -219,6 +220,7 @@
         <button class="btn btn-primary btn-sm"><i class="fas fa-award" aria-hidden="true"></i> {{ $awarded ? 'Change award' : 'Award contract' }}</button>
     </form>
     @endif
+    @if($awarded)@include('admin.procurement.partials.contract-panel')@endif
 </section>
 @endif
 
@@ -242,7 +244,7 @@
             <input type="hidden" name="currency" value="{{ $awarded->currency }}">
             <label>Order date <input type="date" name="order_date" value="{{ now()->format('Y-m-d') }}" required></label>
             <label>Expected delivery <input type="date" name="expected_delivery_date"></label>
-            <label>Supplier email <input type="email" name="supplier_email" value="{{ $awarded->supplier?->email ?: $purchaseRequest->quotationRequests->firstWhere('supplier_id', $awarded->supplier_id)?->sent_to }}" maxlength="190"></label>
+            <label>Supplier email <input type="email" name="supplier_email" value="{{ $supplierEmail }}" maxlength="190"></label>
             <label class="modal-check"><input type="checkbox" name="send_to_supplier" value="1" checked> <span>Email the LPO to the supplier now</span></label>
             <button class="btn btn-primary btn-sm"><i class="fas fa-file-invoice" aria-hidden="true"></i> Raise purchase order</button>
         </form>

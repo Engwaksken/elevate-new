@@ -325,11 +325,21 @@
             ],
         ],
         [
-            'label' => 'Finance & Operations',
+            'label' => 'Procurement',
             'colour' => 'procurement',
             'section' => 'Organisation',
             'items' => [
-                ['route' => 'admin.procurement.requests.index', 'label' => 'Procurement', 'icon' => 'fa-cart-shopping', 'permissions' => ['procurement.view'], 'active' => ['admin.procurement.*'], 'keywords' => 'purchase requests suppliers quotations orders receipts'],
+                ['route' => 'admin.procurement.dashboard', 'label' => 'Procurement Dashboard', 'icon' => 'fa-gauge-high', 'permissions' => ['procurement.view'], 'active' => ['admin.procurement.dashboard'], 'keywords' => 'concept notes approved delivery payment status order value'],
+                ['route' => 'admin.procurement.requests.index', 'label' => 'Purchase Requests', 'icon' => 'fa-cart-shopping', 'permissions' => ['procurement.view'], 'active' => ['admin.procurement.requests.*', 'admin.procurement.quotations.*', 'admin.procurement.report'], 'keywords' => 'procurement quotations evaluation award contract sourcing rfq'],
+                ['route' => 'admin.procurement.suppliers.index', 'label' => 'Suppliers', 'icon' => 'fa-truck-field', 'permissions' => ['procurement.view'], 'active' => ['admin.procurement.suppliers.*'], 'keywords' => 'vendors pre-qualify'],
+                ['route' => 'admin.procurement.purchase-orders.index', 'label' => 'Purchase Orders', 'icon' => 'fa-file-invoice', 'permissions' => ['procurement.view'], 'active' => ['admin.procurement.purchase-orders.*'], 'keywords' => 'lpo receipts goods received delivery'],
+            ],
+        ],
+        [
+            'label' => 'Finance & Operations',
+            'colour' => 'assets',
+            'section' => 'Organisation',
+            'items' => [
                 ['route' => 'admin.finance.budget-lines.index', 'label' => 'Budget Lines', 'icon' => 'fa-scale-unbalanced', 'permissions' => ['finance.view', 'finance.manage', 'finance.approve'], 'active' => ['admin.finance.budget-lines.*'], 'keywords' => 'activity budget workplan costing available spent committed'],
                 ['route' => 'admin.finance.requisitions.index', 'label' => 'Requisitions', 'icon' => 'fa-file-invoice-dollar', 'permissions' => ['finance.view', 'finance.manage', 'finance.approve'], 'active' => ['admin.finance.requisitions.*'], 'keywords' => 'finance cash advance reimbursement payment request approve'],
                 ['route' => 'admin.finance.vouchers.index', 'label' => 'Payment Vouchers', 'icon' => 'fa-receipt', 'permissions' => ['finance.view', 'finance.manage', 'finance.approve'], 'active' => ['admin.finance.vouchers.*'], 'keywords' => 'finance pay payment voucher pv cheque bank'],

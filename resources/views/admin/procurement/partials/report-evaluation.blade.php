@@ -42,5 +42,6 @@
     <tr><th>Awarded to</th><td>{{ $evaluation->awardedQuotation->supplier?->name }}</td><th>Amount</th><td>{{ $money($evaluation->awardedQuotation->total_amount, $evaluation->awardedQuotation->currency) }}</td></tr>
     <tr><th>Awarded by</th><td>{{ $evaluation->awarder?->name ?? '-' }}</td><th>Date</th><td>{{ $evaluation->awarded_at?->format('d M Y') ?? '-' }}</td></tr>
     <tr><th>Justification</th><td colspan="3">{{ $evaluation->award_justification }}</td></tr>
+    @if($pr->contract)<tr><th>Contract</th><td>{{ $pr->contract->contract_number }}</td><th>Contract status</th><td>{{ $pr->contract->status()[0] }}</td></tr>@endif
 </table>
 @else<p class="rpt-muted">Not awarded yet.</p>@endif

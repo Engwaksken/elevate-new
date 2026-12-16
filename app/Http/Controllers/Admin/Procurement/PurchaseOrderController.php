@@ -17,7 +17,7 @@ class PurchaseOrderController extends Controller
     use ExportsTables;
     public function index(Request $request)
     {
-        $query=PurchaseOrder::with(['supplier','items'])->latest();
+        $query=PurchaseOrder::with(['supplier','items.receiptItems'])->latest();
 
         if($search=trim((string)$request->get('search'))){
             $query->where(function($q) use($search){

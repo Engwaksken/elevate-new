@@ -338,6 +338,126 @@ class ProcurementEvaluationFlowTest extends TestCase
         $this->actingAs($this->officer)->get(route('admin.procurement.evaluations.report', $pr))->assertSessionHas('error');
     }
 
+    private function award(PurchaseRequest $pr, Quotation $quote): void
+    {
+        $this->actingAs($this->officer)->post(route('admin.procurement.evaluations.award', $pr), ['quotation_id' => $quote->id, 'award_justification' => 'Best price.'])->assertSessionHas('success');
+    }
+
+    public function test_a_contract_is_prepared_sent_signed_and_locked(): void
+    {
+        Storage::fake('local');
+        $pr = $this->request();
+        $quote = $this->quote($pr, $this->supplier('Strong Ltd'), 900000);
+        $other = $this->quote($pr, $this->supplier('Other Ltd'), 950000);
+        $save = route('admin.procurement.contracts.save', $pr);
+        $data = ['contract_date' => now()->toDateString(), 'delivery_date' => now()->addWeeks(2)->toDateString(), 'delivery_place' => 'Bukoto office', 'payment_terms' => 'Within 30 days.', 'terms' => "First clause.\n\nSecond clause.", 'signatory_name' => 'Dora Director', 'signatory_title' => 'Executive Director'];
+
+        $this->actingAs($this->officer)->post($save, $data)->assertSessionHas('error');
+        $this->award($pr, $quote);
+        $this->actingAs($this->officer)->get(route('admin.procurement.quotations.index', $pr))->assertOk()->assertSee('Prepare contract')->assertSee('laws of Uganda');
+        $this->actingAs($this->staff('accountant'))->post($save, $data)->assertForbidden();
+        $this->actingAs($this->officer)->post($save, ['delivery_date' => now()->subDay()->toDateString()] + $data)->assertSessionHasErrors('delivery_date');
+        $this->actingAs($this->officer)->post($save, $data)->assertSessionHas('success');
+
+        $contract = $pr->contract()->sole();
+        $this->assertStringStartsWith('CON-', $contract->contract_number);
+        $this->assertSame(['First clause.', 'Second clause.'], $contract->clauses());
+        $html = view('admin.procurement.contract-pdf', compact('contract'))->render();
+        foreach (['Strong Ltd', 'Laptop', 'UGX 900,000.00', 'Bukoto office', 'Second clause.', 'Dora Director'] as $text) {
+            $this->assertStringContainsString($text, $html);
+        }
+        $this->assertStringNotContainsString('500,000', $html);
+        $this->assertStringStartsWith('%PDF', $this->actingAs($this->officer)->get(route('admin.procurement.contracts.pdf', $contract))->assertOk()->getContent());
+
+        // Emailed for signing; changing the text afterwards means sending it again.
+        $send = route('admin.procurement.contracts.send', $contract);
+        $this->actingAs($this->officer)->post($send, ['supplier_email' => 'sales@strong.test'])->assertSessionHas('success');
+        $this->assertSame('sales@strong.test', $contract->fresh()->sent_to);
+        $this->actingAs($this->officer)->post($save, $data)->assertSessionHas('success');
+        $this->assertNull($contract->fresh()->sent_at);
+        config(['mail.default' => 'log']);
+        $this->actingAs($this->officer)->post($send, ['supplier_email' => 'sales@strong.test'])->assertSessionHas('error');
+        $this->assertNull($contract->fresh()->sent_at);
+
+        // Moving the award withdraws an unsigned contract.
+        $this->award($pr, $other);
+        $this->assertNull($pr->contract()->first());
+        $this->actingAs($this->officer)->post($save, $data);
+        $contract = $pr->contract()->sole();
+        $this->assertSame($other->id, (int) $contract->quotation_id);
+
+        // The signed copy locks the contract and the award.
+        $this->actingAs($this->officer)->post(route('admin.procurement.contracts.signed', $contract), ['signed_on' => now()->toDateString(), 'signed_document' => UploadedFile::fake()->create('signed.pdf', 20, 'application/pdf')])->assertSessionHas('success');
+        $this->assertTrue($contract->fresh()->isSigned());
+        $this->actingAs($this->officer)->get(route('admin.procurement.contracts.signed-copy', $contract))->assertOk();
+        $this->actingAs($this->staff())->get(route('admin.procurement.contracts.signed-copy', $contract))->assertForbidden();
+        $this->actingAs($this->officer)->post($save, $data)->assertSessionHas('error');
+        $this->actingAs($this->officer)->post(route('admin.procurement.evaluations.award', $pr), ['quotation_id' => $quote->id, 'award_justification' => 'x'])->assertSessionHas('error');
+        $this->actingAs($this->officer)->get(route('admin.procurement.quotations.index', $pr))->assertOk()->assertSee('Signed copy')->assertDontSee('Save contract');
+        $this->actingAs($this->officer)->get(route('admin.procurement.report', $pr))->assertOk()->assertSee($contract->contract_number);
+    }
+
+    private function order(string $number, array $attributes = []): PurchaseOrder
+    {
+        $pr = $this->request('PR-'.$number);
+        $pr->update(['status' => 'ordered']);
+        $order = PurchaseOrder::create($attributes + ['po_number' => $number, 'purchase_request_id' => $pr->id, 'supplier_id' => $this->supplier('Supplier '.$number)->id, 'order_date' => now(), 'subtotal' => 1000, 'total_amount' => 1000, 'currency' => 'UGX', 'status' => 'issued']);
+        $order->items()->create(['item_name' => 'Laptop', 'quantity' => 2, 'unit_price' => 500, 'line_total' => 1000]);
+
+        return $order;
+    }
+
+    public function test_an_order_is_delivered_only_when_everything_is_accepted(): void
+    {
+        $order = $this->order('PO-A');
+        $item = $order->items()->sole();
+        $receive = fn ($quantity) => $this->actingAs($this->officer)->post(route('admin.procurement.receipts.store', $order), ['received_date' => now()->toDateString(), 'items' => [['purchase_order_item_id' => $item->id, 'quantity_received' => $quantity, 'quantity_accepted' => $quantity]]]);
+
+        $receive(1)->assertSessionHas('success');
+        $this->assertSame('partially_received', $order->fresh()->status);
+        $this->assertSame('partial', $order->fresh()->deliveryStatus());
+        $this->assertSame('ordered', $order->purchaseRequest->fresh()->status);
+        $this->actingAs($this->officer)->get(route('admin.procurement.purchase-orders.index'))->assertOk()->assertSee('1 accepted before')->assertSee('receivePO'.$order->id);
+
+        $this->travel(5)->seconds();
+        $receive(1)->assertSessionHas('success');
+        $this->assertSame('received', $order->fresh()->status);
+        $this->assertSame('received', $order->purchaseRequest->fresh()->status);
+        $receive(1)->assertSessionHas('error');
+    }
+
+    public function test_the_procurement_dashboard_shows_orders_delivery_payment_and_concept_notes(): void
+    {
+        $paid = $this->order('PO-PAID', ['status' => 'received']);
+        $late = $this->order('PO-LATE', ['expected_delivery_date' => now()->subDays(3)]);
+        $part = $this->order('PO-PART', ['status' => 'partially_received']);
+        $this->order('PO-GONE', ['status' => 'cancelled']);
+        $this->order('PO-USD', ['currency' => 'USD', 'total_amount' => 300]);
+        $voucher = fn ($order, $status, $amount) => \App\Models\PaymentVoucher::create(['voucher_number' => 'PV-'.$order->po_number.$status, 'payee_name' => 'x', 'description' => 'x', 'amount' => $amount, 'currency' => 'UGX', 'voucher_date' => now(), 'status' => $status, 'purchase_order_id' => $order->id, 'prepared_by' => $this->officer->id]);
+        $voucher($paid, 'paid', 1000);
+        $voucher($late, 'cancelled', 1000);
+        $voucher($late, 'approved', 1000);
+        $voucher($part, 'paid', 400);
+        foreach (['approved' => 'Western field visit', 'submitted' => 'Unapproved idea'] as $status => $title) {
+            \App\Models\ConceptNote::create(['reference_number' => 'CN-'.$status, 'title' => $title, 'author_user_id' => $this->officer->id, 'status' => $status, 'total_amount' => 5000, 'reviewed_at' => now(), 'sections' => []]);
+        }
+
+        $page = $this->actingAs($this->officer)->get(route('admin.procurement.dashboard'))->assertOk()
+            ->assertSee('Western field visit')->assertDontSee('Unapproved idea')
+            ->assertSeeInOrder(['Purchase orders', 'Purchase order value', 'Delivered', 'Paid', 'Still to pay']);
+        $this->assertSame(4, $page->viewData('orderCount'));
+        $this->assertEquals(['UGX' => 3000, 'USD' => 300], $page->viewData('orderValue'));
+        $this->assertEquals(['UGX' => 1400, 'USD' => 0], $page->viewData('paidValue'));
+        $this->assertEquals(['UGX' => 1600, 'USD' => 300], $page->viewData('unpaidValue'));
+        $this->assertEquals(['delivered' => 1, 'overdue' => 1, 'partial' => 1, 'awaiting' => 1], $page->viewData('deliveryCounts')->all());
+        $this->assertEquals(['paid' => 1, 'approved' => 1, 'part_paid' => 1, 'none' => 1], $page->viewData('paymentCounts')->all());
+
+        $this->actingAs($this->officer)->get(route('admin.procurement.dashboard', ['delivery' => 'overdue']))->assertOk()->assertSee('PO-LATE')->assertDontSee('PO-PAID');
+        $this->actingAs($this->officer)->get(route('admin.procurement.dashboard', ['payment' => 'paid']))->assertOk()->assertSee('PO-PAID')->assertDontSee('PO-LATE');
+        $this->actingAs($this->officer)->get(route('admin.procurement.dashboard', ['year' => now()->year - 1]))->assertOk()->assertDontSee('PO-PAID');
+        $this->actingAs($this->staff('hr'))->get(route('admin.procurement.dashboard'))->assertForbidden();
+    }
+
     public function test_plain_staff_cannot_run_evaluations_or_award(): void
     {
         $pr = $this->request();
