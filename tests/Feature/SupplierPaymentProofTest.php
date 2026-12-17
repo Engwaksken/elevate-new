@@ -154,7 +154,7 @@ class SupplierPaymentProofTest extends TestCase
 
     public function test_the_dashboard_has_tabs_for_the_persons_roles_only(): void
     {
-        $routes = ['admin.procurement.dashboard', 'admin.hr.dashboard', 'admin.projects.dashboard', 'admin.meal.dashboard', 'admin.learning.dashboard', 'admin.executive-dashboard'];
+        $routes = ['admin.administration.dashboard', 'admin.procurement.dashboard', 'admin.hr.dashboard', 'admin.projects.dashboard', 'admin.meal.dashboard', 'admin.learning.dashboard', 'admin.compliance.dashboard', 'admin.assets.dashboard', 'admin.executive-dashboard'];
         $tabs = fn (User $user) => array_slice(array_column(\App\Support\DashboardAreas::for($user), 'route'), 1);
 
         $this->assertSame(['admin.procurement.dashboard'], $tabs($this->officer));

@@ -13,12 +13,15 @@ final class DashboardAreas
 {
     /** key => [route, label, icon, any of these permissions, role workspaces that get the tab] */
     private const AREAS = [
+        'administration' => ['admin.administration.dashboard', 'Administration', 'fa-building', ['reports.view', 'finance.view', 'hr.view', 'procurement.view'], ['admin', 'operations']],
         'procurement' => ['admin.procurement.dashboard', 'Procurement', 'fa-cart-shopping', ['procurement.view'], ['admin', 'procurement', 'finance', 'operations']],
         'hr' => ['admin.hr.dashboard', 'Human Resources', 'fa-people-roof', ['hr.view'], ['admin', 'hr', 'operations']],
         'projects' => ['admin.projects.dashboard', 'Projects', 'fa-diagram-project', ['programmes.view'], ['admin', 'programmes', 'programmeOfficer', 'meal', 'operations']],
         'meal' => ['admin.meal.dashboard', 'MEAL', 'fa-bullseye', ['meal.view'], ['admin', 'programmes', 'programmeOfficer', 'meal']],
         'learning' => ['admin.learning.dashboard', 'Learning', 'fa-chart-pie', \App\Http\Controllers\Admin\LearningDashboardController::PERMISSIONS, ['admin', 'programmes', 'programmeOfficer', 'meal']],
-        'executive' => ['admin.executive-dashboard', 'Organisation', 'fa-building-columns', ['reports.view'], ['admin', 'programmes', 'meal', 'operations']],
+        'compliance' => ['admin.compliance.dashboard', 'Compliance & Risks', 'fa-shield-halved', ['reports.view', 'finance.view', 'hr.view', 'procurement.view'], ['admin', 'operations']],
+        'assets' => ['admin.assets.dashboard', 'Assets', 'fa-laptop', ['assets.view'], ['admin', 'operations', 'assets']],
+        'executive' => ['admin.executive-dashboard', 'Executive Dashboard', 'fa-building-columns', ['reports.view'], ['admin', 'programmes', 'meal', 'operations']],
     ];
 
     /** @return list<array{route:string,label:string,icon:string}> */

@@ -1241,6 +1241,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff'])->group(fun
     }
 
     Route::prefix('assets')->name('assets.')->group(function () {
+        Route::get('/dashboard', [\App\Http\Controllers\Admin\OperationsDashboardController::class, 'assets'])->middleware('permission:assets.view')->name('dashboard');
         Route::get('/',[AssetController::class,'index'])->middleware('permission:assets.view')->name('index');
         Route::delete('/bulk-delete',[AssetController::class,'bulkDestroy'])->middleware('permission:assets.manage')->name('bulk-destroy');
         Route::post('/',[AssetController::class,'store'])->middleware('permission:assets.manage')->name('store');
@@ -1260,6 +1261,9 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff'])->group(fun
 });
 
 Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff'])->group(function () {
+    // Open to whoever is offered the tab (App\Support\DashboardAreas), checked in the controller.
+    Route::get('/administration-dashboard', [\App\Http\Controllers\Admin\OperationsDashboardController::class, 'administration'])->name('administration.dashboard');
+    Route::get('/compliance-dashboard', [\App\Http\Controllers\Admin\OperationsDashboardController::class, 'compliance'])->name('compliance.dashboard');
     Route::get('/executive-dashboard', [ExecutiveDashboardController::class, 'index'])
         ->middleware('permission:reports.view')->name('executive-dashboard');
 

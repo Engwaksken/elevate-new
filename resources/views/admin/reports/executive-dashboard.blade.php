@@ -8,6 +8,7 @@
 <h1>Executive Dashboard</h1>
 <p>Organisation-wide operational snapshot across programmes, learning, mentorship, jobs, MEAL, HR, assets and procurement.</p>
 </div>
+<div class="admin-page-actions"><a class="btn btn-primary" href="#donors"><i class="fas fa-hand-holding-dollar" aria-hidden="true"></i> Donor reporting</a></div>
 </div>
 
 @php
@@ -50,6 +51,8 @@ $groups=[
 </div>
 </section>
 @endforeach
+
+@include('admin.reports._donors')
 
 <div class="admin-panel">
 <div class="admin-panel-head"><div><h2>Quick Management Access</h2><p>Open the main administration areas from one place.</p></div></div>
