@@ -97,6 +97,12 @@ Route::middleware(['auth', 'staff'])
         Route::post('/', [\App\Http\Controllers\Staff\StaffKpiController::class, 'store'])->name('store');
         Route::post('/submit', [\App\Http\Controllers\Staff\StaffKpiController::class, 'submit'])->name('submit');
         Route::post('/review/{employee}', [\App\Http\Controllers\Staff\StaffKpiController::class, 'review'])->name('review');
+        // Supervisors (their team), HR and administrators (all staff) set KPIs for others.
+        Route::get('/staff', [\App\Http\Controllers\Staff\StaffKpiManagementController::class, 'index'])->name('staff.index');
+        Route::get('/staff/{employee}', [\App\Http\Controllers\Staff\StaffKpiManagementController::class, 'show'])->whereNumber('employee')->name('staff.show');
+        Route::post('/staff/{employee}', [\App\Http\Controllers\Staff\StaffKpiManagementController::class, 'store'])->whereNumber('employee')->name('staff.store');
+        Route::put('/staff/kpi/{kpi}', [\App\Http\Controllers\Staff\StaffKpiManagementController::class, 'update'])->name('staff.update');
+        Route::delete('/staff/kpi/{kpi}', [\App\Http\Controllers\Staff\StaffKpiManagementController::class, 'destroy'])->name('staff.destroy');
         Route::put('/{kpi}/target', [\App\Http\Controllers\Staff\StaffKpiController::class, 'updateStaffTarget'])->name('target.update');
         Route::post('/quarters/{cycle}/start', [\App\Http\Controllers\Staff\StaffKpiController::class, 'startQuarter'])->name('quarters.start');
         Route::post('/appraisals/{appraisal}/import', [\App\Http\Controllers\Staff\StaffKpiController::class, 'import'])->name('appraisals.import');

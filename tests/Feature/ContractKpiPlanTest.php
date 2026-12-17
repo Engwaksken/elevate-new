@@ -211,6 +211,75 @@ class ContractKpiPlanTest extends TestCase
         $this->actingAs($other)->post(route('staff.kpis.appraisals.import', $appraisal))->assertForbidden();
     }
 
+    private function kpiData(array $extra = []): array
+    {
+        return $extra + ['kra' => 'Reporting', 'title' => 'Monthly reports', 'target' => '12', 'unit' => 'reports', 'weight' => 50];
+    }
+
+    private function withRole(string $slug): User
+    {
+        $user = User::factory()->create(['user_type' => 'staff', 'status' => 'active']);
+        $user->roles()->attach(\App\Models\Role::firstOrCreate(['slug' => $slug], ['name' => $slug]));
+
+        return $user;
+    }
+
+    public function test_supervisor_hr_and_administrator_set_kpis_for_staff_already_approved(): void
+    {
+        foreach ([$this->supervisor, $this->withRole('hr'), $this->withRole('administrator')] as $i => $manager) {
+            $this->actingAs($manager)->get(route('staff.kpis.staff.index'))->assertOk()->assertSee('Olivia Officer');
+            $this->actingAs($manager)->post(route('staff.kpis.staff.store', $this->employee), $this->kpiData(['title' => "KPI $i", 'contract_id' => $this->contract->id]))
+                ->assertSessionHasNoErrors()->assertRedirect();
+
+            $kpi = StaffKpi::where('title', "KPI $i")->sole();
+            $this->assertEquals(['approved', $manager->id, $this->contract->id, $this->employee->id],
+                [$kpi->status, $kpi->reviewed_by, $kpi->employment_contract_id, $kpi->employee_id]);
+
+            $this->actingAs($manager)->put(route('staff.kpis.staff.update', $kpi), $this->kpiData(['title' => "KPI $i changed"]))->assertSessionHasNoErrors();
+            $this->assertSame("KPI $i changed", $kpi->fresh()->title);
+            $this->actingAs($manager)->get(route('staff.kpis.staff.show', $this->employee))->assertOk()->assertSee("KPI $i changed");
+            $this->actingAs($manager)->delete(route('staff.kpis.staff.destroy', $kpi))->assertRedirect();
+            $this->assertModelMissing($kpi);
+        }
+
+        $this->assertTrue(UserNotification::where('user_id', $this->staff->id)->where('title', 'A KPI was set for you')->exists());
+    }
+
+    public function test_saving_a_submitted_kpi_for_staff_approves_it(): void
+    {
+        $this->addKpi('Reporting', 'Monthly reports', 100);
+        $this->actingAs($this->staff)->post(route('staff.kpis.submit'));
+
+        $this->actingAs($this->supervisor)->put(route('staff.kpis.staff.update', StaffKpi::sole()), $this->kpiData())->assertSessionHasNoErrors();
+        $this->assertSame('approved', StaffKpi::sole()->status);
+    }
+
+    public function test_others_and_managers_themselves_cannot_set_kpis_without_approval(): void
+    {
+        $hr = $this->withRole('hr');
+        $hrEmployee = Employee::create(['user_id' => $hr->id, 'employee_number' => 'EMP-20']);
+        $this->actingAs($hr)->post(route('staff.kpis.staff.store', $hrEmployee), $this->kpiData())->assertForbidden();
+        $this->actingAs($this->supervisor)->post(route('staff.kpis.staff.store', $hrEmployee), $this->kpiData())->assertForbidden();
+        $this->actingAs($this->supervisor)->get(route('staff.kpis.staff.index'))->assertDontSee('EMP-20');
+
+        $this->addKpi('Reporting', 'Monthly reports', 100);
+        $this->actingAs($this->staff)->get(route('staff.kpis.staff.index'))->assertForbidden();
+        $this->actingAs($this->staff)->get(route('staff.kpis.index'))->assertOk()->assertDontSee('Set staff KPIs');
+        $this->actingAs($this->staff)->post(route('staff.kpis.staff.store', $this->employee), $this->kpiData())->assertForbidden();
+        $this->actingAs($this->staff)->put(route('staff.kpis.staff.update', StaffKpi::sole()), $this->kpiData())->assertForbidden();
+        $this->actingAs($this->staff)->delete(route('staff.kpis.staff.destroy', StaffKpi::sole()))->assertForbidden();
+        $this->assertSame('draft', StaffKpi::sole()->status);
+    }
+
+    public function test_a_refused_staff_kpi_keeps_what_was_typed(): void
+    {
+        $page = route('staff.kpis.staff.show', $this->employee);
+        $this->actingAs($this->supervisor)->from($page)->post(route('staff.kpis.staff.store', $this->employee), $this->kpiData(['title' => 'Kept title', 'weight' => '500']))
+            ->assertSessionHasErrors('weight');
+        $this->get($page)->assertOk()->assertSee('value="Kept title"', false)->assertSee('data-modal-autoopen', false);
+        $this->assertSame(0, StaffKpi::count());
+    }
+
     public function test_staff_without_an_employee_record_see_guidance(): void
     {
         $newcomer = User::factory()->create(['user_type' => 'staff', 'status' => 'active']);

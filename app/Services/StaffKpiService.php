@@ -262,8 +262,7 @@ class StaffKpiService
 
     public function canManageStaffTargets(User $user): bool
     {
-        return $user->hasPermission('appraisals.manage')
-            || $user->hasRole(['hr', 'administrator', 'super-administrator', 'super-admin'])
+        return $this->managesAllStaff($user)
             || $this->tasks->teamMemberIds($user)->isNotEmpty();
     }
 
@@ -271,8 +270,7 @@ class StaffKpiService
     {
         $query = StaffKpi::query()->with(['employee.user', 'contract'])->orderBy('employee_id')->orderBy('position');
 
-        if ($user->hasPermission('appraisals.manage')
-            || $user->hasRole(['hr', 'administrator', 'super-administrator', 'super-admin'])) {
+        if ($this->managesAllStaff($user)) {
             return $query;
         }
 
@@ -282,11 +280,64 @@ class StaffKpiService
     public function setStaffKpiTarget(User $actor, StaffKpi $kpi, ?string $target, ?string $unit): void
     {
         $employeeUserId = (int) $kpi->employee?->user_id;
-        $isGlobalManager = $actor->hasPermission('appraisals.manage')
-            || $actor->hasRole(['hr', 'administrator', 'super-administrator', 'super-admin']);
-        abort_unless($isGlobalManager || $this->tasks->teamMemberIds($actor)->contains($employeeUserId), 403);
+        abort_unless($this->managesAllStaff($actor) || $this->tasks->teamMemberIds($actor)->contains($employeeUserId), 403);
 
         $kpi->update(['target' => $target, 'unit' => $unit]);
+    }
+
+    private function managesAllStaff(User $user): bool
+    {
+        return $user->hasPermission('appraisals.manage')
+            || $user->hasRole(['hr', 'administrator', 'super-administrator', 'super-admin']);
+    }
+
+    /**
+     * Staff whose KPIs the user may set: everyone for HR and administrators, their own team for
+     * supervisors. Never themselves, as KPIs set this way need no further approval.
+     */
+    public function manageableEmployeesQuery(User $user): Builder
+    {
+        return Employee::query()
+            ->whereHas('user', fn ($query) => $query->where('user_type', 'staff'))
+            ->where('user_id', '!=', $user->id)
+            ->when(! $this->managesAllStaff($user), fn ($query) => $query->whereIn('user_id', $this->tasks->teamMemberIds($user)));
+    }
+
+    public function canSetKpisFor(User $user, Employee $employee): bool
+    {
+        return $this->manageableEmployeesQuery($user)->whereKey($employee->id)->exists();
+    }
+
+    /**
+     * Add or change a KPI on someone's behalf. The person setting it has the authority to
+     * approve it, so it is approved at once and the staff member is told.
+     */
+    public function setForStaff(User $actor, Employee $employee, StaffKpi $kpi, array $data): void
+    {
+        $isNew = ! $kpi->exists;
+
+        $kpi->fill($data + [
+            'employee_id' => $employee->id,
+            'status' => 'approved',
+            'reviewed_by' => $actor->id,
+            'reviewed_at' => now(),
+            'review_comment' => null,
+        ])->save();
+
+        if ($employee->user) {
+            $this->notifySafely($employee->user, $isNew ? 'A KPI was set for you' : 'Your KPI was updated',
+                $actor->name.($isNew ? ' set the KPI "' : ' updated the KPI "').$kpi->title.'".');
+        }
+    }
+
+    public function removeForStaff(User $actor, StaffKpi $kpi): void
+    {
+        $user = $kpi->employee?->user;
+        $kpi->delete();
+
+        if ($user) {
+            $this->notifySafely($user, 'Your KPI was removed', $actor->name.' removed the KPI "'.$kpi->title.'".');
+        }
     }
 
     private function notifySafely(User $user, string $title, string $message): void

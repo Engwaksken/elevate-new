@@ -160,15 +160,7 @@ class StaffKpiController extends Controller
 
     private function validated(Request $request): array
     {
-        return $request->validate([
-            'kra' => ['required', 'string', 'max:255'],
-            'title' => ['required', 'string', 'max:255'],
-            'description' => ['nullable', 'string', 'max:5000'],
-            'measurement_method' => ['nullable', 'string', 'max:255'],
-            'target' => ['nullable', 'string', 'max:255'],
-            'unit' => ['nullable', 'string', 'max:100'],
-            'weight' => ['required', 'numeric', 'min:0', 'max:100'],
-        ]);
+        return $request->validate(StaffKpi::rules());
     }
 
     private function employee(Request $request): Employee

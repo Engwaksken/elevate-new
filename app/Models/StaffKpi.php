@@ -36,6 +36,20 @@ class StaffKpi extends Model
         'reviewed_at' => 'datetime',
     ];
 
+    /** What staff, supervisors and HR may fill in on a KPI. */
+    public static function rules(): array
+    {
+        return [
+            'kra' => ['required', 'string', 'max:255'],
+            'title' => ['required', 'string', 'max:255'],
+            'description' => ['nullable', 'string', 'max:5000'],
+            'measurement_method' => ['nullable', 'string', 'max:255'],
+            'target' => ['nullable', 'string', 'max:255'],
+            'unit' => ['nullable', 'string', 'max:100'],
+            'weight' => ['required', 'numeric', 'min:0', 'max:100'],
+        ];
+    }
+
     public function employee(): BelongsTo
     {
         return $this->belongsTo(Employee::class);

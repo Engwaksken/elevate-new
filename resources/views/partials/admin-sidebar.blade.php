@@ -151,6 +151,14 @@
      *   then one group per area of the organisation, and System Administration last.
      * 'keywords' feed the "Find a page" box, so people can search by the words they use.
      */
+    // Supervisors, HR and administrators set KPIs for staff.
+    $staffKpisVisible = false;
+    try {
+        $staffKpisVisible = $sidebarUser && app(\App\Services\StaffKpiService::class)->canManageStaffTargets($sidebarUser);
+    } catch (\Throwable $e) {
+        report($e);
+    }
+
     // Exit clearances waiting for this user (their turn) and complaints they handle.
     $exitClearancesPending = 0;
     $exitClearancesVisible = false;
@@ -173,7 +181,8 @@
 
     $myWorkItems = [
         ['route' => 'staff.tasks.index', 'label' => 'My Tasks', 'icon' => 'fa-list-check', 'permissions' => [], 'active' => ['staff.tasks.*'], 'keywords' => 'to do work assignments'],
-        ['route' => 'staff.kpis.index', 'label' => 'My KPIs', 'icon' => 'fa-bullseye', 'permissions' => [], 'active' => ['staff.kpis.*'], 'keywords' => 'targets indicators contract'],
+        ['route' => 'staff.kpis.index', 'label' => 'My KPIs', 'icon' => 'fa-bullseye', 'permissions' => [], 'active' => ['staff.kpis.index'], 'keywords' => 'targets indicators contract'],
+        ['route' => 'staff.kpis.staff.index', 'label' => 'Staff KPIs', 'icon' => 'fa-users-viewfinder', 'permissions' => [], 'active' => ['staff.kpis.staff.*'], 'visible' => $staffKpisVisible, 'keywords' => 'set team kpis targets supervisor'],
         ['route' => 'staff.performance.index', 'label' => 'My Appraisals', 'icon' => 'fa-clipboard-check', 'permissions' => [], 'active' => ['staff.performance.*', 'staff.appraisals.*'], 'keywords' => 'performance review evaluation kra'],
         ['route' => 'staff.interviews.index', 'label' => 'My Interview Panels', 'icon' => 'fa-user-tie', 'permissions' => [], 'active' => ['staff.interviews.*'], 'badge' => $hrPanelPending, 'visible' => $hrHasPanels, 'keywords' => 'recruitment score candidates'],
         ['route' => 'staff.signatures.index', 'label' => 'E-Signatures', 'icon' => 'fa-file-signature', 'permissions' => [], 'active' => ['staff.signatures.*'], 'badge' => $signaturePending, 'keywords' => 'sign signature approve review pdf document adobe acrobat docusign'],

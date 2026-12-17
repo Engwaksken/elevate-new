@@ -14,6 +14,7 @@
 </div>
 <div class="admin-page-actions">
     <x-export-buttons />
+    @if($canManageTargets)<a href="{{ route('staff.kpis.staff.index') }}" class="btn btn-outline"><i class="fas fa-users"></i> Set staff KPIs</a>@endif
     <a href="{{ route('staff.tasks.index') }}" class="btn btn-outline"><i class="fas fa-list-check"></i> My Tasks</a>
     @if($employee)<button type="button" class="btn btn-primary" data-modal-open="kpi-new"><i class="fas fa-plus"></i> Add KPI</button>@endif
 </div>
