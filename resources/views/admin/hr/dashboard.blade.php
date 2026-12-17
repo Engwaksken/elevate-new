@@ -48,13 +48,21 @@
             </div>
         @empty<div class="admin-empty">No active contracts expire in the next three months.</div>@endforelse
     </section>
-    <section class="admin-panel" style="grid-column:1/-1">
-        <h2 style="margin-top:0;font-size:1.05rem">Staff leave balances — {{ now()->year }}</h2>
+    <section class="admin-panel" id="hr-leave-balances" aria-labelledby="hr-bal" style="grid-column:1/-1;min-width:0;scroll-margin-top:90px">
+        <h2 id="hr-bal" style="margin:0 0 14px;font-size:1.05rem">Staff leave balances — {{ now()->year }}</h2>
+        <form method="GET" action="{{ route('admin.hr.dashboard') }}#hr-leave-balances" class="admin-toolbar" data-auto-filter>
+            <div class="search-box"><i class="fas fa-magnifying-glass" aria-hidden="true"></i><input name="search" style="width:100%!important;max-width:none!important" value="{{ $balanceSearch }}" placeholder="Search staff or leave type..." aria-label="Search leave balances"></div>
+            <select name="staff" aria-label="Staff member"><option value="">All staff</option>@foreach($balanceStaff as $person)<option value="{{ $person->id }}" @selected((int) request('staff') === $person->id)>{{ $person->user?->name ?? 'Employee '.$person->employee_number }}</option>@endforeach</select>
+            <select name="leave_type" aria-label="Leave type"><option value="">All leave types</option>@foreach($balanceTypes as $type)<option value="{{ $type->id }}" @selected((int) request('leave_type') === $type->id)>{{ $type->name }}</option>@endforeach</select>
+            <select name="per_page" aria-label="Rows per page">@foreach([10,25,50,100] as $n)<option value="{{ $n }}" @selected($balancePerPage === $n)>{{ $n }}/page</option>@endforeach</select>
+            <button class="btn btn-primary btn-sm">Apply</button><a href="{{ route('admin.hr.dashboard') }}#hr-leave-balances" class="btn btn-outline btn-sm">Reset</a>
+        </form>
         <div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Staff member</th><th>Leave type</th><th>Remaining</th></tr></thead><tbody>
         @forelse($leaveBalances as $balance)
             <tr><td><a href="{{ route('admin.hr.employees.show', $balance->employee) }}">{{ $balance->employee?->user?->name ?? 'Staff member' }}</a></td><td>{{ $balance->leaveType?->name ?? 'Leave' }}</td><td>{{ number_format((float) $balance->remaining, 2) }} days</td></tr>
-        @empty<tr><td colspan="3" class="admin-empty">No leave balance records for this year.</td></tr>@endforelse
+        @empty<tr><td colspan="3" class="admin-empty">{{ $balancesFiltered ? 'No leave balances match these filters.' : 'No leave balance records for this year.' }}</td></tr>@endforelse
         </tbody></table></div>
+        {{ $leaveBalances->links() }}
     </section>
 </div>
 

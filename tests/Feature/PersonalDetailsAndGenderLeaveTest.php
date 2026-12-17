@@ -63,6 +63,33 @@ class PersonalDetailsAndGenderLeaveTest extends TestCase
         return $extra + ['name' => 'Nora New', 'email' => 'nora@example.org', 'user_type' => 'staff', 'status' => 'active'];
     }
 
+    public function test_hr_dashboard_leave_balances_can_be_filtered_searched_and_paged(): void
+    {
+        $this->actingAs($this->admin);
+        $types = LeaveType::whereNull('gender')->orderBy('id')->take(2)->get();
+        $people = collect(range(1, 12))->map(fn ($n) => $this->employee(sprintf('Person %02d', $n), 'male'));
+        foreach ($people as $person) {
+            foreach ($types as $type) {
+                LeaveBalance::create(['employee_id' => $person->id, 'leave_type_id' => $type->id, 'year' => '2026', 'opening_balance' => 10, 'remaining' => 10]);
+            }
+        }
+        $hidden = LeaveBalance::create(['employee_id' => $people[0]->id, 'leave_type_id' => $this->type('MATERNITY')->id, 'year' => '2026', 'opening_balance' => 60, 'used' => 0, 'remaining' => 60]);
+        $get = fn (array $query = []) => $this->get(route('admin.hr.dashboard', $query))->assertOk()->viewData('leaveBalances');
+
+        $this->assertSame([24, 10], [$get()->total(), $get()->count()]);
+        $this->assertSame($people[0]->id, $get()->first()->employee_id);
+        $this->assertSame(4, $get(['balances_page' => 3])->count());
+        $this->assertSame(2, $get(['staff' => $people[3]->id])->total());
+        $this->assertSame(12, $get(['leave_type' => $types[0]->id])->total());
+        $this->assertSame(1, $get(['staff' => $people[3]->id, 'leave_type' => $types[0]->id])->total());
+        $this->assertSame(2, $get(['search' => 'Person 07'])->total());
+        $this->assertStringContainsString('leave_type='.$types[0]->id, $get(['leave_type' => $types[0]->id])->nextPageUrl());
+        $this->get(route('admin.hr.dashboard', ['search' => 'nobody']))->assertSee('No leave balances match these filters.');
+
+        $hidden->update(['used' => 5]);
+        $this->assertSame(25, $get()->total());
+    }
+
     public function test_adding_a_user_records_gender_and_requires_the_impairment_for_a_pwd(): void
     {
         $this->actingAs($this->admin);
