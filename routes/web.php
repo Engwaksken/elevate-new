@@ -1264,6 +1264,13 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff'])->group(fun
     // Open to whoever is offered the tab (App\Support\DashboardAreas), checked in the controller.
     Route::get('/administration-dashboard', [\App\Http\Controllers\Admin\OperationsDashboardController::class, 'administration'])->name('administration.dashboard');
     Route::get('/compliance-dashboard', [\App\Http\Controllers\Admin\OperationsDashboardController::class, 'compliance'])->name('compliance.dashboard');
+    // Register keepers see every risk, owners their own (App\Models\Risk::canManage).
+    Route::controller(\App\Http\Controllers\Admin\RiskController::class)->prefix('risks')->name('risks.')->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::post('/', 'store')->middleware('throttle:30,1')->name('store');
+        Route::put('/{risk}', 'update')->name('update');
+        Route::delete('/{risk}', 'destroy')->name('destroy');
+    });
     Route::get('/executive-dashboard', [ExecutiveDashboardController::class, 'index'])
         ->middleware('permission:reports.view')->name('executive-dashboard');
 

@@ -3,7 +3,7 @@
 @if(count($dashboardTabs) > 1)
 <nav class="admin-tab-nav" aria-label="Dashboard">
     @foreach($dashboardTabs as $tab)
-        @php $current = request()->routeIs($tab['route']); @endphp
+        @php $current = request()->routeIs($tab['route']) || ($tab['route'] === 'admin.compliance.dashboard' && request()->routeIs('admin.risks.*')); @endphp
         <a href="{{ route($tab['route']) }}" class="admin-tab-button {{ $current ? 'active' : '' }}" @if($current) aria-current="page" @endif style="text-decoration:none;display:inline-flex;align-items:center;gap:6px;white-space:nowrap"><i class="fas {{ $tab['icon'] }}" aria-hidden="true"></i> {{ $tab['label'] }}</a>
     @endforeach
 </nav>

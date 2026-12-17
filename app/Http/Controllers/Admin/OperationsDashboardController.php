@@ -5,7 +5,9 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Services\Dashboard\OperationsDashboardService;
 use App\Support\DashboardAreas;
+use App\Models\Risk;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Schema;
 
 /** The Administration, Compliance & Risks and Assets tabs of the staff dashboard, open to whoever is offered the tab. */
 class OperationsDashboardController extends Controller
@@ -23,7 +25,16 @@ class OperationsDashboardController extends Controller
     {
         $this->authorizeTab($request);
 
-        return view('admin.operations.compliance', $this->service->compliance($request->user()));
+        // Until the register's table is migrated the rest of the page still works.
+        $register = Schema::hasTable('risk_register') ? [
+            'rows' => Risk::active()->with('owner:id,name')->mostSerious()->limit(5)->get(),
+            'active' => Risk::active()->count(), 'high' => Risk::active()->ofLevel('high')->count(), 'due' => Risk::reviewDue()->count(),
+        ] : null;
+
+        return view('admin.operations.compliance', $this->service->compliance($request->user()) + [
+            'register' => $register, 'owners' => $register ? RiskController::owners() : collect(),
+            'canManage' => true, 'canDelete' => false,
+        ]);
     }
 
     /** Behind assets.view, like the register itself. */

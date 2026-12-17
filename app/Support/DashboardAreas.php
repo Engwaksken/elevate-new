@@ -42,6 +42,6 @@ final class DashboardAreas
     /** Pages that keep "Dashboard" selected in the sidebar. */
     public static function routes(): array
     {
-        return ['admin.dashboard', ...array_values(array_diff(array_column(self::AREAS, 0), ['admin.hr.dashboard']))];
+        return ['admin.dashboard', 'admin.risks.*', ...array_values(array_diff(array_column(self::AREAS, 0), ['admin.hr.dashboard']))];
     }
 }

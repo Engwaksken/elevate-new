@@ -2,25 +2,35 @@
 @section('title','Compliance & Risks | ElevateHer360 Administration')
 @section('content')
 @include('admin.dashboard._tabs')
-<div class="admin-page-header"><div><span class="admin-eyebrow">Operations</span><h1>Compliance &amp; Risks</h1><p>Problems found in the system's own records, most serious first, and staff who still owe documents or signatures.</p></div></div>
+<div class="admin-page-header"><div><span class="admin-eyebrow">Operations</span><h1>Compliance &amp; Risks</h1><p>The risk register, problems found in the records, and staff who still owe documents or signatures.</p></div></div>
 <div class="admin-stats-grid compact">
-    <x-stat-card label="High risks" :value="$risks->where('level', 'high')->count()" icon="fa-triangle-exclamation" href="#risks" :tone="$risks->where('level', 'high')->isEmpty() ? 'success' : 'danger'" />
-    <x-stat-card label="Medium risks" :value="$risks->where('level', 'medium')->count()" icon="fa-circle-exclamation" href="#risks" :tone="$risks->where('level', 'medium')->isEmpty() ? 'success' : 'warning'" />
+    @if($register)
+    <x-stat-card label="High risks in the register" :value="$register['high']" icon="fa-triangle-exclamation" :href="route('admin.risks.index', ['level' => 'high'])" :tone="$register['high'] ? 'danger' : 'success'" />
+    <x-stat-card label="Risk reviews due" :value="$register['due']" icon="fa-calendar-check" :href="route('admin.risks.index', ['status' => 'due'])" :tone="$register['due'] ? 'warning' : 'success'" />
+    @endif
+    <x-stat-card label="Problems in the records" :value="$risks->count()" icon="fa-magnifying-glass-chart" href="#risks" :tone="$risks->isEmpty() ? 'success' : ($risks->contains('level', 'high') ? 'danger' : 'warning')" />
     @if($staff)
     <x-stat-card label="Staff fully compliant" :value="number_format($staff['compliant']).' of '.number_format($staff['total'])" icon="fa-user-check" :href="route('admin.hr.compliance.index')" />
     <x-stat-card label="Staff documents to review" :value="$staff['review']" icon="fa-file-circle-check" :href="route('admin.hr.compliance.index')" />
     @endif
 </div>
+@if($register)
+<section class="admin-panel executive-section" id="register">
+    <div class="admin-panel-head"><div><h2>Risk register</h2><p>{{ $register['active'] > 5 ? 'The 5 most serious of '.$register['active'].' active risks.' : 'Risks recorded by staff, each with an owner and a plan.' }}</p></div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px"><a class="btn btn-outline btn-sm" href="{{ route('admin.risks.index') }}">Open register</a><button type="button" class="btn btn-primary btn-sm" data-modal-open="riskCreate"><i class="fas fa-plus" aria-hidden="true"></i> Add risk</button></div></div>
+    @include('admin.risks._rows', ['rows' => $register['rows'], 'empty' => 'No active risks recorded yet. Use Add risk to record the first one.'])
+</section>
+@endif
 <section class="admin-panel executive-section" id="risks">
-    <div class="admin-panel-head"><div><h2>Risks to act on</h2></div></div>
+    <div class="admin-panel-head"><div><h2>Problems found in the records</h2><p>Worked out by the system from existing records.</p></div></div>
     <div class="admin-table-wrap"><table class="admin-table">
-        <thead><tr><th>Risk</th><th>Area</th><th>Level</th><th style="text-align:right">How many</th><th></th></tr></thead>
+        <thead><tr><th>Problem</th><th>Area</th><th>Level</th><th style="text-align:right">How many</th><th></th></tr></thead>
         <tbody>
         @forelse($risks as $r)
-            <tr><td><strong>{{ $r['label'] }}</strong></td><td>{{ $r['icon'] }}</td><td><span class="status-chip" style="{{ $r['level'] === 'high' ? 'background:#fee4e2;color:#b42318' : 'background:#fef0c7;color:#93370d' }}">{{ ucfirst($r['level']) }}</span></td>
+            <tr><td><strong>{{ $r['label'] }}</strong></td><td>{{ $r['icon'] }}</td><td>@include('admin.risks._level', ['level' => $r['level']])</td>
                 <td style="text-align:right">{{ number_format($r['value']) }}</td><td style="text-align:right"><a class="btn btn-outline btn-sm" href="{{ $r['url'] }}" aria-label="Open: {{ $r['label'] }}">Open</a></td></tr>
         @empty
-            <tr><td colspan="5"><div class="admin-empty">{{ $checked ? 'No risks found.' : 'Your role has no areas to check here.' }}</div></td></tr>
+            <tr><td colspan="5"><div class="admin-empty">{{ $checked ? 'No problems found.' : 'Your role has no areas to check here.' }}</div></td></tr>
         @endforelse
         </tbody>
     </table></div>
@@ -40,5 +50,9 @@
         </tbody>
     </table></div>
 </section>
+@endif
+@if($register)
+@include('admin.risks._modal', ['risk' => null, 'full' => true])
+@foreach($register['rows'] as $r)@include('admin.risks._modal', ['risk' => $r, 'full' => true])@endforeach
 @endif
 @endsection

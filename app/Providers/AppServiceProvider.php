@@ -101,6 +101,7 @@ class AppServiceProvider extends ServiceProvider
             PurchaseRequest::class,
             Result::class,
             ResultsFramework::class,
+            \App\Models\Risk::class,
             StaffExit::class,
             Supplier::class,
             Task::class,
