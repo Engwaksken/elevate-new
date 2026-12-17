@@ -198,7 +198,7 @@ class ExitRoutingFormsAndComplaintsTest extends TestCase
         // The leaver hears about it in-app and by email, and sees it on the dashboard and My HR.
         $this->assertTrue(UserNotification::where('user_id', $this->leaver->id)->where('type', 'esign')->exists());
         $this->assertTrue(Mail::sent(SystemMail::class, fn (SystemMail $m) => $m->hasTo('lee@example.org') && str_contains($m->subjectLine, 'Exit form: Lee Leaver'))->isNotEmpty());
-        $this->actingAs($this->leaver)->get(route('admin.dashboard'))->assertOk()->assertSee('Documents to sign');
+        $this->actingAs($this->leaver)->get(route('admin.dashboard'))->assertOk()->assertSeeInOrder(['Waiting for your response', '1 to respond to', 'Documents to sign']);
         $this->get(route('staff.hr.index'))->assertOk()->assertSee('Your exit form is waiting for your signature');
 
         // They sign it: it is complete and HR is told.

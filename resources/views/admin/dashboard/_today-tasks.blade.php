@@ -1,7 +1,7 @@
 {{--
     "My tasks today" on the staff dashboard (data from StaffTaskService::today).
-    The top 3 tasks are always shown; the full list is collapsed until the person opens it,
-    and the browser remembers whether they left it open.
+    The panel starts collapsed on every visit. Opened, it shows the top 3 tasks, with the full
+    list one click further (the browser remembers whether that list was left open).
 --}}
 @php
     $sections = [
@@ -20,29 +20,30 @@
     $canAct = \Illuminate\Support\Facades\Route::has('staff.tasks.complete');
 @endphp
 
-<section class="admin-panel tt-panel" id="my-tasks-today" data-tt-panel>
-    <div class="admin-panel-head">
-        <div>
-            <h2><i class="fas fa-list-check" aria-hidden="true"></i> My tasks today</h2>
-            <p class="tt-counts">
-                <span>{{ now()->format('l d F Y') }}</span>
+<details class="admin-panel dash-fold tt-panel" id="my-tasks-today" data-tt-panel>
+    <summary>
+        <span>
+            <strong class="dash-fold__title"><i class="fas fa-list-check" aria-hidden="true"></i> My tasks today</strong>
+            <span class="tt-counts">
                 @if($overdueCount)<span class="tt-chip tt-chip--danger">{{ $overdueCount }} overdue</span>@endif
                 @if($dueTodayCount)<span class="tt-chip tt-chip--warning">{{ $dueTodayCount }} due today</span>@endif
                 <span class="tt-chip">{{ $openCount }} to do</span>
                 <span class="tt-chip tt-chip--success">{{ $doneToday->count() }} done today</span>
-            </p>
-        </div>
-        <div class="tt-head-actions">
-            @if($openCount > 0 || $doneToday->isNotEmpty())
-                <button type="button" class="btn btn-outline btn-sm" aria-expanded="false" aria-controls="my-tasks-all" data-tt-toggle>
-                    <i class="fas fa-chevron-down" aria-hidden="true"></i>
-                    <span data-tt-toggle-label>Show all tasks</span>
-                </button>
-            @endif
-            @if($tasksUrl)
-                <a class="btn btn-outline btn-sm" href="{{ $tasksUrl }}"><i class="fas fa-plus" aria-hidden="true"></i> Add or manage</a>
-            @endif
-        </div>
+            </span>
+        </span>
+        <i class="fas fa-chevron-down dash-fold__arrow" aria-hidden="true"></i>
+    </summary>
+    <div class="dash-fold__body">
+    <div class="tt-head-actions">
+        @if($openCount > 0 || $doneToday->isNotEmpty())
+            <button type="button" class="btn btn-outline btn-sm" aria-expanded="false" aria-controls="my-tasks-all" data-tt-toggle>
+                <i class="fas fa-chevron-down" aria-hidden="true"></i>
+                <span data-tt-toggle-label>Show all tasks</span>
+            </button>
+        @endif
+        @if($tasksUrl)
+            <a class="btn btn-outline btn-sm" href="{{ $tasksUrl }}"><i class="fas fa-plus" aria-hidden="true"></i> Add or manage</a>
+        @endif
     </div>
 
     @if($openCount === 0)
@@ -79,12 +80,19 @@
             @endforeach
         @endif
     </div>
-</section>
+    </div>
+</details>
 
 <script>
 (function () {
     var panel = document.querySelector('[data-tt-panel]');
     if (!panel) return;
+    // Done and Tomorrow reload the page: reopen the panel that once so the person can carry on.
+    var REOPEN = 'eh-dashboard-tasks-reopen';
+    try {
+        if (sessionStorage.getItem(REOPEN)) { panel.open = true; sessionStorage.removeItem(REOPEN); }
+    } catch (e) {}
+    panel.addEventListener('submit', function () { try { sessionStorage.setItem(REOPEN, '1'); } catch (e) {} });
     var body = panel.querySelector('[data-tt-body]');
     var toggle = panel.querySelector('[data-tt-toggle]');
     var label = panel.querySelector('[data-tt-toggle-label]');

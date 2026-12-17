@@ -44,7 +44,7 @@ import './notification-modal';
 import './document-library';
 import './assignment-grids';
 import './collapse-long';
-import './notification-popups';
+import './notification-bell';
 import './stat-card-links';
 
 import './admin-universal-responsive';

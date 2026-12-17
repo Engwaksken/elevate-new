@@ -1,0 +1,32 @@
+/* List under the notification bell (resources/js/notification-bell.js). */
+:root .eh-bell-panel{
+    position:fixed;z-index:2147483000;
+    display:flex;flex-direction:column;
+    width:min(380px,calc(100vw - 16px));
+    border:1px solid #eadede;border-radius:14px;
+    background:#fff;color:#101828;overflow:hidden;
+    box-shadow:0 18px 40px -16px rgba(16,24,40,.35),0 4px 10px rgba(16,24,40,.06);
+}
+:root .eh-bell-panel[hidden]{display:none}
+:root .eh-bell-panel:focus{outline:none}
+:root .eh-bell-panel__head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;border-bottom:1px solid #eaecf0}
+:root .eh-bell-panel__link{padding:0;border:0;background:none;color:#800000;font-size:.78rem;font-weight:600;cursor:pointer}
+:root .eh-bell-panel__link:hover{text-decoration:underline}
+:root .eh-bell-panel__list{flex:1 1 auto;min-height:0;max-height:420px;overflow-y:auto}
+:root .eh-bell-panel__empty{margin:0;padding:24px 16px;color:#667085;font-size:.88rem;text-align:center}
+:root .eh-bell-panel__all{padding:11px 16px;border-top:1px solid #eaecf0;color:#800000;font-size:.84rem;font-weight:600;text-align:center;text-decoration:none}
+:root .eh-bell-panel__all:hover{background:#fafafa}
+:root .eh-bell-item{
+    position:relative;display:block;width:100%;margin:0;padding:11px 16px 11px 30px;
+    border:0;border-bottom:1px solid #f2f4f7;border-radius:0;background:#fff;color:#344054;
+    font:inherit;text-align:left;cursor:pointer;
+}
+:root .eh-bell-item:hover{background:#fafafa}
+:root .eh-bell-item.is-unread{background:#fdf7f7}
+:root .eh-bell-item.is-unread::before{content:"";position:absolute;left:13px;top:17px;width:8px;height:8px;border-radius:50%;background:#800000}
+:root .eh-bell-item strong{display:block;font-size:.87rem;font-weight:500;line-height:1.35;overflow-wrap:anywhere}
+:root .eh-bell-item.is-unread strong{color:#101828;font-weight:700}
+:root .eh-bell-item__text{margin-top:2px;color:#475467;font-size:.8rem;line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+:root .eh-bell-item small{display:block;margin-top:3px;color:#667085;font-size:.73rem}
+:root .eh-bell-panel button:focus-visible,:root .eh-bell-panel a:focus-visible{outline:2px solid #800000;outline-offset:-2px}
+@media print{:root .eh-bell-panel{display:none}}

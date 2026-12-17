@@ -52,11 +52,16 @@
 @endphp
 
 <style>
-.ws-mywork{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 18px}
-.ws-mywork a{display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border:1px solid #e4e7ec;border-radius:999px;background:#fff;color:#344054;text-decoration:none;font-size:.85rem}
-.ws-mywork a strong{font-size:.95rem;color:#101828}
-.ws-mywork a.ws-tone-danger{border-color:#fecdca;background:#fef3f2;color:#b42318}
-.ws-mywork a.ws-tone-warning{border-color:#fedf89;background:#fffaeb;color:#b54708}
+.dash-folds{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start;margin:0 0 18px}
+.dash-folds .dash-fold{margin:0;padding:0}
+.dash-fold>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px;cursor:pointer;list-style:none;border-radius:inherit}
+.dash-fold>summary::-webkit-details-marker{display:none}
+.dash-fold>summary:focus-visible{outline:2px solid #800000;outline-offset:2px}
+.dash-fold__title{display:block;margin-bottom:6px;color:#101828;font-size:1rem}
+.dash-fold__arrow{color:#667085;transition:transform .15s ease}
+.dash-fold[open] .dash-fold__arrow{transform:rotate(180deg)}
+.dash-fold__body{padding:12px 18px 16px;border-top:1px solid #eaecf0}
+@media(max-width:900px){.dash-folds{grid-template-columns:1fr}}
 .ws-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 14px}
 .ws-head p{margin:0;color:var(--admin-muted,#667085)}
 .ws-label{display:flex;align-items:center;gap:8px;margin:4px 0 10px;font-size:.78rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#475467}
@@ -137,19 +142,10 @@ a.ws-row:hover{background:#fafafa}
     </div>
 </div>
 
-@if(! empty($myWork))
-    <nav class="ws-mywork" aria-label="My work">
-        @foreach($myWork as $item)
-            <a class="ws-tone-{{ $item['tone'] }}" @if($item['url']) href="{{ $item['url'] }}" @endif>
-                <i class="fas {{ $item['icon'] }}" aria-hidden="true"></i> {{ $item['label'] }} <strong>{{ number_format($item['value']) }}</strong>
-            </a>
-        @endforeach
-    </nav>
-@endif
-
-@if(isset($todayTasks))
-    @include('admin.dashboard._today-tasks')
-@endif
+<div class="dash-folds">
+    @include('admin.dashboard._today-tasks', ['todayTasks' => $todayTasks ?? collect()])
+    @include('admin.dashboard._waiting')
+</div>
 
 @if($hasWorkspaces)
     <section class="admin-panel executive-section">

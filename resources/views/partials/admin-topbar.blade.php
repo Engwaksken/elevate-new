@@ -107,6 +107,7 @@
     <div class="eh-admin-topbar__right">
         @if(Route::has('notifications.index'))
             <a href="{{ route('notifications.index') }}"
+                data-notification-bell
                 class="eh-admin-topbar__icon-btn"
                 title="Notifications"
                 aria-label="Notifications{{ $topbarUnreadNotifications ? ', '.$topbarUnreadNotifications.' unread' : '' }}">

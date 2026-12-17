@@ -108,30 +108,25 @@ class NotificationController extends Controller
     }
 
     /**
-     * New notifications for the on-page popups (resources/js/notification-popups.js).
-     * With ?after=<id>: unread notifications newer than that id. Without it: unread ones
-     * from the last 24 hours (the script skips those it has already shown).
+     * Unread count and latest notifications for the bell (resources/js/notification-bell.js).
      */
     public function feed(Request $request): \Illuminate\Http\JsonResponse
     {
         $user = $request->user();
         $base = UserNotification::query()->inboxOf($user);
 
-        $after = (int) $request->query('after', 0);
-        $items = (clone $base)->whereNull('read_at')
-            ->when($after > 0, fn ($q) => $q->where('id', '>', $after), fn ($q) => $q->where('created_at', '>=', now()->subDay()))
-            ->latest('id')->take(5)
-            ->get(['id', 'type', 'title', 'message', 'action_url', 'created_at']);
+        $items = (clone $base)->latest('id')->take(8)
+            ->get(['id', 'title', 'message', 'action_url', 'read_at', 'created_at']);
 
         return response()->json([
             'unread' => (clone $base)->whereNull('read_at')->count(),
-            'latest_id' => (int) (clone $base)->max('id'),
+            'read_all_url' => route('notifications.read-all'),
             'items' => $items->map(fn (UserNotification $n) => [
                 'id' => $n->id,
-                'type' => $n->type,
                 'title' => $n->title,
                 'message' => \Illuminate\Support\Str::limit((string) $n->message, 220),
                 'url' => NotificationLink::for($user, $n->action_url),
+                'read' => $n->read_at !== null,
                 'read_url' => route('notifications.read', $n),
                 'time' => $n->created_at && $n->created_at->gt(now()->subMinute()) ? 'Just now' : $n->created_at?->diffForHumans(),
             ])->values(),

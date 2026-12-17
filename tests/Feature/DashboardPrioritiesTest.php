@@ -59,6 +59,8 @@ class DashboardPrioritiesTest extends TestCase
             ->assertSee('+ 2 more tasks today.')
             ->assertSee('aria-expanded="false" aria-controls="my-tasks-all"', false)
             ->assertSee('data-tt-body hidden', false)
+            // Both panels sit in one row and start collapsed (no "open" attribute).
+            ->assertSeeInOrder(['class="dash-folds"', '<details class="admin-panel dash-fold tt-panel" id="my-tasks-today" data-tt-panel>', '<details class="admin-panel dash-fold" id="waiting-for-you">', 'Nothing is waiting for your response.'], false)
             ->getContent();
 
         // The urgent task is ranked first.
