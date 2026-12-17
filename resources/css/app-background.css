@@ -1,0 +1,58 @@
+/* ==========================================================================
+   Page background for everyone who is signed in: the mobile app's
+   SoftBackground (participant_app/lib/widgets/decorations.dart): a cream to
+   peach wash with soft blobs, a dot grid, arcs and one wave.
+   Decoration only, so it stays faint and is not printed.
+   ========================================================================== */
+
+:root body.admin-app-body,
+:root body.participant-app-body {
+    background: transparent;
+}
+
+:root:has(body.admin-app-body),
+:root:has(body.participant-app-body) {
+    background: #fff8f3;
+}
+
+body.admin-app-body::before,
+body.participant-app-body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background-color: #fff8f3;
+    background-image:
+        url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2284%22 height=%2298%22 fill=%22%235E2800%22%3E%3Ccircle cx=%2278%22 cy=%224%22 r=%222%22 fill-opacity=%220.208%22/%3E%3Ccircle cx=%2260%22 cy=%224%22 r=%222%22 fill-opacity=%220.187%22/%3E%3Ccircle cx=%2242%22 cy=%224%22 r=%222%22 fill-opacity=%220.166%22/%3E%3Ccircle cx=%2224%22 cy=%224%22 r=%222%22 fill-opacity=%220.146%22/%3E%3Ccircle cx=%226%22 cy=%224%22 r=%222%22 fill-opacity=%220.125%22/%3E%3Ccircle cx=%2278%22 cy=%2222%22 r=%222%22 fill-opacity=%220.187%22/%3E%3Ccircle cx=%2260%22 cy=%2222%22 r=%222%22 fill-opacity=%220.166%22/%3E%3Ccircle cx=%2242%22 cy=%2222%22 r=%222%22 fill-opacity=%220.146%22/%3E%3Ccircle cx=%2224%22 cy=%2222%22 r=%222%22 fill-opacity=%220.125%22/%3E%3Ccircle cx=%226%22 cy=%2222%22 r=%222%22 fill-opacity=%220.104%22/%3E%3Ccircle cx=%2278%22 cy=%2240%22 r=%222%22 fill-opacity=%220.166%22/%3E%3Ccircle cx=%2260%22 cy=%2240%22 r=%222%22 fill-opacity=%220.146%22/%3E%3Ccircle cx=%2242%22 cy=%2240%22 r=%222%22 fill-opacity=%220.125%22/%3E%3Ccircle cx=%2224%22 cy=%2240%22 r=%222%22 fill-opacity=%220.104%22/%3E%3Ccircle cx=%226%22 cy=%2240%22 r=%222%22 fill-opacity=%220.083%22/%3E%3Ccircle cx=%2278%22 cy=%2258%22 r=%222%22 fill-opacity=%220.146%22/%3E%3Ccircle cx=%2260%22 cy=%2258%22 r=%222%22 fill-opacity=%220.125%22/%3E%3Ccircle cx=%2242%22 cy=%2258%22 r=%222%22 fill-opacity=%220.104%22/%3E%3Ccircle cx=%2224%22 cy=%2258%22 r=%222%22 fill-opacity=%220.083%22/%3E%3Ccircle cx=%226%22 cy=%2258%22 r=%222%22 fill-opacity=%220.062%22/%3E%3Ccircle cx=%2278%22 cy=%2276%22 r=%222%22 fill-opacity=%220.125%22/%3E%3Ccircle cx=%2260%22 cy=%2276%22 r=%222%22 fill-opacity=%220.104%22/%3E%3Ccircle cx=%2242%22 cy=%2276%22 r=%222%22 fill-opacity=%220.083%22/%3E%3Ccircle cx=%2224%22 cy=%2276%22 r=%222%22 fill-opacity=%220.062%22/%3E%3Ccircle cx=%226%22 cy=%2276%22 r=%222%22 fill-opacity=%220.042%22/%3E%3Ccircle cx=%2278%22 cy=%2294%22 r=%222%22 fill-opacity=%220.104%22/%3E%3Ccircle cx=%2260%22 cy=%2294%22 r=%222%22 fill-opacity=%220.083%22/%3E%3Ccircle cx=%2242%22 cy=%2294%22 r=%222%22 fill-opacity=%220.062%22/%3E%3Ccircle cx=%2224%22 cy=%2294%22 r=%222%22 fill-opacity=%220.042%22/%3E%3Ccircle cx=%226%22 cy=%2294%22 r=%222%22 fill-opacity=%220.021%22/%3E%3C/svg%3E"),
+        url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22300%22 height=%22300%22 fill=%22none%22 stroke=%22%235E2800%22 stroke-width=%221.2%22%3E%3Ccircle cx=%22300%22 cy=%22300%22 r=%22200%22 stroke-opacity=%220.130%22/%3E%3Ccircle cx=%22300%22 cy=%22300%22 r=%22222%22 stroke-opacity=%220.107%22/%3E%3Ccircle cx=%22300%22 cy=%22300%22 r=%22244%22 stroke-opacity=%220.083%22/%3E%3Ccircle cx=%22300%22 cy=%22300%22 r=%22266%22 stroke-opacity=%220.060%22/%3E%3C/svg%3E"),
+        url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 450 60%22 fill=%22none%22 stroke=%22%235E2800%22 stroke-width=%221.4%22 stroke-opacity=%220.104%22%3E%3Cpath d=%22M0 30C150 2 270 58 450 24%22/%3E%3C/svg%3E"),
+        url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 260 260%22%3E%3Cpath fill=%22%23FFE8DC%22 fill-opacity=%220.75%22 d=%22M207.2 78.9Q225.4 130.0 204.9 177.2Q184.4 224.3 135.4 215.0Q86.3 205.7 50.4 167.8Q14.5 130.0 51.6 94.2Q88.7 58.4 138.8 43.1Q189.0 27.8 207.2 78.9Z%22/%3E%3C/svg%3E"),
+        url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 260 260%22%3E%3Cpath fill=%22%23F8D7DA%22 fill-opacity=%220.55%22 d=%22M203.0 120.0Q206.8 162.5 173.8 189.6Q140.8 216.7 92.7 205.7Q44.5 194.6 32.9 139.3Q21.3 84.1 69.1 54.2Q116.9 24.3 158.1 51.0Q199.3 77.6 203.0 120.0Z%22/%3E%3C/svg%3E"),
+        url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 260 260%22%3E%3Cpath fill=%22%23FFE8DC%22 fill-opacity=%220.55%22 d=%22M216.8 156.7Q205.9 208.1 152.2 224.6Q98.5 241.1 57.0 200.0Q15.6 158.9 32.4 102.9Q49.3 46.9 104.6 35.8Q159.9 24.6 193.8 65.0Q227.7 105.4 216.8 156.7Z%22/%3E%3C/svg%3E"),
+        linear-gradient(180deg, #fff8f3, #fff0e8);
+    background-repeat: no-repeat;
+    background-size: 84px 98px, 300px 300px, 34vw auto, 88vmax 88vmax, 73vmax 73vmax, 47vmin 47vmin, 100% 100%;
+    background-position:
+        right 18px top 92px,
+        right 0 bottom 0,
+        right 0 top 42%,
+        calc(92vw - 44vmax) calc(8vh - 44vmax),
+        calc(6vw - 36.5vmax) calc(92vh - 36.5vmax),
+        calc(62vw - 23.5vmin) calc(55vh - 23.5vmin),
+        0 0;
+}
+
+/* Text that sits straight on the background: the app's brown, which stays
+   readable where the usual grey would not. */
+body.admin-app-body .admin-page-header p,
+body.participant-app-body .page-header p {
+    color: #5a4238;
+}
+
+@media print {
+    body.admin-app-body::before,
+    body.participant-app-body::before {
+        display: none;
+    }
+}

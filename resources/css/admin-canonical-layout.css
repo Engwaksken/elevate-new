@@ -21,7 +21,7 @@ body.eh-admin-canonical-layout{
 body.eh-admin-canonical-layout{
     min-height:100vh!important;
     overflow-x:hidden!important;
-    background:#f5f6f8!important;
+    background:transparent!important;
 }
 
 /* ---------- one fixed sidebar ---------- */
@@ -214,7 +214,7 @@ body.eh-admin-canonical-layout .eh-admin-shell{
     margin:0 0 0 var(--eh-admin-sidebar-width)!important;
     padding:0!important;
     box-sizing:border-box!important;
-    background:#f5f6f8!important;
+    background:transparent!important;
 }
 
 /* ---------- topbar flush to top/sidebar ---------- */
