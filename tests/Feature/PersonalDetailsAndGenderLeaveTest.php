@@ -86,6 +86,8 @@ class PersonalDetailsAndGenderLeaveTest extends TestCase
         $this->assertStringContainsString('leave_type='.$types[0]->id, $get(['leave_type' => $types[0]->id])->nextPageUrl());
         $this->get(route('admin.hr.dashboard', ['search' => 'nobody']))->assertSee('No leave balances match these filters.');
 
+        $this->get(route('admin.hr.dashboard'))->assertSee('id="hr-leave-balances"', false)->assertSee('Upcoming interviews (0)')->assertSee('id="hr-vacancies"', false)->assertSee('id="hr-outstanding"', false);
+
         $hidden->update(['used' => 5]);
         $this->assertSame(25, $get()->total());
     }

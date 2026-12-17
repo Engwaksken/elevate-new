@@ -30,7 +30,7 @@ class ItSupportQueuePageTest extends TestCase
         ]);
     }
 
-    public function test_queue_uses_the_staff_layout_with_cards_and_filters(): void
+    public function test_queue_uses_the_staff_layout_with_a_table_and_filters(): void
     {
         $lead = $this->user(['it-lead']);
         $this->ticket();
@@ -38,9 +38,7 @@ class ItSupportQueuePageTest extends TestCase
         $this->actingAs($lead)->get(route('it-support.tickets.index'))
             ->assertOk()
             ->assertSee('eh-admin', false)          // staff layout
-            ->assertSee('class="itq-list"', false)      // collapsible ticket rows
-            ->assertSee('<details class="itq-row', false)
-            ->assertSee('data-itq-toggle-all', false)
+            ->assertSee('<th>Assigned to</th>', false)
             ->assertSee('Wi-Fi keeps dropping');
 
         // Empty filter values (the "All …" options) must not be rejected.

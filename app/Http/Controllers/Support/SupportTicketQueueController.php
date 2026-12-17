@@ -55,7 +55,7 @@ class SupportTicketQueueController extends Controller
         }
 
         $tickets = $query
-            ->paginate(24)
+            ->paginate(25)
             ->withQueryString();
 
         $all = ItSupportTicket::query()->when(! $request->user()->can('assign', new ItSupportTicket()), fn ($q) => $q->where('requester_id', $request->user()->id));

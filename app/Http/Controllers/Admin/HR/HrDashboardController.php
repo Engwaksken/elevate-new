@@ -31,6 +31,7 @@ class HrDashboardController extends Controller
                 'employees' => Employee::whereNotIn('status', ['exited'])->count(),
                 'probation' => Employee::where('status', 'probation')->count(),
                 'open_vacancies' => RecruitmentVacancy::where('status', 'open')->count(),
+                'interviews' => RecruitmentInterview::where('status', 'scheduled')->where('scheduled_at', '>=', now()->startOfDay())->count(),
                 'new_applicants' => RecruitmentApplicant::where('status', 'new')->count(),
                 'shortlisted' => RecruitmentApplicant::whereIn('status', ['shortlisted', 'interview'])->count(),
                 'policies' => HrPolicy::where('is_active', true)->count(),
@@ -49,7 +50,7 @@ class HrDashboardController extends Controller
                 ->orderBy('end_date')->limit(10)->get(),
             'upcomingInterviews' => RecruitmentInterview::with(['applicant', 'vacancy'])
                 ->where('status', 'scheduled')->where('scheduled_at', '>=', now()->startOfDay())
-                ->orderBy('scheduled_at')->limit(8)->get(),
+                ->orderBy('scheduled_at')->limit(20)->get(),
             'vacancies' => RecruitmentVacancy::withCount('applicants')->where('status', 'open')->orderByRaw('closing_date IS NULL')->orderBy('closing_date')->limit(6)->get(),
             'outstanding' => $summary->filter(fn ($r) => $r['documents'] + $r['policies'] > 0)->sortByDesc(fn ($r) => $r['documents'] + $r['policies'])->take(8)->values(),
         ]);

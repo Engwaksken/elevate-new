@@ -62,65 +62,24 @@
         <a class="btn btn-outline btn-sm" href="{{ route('it-support.tickets.index') }}">Reset</a>
     </form>
 
-    @if($tickets->isNotEmpty())
-        <div class="itq-list-tools">
-            <span>{{ number_format($tickets->total()) }} {{ \Illuminate\Support\Str::plural('ticket', $tickets->total()) }} · click a ticket to show its details</span>
-            <button type="button" class="btn btn-outline btn-sm" data-itq-toggle-all aria-expanded="false"><i class="fas fa-up-right-and-down-left-from-center"></i> <span>Expand all</span></button>
-        </div>
-    @endif
-    <div class="itq-list" aria-label="Tickets">
-        @forelse($tickets as $ticket)
-            <details class="itq-row itq-{{ $ticket->status }}">
-                <summary>
-                    <span class="itq-row-top">
-                        <i class="fas fa-chevron-right itq-caret" aria-hidden="true"></i>
-                        <span class="itq-id">#{{ $ticket->id }}</span>
-                        @if(in_array($ticket->priority, ['urgent', 'high'], true))<span class="itq-pri itq-pri--{{ $ticket->priority }}"><i class="fas fa-flag"></i> {{ $priorityLabels[$ticket->priority] ?? ucfirst($ticket->priority) }}</span>@endif
-                        <span class="itq-chip itq-chip--{{ $ticket->status }}">{{ $ticket->status === 'awaiting_requester' ? 'Awaiting requester' : (ItSupportTicket::STATUSES[$ticket->status] ?? ucfirst(str_replace('_', ' ', $ticket->status))) }}</span>
-                    </span>
-                    <strong class="itq-subject">{{ $ticket->subject }}</strong>
-                    <span class="itq-row-foot">
-                        <span class="itq-row-who"><i class="fas fa-user"></i> {{ $ticket->requester?->name ?? 'Unknown' }}</span>
-                        <span class="itq-row-when">{{ $ticket->created_at?->diffForHumans() ?? '-' }}</span>
-                    </span>
-                </summary>
-                <div class="itq-row-body">
-                    <p class="itq-desc">{{ \Illuminate\Support\Str::limit($ticket->description, 400) }}</p>
-                    <div class="itq-meta">
-                        <span><i class="fas fa-tag"></i> {{ ItSupportTicket::categoryLabel($ticket->category) ?: 'Uncategorised' }}</span>
-                        @if($ticket->priority)<span class="itq-pri itq-pri--{{ $ticket->priority }}"><i class="fas fa-flag"></i> {{ $priorityLabels[$ticket->priority] ?? ucfirst($ticket->priority) }}</span>@endif
-                        <span><i class="fas fa-user"></i> {{ $ticket->requester?->name ?? 'Unknown' }}</span>
-                        <span><i class="fas fa-user-gear"></i> {{ $ticket->assignee?->name ?? 'Unassigned' }}</span>
-                        <span><i class="fas fa-clock"></i> {{ $ticket->created_at?->format('d M Y, H:i') ?? '-' }}</span>
-                    </div>
-                    <a class="btn btn-primary btn-sm" href="{{ route('it-support.tickets.show', $ticket) }}"><i class="fas fa-arrow-up-right-from-square"></i> Open ticket</a>
-                </div>
-            </details>
-        @empty
-            <div class="admin-empty itq-empty"><i class="fas fa-mug-hot"></i><strong>No tickets found</strong><span>{{ request()->hasAny(['status','priority','category','assignee_id','search']) ? 'Try changing or clearing the filters.' : 'Nothing in the queue right now.' }}</span></div>
-        @endforelse
-    </div>
+    <div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Ticket</th><th>Status</th><th>Priority</th><th>Requester</th><th>Assigned to</th><th>Category</th><th>Opened</th><th class="table-actions">Actions</th></tr></thead><tbody>
+    @forelse($tickets as $ticket)
+        <tr>
+            <td style="min-width:220px"><a href="{{ route('it-support.tickets.show', $ticket) }}" title="{{ \Illuminate\Support\Str::limit($ticket->description, 400) }}"><strong>{{ $ticket->subject }}</strong></a><small class="admin-cell-hint">#{{ $ticket->id }}</small></td>
+            <td><span class="itq-chip itq-chip--{{ $ticket->status }}">{{ $ticket->status === 'awaiting_requester' ? 'Awaiting requester' : (ItSupportTicket::STATUSES[$ticket->status] ?? ucfirst(str_replace('_', ' ', $ticket->status))) }}</span></td>
+            <td><span class="itq-pri--{{ $ticket->priority }}">{{ $ticket->priority ? ($priorityLabels[$ticket->priority] ?? ucfirst($ticket->priority)) : '-' }}</span></td>
+            <td>{{ $ticket->requester?->name ?? 'Unknown' }}</td>
+            <td>{{ $ticket->assignee?->name ?? 'Unassigned' }}</td>
+            <td>{{ ItSupportTicket::categoryLabel($ticket->category) ?: 'Uncategorised' }}</td>
+            <td style="white-space:nowrap">{{ $ticket->created_at?->format('d M Y, H:i') ?? '-' }}</td>
+            <td class="table-actions"><a class="btn btn-outline btn-sm" href="{{ route('it-support.tickets.show', $ticket) }}">Open</a></td>
+        </tr>
+    @empty
+        <tr><td colspan="8"><div class="admin-empty"><strong>No tickets found</strong> {{ request()->hasAny(['status','priority','category','assignee_id','search']) ? 'Try changing or clearing the filters.' : 'Nothing in the queue right now.' }}</div></td></tr>
+    @endforelse
+    </tbody></table></div>
     <div class="admin-pagination">{{ $tickets->links() }}</div>
 </section>
 
 @include('support.tickets._styles')
-<script>
-(() => {
-    const toggle = document.querySelector('[data-itq-toggle-all]');
-    const rows = () => [...document.querySelectorAll('.itq-list .itq-row')];
-    if (!toggle) return;
-    const sync = () => {
-        const allOpen = rows().length && rows().every(r => r.open);
-        toggle.setAttribute('aria-expanded', allOpen ? 'true' : 'false');
-        toggle.querySelector('span').textContent = allOpen ? 'Collapse all' : 'Expand all';
-        toggle.querySelector('i').className = 'fas ' + (allOpen ? 'fa-down-left-and-up-right-to-center' : 'fa-up-right-and-down-left-from-center');
-    };
-    toggle.addEventListener('click', () => {
-        const open = toggle.getAttribute('aria-expanded') !== 'true';
-        rows().forEach(r => { r.open = open; });
-        sync();
-    });
-    rows().forEach(r => r.addEventListener('toggle', sync));
-})();
-</script>
 @endsection

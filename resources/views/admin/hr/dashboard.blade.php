@@ -48,8 +48,16 @@
             </div>
         @empty<div class="admin-empty">No active contracts expire in the next three months.</div>@endforelse
     </section>
-    <section class="admin-panel" id="hr-leave-balances" aria-labelledby="hr-bal" style="grid-column:1/-1;min-width:0;scroll-margin-top:90px">
-        <h2 id="hr-bal" style="margin:0 0 14px;font-size:1.05rem">Staff leave balances — {{ now()->year }}</h2>
+</div>
+
+<section class="admin-panel" style="min-width:0">
+<x-form-tabs id="hr" label="HR lists" :tabs="[
+    'leave-balances' => ['label' => 'Staff leave balances '.now()->year, 'icon' => 'fa-calendar-days'],
+    'interviews' => ['label' => 'Upcoming interviews ('.$stats['interviews'].')', 'icon' => 'fa-comments'],
+    'vacancies' => ['label' => 'Open vacancies ('.$stats['open_vacancies'].')', 'icon' => 'fa-briefcase'],
+    'outstanding' => ['label' => 'Outstanding documents & policies ('.$stats['staff_outstanding'].')', 'icon' => 'fa-triangle-exclamation'],
+]">
+    <x-form-tab name="leave-balances">
         <form method="GET" action="{{ route('admin.hr.dashboard') }}#hr-leave-balances" class="admin-toolbar" data-auto-filter>
             <div class="search-box"><i class="fas fa-magnifying-glass" aria-hidden="true"></i><input name="search" style="width:100%!important;max-width:none!important" value="{{ $balanceSearch }}" placeholder="Search staff or leave type..." aria-label="Search leave balances"></div>
             <select name="staff" aria-label="Staff member"><option value="">All staff</option>@foreach($balanceStaff as $person)<option value="{{ $person->id }}" @selected((int) request('staff') === $person->id)>{{ $person->user?->name ?? 'Employee '.$person->employee_number }}</option>@endforeach</select>
@@ -63,49 +71,34 @@
         @empty<tr><td colspan="3" class="admin-empty">{{ $balancesFiltered ? 'No leave balances match these filters.' : 'No leave balance records for this year.' }}</td></tr>@endforelse
         </tbody></table></div>
         {{ $leaveBalances->links() }}
-    </section>
-</div>
-
-<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px">
-    <section class="admin-panel" aria-labelledby="hr-int">
-        <h2 id="hr-int" style="margin-top:0;font-size:1.05rem">Upcoming interviews</h2>
+    </x-form-tab>
+    <x-form-tab name="interviews">
+        <div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Applicant</th><th>Vacancy</th><th>When</th><th>How</th></tr></thead><tbody>
         @forelse($upcomingInterviews as $interview)
-            <div style="display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--ad-border,#eee)">
-                <div><strong>{{ $interview->applicant->name }}</strong><small class="admin-cell-hint">{{ $interview->vacancy->title }}</small></div>
-                <div style="text-align:right"><span>{{ $interview->scheduled_at->format('D d M, H:i') }}</span><small class="admin-cell-hint">{{ \App\Models\RecruitmentInterview::MODES[$interview->mode] ?? $interview->mode }}</small></div>
-            </div>
-        @empty
-            <div class="admin-empty">No interviews scheduled.</div>
-        @endforelse
-    </section>
-
-    <section class="admin-panel" aria-labelledby="hr-vac">
-        <h2 id="hr-vac" style="margin-top:0;font-size:1.05rem">Open vacancies</h2>
+            <tr><td><strong>{{ $interview->applicant->name }}</strong></td><td><a href="{{ route('admin.hr.recruitment.show', [$interview->vacancy, 'tab' => 'interviews']) }}">{{ $interview->vacancy->title }}</a></td><td>{{ $interview->scheduled_at->format('D d M Y, H:i') }}</td><td>{{ \App\Models\RecruitmentInterview::MODES[$interview->mode] ?? $interview->mode }}</td></tr>
+        @empty<tr><td colspan="4"><div class="admin-empty">No interviews scheduled.</div></td></tr>@endforelse
+        </tbody></table></div>
+        @if($stats['interviews'] > $upcomingInterviews->count())<p class="admin-cell-hint" style="margin:12px 0 0">Showing the next {{ $upcomingInterviews->count() }}.</p>@endif
+    </x-form-tab>
+    <x-form-tab name="vacancies">
+        <div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Job</th><th>Closes</th><th>Applicants</th></tr></thead><tbody>
         @forelse($vacancies as $vacancy)
-            <a href="{{ route('admin.hr.recruitment.show', $vacancy) }}" style="display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--ad-border,#eee);text-decoration:none;color:inherit">
-                <div><strong>{{ $vacancy->title }}</strong><small class="admin-cell-hint">{{ $vacancy->closing_date ? 'Closes '.$vacancy->closing_date->format('d M Y') : 'No closing date' }}</small></div>
-                <span>{{ $vacancy->applicants_count }} applicant(s)</span>
-            </a>
-        @empty
-            <div class="admin-empty">No open vacancies. <a href="{{ route('admin.hr.recruitment.index') }}">Post one</a>.</div>
-        @endforelse
-    </section>
-
-    <section class="admin-panel" aria-labelledby="hr-out">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
-            <h2 id="hr-out" style="margin:0;font-size:1.05rem">Outstanding documents &amp; policies</h2>
-            @if(auth()->user()->hasPermission('hr.manage') && $outstanding->isNotEmpty())
-                <form method="POST" action="{{ route('admin.hr.compliance.remind') }}">@csrf<input type="hidden" name="scope" value="all"><button class="btn btn-outline btn-sm"><i class="fas fa-bell" aria-hidden="true"></i> Remind all</button></form>
-            @endif
-        </div>
+            <tr><td><a href="{{ route('admin.hr.recruitment.show', $vacancy) }}"><strong>{{ $vacancy->title }}</strong></a></td><td>{{ $vacancy->closing_date?->format('d M Y') ?? 'No closing date' }}</td><td>{{ number_format($vacancy->applicants_count) }}</td></tr>
+        @empty<tr><td colspan="3"><div class="admin-empty">No open vacancies. <a href="{{ route('admin.hr.recruitment.index') }}">Post one</a>.</div></td></tr>@endforelse
+        </tbody></table></div>
+        @if($stats['open_vacancies'] > $vacancies->count())<p style="margin:12px 0 0"><a href="{{ route('admin.hr.recruitment.index', ['status' => 'open']) }}">See all {{ $stats['open_vacancies'] }} open vacancies</a></p>@endif
+    </x-form-tab>
+    <x-form-tab name="outstanding">
+        @if(auth()->user()->hasPermission('hr.manage') && $outstanding->isNotEmpty())
+            <form method="POST" action="{{ route('admin.hr.compliance.remind') }}" style="display:flex;justify-content:flex-end;margin-bottom:12px">@csrf<input type="hidden" name="scope" value="all"><button class="btn btn-outline btn-sm"><i class="fas fa-bell" aria-hidden="true"></i> Remind all</button></form>
+        @endif
+        <div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Staff member</th><th>Documents missing</th><th>Policies to sign</th></tr></thead><tbody>
         @forelse($outstanding as $row)
-            <div style="display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--ad-border,#eee)">
-                <strong>{{ $row['user']->name }}</strong>
-                <span class="admin-cell-hint" style="text-align:right">{{ $row['documents'] }} document(s), {{ $row['policies'] }} polic{{ $row['policies'] === 1 ? 'y' : 'ies' }}</span>
-            </div>
-        @empty
-            <div class="admin-empty">Every staff member is up to date.</div>
-        @endforelse
-    </section>
-</div>
+            <tr><td><strong>{{ $row['user']->name }}</strong></td><td>{{ $row['documents'] }}</td><td>{{ $row['policies'] }}</td></tr>
+        @empty<tr><td colspan="3"><div class="admin-empty">Every staff member is up to date.</div></td></tr>@endforelse
+        </tbody></table></div>
+        @if($stats['staff_outstanding'] > $outstanding->count())<p style="margin:12px 0 0"><a href="{{ route('admin.hr.compliance.index', ['filter' => 'outstanding']) }}">See all {{ $stats['staff_outstanding'] }} staff</a></p>@endif
+    </x-form-tab>
+</x-form-tabs>
+</section>
 @endsection

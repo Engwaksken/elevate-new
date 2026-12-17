@@ -20,13 +20,22 @@
     <x-stat-card label="Disposals to approve" :value="$disposals" icon="fa-trash-can" :href="$register()" :tone="$disposals ? 'warning' : 'success'" />
 </div>
 <div class="od-split">
-    <section class="admin-panel"><div class="admin-panel-head"><div><h2>By status</h2></div></div>
-        <ul>@foreach(['available' => 'Available', 'assigned' => 'Assigned', 'in_use' => 'In use', 'under_maintenance' => 'Under maintenance', 'damaged' => 'Damaged', 'lost' => 'Lost', 'retired' => 'Retired', 'disposed' => 'Disposed'] as $key => $label)<li><a href="{{ $register(['status' => $key]) }}">{{ $label }}</a><strong>{{ number_format($statuses[$key] ?? 0) }}</strong></li>@endforeach</ul></section>
-    <section class="admin-panel"><div class="admin-panel-head"><div><h2>By category</h2></div></div>
-        <ul>@forelse($categories as $c)<li><span>{{ $c['name'] }}</span><strong>{{ number_format($c['total']) }}</strong></li>@empty<li>No assets recorded yet.</li>@endforelse</ul></section>
-    <section class="admin-panel"><div class="admin-panel-head"><div><h2>Warranties ending in 60 days</h2></div></div>
-        <ul>@forelse($warranties as $a)<li><span>{{ $asset($a) }}</span><strong>{{ $a->warranty_end_date->format('d M Y') }}</strong></li>@empty<li>None.</li>@endforelse</ul></section>
+    <section class="admin-panel" style="min-width:0"><div class="admin-panel-head"><div><h2>By status</h2></div></div>
+        <div class="admin-table-wrap"><table class="admin-table" style="min-width:0" data-no-mobile-compact><thead><tr><th>Status</th><th style="text-align:right">Assets</th></tr></thead><tbody>
+        @foreach(['available' => 'Available', 'assigned' => 'Assigned', 'in_use' => 'In use', 'under_maintenance' => 'Under maintenance', 'damaged' => 'Damaged', 'lost' => 'Lost', 'retired' => 'Retired', 'disposed' => 'Disposed'] as $key => $label)<tr><td><a href="{{ $register(['status' => $key]) }}">{{ $label }}</a></td><td style="text-align:right">{{ number_format($statuses[$key] ?? 0) }}</td></tr>@endforeach
+        </tbody></table></div></section>
+    <section class="admin-panel" style="min-width:0"><div class="admin-panel-head"><div><h2>By category</h2></div></div>
+        <div class="admin-table-wrap"><table class="admin-table" style="min-width:0" data-no-mobile-compact><thead><tr><th>Category</th><th style="text-align:right">Assets</th></tr></thead><tbody>
+        @forelse($categories as $c)<tr><td>{{ $c['name'] }}</td><td style="text-align:right">{{ number_format($c['total']) }}</td></tr>@empty<tr><td colspan="2"><div class="admin-empty">No assets recorded yet.</div></td></tr>@endforelse
+        </tbody></table></div></section>
 </div>
+<section class="admin-panel executive-section">
+    <div class="admin-panel-head"><div><h2>Warranties ending in 60 days</h2></div></div>
+    <div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Asset</th><th>Warranty ends</th></tr></thead><tbody>
+        @forelse($warranties as $a)<tr><td><a href="{{ $register(['search' => $a->asset_code]) }}">{{ $asset($a) }}</a></td><td>{{ $a->warranty_end_date->format('d M Y') }}</td></tr>
+        @empty<tr><td colspan="2"><div class="admin-empty">No warranties end in the next 60 days.</div></td></tr>@endforelse
+    </tbody></table></div>
+</section>
 <section class="admin-panel executive-section" id="overdue">
     <div class="admin-panel-head"><div><h2>Overdue for return</h2>@if($overdueCount > 10)<p>The 10 longest overdue of {{ $overdueCount }}.</p>@endif</div></div>
     <div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Asset</th><th>With</th><th>Due back</th></tr></thead><tbody>
