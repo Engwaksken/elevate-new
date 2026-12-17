@@ -15,7 +15,7 @@ class NotificationController extends Controller
 {
     use ExportsTables;
 
-    public function index(Request $request): View|\Symfony\Component\HttpFoundation\Response
+    public function index(Request $request): View|RedirectResponse|\Symfony\Component\HttpFoundation\Response
     {
         $base = UserNotification::query()->inboxOf($request->user());
         $query = clone $base;
@@ -64,8 +64,15 @@ class NotificationController extends Controller
 
         $perPage = in_array((int) $request->get('per_page'), [10, 15, 25, 50], true) ? (int) $request->get('per_page') : 15;
 
+        $notifications = $query->latest()->paginate($perPage)->withQueryString();
+
+        // Marking the last page of "Unread" as read empties it: go to the page that is now last.
+        if ($notifications->isEmpty() && $notifications->currentPage() > 1) {
+            return redirect()->to($notifications->url($notifications->lastPage()));
+        }
+
         return view('notifications.index', [
-            'notifications' => $query->latest()->paginate($perPage)->withQueryString(),
+            'notifications' => $notifications,
             'unreadCount' => (clone $base)->whereNull('read_at')->count(),
             'stats' => [
                 'week' => (clone $base)->where('created_at', '>=', now()->startOfWeek())->count(),
@@ -155,6 +162,22 @@ class NotificationController extends Controller
         }
 
         return back()->with('success', 'Notification marked as read.');
+    }
+
+    public function readSelected(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'ids' => ['required', 'array', 'max:50'],
+            'ids.*' => ['integer'],
+        ], ['ids.required' => 'Select at least one notification.']);
+
+        $count = UserNotification::query()
+            ->inboxOf($request->user())
+            ->whereKey($data['ids'])
+            ->whereNull('read_at')
+            ->update(['read_at' => now()]);
+
+        return back()->with('success', $count.' '.\Illuminate\Support\Str::plural('notification', $count).' marked as read.');
     }
 
     public function readAll(Request $request): RedirectResponse

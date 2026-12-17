@@ -63,6 +63,40 @@ class NotificationBellFeedTest extends TestCase
             ->assertSee('<meta name="eh-notification-feed" content="'.route('notifications.feed').'"', false);
     }
 
+    public function test_several_notifications_are_marked_read_together(): void
+    {
+        $user = User::factory()->create(['user_type' => 'participant', 'status' => 'active', 'email_verified_at' => now()]);
+        $other = User::factory()->create(['email_verified_at' => now()]);
+        [$a, $b, $c] = [$this->note($user), $this->note($user), $this->note($user)];
+        $read = $this->note($user, ['read_at' => now()->subDay()]);
+        $notMine = $this->note($other);
+
+        $page = $this->actingAs($user)->get(route('notifications.index'))->assertOk()->assertSee('Select all unread on this page');
+        $this->assertSame(3, substr_count($page->getContent(), 'name="ids[]"'));
+
+        $this->patch(route('notifications.read-selected'), ['ids' => [$a->id, $b->id, $notMine->id]])
+            ->assertSessionHas('success', '2 notifications marked as read.');
+        $this->assertNotNull($a->fresh()->read_at);
+        $this->assertNotNull($b->fresh()->read_at);
+        $this->assertNull($c->fresh()->read_at);
+        $this->assertNull($notMine->fresh()->read_at);
+
+        $this->patch(route('notifications.read-selected'))->assertSessionHasErrors('ids');
+        $this->patch(route('notifications.read-selected'), ['ids' => [$c->id]]);
+        $this->get(route('notifications.index'))->assertOk()->assertDontSee('Select all unread on this page');
+    }
+
+    public function test_emptying_the_last_unread_page_goes_to_the_new_last_page(): void
+    {
+        $user = User::factory()->create(['user_type' => 'staff', 'status' => 'active', 'email_verified_at' => now()]);
+        foreach (range(1, 10) as $i) {
+            $this->note($user);
+        }
+
+        $this->actingAs($user)->get(route('notifications.index', ['status' => 'unread', 'per_page' => 10, 'page' => 2]))
+            ->assertRedirect(route('notifications.index', ['status' => 'unread', 'per_page' => 10, 'page' => 1]));
+    }
+
     public function test_guests_cannot_read_the_feed(): void
     {
         $this->getJson(route('notifications.feed'))->assertUnauthorized();

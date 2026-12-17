@@ -5,6 +5,7 @@
     $isStaff = auth()->user()->isStaff();
     $show = match (true) { request('status') === 'unread' => 'unread', request('audience') === 'personal' => 'personal', request('audience') === 'role' => 'role', default => 'all' };
     $tabs = ['all' => ['All', []], 'unread' => ['Unread', ['status' => 'unread']]] + ($isStaff ? ['personal' => ['Personal', ['audience' => 'personal']], 'role' => ['For my role', ['audience' => 'role']]] : []);
+    $canSelect = $notifications->contains(fn ($n) => $n->read_at === null);
     $keep = request()->only(['search', 'period', 'from', 'to', 'per_page']);
 @endphp
 
@@ -62,13 +63,29 @@ document.querySelector('[data-notification-period]')?.addEventListener('change',
 });
 </script>
 
+@if($canSelect)
+<form method="POST" action="{{ route('notifications.read-selected') }}" id="readSelectedForm" class="notification-bulk">
+    @csrf @method('PATCH')
+    <label><input type="checkbox" data-notification-all> Select all unread on this page</label>
+    <button class="btn btn-outline btn-sm" data-notification-submit><i class="fas fa-envelope-open" aria-hidden="true"></i> <span data-notification-label>Mark selected as read</span></button>
+    @error('ids')<small class="form-error" role="alert">{{ $message }}</small>@enderror
+</form>
+<style>
+.notification-bulk{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin:12px 0}
+.notification-bulk label{display:inline-flex;align-items:center;gap:8px;margin:0;font-size:.85rem;font-weight:500;cursor:pointer}
+.notification-bulk input,.notification-pick input{width:18px;height:18px;margin:0;accent-color:#800000;cursor:pointer}
+.admin-table .notification-pick{width:34px;padding-right:0}
+</style>
+@endif
+
 <div class="admin-table-wrap" data-no-mobile-compact>
 <table class="admin-table notification-table">
-<thead><tr><th>Notification</th><th class="notification-col-type">Type</th><th>Received</th><th class="notification-col-status">Status</th><th class="table-actions">Actions</th></tr></thead>
+<thead><tr>@if($canSelect)<th class="notification-pick"><span class="sr-only">Select</span></th>@endif<th>Notification</th><th class="notification-col-type">Type</th><th>Received</th><th class="notification-col-status">Status</th><th class="table-actions">Actions</th></tr></thead>
 <tbody>
 @forelse($notifications as $notification)
     @php $link = \App\Support\NotificationLink::for(auth()->user(), $notification->action_url); $role = data_get($notification->data, 'for_role'); @endphp
     <tr class="notification-row {{ $notification->read_at ? 'read' : 'unread' }}" id="notification-item-{{ $notification->id }}">
+        @if($canSelect)<td class="notification-pick">@unless($notification->read_at)<input type="checkbox" name="ids[]" value="{{ $notification->id }}" form="readSelectedForm" data-notification-pick aria-label="Select {{ $notification->title }}">@endunless</td>@endif
         <td>
             <span class="notification-title">{{ $notification->title }}</span>
             @if($notification->message)<p class="notification-detail-message">{{ $notification->message }}</p>@endif
@@ -92,6 +109,29 @@ document.querySelector('[data-notification-period]')?.addEventListener('change',
 </tbody>
 </table>
 </div>
+
+@if($canSelect)
+<script>
+(function () {
+    const form = document.getElementById('readSelectedForm');
+    const all = form.querySelector('[data-notification-all]');
+    const button = form.querySelector('[data-notification-submit]');
+    const label = form.querySelector('[data-notification-label]');
+    const picks = [...document.querySelectorAll('[data-notification-pick]')];
+    function sync() {
+        const count = picks.filter((pick) => pick.checked).length;
+        all.checked = count === picks.length;
+        all.indeterminate = count > 0 && count < picks.length;
+        button.disabled = count === 0;
+        label.textContent = count ? 'Mark ' + count + ' as read' : 'Mark selected as read';
+    }
+    all.addEventListener('change', () => { picks.forEach((pick) => { pick.checked = all.checked; }); sync(); });
+    picks.forEach((pick) => pick.addEventListener('change', sync));
+    window.addEventListener('pageshow', sync); // the browser may restore ticks after Back
+    sync();
+})();
+</script>
+@endif
 
 <div class="admin-pagination">{{ $notifications->links() }}</div>
 </div>
