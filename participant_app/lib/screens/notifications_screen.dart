@@ -9,6 +9,7 @@ import '../services/participant_data_service.dart';
 import '../services/sync_service.dart';
 import '../widgets/cached_data.dart';
 import '../widgets/feedback.dart';
+import '../widgets/selection_app_bar.dart';
 import '../widgets/state_views.dart';
 import 'appointments_screen.dart';
 import 'assignments_screen.dart';
@@ -69,6 +70,43 @@ class _NotificationsScreenState extends State<NotificationsScreen>
       await _markRead(item, quiet: true);
     }
     if (mounted) showAppSnackBar(context, 'All notifications marked as read.');
+  }
+
+  final _selected = <String>{};
+  bool _selecting = false;
+  bool _saving = false;
+
+  List<Map<String, dynamic>> get _unread =>
+      (data ?? const <Map<String, dynamic>>[]).where((i) => i['read_at'] == null).toList();
+
+  void _toggle(Map<String, dynamic> item) => setState(() {
+        _selecting = true;
+        final id = item['id'].toString();
+        if (!_selected.remove(id)) _selected.add(id);
+      });
+
+  void _stopSelecting() => setState(() {
+        _selecting = false;
+        _selected.clear();
+      });
+
+  Future<void> _markSelected() async {
+    setState(() => _saving = true);
+    final items = _unread.where((i) => _selected.contains(i['id'].toString())).toList();
+    for (final item in items) {
+      await _markRead(item, quiet: true);
+    }
+    if (!mounted) return;
+    final done = items.where((i) => i['read_at'] != null).length;
+    setState(() => _saving = false);
+    _stopSelecting();
+    showAppSnackBar(
+      context,
+      done == items.length
+          ? '$done ${done == 1 ? 'notification' : 'notifications'} marked as read.'
+          : '$done of ${items.length} marked as read. Please try the others again.',
+      error: done < items.length,
+    );
   }
 
   static bool _isExtensionDecision(Map<String, dynamic> item) =>
@@ -149,17 +187,43 @@ class _NotificationsScreenState extends State<NotificationsScreen>
 
   @override
   Widget build(BuildContext context) {
-    final unread = (data ?? const []).where((i) => i['read_at'] == null).length;
+    final unread = _unread;
+    final picked = unread.where((i) => _selected.contains(i['id'].toString())).length;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Notifications'),
-        actions: [
-          if (unread > 0)
-            TextButton(onPressed: _markAll, child: const Text('Mark all read')),
-        ],
+    return PopScope(
+      canPop: !_selecting,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _stopSelecting();
+      },
+      child: Scaffold(
+        appBar: _selecting
+            ? SelectionAppBar(
+                selected: picked,
+                total: unread.length,
+                onClose: _stopSelecting,
+                onToggleAll: () => setState(() => picked == unread.length
+                    ? _selected.clear()
+                    : _selected.addAll(unread.map((i) => i['id'].toString()))),
+                onMarkRead: _saving ? null : _markSelected,
+              )
+            : AppBar(
+                title: const Text('Notifications'),
+                actions: [
+                  if (unread.isNotEmpty) ...[
+                    TextButton(
+                      onPressed: () => setState(() => _selecting = true),
+                      child: const Text('Select'),
+                    ),
+                    IconButton(
+                      tooltip: 'Mark all read',
+                      onPressed: _markAll,
+                      icon: const Icon(Icons.done_all),
+                    ),
+                  ],
+                ],
+              ),
+        body: SafeArea(top: false, child: _content(context)),
       ),
-      body: SafeArea(top: false, child: _content(context)),
     );
   }
 
@@ -191,12 +255,19 @@ class _NotificationsScreenState extends State<NotificationsScreen>
                 return Card(
                   color: isUnread ? scheme.secondaryContainer.withValues(alpha: 0.5) : null,
                   child: ListTile(
-                    onTap: () => _open(item),
-                    leading: Icon(
-                      isUnread ? Icons.notifications_active : Icons.notifications_none,
-                      color: isUnread ? scheme.primary : null,
-                      semanticLabel: isUnread ? 'Unread' : 'Read',
-                    ),
+                    onTap: _selecting ? (isUnread ? () => _toggle(item) : null) : () => _open(item),
+                    onLongPress: isUnread ? () => _toggle(item) : null,
+                    leading: _selecting && isUnread
+                        ? Checkbox(
+                            value: _selected.contains(item['id'].toString()),
+                            semanticLabel: 'Select $title',
+                            onChanged: (_) => _toggle(item),
+                          )
+                        : Icon(
+                            isUnread ? Icons.notifications_active : Icons.notifications_none,
+                            color: isUnread ? scheme.primary : null,
+                            semanticLabel: isUnread ? 'Unread' : 'Read',
+                          ),
                     title: Text(
                       title,
                       style: TextStyle(fontWeight: isUnread ? FontWeight.w700 : FontWeight.w400),

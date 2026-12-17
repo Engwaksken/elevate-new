@@ -4,6 +4,7 @@ import '../core/formatters.dart';
 import '../core/theme/app_theme.dart';
 import '../services/workspace_api.dart';
 import '../widgets/feedback.dart';
+import '../widgets/progress_widgets.dart';
 import '../widgets/state_views.dart';
 import 'workspace_widgets.dart';
 
@@ -55,7 +56,36 @@ class Metric {
   final PillTone? tone;
 }
 
-/// A grid of [Metric] cards, two or three across.
+/// Icon for a metric, from the words in its label. Report cards come from the
+/// server with a label only.
+IconData metricIcon(String label) {
+  final l = label.toLowerCase();
+  const icons = {
+    'low attendance': Icons.person_off_outlined,
+    'attendance': Icons.how_to_reg_outlined,
+    'dropout': Icons.trending_down_rounded,
+    'complet': Icons.task_alt_rounded,
+    'certificate': Icons.workspace_premium_outlined,
+    'outcome': Icons.verified_outlined,
+    'mentorship': Icons.diversity_3_outlined,
+    'indicator': Icons.track_changes_rounded,
+    'stor': Icons.auto_awesome_outlined,
+    'session': Icons.event_available_outlined,
+    'registration': Icons.how_to_reg_outlined,
+    'event': Icons.event_outlined,
+    'hired': Icons.handshake_outlined,
+    'job': Icons.work_outline_rounded,
+    'application': Icons.description_outlined,
+    'enrol': Icons.school_outlined,
+    'participant': Icons.groups_outlined,
+  };
+  for (final e in icons.entries) {
+    if (l.contains(e.key)) return e.value;
+  }
+  return Icons.insights_outlined;
+}
+
+/// A grid of [Metric] cards in the shared statistics-card style.
 class MetricGrid extends StatelessWidget {
   const MetricGrid({super.key, required this.metrics});
 
@@ -63,41 +93,19 @@ class MetricGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return LayoutBuilder(builder: (context, constraints) {
-      final columns = constraints.maxWidth > 560 ? 3 : 2;
-      final width = (constraints.maxWidth - (columns - 1) * AppSpacing.sm) / columns;
-      return Wrap(
-        spacing: AppSpacing.sm,
-        runSpacing: AppSpacing.sm,
-        children: [
-          for (final m in metrics)
-            SizedBox(
-              width: width,
-              child: Card(
-                margin: EdgeInsets.zero,
-                child: Semantics(
-                  label: '${m.label}: ${m.value}${m.hint == null ? '' : '. ${m.hint}'}',
-                  excludeSemantics: true,
-                  child: Padding(
-                    padding: const EdgeInsets.all(AppSpacing.md),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(m.label, style: theme.textTheme.labelMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
-                      const SizedBox(height: AppSpacing.xs),
-                      Text(m.value,
-                          style: theme.textTheme.headlineSmall?.copyWith(
-                            color: m.tone == null || m.tone == PillTone.neutral ? null : StatusPill.colors(context, m.tone!).$2,
-                            fontWeight: FontWeight.w600,
-                          )),
-                      if (m.hint != null) Text(m.hint!, style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
-                    ]),
-                  ),
-                ),
-              ),
-            ),
-        ],
-      );
-    });
+    return ResponsiveGrid(children: [
+      for (final (i, m) in metrics.indexed)
+        StatCard(
+          icon: metricIcon(m.label),
+          value: m.value,
+          label: m.label,
+          caption: m.hint,
+          accent: StatAccent.at(i),
+          tone: m.tone,
+          compact: true,
+          semanticsLabel: '${m.label}: ${m.value}${m.hint == null ? '' : '. ${m.hint}'}',
+        ),
+    ]);
   }
 }
 

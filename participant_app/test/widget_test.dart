@@ -20,6 +20,7 @@ DioException _badResponse(int status, [dynamic data]) {
 void main() {
   testWidgets('login screen renders with accessible controls', (tester) async {
     await tester.pumpWidget(const ElevateHer360App(signedIn: false));
+    await tester.pump(const Duration(seconds: 1)); // the guides request finishes
 
     expect(find.text('Sign in to your account'), findsOneWidget);
     expect(find.text('Sign in'), findsOneWidget);
@@ -29,6 +30,7 @@ void main() {
 
   testWidgets('login validates input before calling the API', (tester) async {
     await tester.pumpWidget(const ElevateHer360App(signedIn: false));
+    await tester.pump(const Duration(seconds: 1)); // the guides request finishes
 
     await tester.tap(find.text('Sign in'));
     await tester.pump();
@@ -46,6 +48,7 @@ void main() {
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
 
     await tester.pumpWidget(const ElevateHer360App(signedIn: false));
+    await tester.pump(const Duration(seconds: 1)); // the guides request finishes
     await tester.pump();
     expect(tester.takeException(), isNull);
   });
@@ -59,6 +62,7 @@ void main() {
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
 
     await tester.pumpWidget(const ElevateHer360App(signedIn: false));
+    await tester.pump(const Duration(seconds: 1)); // the guides request finishes
     await tester.pump();
     expect(tester.takeException(), isNull);
   });

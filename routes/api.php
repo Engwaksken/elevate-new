@@ -39,6 +39,15 @@ Route::prefix('v1')->group(function () {
     Route::post('/auth/logout',[\App\Http\Controllers\Api\V1\AuthController::class,'logout'])
         ->middleware('auth:sanctum');
 
+    // Guide links an administrator added for the sign-in pages (public, like those pages).
+    Route::get('/login-guides', fn () => response()->json([
+        'guides' => collect(\App\Support\LoginGuides::AUDIENCES)->map(fn ($label, $audience) => [
+            'audience' => $audience,
+            'label' => $label,
+            'links' => \App\Support\LoginGuides::for($audience),
+        ])->filter(fn ($group) => $group['links'] !== [])->values(),
+    ]))->middleware('throttle:60,1');
+
     // The mobile workspace for staff, mentors and employers.
     Route::prefix('workspace')
         ->middleware(['auth:sanctum', \App\Http\Middleware\EnsureWorkspaceApi::class])
@@ -47,6 +56,7 @@ Route::prefix('v1')->group(function () {
             Route::get('/home', [$home, 'home']);
             Route::get('/notifications', [$home, 'notifications']);
             Route::put('/notifications/read-all', [$home, 'markAllRead']);
+            Route::put('/notifications/read-selected', [$home, 'markSelectedRead']);
             Route::put('/notifications/{notification}/read', [$home, 'markRead'])->whereNumber('notification');
             Route::post('/device-token', [$home, 'deviceToken']);
             Route::delete('/device-token', [$home, 'removeDeviceToken']);
@@ -59,6 +69,20 @@ Route::prefix('v1')->group(function () {
                 Route::post('/tasks', [$tasks, 'store']);
                 Route::put('/tasks/{task}', [$tasks, 'update']);
                 Route::post('/tasks/{task}/move', [$tasks, 'move']);
+
+                $kpis = \App\Http\Controllers\Api\V1\Workspace\KpiController::class;
+                Route::get('/kpis', [$kpis, 'index']);
+                Route::post('/kpis', [$kpis, 'store']);
+                Route::post('/kpis/submit', [$kpis, 'submit']);
+                Route::post('/kpis/review/{employee}', [$kpis, 'review'])->whereNumber('employee');
+                Route::put('/kpis/{kpi}', [$kpis, 'update'])->whereNumber('kpi');
+                Route::delete('/kpis/{kpi}', [$kpis, 'destroy'])->whereNumber('kpi');
+                // Supervisors (their team), HR and administrators (all staff) set KPIs for others.
+                Route::get('/staff-kpis', [$kpis, 'staff']);
+                Route::get('/staff-kpis/{employee}', [$kpis, 'staffShow'])->whereNumber('employee');
+                Route::post('/staff-kpis/{employee}', [$kpis, 'staffStore'])->whereNumber('employee');
+                Route::put('/staff-kpis/kpi/{kpi}', [$kpis, 'staffUpdate'])->whereNumber('kpi');
+                Route::delete('/staff-kpis/kpi/{kpi}', [$kpis, 'staffDestroy'])->whereNumber('kpi');
 
                 $leave = \App\Http\Controllers\Api\V1\Workspace\LeaveController::class;
                 Route::get('/leave', [$leave, 'index']);

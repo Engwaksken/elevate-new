@@ -9,6 +9,7 @@ import '../services/api_service.dart';
 import '../services/auth_flow.dart';
 import '../app_home.dart';
 import '../widgets/decorations.dart';
+import '../widgets/login_guides.dart';
 import 'about_screen.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -317,6 +318,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   : const Icon(Icons.login),
               label: Text(_loading ? 'Signing in…' : 'Sign in'),
             ),
+            const LoginGuides(),
             const SizedBox(height: AppSpacing.xl),
             Center(
               child: TextButton(

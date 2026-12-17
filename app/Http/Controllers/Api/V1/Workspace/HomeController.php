@@ -13,7 +13,10 @@ use App\Models\MentorshipSession;
 use App\Models\ParticipantDeviceToken;
 use App\Models\StaffComplaint;
 use App\Models\Task;
+use App\Models\User;
 use App\Services\Dashboard\StaffWorkspaceService;
+use App\Services\StaffKpiService;
+use App\Services\StaffTaskService;
 use App\Support\AppAudience;
 use App\Support\MealAccess;
 use App\Support\ComplaintAccess;
@@ -35,7 +38,7 @@ use Throwable;
  */
 class HomeController extends Controller
 {
-    public function home(Request $request, StaffWorkspaceService $workspace)
+    public function home(Request $request, StaffWorkspaceService $workspace, StaffTaskService $tasks, StaffKpiService $kpis)
     {
         $user = $request->user();
         $audiences = AppAudience::for($user);
@@ -90,15 +93,38 @@ class HomeController extends Controller
             'user' => AuthController::userPayload($user),
             'counts' => $counts,
             'my_work' => $myWork,
+            'today' => $staff ? $this->safe(fn () => $this->today($user, $tasks), null) : null,
             'unread_notifications' => DB::table('user_notifications')->where('user_id', $user->id)->whereNull('read_at')->count(),
             'web_home' => self::pathOf(\App\Support\RoleShell::homeUrl($user)),
             'access' => [
+                'kpis' => $staff,
+                'staff_kpis' => $staff && (bool) $this->safe(fn () => $kpis->canManageStaffTargets($user), false),
                 'meal' => $staff && MealAccess::canView($user),
                 'meal_manage' => $staff && MealAccess::canManage($user),
                 'learning' => $staff && MealAccess::canViewLearning($user),
             ],
             'employer_profile_ready' => $employer ? (bool) $this->safe(fn () => Employer::where('owner_user_id', $user->id)->exists(), false) : null,
         ]);
+    }
+
+    /** "My tasks today" as on the website dashboard: counts and the top three. */
+    private function today(User $user, StaffTaskService $tasks): array
+    {
+        $groups = $tasks->today(collect([$user->id]));
+
+        return [
+            'overdue' => $groups['overdue']->count(),
+            'due_today' => $groups['due_today']->count(),
+            'to_do' => $groups->except('done_today')->flatten(1)->unique('id')->count(),
+            'done' => $groups['done_today']->count(),
+            'top' => $tasks->topToday($groups, 3)->map(fn (Task $task) => [
+                'id' => $task->id,
+                'title' => $task->title,
+                'priority' => $task->priority,
+                'due_date' => $task->due_date?->toDateString(),
+                'overdue' => $task->isOverdue(),
+            ])->values(),
+        ];
     }
 
     public function notifications(Request $request)
@@ -127,6 +153,19 @@ class HomeController extends Controller
         $found->whereNull('read_at')->update(['read_at' => now(), 'updated_at' => now()]);
 
         return response()->json(['message' => 'Notification marked as read.']);
+    }
+
+    public function markSelectedRead(Request $request)
+    {
+        $data = $request->validate([
+            'ids' => ['required', 'array', 'max:200'],
+            'ids.*' => ['integer'],
+        ], ['ids.required' => 'Select at least one notification.']);
+
+        $count = DB::table('user_notifications')->where('user_id', $request->user()->id)->whereIn('id', $data['ids'])
+            ->whereNull('read_at')->update(['read_at' => now(), 'updated_at' => now()]);
+
+        return response()->json(['message' => $count.' '.Str::plural('notification', $count).' marked as read.', 'updated' => $count]);
     }
 
     public function markAllRead(Request $request)

@@ -253,7 +253,10 @@ class _SummaryCard extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
 
-    return Card(
+    final colors = StatColors.of(context);
+
+    return StatSurface(
+      colors: colors,
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.lg),
         child: Column(
@@ -264,14 +267,16 @@ class _SummaryCard extends StatelessWidget {
                 ExcludeSemantics(
                   child: ProgressRing(
                     value: summary.averageProgress / 100,
-                    size: 64,
+                    size: 72,
+                    color: colors.fill,
+                    trackColor: colors.fill.withValues(alpha: 0.2),
                     center: Text(
                       '${summary.averageProgress.round()}%',
-                      style: theme.textTheme.labelLarge,
+                      style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
                     ),
                   ),
                 ),
-                const SizedBox(width: AppSpacing.md),
+                const SizedBox(width: AppSpacing.lg),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,

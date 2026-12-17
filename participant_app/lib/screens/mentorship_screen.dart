@@ -219,13 +219,15 @@ class _AttendanceSummaryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
     final rate = summary.ratePercent;
     final label = rate == null
         ? 'No past sessions yet'
         : 'Attended ${summary.attended} of ${summary.total} sessions, $rate percent';
 
-    return Card(
+    final colors = StatColors.of(context, accent: StatAccent.rose);
+
+    return StatSurface(
+      colors: colors,
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.lg),
         child: Semantics(
@@ -237,8 +239,9 @@ class _AttendanceSummaryCard extends StatelessWidget {
               ProgressRing(
                 value: rate == null ? 0 : rate / 100,
                 size: 72,
-                color: scheme.tertiary,
-                center: Text(rate == null ? '–' : '$rate%', style: theme.textTheme.titleMedium),
+                color: colors.fill,
+                trackColor: colors.fill.withValues(alpha: 0.2),
+                center: Text(rate == null ? '–' : '$rate%', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
               ),
               const SizedBox(width: AppSpacing.lg),
               Expanded(

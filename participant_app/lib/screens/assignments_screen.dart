@@ -15,6 +15,7 @@ import '../widgets/collapsible_card.dart';
 import '../widgets/cached_data.dart';
 import '../widgets/feedback.dart';
 import '../widgets/learning_file_tile.dart';
+import '../widgets/progress_widgets.dart';
 import '../widgets/state_views.dart';
 import '../services/review_prompt_service.dart';
 
@@ -163,42 +164,31 @@ class _CountsHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-
-    Widget cell(String value, String label, Color color) => Expanded(
-          child: Column(
-            children: [
-              Text(value, style: theme.textTheme.titleLarge?.copyWith(color: color)),
-              Text(
-                label,
-                textAlign: TextAlign.center,
-                style: theme.textTheme.labelMedium?.copyWith(color: scheme.onSurfaceVariant),
-              ),
-            ],
-          ),
-        );
-
     return Padding(
       padding: const EdgeInsets.only(top: AppSpacing.sm),
-      child: Card(
-        child: Semantics(
-          container: true,
-          label: '${counts.submitted} of ${counts.total} submitted, '
-              '${counts.overdue} overdue, ${counts.graded} graded',
-          excludeSemantics: true,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                cell('${counts.submitted}/${counts.total}', 'Submitted', scheme.primary),
-                cell('${counts.overdue}', 'Overdue', counts.overdue > 0 ? scheme.error : scheme.primary),
-                cell('${counts.graded}', 'Graded', scheme.primary),
-              ],
-            ),
+      child: StatStrip(
+        semanticsLabel: '${counts.submitted} of ${counts.total} submitted, '
+            '${counts.overdue} overdue, ${counts.graded} graded',
+        items: [
+          StatStripItem(
+            icon: Icons.task_alt_rounded,
+            value: '${counts.submitted}/${counts.total}',
+            label: 'Submitted',
           ),
-        ),
+          StatStripItem(
+            icon: Icons.event_busy_outlined,
+            value: '${counts.overdue}',
+            label: 'Overdue',
+            accent: StatAccent.gold,
+            tone: counts.overdue > 0 ? PillTone.danger : null,
+          ),
+          StatStripItem(
+            icon: Icons.grade_outlined,
+            value: '${counts.graded}',
+            label: 'Graded',
+            accent: StatAccent.plum,
+          ),
+        ],
       ),
     );
   }

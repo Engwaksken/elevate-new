@@ -233,10 +233,15 @@ void main() {
       expect(find.text('Exit clearances'), findsOneWidget);
       // Zero counts are hidden.
       expect(find.text('Documents to sign'), findsNothing);
-      expect(find.text('Appraisals to review'), findsOneWidget);
       expect(find.text('Tasks'), findsOneWidget);
       expect(find.text('Leave'), findsOneWidget);
       expect(find.byTooltip('Notifications, 7 unread'), findsOneWidget);
+      // Waiting for your response starts closed.
+      expect(find.text('Appraisals to review'), findsNothing);
+      await tester.ensureVisible(find.text('Waiting for your response'));
+      await tester.tap(find.text('Waiting for your response'));
+      await tester.pumpAndSettle();
+      expect(find.text('Appraisals to review'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 

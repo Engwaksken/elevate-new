@@ -962,6 +962,13 @@ class ApiService {
   Future<Map<String, dynamic>> notifications({int page = 1}) =>
       _getMap('/notifications', query: {'page': page});
 
+  /// Guide links shown under the sign-in form, grouped by audience.
+  Future<List<Map<String, dynamic>>> loginGuides() async {
+    final response = await dio.get(rootUrl('login-guides'));
+    final groups = response.data is Map ? response.data['guides'] : null;
+    return groups is List ? [for (final g in groups.whereType<Map>()) Map<String, dynamic>.from(g)] : const [];
+  }
+
   Future<Map<String, dynamic>> markNotificationRead(dynamic notificationId) =>
       _guard(() async {
         final response = await dio.put('/notifications/$notificationId/read');

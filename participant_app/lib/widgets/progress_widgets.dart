@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 
 import '../core/theme/app_theme.dart';
 
+export 'stat_card.dart';
+
 /// Circular progress ring (custom painted, no chart library). [value] is
 /// 0..1. Numbers are always shown as text too, so colour is never the only
 /// signal.
@@ -103,12 +105,14 @@ class ProgressBar extends StatelessWidget {
     required this.value,
     this.height = 10,
     this.color,
+    this.trackColor,
     this.semanticsLabel,
   });
 
   final double value;
   final double height;
   final Color? color;
+  final Color? trackColor;
   final String? semanticsLabel;
 
   @override
@@ -122,7 +126,7 @@ class ProgressBar extends StatelessWidget {
         painter: _BarPainter(
           value: value.isNaN ? 0 : value.clamp(0, 1).toDouble(),
           color: color ?? brand.accentFill,
-          track: scheme.surfaceContainerHighest,
+          track: trackColor ?? scheme.surfaceContainerHighest,
         ),
       ),
     );
@@ -158,119 +162,15 @@ class _BarPainter extends CustomPainter {
       old.value != value || old.color != color || old.track != track;
 }
 
-/// Small stat card: icon, big value, label and optional caption/progress.
-class StatCard extends StatelessWidget {
-  const StatCard({
-    super.key,
-    required this.icon,
-    required this.value,
-    required this.label,
-    this.caption,
-    this.progress,
-    this.tint,
-    this.onTap,
-    this.compact = false,
-  });
-
-  final IconData icon;
-  final String value;
-  final String label;
-  final String? caption;
-
-  /// Optional 0..1 bar under the value.
-  final double? progress;
-
-  /// Container tint for the icon bubble (defaults to primaryContainer).
-  final Color? tint;
-  final VoidCallback? onTap;
-
-  /// Puts the value beside the icon instead of below it, for dense grids
-  /// such as the dashboard's "At a glance".
-  final bool compact;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-
-    final bubble = Container(
-      padding: const EdgeInsets.all(AppSpacing.sm),
-      decoration: BoxDecoration(
-        color: tint ?? scheme.primaryContainer,
-        borderRadius: BorderRadius.circular(AppRadius.md),
-      ),
-      child: Icon(icon, size: 20, color: scheme.onPrimaryContainer),
-    );
-    final labelText = Text(
-      label,
-      style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
-    );
-
-    final content = Padding(
-      padding: const EdgeInsets.all(AppSpacing.md),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (compact) ...[
-            Row(
-              children: [
-                bubble,
-                const SizedBox(width: AppSpacing.sm),
-                Flexible(
-                  child: Text(
-                    value,
-                    style: theme.textTheme.titleLarge,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.xs),
-            labelText,
-          ] else ...[
-            bubble,
-            const SizedBox(height: AppSpacing.sm),
-            Text(value, style: theme.textTheme.titleLarge),
-            labelText,
-          ],
-          if (progress != null) ...[
-            const SizedBox(height: AppSpacing.sm),
-            ProgressBar(value: progress!, height: 6),
-          ],
-          if (caption != null) ...[
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              caption!,
-              style: theme.textTheme.labelMedium?.copyWith(color: scheme.onSurfaceVariant),
-            ),
-          ],
-        ],
-      ),
-    );
-
-    return Card(
-      child: Semantics(
-        button: onTap != null,
-        // excludeSemantics hides the InkWell's own tap, so screen readers need it here.
-        onTap: onTap,
-        label: [label, value, if (caption != null) caption].join(', '),
-        excludeSemantics: true,
-        child: onTap == null ? content : InkWell(onTap: onTap, child: content),
-      ),
-    );
-  }
-}
-
 /// Lays out [children] in 2 columns on phones (1 column at very large
 /// text or very narrow widths, 3-4 on tablets). Rows size to content so
-/// nothing overflows at 2x text.
+/// nothing overflows at 2x text. In two columns, a card left alone on the last
+/// row takes the full width.
 class ResponsiveGrid extends StatelessWidget {
   const ResponsiveGrid({
     super.key,
     required this.children,
-    this.minTileWidth = 150,
+    this.minTileWidth = 136,
     this.spacing = AppSpacing.md,
   });
 
@@ -290,6 +190,10 @@ class ResponsiveGrid extends StatelessWidget {
         for (var c = 0; c < columns; c++) {
           if (c > 0) cells.add(SizedBox(width: spacing));
           final index = i + c;
+          if (columns == 2 && index == children.length) {
+            cells.removeLast();
+            break;
+          }
           cells.add(Expanded(
             child: index < children.length ? children[index] : const SizedBox.shrink(),
           ));

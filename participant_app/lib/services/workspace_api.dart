@@ -69,6 +69,9 @@ class WorkspaceApi {
 
   Future<void> markAllNotificationsRead() => _send('PUT', 'notifications/read-all');
 
+  Future<Map<String, dynamic>> markNotificationsRead(List<int> ids) =>
+      _send('PUT', 'notifications/read-selected', {'ids': ids});
+
   /// Opens [path] on the website in the browser, already signed in.
   Future<void> openOnWebsite(String? path) => _guard(() async {
         final data = await _send('POST', 'web-link', {if (path != null) 'path': path});
@@ -97,6 +100,39 @@ class WorkspaceApi {
       });
 
   Future<Map<String, dynamic>> moveTask(int id) => _send('POST', 'tasks/$id/move');
+
+  // ------------------------------------------------------------------ KPIs
+
+  Future<Map<String, dynamic>> kpis() => _get('kpis');
+
+  Future<Map<String, dynamic>> addKpi(Map<String, dynamic> fields) => _send('POST', 'kpis', fields);
+
+  Future<Map<String, dynamic>> updateKpi(int id, Map<String, dynamic> fields) => _send('PUT', 'kpis/$id', fields);
+
+  Future<Map<String, dynamic>> deleteKpi(int id) => _send('DELETE', 'kpis/$id');
+
+  Future<Map<String, dynamic>> submitKpis() => _send('POST', 'kpis/submit');
+
+  Future<Map<String, dynamic>> reviewKpis(int employeeId, List<int> ids, {required bool approve, String? comment}) =>
+      _send('POST', 'kpis/review/$employeeId', {
+        'kpi_ids': ids,
+        'decision': approve ? 'approve' : 'return',
+        if (comment != null && comment.trim().isNotEmpty) 'review_comment': comment.trim(),
+      });
+
+  /// Staff whose KPIs this person may set.
+  Future<Map<String, dynamic>> staffKpis({String search = '', int page = 1}) =>
+      _get('staff-kpis', {'page': page, if (search.isNotEmpty) 'search': search});
+
+  Future<Map<String, dynamic>> staffKpiPlan(int employeeId) => _get('staff-kpis/$employeeId');
+
+  Future<Map<String, dynamic>> addStaffKpi(int employeeId, Map<String, dynamic> fields) =>
+      _send('POST', 'staff-kpis/$employeeId', fields);
+
+  Future<Map<String, dynamic>> updateStaffKpi(int id, Map<String, dynamic> fields) =>
+      _send('PUT', 'staff-kpis/kpi/$id', fields);
+
+  Future<Map<String, dynamic>> deleteStaffKpi(int id) => _send('DELETE', 'staff-kpis/kpi/$id');
 
   // ----------------------------------------------------------------- leave
 

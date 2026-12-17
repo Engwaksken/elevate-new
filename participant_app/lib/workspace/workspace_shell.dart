@@ -15,16 +15,22 @@ import '../services/notification_service.dart';
 import '../services/workspace_api.dart';
 import '../widgets/adaptive_navigation.dart';
 import '../widgets/feedback.dart';
+import '../widgets/progress_widgets.dart';
 import '../widgets/state_views.dart';
+import 'home_folds.dart';
+import 'kpi_screens.dart';
 import 'meal_screens.dart';
 import 'partner_screens.dart';
 import 'staff_screens.dart';
+import 'workspace_notifications.dart';
 import 'workspace_widgets.dart';
 
 /// Places a staff member, mentor or employer can go in the app.
 enum WorkspacePlace {
   home('Home', 'Home', Icons.space_dashboard_outlined, Icons.space_dashboard),
   tasks('My tasks', 'Tasks', Icons.task_alt_outlined, Icons.task_alt),
+  kpis('My KPIs', 'KPIs', Icons.track_changes_outlined, Icons.track_changes),
+  staffKpis('Staff KPIs', 'Staff KPIs', Icons.groups_outlined, Icons.groups),
   leave('My leave', 'Leave', Icons.beach_access_outlined, Icons.beach_access),
   mentoring('Mentoring', 'Mentees', Icons.diversity_3_outlined, Icons.diversity_3),
   jobs('My jobs', 'Jobs', Icons.work_outline, Icons.work),
@@ -127,27 +133,10 @@ class _WorkspaceShellState extends State<WorkspaceShell> {
       setState(() => _index = tab);
       return;
     }
-    final Widget screen = switch (place) {
-      WorkspacePlace.approvals => const LeaveApprovalsScreen(),
-      WorkspacePlace.clearances => const ExitClearancesScreen(),
-      WorkspacePlace.complaints => const ComplaintsScreen(),
-      WorkspacePlace.signatures => const DocumentsToSignScreen(),
-      WorkspacePlace.notifications => const WorkspaceNotificationsScreen(),
-      WorkspacePlace.meal => const MealDashboardScreen(),
-      WorkspacePlace.learning => const LearningDashboardScreen(),
-      WorkspacePlace.reports => const MealReportsScreen(),
-      WorkspacePlace.stories => const SuccessStoriesScreen(),
-      WorkspacePlace.tasks => _titled(place, const TasksScreen()),
-      WorkspacePlace.leave => _titled(place, const LeaveScreen()),
-      WorkspacePlace.mentoring => _titled(place, const MentoringScreen()),
-      WorkspacePlace.jobs => _titled(place, const EmployerJobsScreen()),
-      WorkspacePlace.applicants => _titled(place, const ApplicationsScreen()),
-      WorkspacePlace.home => const SizedBox.shrink(),
-    };
+    final screen = screenForPlace(place);
+    if (screen == null) return;
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen)).then((_) => _homeKey.currentState?.reload());
   }
-
-  Widget _titled(WorkspacePlace place, Widget body) => Scaffold(appBar: AppBar(title: Text(place.title)), body: body);
 
   /// A tapped push notification: open the matching place.
   void _openFromNotification(String destination) {
@@ -257,6 +246,40 @@ class _WorkspaceShellState extends State<WorkspaceShell> {
   }
 }
 
+/// [place] as a page of its own, or null for home.
+Widget? screenForPlace(WorkspacePlace place) {
+  Widget titled(Widget body) => Scaffold(appBar: AppBar(title: Text(place.title)), body: body);
+  return switch (place) {
+    WorkspacePlace.home => null,
+    WorkspacePlace.tasks => titled(const TasksScreen()),
+    WorkspacePlace.leave => titled(const LeaveScreen()),
+    WorkspacePlace.mentoring => titled(const MentoringScreen()),
+    WorkspacePlace.jobs => titled(const EmployerJobsScreen()),
+    WorkspacePlace.applicants => titled(const ApplicationsScreen()),
+    WorkspacePlace.kpis => const MyKpisScreen(),
+    WorkspacePlace.staffKpis => const StaffKpisScreen(),
+    WorkspacePlace.approvals => const LeaveApprovalsScreen(),
+    WorkspacePlace.clearances => const ExitClearancesScreen(),
+    WorkspacePlace.complaints => const ComplaintsScreen(),
+    WorkspacePlace.signatures => const DocumentsToSignScreen(),
+    WorkspacePlace.meal => const MealDashboardScreen(),
+    WorkspacePlace.learning => const LearningDashboardScreen(),
+    WorkspacePlace.reports => const MealReportsScreen(),
+    WorkspacePlace.stories => const SuccessStoriesScreen(),
+    WorkspacePlace.notifications => const WorkspaceNotificationsScreen(),
+  };
+}
+
+/// The app screen for a "Waiting for your response" link, or null when only
+/// the website has it.
+WorkspacePlace? placeForWork(String path) => switch (Uri.tryParse(path)?.path) {
+      '/admin/hr/leave' => WorkspacePlace.approvals,
+      '/staff/hr' => WorkspacePlace.leave,
+      '/staff/exit-clearances' => WorkspacePlace.clearances,
+      '/staff/signatures' => WorkspacePlace.signatures,
+      _ => null,
+    };
+
 /// Which place a notification (type / destination) belongs to.
 WorkspacePlace placeForNotification(String destination, List<String> audiences) {
   final v = destination.toLowerCase();
@@ -272,6 +295,7 @@ WorkspacePlace placeForNotification(String destination, List<String> audiences) 
         ? WorkspacePlace.approvals
         : WorkspacePlace.leave;
   }
+  if (v.contains('kpi') && audiences.contains('staff')) return WorkspacePlace.kpis;
   if (v.contains('task')) return WorkspacePlace.tasks;
   if (v.contains('mentor') && audiences.contains('mentor')) return WorkspacePlace.mentoring;
   if ((v.contains('application') || v.contains('applicant')) && audiences.contains('employer')) return WorkspacePlace.applicants;
@@ -316,7 +340,8 @@ class _WorkspaceHomeState extends State<_WorkspaceHome> {
 
         final cards = <_Attention>[
           if (audiences.contains('staff')) ...[
-            _Attention('Tasks due', intOf(counts['tasks_open']), intOf(counts['tasks_overdue']) > 0 ? '${counts['tasks_overdue']} overdue' : 'Today and earlier', Icons.task_alt, WorkspacePlace.tasks),
+            _Attention('Tasks due', intOf(counts['tasks_open']), intOf(counts['tasks_overdue']) > 0 ? '${counts['tasks_overdue']} overdue' : 'Today and earlier', Icons.task_alt, WorkspacePlace.tasks,
+                tone: intOf(counts['tasks_overdue']) > 0 ? PillTone.danger : null),
             _Attention('Leave to approve', intOf(counts['leave_to_approve']), 'Your team and HR', Icons.fact_check_outlined, WorkspacePlace.approvals, hideWhenZero: true),
             _Attention('Exit clearances', intOf(counts['clearances_to_sign']), 'Waiting for your signature', Icons.door_front_door_outlined, WorkspacePlace.clearances, hideWhenZero: true),
             _Attention('Documents to sign', intOf(counts['documents_to_sign']), 'E-signatures', Icons.draw_outlined, WorkspacePlace.signatures, hideWhenZero: true),
@@ -331,46 +356,36 @@ class _WorkspaceHomeState extends State<_WorkspaceHome> {
           ],
         ].where((c) => !(c.hideWhenZero && c.count == 0)).toList();
 
-        final myWork = listOf(data['my_work']).where((i) => intOf(i['value']) > 0 && i['path'] != null).toList();
-
         return RefreshableList(children: [
           Text('${greetingFor(DateTime.now())}${firstName.isEmpty ? '' : ', $firstName'}', style: Theme.of(context).textTheme.headlineSmall),
           const SizedBox(height: AppSpacing.xs),
           Text('Here is what needs your attention.', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
           const SizedBox(height: AppSpacing.lg),
-          LayoutBuilder(builder: (context, constraints) {
-            final columns = constraints.maxWidth > 560 ? 3 : 2;
-            final width = (constraints.maxWidth - (columns - 1) * AppSpacing.sm) / columns;
-            return Wrap(
-              spacing: AppSpacing.sm,
-              runSpacing: AppSpacing.sm,
-              children: [for (final c in cards) SizedBox(width: width, child: _AttentionCard(card: c, onTap: () => widget.onOpen(c.place)))],
-            );
-          }),
+          ResponsiveGrid(children: [
+            for (final (i, c) in cards.indexed)
+              _AttentionCard(card: c, accent: StatAccent.at(i), onTap: () => widget.onOpen(c.place)),
+          ]),
           if (audiences.contains('staff')) ...[
+            const SizedBox(height: AppSpacing.md),
+            HomeFolds(
+              today: data['today'] is Map ? Map<String, dynamic>.from(data['today']) : null,
+              work: listOf(data['my_work']),
+              onOpenTasks: () => widget.onOpen(WorkspacePlace.tasks),
+              onOpenWork: (path) {
+                final place = placeForWork(path);
+                place == null ? openWebsite(context, path) : widget.onOpen(place);
+              },
+            ),
             const SectionHeader(title: 'Quick actions'),
             Wrap(spacing: AppSpacing.sm, runSpacing: AppSpacing.sm, children: [
               ActionChip(avatar: const Icon(Icons.add_task, size: 18), label: const Text('Add a task'), onPressed: () => widget.onOpen(WorkspacePlace.tasks)),
               ActionChip(avatar: const Icon(Icons.event_available, size: 18), label: const Text('Apply for leave'), onPressed: () => widget.onOpen(WorkspacePlace.leave)),
+              if (access['kpis'] == true)
+                ActionChip(avatar: const Icon(Icons.track_changes, size: 18), label: const Text('My KPIs'), onPressed: () => widget.onOpen(WorkspacePlace.kpis)),
+              if (access['staff_kpis'] == true)
+                ActionChip(avatar: const Icon(Icons.groups_outlined, size: 18), label: const Text('Set staff KPIs'), onPressed: () => widget.onOpen(WorkspacePlace.staffKpis)),
               ActionChip(avatar: const Icon(Icons.forum_outlined, size: 18), label: const Text('Raise a complaint'), onPressed: () => widget.onOpen(WorkspacePlace.complaints)),
             ]),
-          ],
-          if (myWork.isNotEmpty) ...[
-            const SectionHeader(title: 'More on the website'),
-            Card(
-              child: Column(children: [
-                for (final item in myWork)
-                  ListTile(
-                    title: Text('${item['label']}'),
-                    trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                      Text('${item['value']}', style: Theme.of(context).textTheme.titleMedium),
-                      const SizedBox(width: AppSpacing.sm),
-                      const Icon(Icons.open_in_new, size: 18),
-                    ]),
-                    onTap: () => openWebsite(context, '${item['path']}'),
-                  ),
-              ]),
-            ),
           ],
           if (audiences.contains('staff')) ...[
             const SectionHeader(title: 'MEAL and learning'),
@@ -410,7 +425,7 @@ class _WorkspaceHomeState extends State<_WorkspaceHome> {
 }
 
 class _Attention {
-  const _Attention(this.label, this.count, this.hint, this.icon, this.place, {this.hideWhenZero = false});
+  const _Attention(this.label, this.count, this.hint, this.icon, this.place, {this.hideWhenZero = false, this.tone});
 
   final String label;
   final int count;
@@ -418,43 +433,30 @@ class _Attention {
   final IconData icon;
   final WorkspacePlace place;
   final bool hideWhenZero;
+
+  /// Set when the count needs attention, such as overdue tasks.
+  final PillTone? tone;
 }
 
 class _AttentionCard extends StatelessWidget {
-  const _AttentionCard({required this.card, required this.onTap});
+  const _AttentionCard({required this.card, required this.accent, required this.onTap});
 
   final _Attention card;
+  final StatAccent accent;
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Card(
-      margin: EdgeInsets.zero,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(AppRadius.md),
+  Widget build(BuildContext context) => StatCard(
+        icon: card.icon,
+        value: '${card.count}',
+        label: card.label,
+        caption: card.hint,
+        accent: accent,
+        tone: card.tone,
+        compact: true,
+        semanticsLabel: '${card.label}: ${card.count}. ${card.hint}',
         onTap: onTap,
-        child: Semantics(
-          button: true,
-          label: '${card.label}: ${card.count}. ${card.hint}',
-          excludeSemantics: true,
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.md),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(card.icon, color: scheme.primary),
-                const SizedBox(height: AppSpacing.sm),
-                Text('${card.count}', style: Theme.of(context).textTheme.headlineMedium),
-                Text(card.label, style: Theme.of(context).textTheme.titleSmall),
-                Text(card.hint, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+      );
 }
 
 /* ==================================================================== drawer */
@@ -507,6 +509,8 @@ class _WorkspaceDrawer extends StatelessWidget {
         ),
         const Divider(),
         if (staff) ...[
+          if (access['kpis'] == true) item(WorkspacePlace.kpis),
+          if (access['staff_kpis'] == true) item(WorkspacePlace.staffKpis),
           item(WorkspacePlace.approvals),
           item(WorkspacePlace.clearances),
           item(WorkspacePlace.signatures),
@@ -526,79 +530,5 @@ class _WorkspaceDrawer extends StatelessWidget {
         ListTile(leading: Icon(Icons.logout, color: scheme.error), title: Text('Sign out', style: TextStyle(color: scheme.error)), onTap: onSignOut),
       ],
     );
-  }
-}
-
-/* ============================================================= notifications */
-
-class WorkspaceNotificationsScreen extends StatelessWidget {
-  const WorkspaceNotificationsScreen({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final loader = GlobalKey<WorkspaceLoaderState>();
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Notifications'),
-        actions: [
-          TextButton(
-            onPressed: () => runWorkspaceAction(context, () async {
-              await WorkspaceApi.instance.markAllNotificationsRead();
-              return {'message': 'All marked as read.'};
-            }, onDone: () async => loader.currentState?.reload()),
-            child: const Text('Mark all read'),
-          ),
-        ],
-      ),
-      body: WorkspaceLoader(
-        key: loader,
-        load: WorkspaceApi.instance.notifications,
-        builder: (context, data, reload) {
-          final items = listOf(data['data']);
-          return RefreshableList(children: [
-            if (items.isEmpty) const InlineEmpty(icon: Icons.notifications_none, message: "You're all caught up."),
-            for (final n in items)
-              Card(
-                child: ListTile(
-                  leading: Icon(n['read_at'] == null ? Icons.circle : Icons.circle_outlined, size: 12, color: Theme.of(context).colorScheme.primary, semanticLabel: n['read_at'] == null ? 'Unread' : 'Read'),
-                  title: Text('${n['title']}', style: n['read_at'] == null ? const TextStyle(fontWeight: FontWeight.w600) : null),
-                  subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    if ((n['message'] ?? '').toString().isNotEmpty) Text('${n['message']}', maxLines: 4, overflow: TextOverflow.ellipsis),
-                    Text(relativeTime(n['created_at']), style: Theme.of(context).textTheme.bodySmall),
-                  ]),
-                  onTap: () async {
-                    unawaited(WorkspaceApi.instance.markNotificationRead(intOf(n['id'])).catchError((_) {}));
-                    final audiences = await ApiService.instance.audiences();
-                    if (!context.mounted) return;
-                    final place = placeForNotification('${n['type']} ${n['path'] ?? ''}', audiences);
-                    if (place == WorkspacePlace.notifications) {
-                      if (n['path'] != null) await openWebsite(context, '${n['path']}');
-                    } else {
-                      _openPlace(context, place);
-                    }
-                    await reload();
-                  },
-                ),
-              ),
-          ]);
-        },
-      ),
-    );
-  }
-
-  void _openPlace(BuildContext context, WorkspacePlace place) {
-    final Widget screen = switch (place) {
-      WorkspacePlace.approvals => const LeaveApprovalsScreen(),
-      WorkspacePlace.clearances => const ExitClearancesScreen(),
-      WorkspacePlace.complaints => const ComplaintsScreen(),
-      WorkspacePlace.signatures => const DocumentsToSignScreen(),
-      WorkspacePlace.tasks => Scaffold(appBar: AppBar(title: Text(place.title)), body: const TasksScreen()),
-      WorkspacePlace.leave => Scaffold(appBar: AppBar(title: Text(place.title)), body: const LeaveScreen()),
-      WorkspacePlace.mentoring => Scaffold(appBar: AppBar(title: Text(place.title)), body: const MentoringScreen()),
-      WorkspacePlace.jobs => Scaffold(appBar: AppBar(title: Text(place.title)), body: const EmployerJobsScreen()),
-      WorkspacePlace.applicants => Scaffold(appBar: AppBar(title: Text(place.title)), body: const ApplicationsScreen()),
-      _ => const SizedBox.shrink(),
-    };
-    Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
   }
 }
