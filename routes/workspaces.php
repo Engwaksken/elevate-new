@@ -244,5 +244,4 @@ Route::middleware(['auth', 'staff'])
         Route::post('/{signatureRequest}/cancel', 'cancel')->name('cancel');
         Route::get('/{signatureRequest}/download', 'download')->name('download');
         Route::get('/{signatureRequest}/original', 'original')->name('original');
-        Route::get('/{signatureRequest}/certificate', 'certificate')->name('certificate');
     });

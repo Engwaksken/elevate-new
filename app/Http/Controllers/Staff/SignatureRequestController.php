@@ -7,14 +7,13 @@ use App\Models\SignatureRequest;
 use App\Models\SignatureRequestRecipient;
 use App\Models\User;
 use App\Services\SignatureRequestService;
-use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 /**
  * My Work → E-Signatures: send a PDF to reviewers, approvers and authorisers, sign
- * documents waiting for you, and download signed files and certificates.
+ * documents waiting for you, and download signed files.
  * Only the sender and the people on a request can open it.
  */
 class SignatureRequestController extends Controller
@@ -232,22 +231,6 @@ class SignatureRequestController extends Controller
 
         return Storage::disk(SignatureRequestService::DISK)
             ->download($signatureRequest->original_path, $this->fileName($signatureRequest, ' (original)'));
-    }
-
-    /** Certificate of completion: who signed, when, from where, and the file fingerprints. */
-    public function certificate(SignatureRequest $signatureRequest)
-    {
-        $signatureRequest->load(['sender:id,name,email', 'recipients.user:id,name,email', 'events.user:id,name', 'versions']);
-        $this->authoriseView($signatureRequest);
-
-        $signatures = $signatureRequest->recipients
-            ->filter(fn ($r) => $r->signature_path && Storage::disk(SignatureRequestService::DISK)->exists($r->signature_path))
-            ->mapWithKeys(fn ($r) => [$r->id => 'data:image/png;base64,'.base64_encode(Storage::disk(SignatureRequestService::DISK)->get($r->signature_path))]);
-
-        return Pdf::loadView('staff.signatures.certificate', [
-            'signatureRequest' => $signatureRequest,
-            'signatures' => $signatures,
-        ])->setPaper('a4')->download($this->fileName($signatureRequest, ' - signature certificate'));
     }
 
     public function forgetSignature(Request $request)

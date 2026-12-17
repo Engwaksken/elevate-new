@@ -130,8 +130,9 @@ class StaffESignatureTest extends TestCase
         }
 
         $this->actingAs($sender)->get(route('staff.signatures.download', $request))->assertOk();
-        $this->actingAs($reviewer)->get(route('staff.signatures.certificate', $request))
-            ->assertOk()->assertHeader('content-type', 'application/pdf');
+        $this->actingAs($reviewer)->get(route('staff.signatures.show', $request))
+            ->assertOk()->assertSee('Everyone has signed.')->assertDontSee('Certificate</a>', false);
+        $this->get(route('staff.signatures.show', $request).'/certificate')->assertNotFound();
     }
 
     public function test_authoriser_signs_last_and_each_person_gets_the_boxes_the_sender_marked(): void

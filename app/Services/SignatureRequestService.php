@@ -480,7 +480,7 @@ class SignatureRequestService
 
         foreach ($people as $person) {
             $this->notify($person, $request, '"'.$request->title.'" is fully signed',
-                'Everyone has signed '.$request->reference.'. Open it to download the signed PDF and its signature certificate.');
+                'Everyone has signed '.$request->reference.'. Open it to download the signed PDF.');
         }
     }
 

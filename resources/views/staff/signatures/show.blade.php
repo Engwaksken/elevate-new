@@ -17,7 +17,6 @@
     <span class="status-chip es-status {{ $sr->status }}">{{ $sr->statusLabel() }}</span>
     @if($sr->isOverdue())<span class="status-chip es-chip-overdue">Overdue</span>@endif
     <a href="{{ route('staff.signatures.download', $sr) }}" class="btn btn-outline"><i class="fas fa-download" aria-hidden="true"></i> {{ $sr->status === 'completed' ? 'Signed PDF' : 'Current PDF' }}</a>
-    <a href="{{ route('staff.signatures.certificate', $sr) }}" class="btn btn-outline"><i class="fas fa-certificate" aria-hidden="true"></i> Certificate</a>
 </div>
 </div>
 
@@ -34,7 +33,7 @@
     </div>
 </div>
 @elseif($sr->status === 'completed')
-<div class="es-turn es-turn-done" role="status"><i class="fas fa-circle-check" aria-hidden="true"></i><div><strong>Everyone has signed.</strong><span>Download the signed PDF, and the certificate that records who signed, when, and the fingerprint of each version.</span></div></div>
+<div class="es-turn es-turn-done" role="status"><i class="fas fa-circle-check" aria-hidden="true"></i><div><strong>Everyone has signed.</strong><span>Download the signed PDF. Activity below shows who signed and when.</span></div></div>
 @endif
 
 <div class="es-layout">
