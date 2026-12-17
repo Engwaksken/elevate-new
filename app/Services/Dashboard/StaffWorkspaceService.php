@@ -95,6 +95,8 @@ final class StaffWorkspaceService
             $this->item('Exit clearances to sign', $this->safe(fn () => $this->exitClearancesFor($user)), 'fa-door-open', 'staff.exit-clearances.index', 'warning'),
             $this->item('Complaints to respond to', $this->safe(fn () => ($r = \App\Support\ComplaintAccess::recipientsFor($user)) ? DB::table('staff_complaints')->whereIn('recipient', $r)->where('status', 'submitted')->count() : 0), 'fa-inbox', 'staff.complaints.inbox', 'warning'),
             $this->item('Appraisals to review', $this->safe(fn () => DB::table('appraisals')->where('manager_user_id', $user->id)->whereNull('manager_submitted_at')->whereNotNull('employee_submitted_at')->count()), 'fa-clipboard-check', 'staff.appraisals.team', 'warning'),
+            $this->item('Meeting minutes to write', $this->count('staff_meetings', fn ($q) => $q->where('secretary_user_id', $user->id)->whereNull('cancelled_at')->whereNull('minutes_shared_at')->where('starts_at', '<=', now())), 'fa-pen-to-square', 'admin.meetings.index', 'warning'),
+            $this->item('Operations work due or overdue', $this->count('operations_records', fn ($q) => $q->where('owner_user_id', $user->id)->where('status', 'in_progress')->whereDate('due_date', '<=', today())), 'fa-gears', 'admin.operations.index', 'warning'),
             $this->item('Risks I own due for review', $this->count('risk_register', fn ($q) => $q->where('owner_user_id', $user->id)->where('status', '!=', 'closed')->whereDate('review_date', '<=', today())), 'fa-shield-halved', 'admin.risks.index', 'warning'),
         ]])['items'];
     }

@@ -12,7 +12,7 @@ use Illuminate\Support\Collection;
 final class RoleGroups
 {
     public const STAFF_GROUPS = [
-        'Leadership & administration' => ['super-administrator', 'administrator', 'executive-director', 'viewer'],
+        'Leadership & administration' => ['super-administrator', 'administrator', 'executive-director', 'board-member', 'viewer'],
         'Programmes & learning' => ['programs-lead', 'program-manager', 'program-officer', 'instructor', 'mentorship-coordinator', 'career-coach', 'placement-officer', 'library-administrator'],
         'Monitoring & evaluation' => ['meal-lead', 'me-officer'],
         'Operations, HR & finance' => ['operations-lead', 'operations-officer', 'hr', 'finance', 'accountant', 'procurement-officer', 'asset-stores-officer', 'consultant'],
@@ -26,6 +26,7 @@ final class RoleGroups
         'super-administrator' => 'Full access to everything',
         'administrator' => 'Full access to everything',
         'executive-director' => 'Organisation-wide overview and approvals',
+        'board-member' => 'Reads the approved quarterly operations snapshots',
         'viewer' => 'Read-only access to every area',
         'programs-lead' => 'Runs all programmes and branches',
         'program-manager' => 'Manages programmes across branches',

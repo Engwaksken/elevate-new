@@ -38,6 +38,9 @@ Schedule::call(fn () => app(\App\Services\DocumentLibraryService::class)->purgeE
 Schedule::command('hr:send-compliance-reminders')->weekdays()->at('08:00')->timezone('Africa/Kampala')->withoutOverlapping();
 Schedule::command('hr:send-contract-expiry-reminders')->dailyAt('08:00')->timezone('Africa/Kampala')->withoutOverlapping();
 
+// Operations records: remind owners before the due date, then escalate overdue ones.
+Schedule::command('operations:send-reminders')->weekdays()->at('07:45')->timezone('Africa/Kampala')->withoutOverlapping();
+
 // Staff task tracking: every Friday afternoon, email each staff member's weekly task report (PDF) to their supervisor.
 Schedule::command('tasks:send-weekly-reports')->fridays()->at('16:00')->timezone('Africa/Kampala')->withoutOverlapping();
 // Monthly, quarterly and annual MEAL reports for the period just ended (catches up if a day is missed).

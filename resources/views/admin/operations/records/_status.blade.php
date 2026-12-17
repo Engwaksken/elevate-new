@@ -1,0 +1,2 @@
+@php $chip = ['Overdue' => 'background:#fee4e2;color:#b42318', 'Awaiting decision' => 'background:#fef0c7;color:#93370d', 'Returned' => 'background:#fef0c7;color:#93370d', 'In progress' => 'background:#d1e9ff;color:#1849a9', 'Awaiting check' => 'background:#fef0c7;color:#93370d', 'Closed' => 'background:#dcfae6;color:#05603a'][$label] ?? 'background:#f2f4f7;color:#475467'; @endphp
+<span class="status-chip" style="{{ $chip }}">{{ $label }}</span>

@@ -310,6 +310,7 @@ class ParticipantAuthController extends Controller
             'meal-lead',
             'me-officer',
 
+            'board-member',
             'operations-lead',
             'operations-officer',
 

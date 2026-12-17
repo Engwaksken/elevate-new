@@ -13,6 +13,7 @@ final class DashboardAreas
 {
     /** key => [route, label, icon, any of these permissions, role workspaces that get the tab] */
     private const AREAS = [
+        'operations' => ['admin.operations.index', 'Operations', 'fa-gears', ['operations.board'], ['admin', 'operations']],
         'administration' => ['admin.administration.dashboard', 'Administration', 'fa-building', ['reports.view', 'finance.view', 'hr.view', 'procurement.view'], ['admin', 'operations']],
         'procurement' => ['admin.procurement.dashboard', 'Procurement', 'fa-cart-shopping', ['procurement.view'], ['admin', 'procurement', 'finance', 'operations']],
         'hr' => ['admin.hr.dashboard', 'Human Resources', 'fa-people-roof', ['hr.view'], ['admin', 'hr', 'operations']],
@@ -42,6 +43,6 @@ final class DashboardAreas
     /** Pages that keep "Dashboard" selected in the sidebar. */
     public static function routes(): array
     {
-        return ['admin.dashboard', 'admin.risks.*', ...array_values(array_diff(array_column(self::AREAS, 0), ['admin.hr.dashboard']))];
+        return ['admin.dashboard', 'admin.risks.*', ...array_values(array_diff(array_column(self::AREAS, 0), ['admin.hr.dashboard', 'admin.operations.index']))];
     }
 }

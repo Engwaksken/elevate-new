@@ -1271,6 +1271,36 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff'])->group(fun
         Route::put('/{risk}', 'update')->name('update');
         Route::delete('/{risk}', 'destroy')->name('destroy');
     });
+    // Operations: who sees what is decided in App\Support\OperationsAccess and OperationsRecord::visibleTo.
+    Route::controller(\App\Http\Controllers\Admin\OperationsHubController::class)->prefix('operations')->name('operations.')->group(function () {
+        Route::get('/', 'daily')->name('index');
+        Route::get('/management', 'management')->name('management');
+        Route::get('/board', 'board')->name('board');
+        Route::get('/calendar', 'calendar')->name('calendar');
+        Route::post('/snapshots', 'prepare')->middleware('throttle:20,1')->name('snapshots.prepare');
+        Route::post('/snapshots/{snapshot}/approve', 'approve')->name('snapshots.approve');
+    });
+    Route::controller(\App\Http\Controllers\Admin\OperationsRecordController::class)->prefix('operations/records')->name('operations.records.')->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::post('/', 'store')->middleware('throttle:30,1')->name('store');
+        Route::get('/evidence/{event}', 'file')->name('file');
+        Route::get('/{record}', 'show')->whereNumber('record')->name('show');
+        Route::put('/{record}', 'update')->whereNumber('record')->name('update');
+        Route::post('/{record}/act', 'act')->whereNumber('record')->middleware('throttle:60,1')->name('act');
+    });
+    // Operations managers keep every meeting, other staff see those they are invited to.
+    Route::controller(\App\Http\Controllers\Admin\StaffMeetingController::class)->prefix('meetings')->name('meetings.')->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::get('/people', 'people')->name('people');
+        Route::post('/', 'store')->middleware('throttle:30,1')->name('store');
+        Route::get('/{meeting}', 'show')->whereNumber('meeting')->name('show');
+        Route::put('/{meeting}', 'update')->whereNumber('meeting')->name('update');
+        Route::delete('/{meeting}', 'destroy')->whereNumber('meeting')->name('destroy');
+        Route::post('/{meeting}/cancel', 'cancel')->whereNumber('meeting')->name('cancel');
+        Route::put('/{meeting}/minutes', 'saveMinutes')->whereNumber('meeting')->name('minutes');
+        Route::get('/{meeting}/minutes.pdf', 'pdf')->whereNumber('meeting')->name('pdf');
+        Route::get('/{meeting}/file', 'file')->whereNumber('meeting')->name('file');
+    });
     Route::get('/executive-dashboard', [ExecutiveDashboardController::class, 'index'])
         ->middleware('permission:reports.view')->name('executive-dashboard');
 

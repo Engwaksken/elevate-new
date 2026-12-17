@@ -5,7 +5,9 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Services\Dashboard\OperationsDashboardService;
 use App\Support\DashboardAreas;
+use App\Models\OperationsRecord;
 use App\Models\Risk;
+use App\Models\StaffMeeting;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
 
@@ -18,7 +20,15 @@ class OperationsDashboardController extends Controller
     {
         $this->authorizeTab($request);
 
-        return view('admin.operations.administration', $this->service->administration($request->user()));
+        return view('admin.operations.administration', $this->service->administration($request->user()) + [
+            // Until the tables are migrated the rest of the page still works.
+            'meetings' => Schema::hasTable('staff_meetings') ? [
+                'upcoming' => StaffMeeting::visibleTo($request->user())->upcoming()->orderBy('starts_at')->limit(5)->get(),
+                'due' => StaffMeeting::visibleTo($request->user())->minutesDue()->orderByDesc('starts_at')->limit(5)->get(),
+                'shared' => StaffMeeting::visibleTo($request->user())->whereNull('cancelled_at')->whereNotNull('minutes_shared_at')->orderByDesc('starts_at')->limit(5)->get(),
+            ] : null,
+            'requests' => Schema::hasTable('operations_records') ? OperationsRecord::visibleTo($request->user())->open()->where('kind', 'admin')->get(['id', 'category', 'status', 'due_date'])->groupBy('category') : null,
+        ]);
     }
 
     public function compliance(Request $request)
