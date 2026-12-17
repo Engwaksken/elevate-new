@@ -14,7 +14,7 @@
 @endif
 
 @if($previousAttempts->isNotEmpty())
-<section aria-labelledby="previous-attempts-title" style="margin-top:12px">
+<section id="submissions" aria-labelledby="previous-attempts-title" style="margin-top:12px;scroll-margin-top:90px">
     <h2 id="previous-attempts-title" style="font-size:1.05rem;margin:12px 0 4px">Your previous submissions</h2>
     @foreach($previousAttempts as $previous)
         <div class="card" style="margin:8px 0">
@@ -23,6 +23,8 @@
              @if($previous->submission_text)<p style="white-space:pre-wrap">{{ $previous->submission_text }}</p>@endif
             @foreach((array) $previous->submission_links as $link)<p><i class="fas fa-link"></i> <a href="{{ $link }}" target="_blank" rel="noopener noreferrer">{{ $link }}</a></p>@endforeach
             <x-learning.file-list compact :files="$previous->files" />
+            @php($missing = $previous->files->reject(fn ($file) => $file->existsOnDisk())->map(fn ($file) => $file->displayName())->when($previous->files->isEmpty() && $previous->submission_file_path, fn ($names) => $names->push(basename($previous->submission_file_path))))
+            @if($missing->isNotEmpty())<p class="text-muted" style="margin:6px 0 0"><i class="fas fa-triangle-exclamation"></i> {{ $missing->join(', ') }}: received, but no longer on the server. Please tell your instructor.</p>@endif
         </div>
     @endforeach
 </section>
@@ -35,7 +37,7 @@
 @if($attemptsUsedUp)
 <div class="alert alert-info" role="status" style="margin-top:12px">
     <i class="fas fa-circle-check"></i>
-    You have used all {{ $assessment->max_attempts }} {{ \Illuminate\Support\Str::plural('attempt', $assessment->max_attempts) }} for this {{ $assessment->type }}, so it can no longer be submitted. You can still read the instructions, open the files and see your submissions.
+    You have used all {{ $assessment->max_attempts }} {{ \Illuminate\Support\Str::plural('attempt', $assessment->max_attempts) }} for this {{ $assessment->type }}, so it can no longer be submitted. You can still read the instructions, open the files and see your submissions. If you need to submit again, ask your instructor.
 </div>
 @endif
 
@@ -52,7 +54,7 @@
         @elseif($effectiveDue->lte(now()->addHours(\App\Services\Participant\ParticipantAssignmentService::EXTENSION_WINDOW_HOURS)))
             <span class="status-chip draft">Due {{ $effectiveDue->diffForHumans() }}</span>
         @endif
-        @if($extension && $extension->status === 'approved' && $extension->approved_due_at)
+        @if($extension && $extension->status === 'approved' && $extension->approved_due_at?->equalTo($effectiveDue))
             <small class="text-muted">(extended from {{ ($dueState['base_due'] ?? $assessment->due_at)?->format('d M Y H:i') ?? 'no due date' }})</small>
         @endif
     </p>
@@ -66,7 +68,7 @@
             <p class="text-muted" style="margin:4px 0 0">Your instructor has been notified. You will get a notification when they respond.</p>
         @endif
         @if($extension->approved_due_at)
-            <p style="margin:4px 0 0">New due date: <strong>{{ $extension->approved_due_at->format('d M Y H:i') }}</strong></p>
+            <p style="margin:4px 0 0">Extended to: <strong>{{ $extension->approved_due_at->format('d M Y H:i') }}</strong></p>
         @endif
         @if($extension->reviewer_note)
             <p style="margin:4px 0 0">Instructor note: {{ $extension->reviewer_note }}</p>

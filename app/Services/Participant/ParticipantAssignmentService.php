@@ -7,6 +7,7 @@ use App\Models\Assessment;
 use App\Models\AssessmentAttempt;
 use App\Models\AssessmentCohortDeadline;
 use App\Models\AssignmentExtensionRequest;
+use App\Models\Enrolment;
 use App\Models\User;
 use App\Services\Learning\LearningFileService;
 use App\Services\UserNotificationService;
@@ -107,7 +108,9 @@ class ParticipantAssignmentService
                 ->join('enrolments', 'enrolments.course_id', '=', 'assessments.course_id')
                 ->whereColumn('assessments.id', 'assessment_cohort_deadlines.assessment_id')
                 ->whereColumn('enrolments.cohort_id', 'assessment_cohort_deadlines.cohort_id')
-                ->where('enrolments.user_id', $user->id))
+                ->where('enrolments.user_id', $user->id)
+                ->where(fn ($s) => $s->whereNull('enrolments.status')->orWhereNotIn('enrolments.status', Enrolment::INACTIVE_STATUSES)))
+            ->orderBy('due_at') // in two groups of the course: the later date
             ->get(['assessment_id', 'due_at'])
             ->mapWithKeys(fn ($row) => [(int) $row->assessment_id => $row->due_at])
             ->all();
@@ -124,20 +127,17 @@ class ParticipantAssignmentService
         return $cohortDue ? $cohortDue->copy() : $assessment->due_at?->copy();
     }
 
+    /**
+     * The deadline that applies to the participant: her group's or the course's date,
+     * or her approved extension when that is later. An extension only ever adds time, so
+     * an old one does not keep her out after the deadline is moved for everybody.
+     */
     public function effectiveDueAt(Assessment $assessment, array $context): ?Carbon
     {
-        $approved = $context['approved'][$assessment->id] ?? null;
+        $base = $this->baseDueAt($assessment, $context);
+        $approved = ($context['approved'][$assessment->id] ?? null)?->approved_due_at;
 
-        if ($approved && $approved->approved_due_at) {
-            return $approved->approved_due_at->copy();
-        }
-
-        // The participant's cohort may have its own deadline for this assessment.
-        if ($cohortDue = $context['cohort_due'][$assessment->id] ?? null) {
-            return $cohortDue->copy();
-        }
-
-        return $assessment->due_at?->copy();
+        return $base && $approved && $approved->gt($base) ? $approved->copy() : $base;
     }
 
     /**

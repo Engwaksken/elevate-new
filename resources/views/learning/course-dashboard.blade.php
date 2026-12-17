@@ -123,7 +123,7 @@
                         <span><i class="fas fa-calendar-day"></i>@if($card->due)Due <strong>{{ $card->due->format('d M Y H:i') }}</strong>@else No due date @endif</span>
                         @if(! $card->exhausted && $card->ext && $card->ext->isPending())
                             <span><i class="fas fa-hourglass-half"></i>Extension requested</span>
-                        @elseif(! $card->exhausted && $card->ext && $card->ext->status === 'approved')
+                        @elseif(! $card->exhausted && $card->ext && $card->ext->status === 'approved' && $card->due && $card->ext->approved_due_at?->equalTo($card->due))
                             <span><i class="fas fa-calendar-plus"></i>Extended</span>
                         @endif
                         <span><i class="fas fa-rotate"></i>
@@ -141,6 +141,7 @@
                             @elseif($card->overdue){{ $card->ext && $card->ext->isPending() ? 'View request' : 'Request extension' }}
                             @else Open @endif
                         </a>
+                        @if($card->used > 0)<a class="btn btn-outline btn-sm" href="{{ route('learning.assessment.show',$assessment) }}#submissions"><i class="fas fa-folder-open"></i> Your submissions ({{ $card->used }})</a>@endif
                     </div>
                 </article>
             @endforeach

@@ -47,6 +47,12 @@
                 </div>
             @endif
 
+            @if(session('warning'))
+                <div class="flash-message form-alert form-alert-warning" role="status">
+                    {{ session('warning') }}
+                </div>
+            @endif
+
             @if(session('error'))
                 <div class="flash-message form-alert form-alert-error" data-auto-dismiss>
                     {{ session('error') }}

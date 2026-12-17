@@ -597,10 +597,16 @@ class CourseManagementController extends Controller
                 'is_published' => $this->publishChoice($request),
             ] + $this->submissionSettings($data));
 
-            return $this->saveCohortDeadlines($course, $assessment, $data['cohort_due'] ?? []);
+            $changed = $this->saveCohortDeadlines($course, $assessment, $data['cohort_due'] ?? []);
+            if ($request->boolean('move_groups') && $assessment->wasChanged('due_at')) {
+                $this->moveEarlierGroups($course, $assessment);
+            }
+
+            return $changed;
         });
 
         $this->notifyCohortDeadlines($assessment, $changedDeadlines);
+        $this->warnIfStillClosed($assessment);
 
         return back()->with('success', ucfirst($data['type']).($assessment->is_published ? ' saved and published.' : ' saved as a draft.'));
     }
@@ -628,6 +634,7 @@ class CourseManagementController extends Controller
         // So the mobile app picks up the new dates on its next sync.
         $assessment->touch();
         $this->notifyCohortDeadlines($assessment, $changed);
+        $this->warnIfStillClosed($assessment);
 
         return back()->with('success', count($changed).' group due date(s) saved for "'.$assessment->title.'".');
     }
@@ -673,6 +680,46 @@ class CourseManagementController extends Controller
         }
 
         return $changed;
+    }
+
+    /**
+     * The course date was changed: groups whose own date is earlier go back to the course date.
+     * Another branch's running group is left to its own instructor. The "due date changed"
+     * notice goes out after the save, so it reaches the moved groups too.
+     */
+    private function moveEarlierGroups(Course $course, Assessment $assessment): void
+    {
+        foreach ($assessment->cohortDeadlines()->get() as $deadline) {
+            $cohortId = (int) $deadline->cohort_id;
+            if ($assessment->due_at && $deadline->due_at->gte($assessment->due_at)) {
+                continue;
+            }
+            if ($this->scope()->coversCohort(auth()->user(), $course, $cohortId) || ! $course->activeCohorts()->whereKey($cohortId)->exists()) {
+                $deadline->delete();
+            }
+        }
+    }
+
+    /** After a deadline is changed: say who still cannot submit although the assessment is open. */
+    private function warnIfStillClosed(Assessment $assessment): void
+    {
+        $assessment->load('cohortDeadlines.cohort:id,name');
+        $open = ! $assessment->due_at || $assessment->due_at->isFuture();
+        $closed = $open ? $assessment->cohortDeadlines->filter(fn ($d) => $d->due_at->isPast())->map(fn ($d) => $d->cohort?->name)->filter() : collect();
+        $warnings = [];
+        if ($closed->isNotEmpty()) {
+            $warnings[] = 'Still closed for '.$closed->join(', ', ' and ').', because of an earlier group due date. Change it under "Group due dates".';
+        }
+        if ($open || $assessment->cohortDeadlines->contains(fn ($d) => $d->due_at->isFuture())) {
+            $used = DB::table('assessment_attempts')->where('assessment_id', $assessment->id)->groupBy('user_id')
+                ->havingRaw('COUNT(*) >= ?', [(int) $assessment->max_attempts])->pluck('user_id')->count();
+            if ($used) {
+                $warnings[] = $used.' '.($used === 1 ? 'participant has' : 'participants have')." used all {$assessment->max_attempts} ".\Illuminate\Support\Str::plural('attempt', (int) $assessment->max_attempts).' and cannot submit again. Raise "Attempts" to let them.';
+            }
+        }
+        if ($warnings) {
+            session()->flash('warning', implode(' ', $warnings));
+        }
     }
 
     private function notifyCohortDeadlines(Assessment $assessment, array $changed): void

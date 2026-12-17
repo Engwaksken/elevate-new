@@ -355,7 +355,7 @@ document.addEventListener('DOMContentLoaded', function () {
 @foreach(['assignment'=>'assignments','quiz'=>'quizzes','exam'=>'exams'] as $assessmentType => $tabName)
 @if($activeTab === $tabName)
 @php
-    $assessmentList = $course->assessments()->where('type',$assessmentType)->with(['files','questions','cohortDeadlines'])->withCount(['questions','attempts'])->latest()->get();
+    $assessmentList = $course->assessments()->where('type',$assessmentType)->with(['files','questions','cohortDeadlines.cohort:id,name'])->withCount(['questions','attempts'])->latest()->get();
     $openNew = $assessmentList->isEmpty() || ($errors->any() && old('type') === $assessmentType && ! old('_method'));
 @endphp
 @if($canEditShared)
@@ -414,7 +414,7 @@ document.addEventListener('DOMContentLoaded', function () {
             <div class="ag-meta">
                 <span><i class="fas fa-inbox"></i>@if($assessmentType !== 'assignment'){{ $assessment->questions_count }} question(s) · @endif{{ $assessment->attempts_count }} {{ $assessmentType === 'assignment' ? 'submission(s)' : 'attempt(s)' }}</span>
                 <span><i class="fas fa-calendar-xmark"></i>{{ $assessment->due_at ? 'Closes '.$assessment->due_at->format('d M Y H:i') : 'No closing date' }}</span>
-                @if($assessment->cohortDeadlines->isNotEmpty())<span><i class="fas fa-users"></i>{{ $assessment->cohortDeadlines->count() }} group date(s)</span>@endif
+                @if($assessment->cohortDeadlines->isNotEmpty())@foreach($assessment->cohortDeadlines as $groupDate)<span @if($groupDate->due_at->isPast()) style="color:#b42318" @endif><i class="fas fa-users"></i>{{ $groupDate->cohort?->name ?? 'Group' }} {{ $groupDate->due_at->isPast() ? 'closed' : 'closes' }} {{ $groupDate->due_at->format('d M Y H:i') }}</span>@endforeach @endif
             </div>
             <div class="ag-card-actions">
                 @unless($assessment->is_published || ! $canEditShared)
@@ -461,6 +461,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     <x-form-tab name="schedule"><div class="icm-form-grid">
                     <div><label>Opens at</label><input type="datetime-local" name="opens_at" value="{{ $assessment->opens_at?->format('Y-m-d\TH:i') }}"></div>
                     <div><label>Due / closes</label><input type="datetime-local" name="due_at" value="{{ $assessment->due_at?->format('Y-m-d\TH:i') }}"></div>
+                    @if($assessment->cohortDeadlines->isNotEmpty())<label class="full" style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" name="move_groups" value="1" checked style="width:auto;margin-top:3px"><span>If I change the due date, also move groups that have an earlier date</span></label>@endif
                     <div><label>Duration minutes</label><input type="number" name="duration_minutes" min="1" value="{{ $assessment->duration_minutes }}"></div>
                     </div></x-form-tab>
                     <x-form-tab name="files"><div class="icm-form-grid">
