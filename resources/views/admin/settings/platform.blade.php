@@ -11,14 +11,14 @@
     $faviconUrl = $faviconPath && \Illuminate\Support\Facades\Route::has('branding.asset')
         ? route('branding.asset', ['type' => 'favicon', 'v' => md5((string) $faviconPath)])
         : null;
-    $activeConfigTab = session('platform_settings_tab', old('provider') || $errors->has('ai_toggle') || request()->filled('ai_provider') ? 'ai' : (old('mailer') ? 'email' : 'branding'));
+    $activeConfigTab = session('platform_settings_tab', $errors->has('guides') || $errors->has('guides.*') ? 'guides' : (old('provider') || $errors->has('ai_toggle') || request()->filled('ai_provider') ? 'ai' : (old('mailer') ? 'email' : 'branding')));
 @endphp
 
 <div class="admin-page-header">
     <div>
         <span class="admin-eyebrow">System Administration</span>
         <h1>Platform Configuration</h1>
-        <p>Branding, appearance, email, backups, storage and maintenance.</p>
+        <p>Branding, appearance, email, login page guides, backups, storage and maintenance.</p>
     </div>
 </div>
 
@@ -47,6 +47,7 @@
     <button class="appraisal-admin-kra-tab" type="button" data-config-tab="files">File Attachments</button>
     <button class="appraisal-admin-kra-tab" type="button" data-config-tab="ai">AI Provider</button>
     <button class="appraisal-admin-kra-tab" type="button" data-config-tab="admissions">Admissions</button>
+    <button class="appraisal-admin-kra-tab" type="button" data-config-tab="guides">Login Guides</button>
 </div>
 
 <section data-config-panel="branding">
@@ -395,6 +396,7 @@
 </form>
 </div>
 </section>
+@include('admin.settings._login-guides')
 <script>
 document.addEventListener('DOMContentLoaded',()=>{
     const tabs=[...document.querySelectorAll('[data-config-tab]')];

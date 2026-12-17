@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\PlatformBackup;
 use App\Services\SettingsService;
+use App\Support\LoginGuides;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Artisan;
@@ -47,6 +48,34 @@ class PlatformSettingsController extends Controller
         return back()
             ->with('success', 'Admissions entry assessment saved.')
             ->with('platform_settings_tab', 'admissions');
+    }
+
+    public function updateLoginGuides(Request $request, SettingsService $settings)
+    {
+        $request->merge(['guides' => LoginGuides::normalise($request->input('guides'))]);
+
+        $guides = $request->validate([
+            'guides' => ['array'],
+            'guides.*' => ['array', 'max:'.LoginGuides::MAX_PER_AUDIENCE],
+            'guides.*.*.title' => ['required', 'string', 'max:120'],
+            'guides.*.*.url' => ['required', 'string', 'max:2000', 'url:http,https'],
+        ], [
+            'guides.*.max' => 'Each sign-in page can have up to :max guides.',
+            'guides.*.*.title.required' => 'Enter a name for this guide.',
+            'guides.*.*.url.required' => 'Enter the link for this guide.',
+            'guides.*.*.url.url' => 'Enter a full web link, such as https://example.org/guide.pdf.',
+        ], [
+            'guides.*.*.title' => 'guide name',
+            'guides.*.*.url' => 'link',
+        ])['guides'];
+
+        foreach (array_keys(LoginGuides::AUDIENCES) as $audience) {
+            $settings->set(LoginGuides::SETTING.'.'.$audience, $guides[$audience] ?? [], 'json', 'login_guides', true);
+        }
+
+        return back()
+            ->with('success', 'Login page guides saved.')
+            ->with('platform_settings_tab', 'guides');
     }
 
     public function updateAi(Request $request, \App\Services\SystemAiSettingsService $ai)

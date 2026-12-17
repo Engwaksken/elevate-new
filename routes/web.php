@@ -1529,6 +1529,10 @@ Route::middleware(['auth', 'staff'])->prefix('admin')->name('admin.')->group(fun
     Route::put('/platform-settings/admissions',[PlatformSettingsController::class,'updateAdmissions'])
         ->middleware('permission:settings.manage')
         ->name('platform-settings.admissions');
+
+    Route::put('/platform-settings/login-guides',[PlatformSettingsController::class,'updateLoginGuides'])
+        ->middleware('permission:settings.manage')
+        ->name('platform-settings.login-guides');
 });
 
 // Staff chat (staff <-> staff, instructors <-> their course participants).

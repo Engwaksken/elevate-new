@@ -100,6 +100,8 @@
                 </div>
             @endif
 
+            @include('partials.login-guides', ['audience' => 'staff'])
+
             <p class="eh-staff-login-footnote">This portal is restricted to authorised WITU staff accounts.</p>
         </div>
     </section>

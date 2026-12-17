@@ -143,6 +143,8 @@
                     <i class="fas fa-user-plus"></i>
                     Create participant account
                 </a>
+
+                @include('partials.login-guides', ['audience' => 'participant'])
             </div>
         </section>
     </div>

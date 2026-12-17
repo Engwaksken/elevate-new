@@ -111,6 +111,8 @@
                     <i class="fas fa-user-plus"></i>
                     Create {{ strtolower($label) }} account
                 </a>
+
+                @include('partials.login-guides', ['audience' => $type])
             </div>
         </section>
     </div>
