@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /** A staff meeting and its minutes. Its action points are operations records of the kind "action". */
 class StaffMeeting extends Model
@@ -23,6 +24,8 @@ class StaffMeeting extends Model
     public function chair(): BelongsTo { return $this->belongsTo(User::class, 'chair_user_id'); }
     public function secretary(): BelongsTo { return $this->belongsTo(User::class, 'secretary_user_id'); }
     public function actions(): HasMany { return $this->hasMany(OperationsRecord::class)->orderBy('due_date'); }
+
+    public function booking(): HasOne { return $this->hasOne(RoomBooking::class)->whereNull('cancelled_at'); }
 
     public function attendees(): BelongsToMany
     {

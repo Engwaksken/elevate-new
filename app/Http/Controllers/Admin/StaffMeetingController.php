@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Concerns\ExportsTables;
 use App\Http\Controllers\Controller;
+use App\Models\RoomBooking;
 use App\Models\StaffMeeting;
 use App\Models\User;
 use App\Services\NotificationDispatcher;
@@ -91,10 +92,11 @@ class StaffMeetingController extends Controller
     public function store(Request $request)
     {
         abort_unless(OperationsAccess::manages($request->user()), 403);
-        [$data, $people] = $this->validated($request, null);
-        $meeting = DB::transaction(function () use ($data, $people, $request) {
+        [$data, $people, $room] = $this->validated($request, null);
+        $meeting = DB::transaction(function () use ($data, $people, $room, $request) {
             $meeting = StaffMeeting::create($data + ['created_by' => $request->user()->id]);
             $meeting->attendees()->sync($people);
+            $this->bookRoom($meeting, $room, $people, $request->user());
 
             return $meeting;
         });
@@ -110,11 +112,12 @@ class StaffMeetingController extends Controller
     {
         abort_unless(OperationsAccess::manages($request->user()), 403);
         abort_if($meeting->cancelled_at, 422, 'This meeting was cancelled.');
-        [$data, $people] = $this->validated($request, $meeting);
+        [$data, $people, $room] = $this->validated($request, $meeting);
         $meeting->fill($data);
         $moved = $meeting->isDirty(['starts_at', 'ends_at', 'venue', 'meeting_link']);
-        $changes = DB::transaction(function () use ($meeting, $people) {
+        $changes = DB::transaction(function () use ($meeting, $people, $room, $request) {
             $meeting->save();
+            $this->bookRoom($meeting, $room, $people, $request->user());
 
             return $meeting->attendees()->sync($people); // keeps the attendance of whoever stays
         });
@@ -134,6 +137,9 @@ class StaffMeetingController extends Controller
         abort_unless(OperationsAccess::manages($request->user()), 403);
         abort_if($meeting->cancelled_at || $meeting->hasMinutes(), 422, 'A meeting that has minutes cannot be cancelled.');
         $meeting->update(['cancelled_at' => now()]);
+        if (RoomBooking::ready()) {
+            $meeting->booking?->update(['cancelled_at' => now(), 'cancelled_by' => $request->user()->id, 'cancel_reason' => 'Meeting cancelled']);
+        }
         if (! $meeting->hasStarted()) {
             $this->tell($meeting, $meeting->attendees()->pluck('users.id')->all(), $request->user(), 'Meeting cancelled: '.$meeting->title, 'It was planned for '.$meeting->starts_at->format('D d M Y, H:i').'.');
         }
@@ -219,7 +225,7 @@ class StaffMeetingController extends Controller
         abort_unless(StaffMeeting::visibleTo($user)->whereKey($meeting->id)->exists(), 403);
     }
 
-    /** @return array{0: array, 1: list<int>} meeting fields, and everyone invited (chair and minute taker included) */
+    /** @return array{0: array, 1: list<int>, 2: ?int} meeting fields, everyone invited (chair and minute taker included), and the room to book */
     private function validated(Request $request, ?StaffMeeting $meeting): array
     {
         // People already on the meeting stay valid after leaving, so old meetings can still be edited.
@@ -228,20 +234,50 @@ class StaffMeetingController extends Controller
             'title' => ['required', 'string', 'max:255'],
             'type' => ['required', Rule::in(StaffMeeting::TYPES)],
             'starts_at' => ['required', 'date'],
-            'ends_at' => ['nullable', 'date', 'after:starts_at'],
-            'venue' => ['nullable', 'required_without:meeting_link', 'string', 'max:255'],
+            'ends_at' => ['nullable', 'required_with:room_id', 'date', 'after:starts_at'],
+            'room_id' => ['nullable', 'integer', Rule::exists('administration_entries', 'id')->where('register', 'meeting_rooms')],
+            'venue' => ['nullable', 'required_without_all:meeting_link,room_id', 'string', 'max:255'],
             'meeting_link' => ['nullable', 'url:http,https', 'max:500'],
             'agenda' => ['nullable', 'string', 'max:10000'],
             'chair_user_id' => ['required', 'integer', Rule::in($allowed)],
             'secretary_user_id' => ['required', 'integer', Rule::in($allowed)],
             'attendee_ids' => ['required', 'array', 'max:1000'],
             'attendee_ids.*' => ['integer', Rule::in($allowed)],
-        ], ['venue.required_without' => 'Add a venue or an online link.', 'attendee_ids.required' => 'Invite at least one person.'],
+        ], ['ends_at.required_with' => 'Add an end time, so the room can be booked.', 'venue.required_without_all' => 'Add a venue or an online link.', 'attendee_ids.required' => 'Invite at least one person.'],
             ['starts_at' => 'start', 'ends_at' => 'end', 'chair_user_id' => 'chair', 'secretary_user_id' => 'minute taker', 'attendee_ids.*' => 'staff member']);
         $people = array_values(array_unique(array_map('intval', [...$data['attendee_ids'], $data['chair_user_id'], $data['secretary_user_id']])));
-        unset($data['attendee_ids']);
+        $room = empty($data['room_id']) ? null : (int) $data['room_id'];
+        if ($room) {
+            $data['venue'] = Str::limit(RoomBooking::roomName(RoomBooking::rooms()->findOrFail($room)), 250, '');
+        }
+        unset($data['attendee_ids'], $data['room_id']);
 
-        return [$data, $people];
+        return [$data, $people, $room];
+    }
+
+    /** Keeps the meeting's room booking in step with the meeting. A meeting already held is only recorded, not booked. */
+    private function bookRoom(StaffMeeting $meeting, ?int $room, array $people, User $by): void
+    {
+        if (! RoomBooking::ready()) {
+            return;
+        }
+        $booking = RoomBooking::where('staff_meeting_id', $meeting->id)->first();
+        if ($meeting->hasStarted()) {
+            // Moved to the past before it was held: the slot it had is free again.
+            if ($booking?->starts_at->isFuture()) {
+                $booking->delete();
+            }
+
+            return;
+        }
+        if (! $room) {
+            $booking?->delete();
+
+            return;
+        }
+        RoomBooking::reserve($room, [[$meeting->starts_at, $meeting->ends_at]], ['staff_meeting_id' => $meeting->id, 'title' => $meeting->title, 'booked_by' => $booking?->booked_by ?? $by->id,
+            // With an online link some people join from elsewhere, so the room may be smaller.
+            'people' => $meeting->meeting_link ? null : count($people)], $booking);
     }
 
     private function when(StaffMeeting $meeting): string

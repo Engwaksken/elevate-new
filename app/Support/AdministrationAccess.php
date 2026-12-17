@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\AdministrationEntry;
 use App\Models\AssetCategory;
+use App\Models\RoomBooking;
 use App\Models\User;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
@@ -75,7 +76,7 @@ final class AdministrationAccess
 
                     continue;
                 }
-                if (! Route::has($item[3]) || (isset($item[4]) && ! $user->hasAnyPermission($item[4]))) {
+                if (! Route::has($item[3]) || ($item[3] === 'admin.rooms.index' && ! RoomBooking::ready()) || (isset($item[4]) && ! $user->hasAnyPermission($item[4]))) {
                     continue;
                 }
                 if (($query['category'] ?? null) === 'furniture') {

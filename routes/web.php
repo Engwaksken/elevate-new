@@ -1286,6 +1286,13 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff'])->group(fun
             Route::post('/{register}', 'store')->where('register', '[a-z_]+')->middleware('throttle:60,1')->name('store');
         });
     });
+    // Open to all staff; changing somebody else's booking is checked in App\Models\RoomBooking.
+    Route::controller(\App\Http\Controllers\Admin\RoomBookingController::class)->prefix('meeting-rooms')->name('rooms.')->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::post('/', 'store')->middleware('throttle:30,1')->name('store');
+        Route::put('/{booking}', 'update')->whereNumber('booking')->name('update');
+        Route::post('/{booking}/cancel', 'cancel')->whereNumber('booking')->name('cancel');
+    });
     Route::controller(\App\Http\Controllers\Admin\Assets\StockController::class)->prefix('stock')->name('stock.')->group(function () {
         Route::get('/', 'index')->name('index');
         Route::get('/movements', 'movements')->name('movements');

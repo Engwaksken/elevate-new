@@ -8,6 +8,7 @@ use App\Models\AdministrationEntry;
 use App\Models\AssetMaintenance;
 use App\Models\Branch;
 use App\Models\OperationsRecord;
+use App\Models\RoomBooking;
 use App\Models\Supplier;
 use App\Support\AdministrationAccess;
 use App\Support\OperationsAccess;
@@ -125,6 +126,9 @@ class AdministrationRegisterController extends Controller
         $this->open($request, $entry->register, true);
         if ($entry->register === 'buildings' && AdministrationEntry::where('building_id', $entry->id)->exists()) {
             return back()->with('error', 'Other entries belong to this building. Mark it Closed instead.');
+        }
+        if ($entry->register === 'meeting_rooms' && RoomBooking::ready() && RoomBooking::where('room_id', $entry->id)->exists()) {
+            return back()->with('error', 'This room has bookings. Mark it Not available instead.');
         }
         $entry->delete();
         if ($entry->file_path) {

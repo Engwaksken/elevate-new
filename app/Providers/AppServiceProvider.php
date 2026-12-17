@@ -107,6 +107,7 @@ class AppServiceProvider extends ServiceProvider
             \App\Models\OperationsRecord::class,
             \App\Models\AdministrationEntry::class,
             \App\Models\StockItem::class,
+            \App\Models\RoomBooking::class,
             \App\Models\AssetStocktake::class,
             \App\Models\OperationsSnapshot::class,
             Supplier::class,
