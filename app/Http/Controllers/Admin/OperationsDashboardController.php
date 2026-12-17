@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Services\Dashboard\OperationsDashboardService;
+use App\Support\AdministrationAccess;
 use App\Support\DashboardAreas;
 use App\Models\OperationsRecord;
 use App\Models\Risk;
@@ -21,6 +22,7 @@ class OperationsDashboardController extends Controller
         $this->authorizeTab($request);
 
         return view('admin.operations.administration', $this->service->administration($request->user()) + [
+            'menu' => AdministrationAccess::menu($request->user()),
             // Until the tables are migrated the rest of the page still works.
             'meetings' => Schema::hasTable('staff_meetings') ? [
                 'upcoming' => StaffMeeting::visibleTo($request->user())->upcoming()->orderBy('starts_at')->limit(5)->get(),

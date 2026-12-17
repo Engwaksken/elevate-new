@@ -1245,6 +1245,15 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff'])->group(fun
         Route::get('/',[AssetController::class,'index'])->middleware('permission:assets.view')->name('index');
         Route::delete('/bulk-delete',[AssetController::class,'bulkDestroy'])->middleware('permission:assets.manage')->name('bulk-destroy');
         Route::post('/',[AssetController::class,'store'])->middleware('permission:assets.manage')->name('store');
+        // The checker need not hold an asset permission: the controller decides.
+        Route::controller(\App\Http\Controllers\Admin\Assets\AssetVerificationController::class)->prefix('verification')->name('verification.')->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::post('/', 'store')->middleware('throttle:20,1')->name('store');
+            Route::get('/{check}', 'show')->whereNumber('check')->name('show');
+            Route::post('/{check}/record', 'record')->whereNumber('check')->name('record');
+            Route::post('/{check}/submit', 'submit')->whereNumber('check')->name('submit');
+            Route::post('/{check}/decide', 'decide')->whereNumber('check')->name('decide');
+        });
         Route::get('/import-template',[AssetController::class,'template'])->middleware('permission:assets.manage')->name('import-template');
         Route::post('/import',[AssetController::class,'import'])->middleware('permission:assets.manage')->name('import');
 
@@ -1263,6 +1272,29 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff'])->group(fun
 Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff'])->group(function () {
     // Open to whoever is offered the tab (App\Support\DashboardAreas), checked in the controller.
     Route::get('/administration-dashboard', [\App\Http\Controllers\Admin\OperationsDashboardController::class, 'administration'])->name('administration.dashboard');
+    // Registers and stores: access is decided in App\Support\AdministrationAccess.
+    Route::controller(\App\Http\Controllers\Admin\AdministrationRegisterController::class)->prefix('administration')->name('administration.')->group(function () {
+        Route::get('/reports', 'reports')->name('reports');
+        Route::get('/maintenance-history', 'maintenance')->name('maintenance');
+        Route::name('registers.')->group(function () {
+            Route::get('/entries/{entry}', 'show')->whereNumber('entry')->name('show');
+            Route::put('/entries/{entry}', 'update')->whereNumber('entry')->name('update');
+            Route::delete('/entries/{entry}', 'destroy')->whereNumber('entry')->name('destroy');
+            Route::post('/entries/{entry}/step', 'step')->whereNumber('entry')->name('step');
+            Route::get('/entries/{entry}/file', 'file')->whereNumber('entry')->name('file');
+            Route::get('/{register}', 'index')->where('register', '[a-z_]+')->name('index');
+            Route::post('/{register}', 'store')->where('register', '[a-z_]+')->middleware('throttle:60,1')->name('store');
+        });
+    });
+    Route::controller(\App\Http\Controllers\Admin\Assets\StockController::class)->prefix('stock')->name('stock.')->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::get('/movements', 'movements')->name('movements');
+        Route::post('/', 'store')->middleware('throttle:60,1')->name('store');
+        Route::get('/{item}', 'show')->whereNumber('item')->name('show');
+        Route::put('/{item}', 'update')->whereNumber('item')->name('update');
+        Route::post('/{item}/move', 'move')->whereNumber('item')->middleware('throttle:60,1')->name('move');
+        Route::post('/movements/{movement}/reverse', 'reverse')->whereNumber('movement')->name('reverse');
+    });
     Route::get('/compliance-dashboard', [\App\Http\Controllers\Admin\OperationsDashboardController::class, 'compliance'])->name('compliance.dashboard');
     // Register keepers see every risk, owners their own (App\Models\Risk::canManage).
     Route::controller(\App\Http\Controllers\Admin\RiskController::class)->prefix('risks')->name('risks.')->group(function () {

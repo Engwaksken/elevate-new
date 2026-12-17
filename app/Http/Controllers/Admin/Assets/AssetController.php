@@ -38,6 +38,10 @@ class AssetController extends Controller
             $query->where('status',$status);
         }
 
+        if($category=$request->integer('category')) {
+            $query->where('asset_category_id',$category);
+        }
+
         if($search=trim((string)$request->get('search'))){
             $query->where(function($q) use($search){
                 $q->where('asset_code','like',"%{$search}%")

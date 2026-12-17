@@ -2,10 +2,12 @@
 
 namespace App\Console\Commands;
 
+use App\Models\AdministrationEntry;
 use App\Models\OperationsRecord;
 use App\Models\User;
 use App\Services\LeaveSettings;
 use App\Services\NotificationDispatcher;
+use App\Support\AdministrationAccess;
 use App\Support\OperationsAccess;
 use Carbon\CarbonInterface;
 use Illuminate\Console\Command;
@@ -73,8 +75,34 @@ class SendOperationsReminders extends Command
                 $sent++;
             }
         });
+        $sent += $this->administration($notifications);
         $this->info("{$sent} record(s) reminded or escalated.");
 
         return self::SUCCESS;
+    }
+
+    /** Bills, leases, licences and services in the administration registers: one reminder before the due date. */
+    private function administration(NotificationDispatcher $notifications): int
+    {
+        if (! AdministrationAccess::ready()) {
+            return 0;
+        }
+        $sent = 0;
+        $managers = OperationsAccess::withRoles(config('operations.module_leads.default'));
+        AdministrationEntry::open()->with('responsible')->whereNull('reminded_at')->whereDate('due_date', '<=', today()->addDays(config('administration.remind_days')))
+            ->chunkById(200, function ($entries) use ($notifications, $managers, &$sent) {
+                foreach ($entries as $entry) {
+                    $definition = $entry->definition();
+                    $responsible = $entry->responsible?->isActive() ? $entry->responsible : null;
+                    // Without somebody who can open it, the operations lead is told.
+                    $people = $responsible && AdministrationAccess::opens($responsible, $entry->register) ? collect([$responsible]) : $managers;
+                    $day = $entry->due_date->format('d M Y');
+                    $notifications->notifyMany($people, 'administration_due', Str::limit("{$definition['due']} {$day}: {$entry->title}", 180), $definition['label'].($entry->responsible ? ". {$definition['person']}: {$entry->responsible->name}." : '.'), route('admin.administration.registers.show', $entry, false));
+                    $entry->update(['reminded_at' => now()]);
+                    $sent++;
+                }
+            });
+
+        return $sent;
     }
 }

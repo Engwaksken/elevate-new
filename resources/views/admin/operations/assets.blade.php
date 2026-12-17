@@ -5,7 +5,7 @@
     $register = fn (array $q = []) => route('admin.assets.index', $q);
     $asset = fn ($a) => $a ? trim($a->asset_code.' '.$a->description) : '-';
 @endphp
-@include('admin.dashboard._tabs')
+@include('admin.assets._nav')
 <div class="admin-page-header"><div><span class="admin-eyebrow">Operations</span><h1>Assets</h1><p>What the organisation holds, who is late returning it, and what needs repair or a decision.</p></div>
     <div class="admin-page-actions"><a class="btn btn-primary" href="{{ $register() }}">Open asset register</a></div></div>
 <div class="admin-stats-grid compact">

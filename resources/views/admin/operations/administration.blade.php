@@ -15,6 +15,7 @@
     <div class="admin-panel-head"><div><h2>Office today</h2></div></div>
     <div class="admin-stats-grid compact">@foreach($figures as $i)<x-stat-card :label="$i['label']" :value="$i['value']" :icon="$i['icon']" :href="$i['url']" />@endforeach</div>
 </section>
+@include('admin.administration._menu')
 @if($requests !== null)
 <section class="admin-panel executive-section">
     <div class="admin-panel-head" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div><h2>Facilities, travel and logistics</h2></div><a href="{{ route('admin.operations.index') }}" class="btn btn-outline btn-sm">Open operations</a></div>

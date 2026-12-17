@@ -1,6 +1,7 @@
 @extends('layouts.admin')
 @section('title','Assets | ElevateHer360 Administration')
 @section('content')
+@include('admin.assets._nav')
 
 <div class="admin-page-header">
     <div>
@@ -46,9 +47,14 @@
 
     <select name="status">
         <option value="">All statuses</option>
-        @foreach(['available','assigned','under_maintenance','disposed'] as $s)
+        @foreach(['available','assigned','under_maintenance','lost','disposed'] as $s)
             <option value="{{ $s }}" @selected(request('status')===$s)>{{ ucfirst(str_replace('_',' ',$s)) }}</option>
         @endforeach
+    </select>
+
+    <select name="category" aria-label="Category">
+        <option value="">All categories</option>
+        @foreach($categories as $c)<option value="{{ $c->id }}" @selected((int)request('category')===$c->id)>{{ $c->name }}</option>@endforeach
     </select>
 
     <select name="per_page">
