@@ -81,7 +81,7 @@ class HomeController extends Controller
                 ->whereIn('status', ['submitted', 'applied', 'pending'])->count()) : 0;
         }
 
-        $myWork = $staff ? collect($this->safe(fn () => $workspace->myWork($user)['items'] ?? [], []))
+        $myWork = $staff ? collect($this->safe(fn () => $workspace->myWork($user), []))
             ->map(fn ($item) => [
                 'label' => $item['label'],
                 'value' => $item['value'],

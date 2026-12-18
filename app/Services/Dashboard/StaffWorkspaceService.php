@@ -100,7 +100,52 @@ final class StaffWorkspaceService
             $this->item('Meeting minutes to write', $this->count('staff_meetings', fn ($q) => $q->where('secretary_user_id', $user->id)->whereNull('cancelled_at')->whereNull('minutes_shared_at')->where('starts_at', '<=', now())), 'fa-pen-to-square', 'admin.meetings.index', 'warning'),
             $this->item('Operations work due or overdue', $this->count('operations_records', fn ($q) => $q->where('owner_user_id', $user->id)->where('status', 'in_progress')->whereDate('due_date', '<=', today())), 'fa-gears', 'admin.operations.index', 'warning'),
             $this->item('Risks I own due for review', $this->count('risk_register', fn ($q) => $q->where('owner_user_id', $user->id)->where('status', '!=', 'closed')->whereDate('review_date', '<=', today())), 'fa-shield-halved', 'admin.risks.index', 'warning'),
+            $this->item('New safeguarding concerns', \App\Support\SafeguardingAccess::ready() && \App\Support\SafeguardingAccess::handles($user) ? $this->count('safeguarding_cases', fn ($q) => $q->where('status', 'reported')) : 0, 'fa-shield-heart', 'admin.safeguarding.cases.index', 'danger'),
+            $this->item('Cleaning checks left today', $this->safe(fn () => $this->cleaningLeftToday($user)), 'fa-broom', 'admin.office-care.index', 'warning'),
+            $this->item('New job applications', \App\Support\RoleDashboards::placement($user) ? $this->count('job_applications', fn ($q) => $q->where('status', 'submitted')) : 0, 'fa-briefcase', 'admin.placement.dashboard', 'warning'),
+            $this->item('IT tickets assigned to me', $this->count('it_support_tickets', fn ($q) => $q->where('assignee_id', $user->id)->whereIn('status', ['open', 'in_progress'])), 'fa-headset', 'it-support.tickets.index', 'warning'),
+            $this->item('Unassigned IT tickets', $user->hasAnyRole([...\App\Services\ItSupportTicketService::SUPPORT_ROLES]) ? $this->count('it_support_tickets', fn ($q) => $q->whereNull('assignee_id')->whereIn('status', ['open', 'in_progress'])) : 0, 'fa-ticket', 'it-support.tickets.index', 'warning'),
+            $this->item('Operations requests to decide', $this->safe(fn () => \App\Models\OperationsRecord::where('status', 'submitted')->get()->filter(fn ($r) => $r->canDecide($user))->count()), 'fa-stamp', 'admin.operations.index', 'warning'),
+            $this->item('Completed operations work to check', $this->safe(fn () => \App\Models\OperationsRecord::where('status', 'completed')->get()->filter(fn ($r) => $r->canVerify($user))->count()), 'fa-clipboard-check', 'admin.operations.index', 'warning'),
+            $this->item('Asset checks to approve', $user->hasPermission('assets.manage') ? $this->safe(fn () => \App\Models\AssetStocktake::where('status', 'completed')->whereNull('approved_at')->get()->filter(fn ($c) => $c->canApprove($user))->count()) : 0, 'fa-list-check', 'admin.assets.verification.index', 'warning'),
+            $this->item('Stock items at or below reorder level', $this->safe(fn () => \App\Support\AdministrationAccess::ready() && \App\Support\AdministrationAccess::managesStock($user) ? $this->lowStock() : 0), 'fa-boxes-stacked', 'admin.stock.index', 'warning'),
+            $this->item('Office register items due this week', $this->safe(fn () => $this->registerItemsDue($user)), 'fa-building', 'admin.administration.dashboard', 'warning'),
+            $this->item('Upcoming events not yet published', \App\Support\RoleDashboards::communications($user) ? $this->count('events', fn ($q) => $q->whereNull('deleted_at')->where('is_published', false)->where('starts_at', '>=', now())) : 0, 'fa-bullhorn', 'admin.communications.dashboard', 'warning'),
         ]])['items'];
+    }
+
+    /** Active stock items whose balance (the sum of movements) is at or below the reorder level. */
+    private function lowStock(): int
+    {
+        return DB::table('stock_items')->where('stock_items.is_active', true)->where('stock_items.reorder_level', '>', 0)
+            ->leftJoin('stock_movements', 'stock_movements.stock_item_id', '=', 'stock_items.id')
+            ->groupBy('stock_items.id', 'stock_items.reorder_level')
+            ->havingRaw('COALESCE(SUM(stock_movements.quantity), 0) <= stock_items.reorder_level')
+            ->select('stock_items.id')->get()->count();
+    }
+
+    /** Office register entries this person looks after that fall due within a week and still need attention. */
+    private function registerItemsDue(User $user): int
+    {
+        if (! Schema::hasTable('administration_entries')) {
+            return 0;
+        }
+        $done = collect(config('administration.registers', []))->flatMap(fn ($r) => $r['done'] ?? [])->unique()->values()->all();
+
+        return DB::table('administration_entries')->where('responsible_user_id', $user->id)->whereNotNull('due_date')
+            ->whereDate('due_date', '<=', today()->addDays(7))->when($done, fn ($q) => $q->whereNotIn('status', $done))->count();
+    }
+
+    /** Office assistants: today's active cleaning tasks of theirs (or nobody's) not yet ticked. */
+    private function cleaningLeftToday(User $user): int
+    {
+        if (! \App\Support\OfficeCareAccess::ready() || ! \App\Support\OfficeCareAccess::isAssistant($user)) {
+            return 0;
+        }
+
+        return \App\Models\CleaningTask::active()->where(fn ($q) => $q->whereNull('assigned_user_id')->orWhere('assigned_user_id', $user->id))
+            ->whereDoesntHave('checks', fn ($q) => $q->whereDate('check_date', today()))->get()
+            ->filter(fn ($task) => $task->isDueOn(today()))->count();
     }
 
     private function exitClearancesFor(User $user): int

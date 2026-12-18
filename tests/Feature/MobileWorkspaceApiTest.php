@@ -121,6 +121,58 @@ class MobileWorkspaceApiTest extends TestCase
         $this->putJson('/api/v1/workspace/notifications/read-all')->assertOk()->assertJsonPath('updated', 1);
     }
 
+    public function test_staff_home_lists_safeguarding_cleaning_placement_and_communications_work(): void
+    {
+        $this->seed(\Database\Seeders\RolePermissionSeeder::class);
+        $role = fn (string $slug) => $this->user('staff', [], [$slug]);
+        $officer = $role('safeguarding-officer');
+        $cleaner = $role('office-assistant');
+        $placement = $role('placement-officer');
+        $comms = $role('communications-lead');
+        $plain = $this->user('staff');
+
+        \App\Models\SafeguardingCase::create(['reference' => 'SG-2026-0001', 'reported_by' => $plain->id, 'category' => 'Physical abuse', 'about' => 'participant',
+            'details' => 'A concern.', 'status' => 'reported', 'occurred_on' => '2026-12-08']);
+        \App\Models\CleaningTask::create(['area' => 'Hall', 'task' => 'Mop the hall', 'days' => '1,2,3,4,5', 'is_active' => true]);
+        $employer = \Illuminate\Support\Facades\DB::table('employers')->insertGetId(['owner_user_id' => $this->user('employer')->id, 'company_name' => 'Acme', 'status' => 'approved', 'created_at' => now(), 'updated_at' => now()]);
+        $job = \Illuminate\Support\Facades\DB::table('jobs')->insertGetId(['employer_id' => $employer, 'title' => 'Clerk', 'status' => 'published', 'created_at' => now(), 'updated_at' => now()]);
+        \Illuminate\Support\Facades\DB::table('job_applications')->insert(['job_id' => $job, 'user_id' => $this->user('participant')->id, 'status' => 'submitted', 'applied_at' => now(), 'created_at' => now(), 'updated_at' => now()]);
+        \Illuminate\Support\Facades\DB::table('events')->insert(['title' => 'Open day', 'starts_at' => '2026-12-20 10:00:00', 'is_published' => false, 'created_at' => now(), 'updated_at' => now()]);
+
+        $work = function (User $user): array {
+            Sanctum::actingAs($user);
+
+            return collect($this->getJson('/api/v1/workspace/home')->assertOk()->json('my_work'))->pluck('value', 'label')->all();
+        };
+        $this->assertSame(1, $work($officer)['New safeguarding concerns']);
+        $this->assertSame(1, $work($cleaner)['Cleaning checks left today']);
+        $this->assertSame(1, $work($placement)['New job applications']);
+        $this->assertSame(1, $work($comms)['Upcoming events not yet published']);
+        // Yesterday's areas: IT tickets, stock and the office registers.
+        $it = $role('it-lead');
+        $stores = $role('operations-lead');
+        $DB = \Illuminate\Support\Facades\DB::class;
+        $DB::table('it_support_tickets')->insert([
+            ['subject' => 'Printer down', 'description' => 'x', 'status' => 'open', 'requester_id' => $plain->id, 'assignee_id' => null, 'created_at' => now(), 'updated_at' => now()],
+            ['subject' => 'Laptop slow', 'description' => 'x', 'status' => 'in_progress', 'requester_id' => $plain->id, 'assignee_id' => $it->id, 'created_at' => now(), 'updated_at' => now()],
+            ['subject' => 'Waiting', 'description' => 'x', 'status' => 'awaiting_requester', 'requester_id' => $plain->id, 'assignee_id' => $it->id, 'created_at' => now(), 'updated_at' => now()],
+        ]);
+        $paper = $DB::table('stock_items')->insertGetId(['code' => 'ST-001', 'name' => 'Printing paper', 'category' => 'Stationery', 'unit' => 'ream', 'reorder_level' => 5, 'is_active' => true, 'created_at' => now(), 'updated_at' => now()]);
+        $DB::table('stock_items')->insert(['code' => 'ST-002', 'name' => 'Pens', 'category' => 'Stationery', 'unit' => 'box', 'reorder_level' => 2, 'is_active' => true, 'created_at' => now(), 'updated_at' => now()]);
+        $DB::table('stock_movements')->insert(['stock_item_id' => $paper, 'type' => 'received', 'quantity' => 3, 'moved_on' => '2026-12-01', 'created_at' => now(), 'updated_at' => now()]);
+        $DB::table('administration_entries')->insert(['register' => 'internet', 'title' => 'Office fibre', 'status' => 'Active', 'responsible_user_id' => $plain->id, 'due_date' => '2026-12-12', 'created_at' => now(), 'updated_at' => now()]);
+
+        $itWork = $work($it);
+        $this->assertSame(1, $itWork['IT tickets assigned to me']);
+        $this->assertSame(1, $itWork['Unassigned IT tickets']);
+        $this->assertSame(2, $work($stores)['Stock items at or below reorder level']);
+        $this->assertSame(1, $work($plain)['Office register items due this week']);
+        $mine = $work($plain);
+        foreach (['New safeguarding concerns', 'Cleaning checks left today', 'New job applications', 'Upcoming events not yet published'] as $label) {
+            $this->assertArrayNotHasKey($label, $mine);
+        }
+    }
+
     public function test_staff_apply_for_leave_and_supervisor_and_hr_approve(): void
     {
         $supervisor = $this->user('staff');
