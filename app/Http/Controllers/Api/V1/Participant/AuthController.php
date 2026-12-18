@@ -26,6 +26,8 @@ class AuthController extends Controller
             ]);
         }
 
+        \App\Support\AppSignIn::prepare($user);
+
         if (! $user->isParticipant() || ! $user->isActive()) {
             throw ValidationException::withMessages([
                 'email' => ['This account is not authorised for the participant mobile app.'],

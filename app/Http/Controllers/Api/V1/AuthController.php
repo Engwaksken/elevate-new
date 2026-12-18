@@ -30,6 +30,7 @@ class AuthController extends Controller
             throw ValidationException::withMessages(['email' => ['Invalid email or password.']]);
         }
 
+        \App\Support\AppSignIn::prepare($user);
         $audiences = AppAudience::for($user);
 
         if ($audiences === []) {
