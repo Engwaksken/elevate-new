@@ -144,15 +144,48 @@ class ApiService {
   // TOKEN / SESSION
   // =========================================================
 
+  /// Reads a stored value. Data Android restored from a backup onto a new
+  /// install cannot be decrypted (the keys are not backed up), so every read
+  /// would fail and the app could never reach the server. Unreadable data is
+  /// wiped instead: the person simply signs in again.
+  Future<String?> _read(String key) async {
+    try {
+      return await _secure.read(key: key);
+    } catch (error) {
+      appLog('Stored sign-in data is unreadable; clearing it', error);
+      await _wipeStorage();
+      return null;
+    }
+  }
+
+  /// Writes a stored value, clearing unreadable old data and retrying once.
+  Future<void> _write(String key, String value) async {
+    try {
+      await _secure.write(key: key, value: value);
+    } catch (error) {
+      appLog('Could not save sign-in data; clearing old data and retrying', error);
+      await _wipeStorage();
+      await _secure.write(key: key, value: value);
+    }
+  }
+
+  Future<void> _wipeStorage() async {
+    try {
+      await _secure.deleteAll();
+    } catch (error) {
+      appLog('Could not clear stored data', error);
+    }
+  }
+
   Future<String?> getToken() async {
-    final token = (await _secure.read(key: _tokenKey))?.trim();
+    final token = (await _read(_tokenKey))?.trim();
     return token == null || token.isEmpty ? null : token;
   }
 
   Future<void> saveToken(String token) async {
     final cleaned = token.trim();
     if (cleaned.isEmpty) return;
-    await _secure.write(key: _tokenKey, value: cleaned);
+    await _write(_tokenKey, cleaned);
   }
 
   Future<bool> hasToken() async => await getToken() != null;
@@ -214,25 +247,29 @@ class ApiService {
   }
 
   Future<void> clearSession() async {
-    await _secure.delete(key: _tokenKey);
-    await _secure.delete(key: _currentUserKey);
+    try {
+      await _secure.delete(key: _tokenKey);
+      await _secure.delete(key: _currentUserKey);
+    } catch (_) {
+      await _wipeStorage();
+    }
   }
 
   Future<Map<String, dynamic>?> currentUser() async {
-    final raw = await _secure.read(key: _currentUserKey);
+    final raw = await _read(_currentUserKey);
     if (raw == null || raw.trim().isEmpty) return null;
 
     try {
       final decoded = jsonDecode(raw);
       if (decoded is Map) return Map<String, dynamic>.from(decoded);
     } catch (_) {
-      await _secure.delete(key: _currentUserKey);
+      await _wipeStorage();
     }
     return null;
   }
 
   Future<void> saveCurrentUser(Map<String, dynamic> user) async {
-    await _secure.write(key: _currentUserKey, value: jsonEncode(user));
+    await _write(_currentUserKey, jsonEncode(user));
   }
 
   /// What the signed-in account uses: `participant`, or `staff`, `mentor`
