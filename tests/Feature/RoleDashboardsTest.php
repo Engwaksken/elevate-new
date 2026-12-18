@@ -42,7 +42,8 @@ class RoleDashboardsTest extends TestCase
         DB::table('events')->insert(['title' => 'Open day', 'starts_at' => '2026-12-20 10:00:00', 'is_published' => false, 'capacity' => 40, 'created_at' => now(), 'updated_at' => now()]);
         $lead = $this->staff('Comms Lead', 'communications-lead');
         $this->actingAs($lead)->get(route('admin.communications.dashboard'))->assertOk()->assertSee('Communications dashboard')->assertSee('Open day')->assertSee('Not published');
-        $this->get(route('admin.dashboard'))->assertOk()->assertSee(route('admin.communications.dashboard'), false);
+        $this->get(route('admin.dashboard'))->assertOk()->assertSee(route('admin.communications.dashboard'), false)
+            ->assertSeeInOrder(['Communications &amp; safeguarding', 'Communications Dashboard'], false)->assertDontSee('Safeguarding Dashboard');
         foreach (['operations-lead', 'programs-lead', 'executive-director', 'administrator'] as $role) {
             $this->actingAs($this->staff(ucfirst($role), $role))->get(route('admin.communications.dashboard'))->assertOk();
         }
@@ -80,13 +81,15 @@ class RoleDashboardsTest extends TestCase
 
         // The reporter sees the status only.
         $this->get(route('admin.safeguarding.report'))->assertSee('SG-2026-0001')->assertSee('Reported');
+        $this->actingAs($hr)->get(route('admin.dashboard'))->assertOk()->assertDontSee('Safeguarding Dashboard')->assertSee('Report a Safeguarding Concern');
         foreach ([$reporter, $hr] as $user) {
             $this->actingAs($user)->get(route('admin.safeguarding.dashboard'))->assertForbidden();
             $this->get(route('admin.safeguarding.cases.show', $case))->assertForbidden();
             $this->put(route('admin.safeguarding.cases.update', $case), ['status' => 'closed', 'risk_level' => 'Low', 'outcome' => 'x'])->assertForbidden();
         }
 
-        $this->actingAs($officer)->get(route('admin.safeguarding.dashboard'))->assertOk()->assertSee('SG-2026-0001')->assertSee('Child protection');
+        $this->actingAs($officer)->get(route('admin.dashboard'))->assertOk()->assertSeeInOrder(['Safeguarding Dashboard', 'Safeguarding Cases']);
+        $this->get(route('admin.safeguarding.dashboard'))->assertOk()->assertSee('SG-2026-0001')->assertSee('Child protection');
         $this->get(route('admin.safeguarding.cases.show', $case))->assertOk()->assertSee('A trainer was seen shouting at a child.')->assertSee('Jane Child');
         $this->get(route('admin.safeguarding.cases.index', ['search' => '0001']))->assertOk()->assertSee('SG-2026-0001');
         $this->put(route('admin.safeguarding.cases.update', $case), ['status' => 'referred', 'risk_level' => 'High', 'next_review_date' => '2026-12-20'])->assertSessionHasErrors('referred_to');

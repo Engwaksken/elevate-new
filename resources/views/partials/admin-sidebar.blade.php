@@ -260,9 +260,6 @@
                 ['route' => 'admin.hr.leave.index', 'label' => 'Leave Approvals', 'icon' => 'fa-calendar-minus', 'permissions' => [],
                     // Supervisors (own team), HR and administrators only.
                     'visible' => \App\Support\LeaveApprovalAccess::canAccess($sidebarUser), 'keywords' => 'approve team leave requests'],
-                ['route' => 'admin.safeguarding.cases.index', 'label' => 'Safeguarding Cases', 'icon' => 'fa-shield-heart', 'permissions' => [], 'active' => ['admin.safeguarding.dashboard', 'admin.safeguarding.cases.*'],
-                    'visible' => \App\Support\SafeguardingAccess::ready() && \App\Support\SafeguardingAccess::handles($sidebarUser),
-                    'badge' => \App\Support\SafeguardingAccess::ready() && \App\Support\SafeguardingAccess::handles($sidebarUser) ? \App\Models\SafeguardingCase::where('status', 'reported')->count() : 0, 'keywords' => 'safeguarding concerns cases referrals'],
                 ['route' => 'admin.office-care.index', 'label' => 'Office Care', 'icon' => 'fa-broom', 'permissions' => [], 'active' => ['admin.office-care.*'],
                     'visible' => \App\Support\OfficeCareAccess::ready() && \App\Support\OfficeCareAccess::views($sidebarUser), 'keywords' => 'cleaning cleaners checklist office assistant rooms supplies'],
                 ['route' => 'staff.complaints.inbox', 'label' => 'Complaints Inbox', 'icon' => 'fa-inbox', 'permissions' => [], 'active' => ['staff.complaints.inbox'],
@@ -283,7 +280,6 @@
                 ['route' => 'admin.cohorts.index', 'label' => 'Cohorts', 'icon' => 'fa-people-group', 'permissions' => ['cohorts.manage'], 'roles' => ['administrator', 'super-administrator', 'super-admin', 'programs-lead', 'program-manager'], 'keywords' => 'intake class group'],
                 ['route' => 'admin.branches.index', 'label' => 'Branches', 'icon' => 'fa-building', 'permissions' => ['programmes.manage'], 'keywords' => 'locations offices'],
                 ['route' => 'admin.branch-oversight.index', 'label' => 'Branch Oversight', 'icon' => 'fa-code-branch', 'permissions' => [], 'roles' => \App\Http\Controllers\Admin\ProgrammeManagement\BranchOversightController::ROLES, 'keywords' => 'branches instructors participants cohorts activity program officer'],
-                ['route' => 'admin.events.index', 'label' => 'Events', 'icon' => 'fa-calendar-plus', 'permissions' => ['calendar.manage'], 'keywords' => 'workshops invitations registrations check-in'],
             ],
         ],
         [
@@ -307,7 +303,6 @@
             'items' => [
                 ['route' => 'admin.participants.index', 'label' => 'Participants', 'icon' => 'fa-user-graduate', 'permissions' => ['users.view'], 'keywords' => 'students beneficiaries learners'],
                 ['route' => 'admin.participant-goals.index', 'label' => 'Participant Goals', 'icon' => 'fa-flag', 'permissions' => ['users.view']],
-                ['route' => 'admin.participant-feedback.index', 'label' => 'Participant Feedback', 'icon' => 'fa-comment-dots', 'permissions' => [], 'roles' => \App\Support\ParticipantFeedbackAccess::ROLES, 'keywords' => 'evaluation survey responses'],
                 ['route' => 'admin.workspace.mentorship', 'label' => 'Mentorship', 'icon' => 'fa-handshake', 'permissions' => ['mentors.manage', 'mentorship.match'], 'keywords' => 'mentors mentees matching'],
                 ['route' => 'admin.workspace.jobs', 'label' => 'Jobs & Opportunities', 'icon' => 'fa-briefcase', 'permissions' => ['jobs.manage', 'hr.view', 'hr.manage'], 'keywords' => 'job board placements outcomes'],
             ],
@@ -323,6 +318,29 @@
                     'permissions' => ['workplans.view', 'workplans.edit', 'workplans.approve', 'tasks.manage', 'indicators.view', 'meal.view', 'meal.manage', 'reports.view'],
                     'keywords' => 'workplans indicators milestones activities results framework monitoring evaluation'],
                 ['route' => 'admin.workspace.reports', 'label' => 'Analytics & Exports', 'icon' => 'fa-chart-column', 'permissions' => ['reports.view', 'meal.view', 'meal.manage'], 'keywords' => 'analytics export statistics'],
+            ],
+        ],
+        [
+            'label' => 'Communications',
+            'colour' => 'programme',
+            'section' => 'Communications & safeguarding',
+            'items' => [
+                ['route' => 'admin.communications.dashboard', 'label' => 'Communications Dashboard', 'icon' => 'fa-bullhorn', 'permissions' => [], 'active' => ['admin.communications.*'],
+                    'visible' => \App\Support\RoleDashboards::communications($sidebarUser), 'keywords' => 'communications content website stories publicity media'],
+                ['route' => 'admin.events.index', 'label' => 'Events', 'icon' => 'fa-calendar-plus', 'permissions' => ['calendar.manage'], 'keywords' => 'workshops invitations registrations check-in'],
+                ['route' => 'admin.participant-feedback.index', 'label' => 'Participant Feedback', 'icon' => 'fa-comment-dots', 'permissions' => [], 'roles' => \App\Support\ParticipantFeedbackAccess::ROLES, 'keywords' => 'evaluation survey responses'],
+            ],
+        ],
+        [
+            'label' => 'Safeguarding',
+            'colour' => 'hr',
+            'section' => 'Communications & safeguarding',
+            'items' => [
+                ['route' => 'admin.safeguarding.dashboard', 'label' => 'Safeguarding Dashboard', 'icon' => 'fa-shield-heart', 'permissions' => [], 'active' => ['admin.safeguarding.dashboard'],
+                    'visible' => \App\Support\SafeguardingAccess::ready() && \App\Support\SafeguardingAccess::handles($sidebarUser), 'keywords' => 'safeguarding protection psea dashboard'],
+                ['route' => 'admin.safeguarding.cases.index', 'label' => 'Safeguarding Cases', 'icon' => 'fa-folder-open', 'permissions' => [], 'active' => ['admin.safeguarding.cases.*'],
+                    'visible' => \App\Support\SafeguardingAccess::ready() && \App\Support\SafeguardingAccess::handles($sidebarUser),
+                    'badge' => \App\Support\SafeguardingAccess::ready() && \App\Support\SafeguardingAccess::handles($sidebarUser) ? \App\Models\SafeguardingCase::where('status', 'reported')->count() : 0, 'keywords' => 'safeguarding concerns cases referrals'],
             ],
         ],
         [
