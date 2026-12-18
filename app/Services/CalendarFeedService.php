@@ -95,6 +95,18 @@ class CalendarFeedService
             }
         }
 
+        if ($user->isStaff() && (! $type || $type === 'staff_meeting') && ! $programme && \Illuminate\Support\Facades\Schema::hasTable('staff_meetings')) {
+            // Staff meetings the person is invited to. A locked one holds their time against other meetings.
+            $meetings = \App\Models\StaffMeeting::whereHas('attendees', fn ($q) => $q->where('users.id', $user->id))
+                ->where('starts_at', '>=', $from)->where('starts_at', '<', $to)->get();
+            foreach ($meetings as $meeting) {
+                $entries->push($this->entry('meeting-'.$meeting->id, ($meeting->locks_calendar ? 'Locked: ' : '').$meeting->title, 'staff_meeting', $meeting->starts_at, $meeting->ends_at, $zone, [
+                    'venue' => $meeting->venue, 'status' => $meeting->cancelled_at ? 'cancelled' : 'scheduled', 'locked' => (bool) $meeting->locks_calendar,
+                    'url' => route('admin.meetings.show', $meeting), 'meeting_link' => $meeting->cancelled_at ? null : $meeting->meeting_link,
+                ]));
+            }
+        }
+
         $events = Event::where('starts_at', '>=', $from)->where('starts_at', '<', $to);
         if ($type) $events->where('event_type', $type);
         if ($programme) $events->where(fn ($q) => $q->whereHas('course', fn ($c) => $c->where('programme_id', $programme))->orWhereHas('cohort', fn ($c) => $c->where('programme_id', $programme)));

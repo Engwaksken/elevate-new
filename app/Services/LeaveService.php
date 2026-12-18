@@ -99,6 +99,13 @@ class LeaveService
             throw \Illuminate\Validation\ValidationException::withMessages(['start_date' => "{$type->name} must be requested at least {$notice} day".($notice === 1 ? '' : 's').' in advance.']);
         }
 
+        // A meeting that locks the person's calendar keeps them from taking leave over it,
+        // except leave that needs no notice (sickness, emergencies).
+        $urgent = in_array($type->id, $settings->noticeExemptTypeIds(), true) || preg_match('/sick|compassion|bereave|emergenc|medical/i', $type->name.' '.$type->code);
+        if ($employee->user_id && ! $urgent) {
+            \App\Models\StaffMeeting::assertFree((int) $employee->user_id, \Carbon\Carbon::parse($data['start_date'])->startOfDay(), \Carbon\Carbon::parse($data['end_date'])->endOfDay(), 'start_date');
+        }
+
         if ($settings->blockOverBalance()) {
             $left = $this->remaining($employee, $type, (int) \Carbon\Carbon::parse($data['start_date'])->year, $ignoreRequestId);
             if ($left !== null && $days > $left) {

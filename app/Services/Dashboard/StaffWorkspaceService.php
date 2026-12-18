@@ -44,6 +44,8 @@ final class StaffWorkspaceService
         'career-coach' => 'mentorship',
         'placement-officer' => 'jobs',
         'communications-lead' => 'communications',
+        'safeguarding-officer' => 'safeguarding',
+        'office-assistant' => 'officeCare',
         'it-lead' => 'it',
         'it-assistant' => 'it',
         'library-administrator' => 'library',
@@ -518,6 +520,7 @@ final class StaffWorkspaceService
             'title' => 'Communications',
             'icon' => 'fa-bullhorn',
             'intro' => 'Content waiting to go out, then events and the website.',
+            'hub' => ['admin.communications.dashboard', 'Open communications dashboard'],
             'priorities' => [
                 $this->item('Unpublished upcoming events', $this->count('events', fn ($q) => $q->whereNull('deleted_at')->where('is_published', false)->where('starts_at', '>=', now())), 'fa-eye-slash', 'admin.events.index', 'warning'),
                 $this->item('Stories cleared for public use', $this->count('success_stories', fn ($q) => $q->where('status', 'approved')->where('consent_obtained', true)->where('consent_scope', 'public')->whereNull('deleted_at')), 'fa-star', 'admin.meal.stories.index'),
@@ -542,6 +545,62 @@ final class StaffWorkspaceService
                 ['admin.events.index', 'Events', 'fa-calendar-days'],
                 ['admin.events.calendar', 'Events calendar', 'fa-calendar'],
                 ['admin.meal.stories.index', 'Success stories', 'fa-star'],
+            ],
+        ];
+    }
+
+    /** Safeguarding Officer: counts only, never what a concern says. */
+    private function safeguarding(User $user): array
+    {
+        $open = fn ($q) => $q->where('status', '!=', 'closed');
+
+        return [
+            'title' => 'Safeguarding',
+            'icon' => 'fa-shield-heart',
+            'intro' => 'New concerns and urgent cases first, then reviews that are due.',
+            'hub' => \App\Support\SafeguardingAccess::handles($user) ? ['admin.safeguarding.dashboard', 'Open safeguarding dashboard'] : null,
+            'priorities' => [
+                $this->item('New concerns to assess', $this->count('safeguarding_cases', fn ($q) => $q->where('status', 'reported')), 'fa-inbox', 'admin.safeguarding.cases.index', 'danger'),
+                $this->item('High or critical, open', $this->count('safeguarding_cases', fn ($q) => $open($q)->whereIn('risk_level', ['High', 'Critical'])), 'fa-triangle-exclamation', 'admin.safeguarding.cases.index', 'danger'),
+                $this->item('Reviews due', $this->count('safeguarding_cases', fn ($q) => $open($q)->whereDate('next_review_date', '<=', today())), 'fa-calendar-check', 'admin.safeguarding.cases.index', 'warning'),
+                $this->item('Cases assigned to me', $this->count('safeguarding_cases', fn ($q) => $open($q)->where('handler_user_id', $user->id)), 'fa-user-shield', 'admin.safeguarding.cases.index'),
+            ],
+            'stats' => [
+                $this->item('Open cases', $this->count('safeguarding_cases', $open), 'fa-folder-open', 'admin.safeguarding.cases.index'),
+                $this->item('Reported this year', $this->count('safeguarding_cases', fn ($q) => $q->where('created_at', '>=', now()->startOfYear())), 'fa-chart-column', 'admin.safeguarding.dashboard'),
+            ],
+            'attention' => [],
+            'links' => [
+                ['admin.safeguarding.cases.index', 'Cases', 'fa-folder-open'],
+                ['admin.safeguarding.report', 'Report a concern', 'fa-plus'],
+                ['admin.hr.policies.index', 'Policies', 'fa-scale-balanced'],
+            ],
+        ];
+    }
+
+    /** Office assistants (cleaners): today's checklist, rooms and supplies. */
+    private function officeCare(User $user): array
+    {
+        $today = today();
+        $tasks = $this->safe(fn () => \App\Models\CleaningTask::active()->where(fn ($q) => $q->whereNull('assigned_user_id')->orWhere('assigned_user_id', $user->id))->get()->filter(fn ($t) => $t->isDueOn($today)), collect());
+        $done = $tasks->isEmpty() ? 0 : $this->count('cleaning_checks', fn ($q) => $q->whereIn('cleaning_task_id', $tasks->pluck('id'))->whereDate('check_date', $today));
+
+        return [
+            'title' => 'Office care',
+            'icon' => 'fa-broom',
+            'intro' => 'Your cleaning list for today, then the rooms to set up.',
+            'hub' => ['admin.office-care.index', 'Open today\'s checklist'],
+            'priorities' => [
+                $this->item('Cleaning jobs left today', max(0, $tasks->count() - $done), 'fa-broom', 'admin.office-care.index', 'warning'),
+                $this->item('Rooms booked today', $this->count('room_bookings', fn ($q) => $q->whereNull('cancelled_at')->whereDate('starts_at', $today)), 'fa-door-open', 'admin.office-care.index'),
+                $this->item('Supplies running low', (int) $this->safe(fn () => \App\Models\StockItem::low()->whereIn('category', \App\Http\Controllers\Admin\OfficeCareController::SUPPLY_CATEGORIES)->count()), 'fa-pump-soap', 'admin.office-care.index', 'danger'),
+                $this->item('Visitors expected today', $this->count('administration_entries', fn ($q) => $q->where('register', 'visitors')->whereIn('status', ['Expected', 'Signed in'])->whereDate('entry_date', $today)), 'fa-address-card'),
+            ],
+            'stats' => [],
+            'attention' => [],
+            'links' => [
+                ['admin.office-care.index', 'Today\'s checklist', 'fa-list-check'],
+                ['admin.rooms.index', 'Room bookings', 'fa-calendar-plus'],
             ],
         ];
     }

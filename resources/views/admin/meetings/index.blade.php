@@ -22,7 +22,7 @@
 @forelse($meetings as $m)
 @php [$state, $style] = $m->state(); @endphp
 <tr>
-    <td><a href="{{ route('admin.meetings.show', $m) }}"><strong>{{ $m->title }}</strong></a><small class="admin-cell-hint">{{ $m->type }}</small></td>
+    <td><a href="{{ route('admin.meetings.show', $m) }}"><strong>{{ $m->title }}</strong></a>@if($m->locks_calendar) <i class="fas fa-lock" title="Calendars locked" aria-label="Calendars locked" style="color:#667085;font-size:.8em"></i>@endif<small class="admin-cell-hint">{{ $m->type }}{{ $m->isRepeating() ? ' · '.$m->repeatLabel() : '' }}</small></td>
     <td style="white-space:nowrap">{{ $m->starts_at->format('d M Y, H:i') }}</td>
     <td>{{ $m->venue ?: 'Online' }}</td>
     <td>{{ $m->chair?->name ?? '-' }}</td>

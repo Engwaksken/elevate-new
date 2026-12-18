@@ -20,7 +20,7 @@
 <div class="admin-panel"><form method="GET" class="schedule-toolbar">
 <a class="btn btn-outline btn-sm" href="{{ route('calendar.index', array_merge(request()->except(['month','page']), ['month'=>$start->subMonth()->format('Y-m')])) }}">Previous month</a>
 <label>Month <input type="month" name="month" value="{{ $start->format('Y-m') }}"></label>
-<select name="event_type"><option value="">All activities</option><option value="course_timetable" @selected(request('event_type')==='course_timetable')>Course timetable</option>@foreach(['event','workshop','training','mentorship','appointment','programme_activity','career_action'] as $type)<option value="{{ $type }}" @selected(request('event_type')===$type)>{{ ucfirst(str_replace('_',' ',$type)) }}</option>@endforeach</select>
+<select name="event_type"><option value="">All activities</option><option value="course_timetable" @selected(request('event_type')==='course_timetable')>Course timetable</option>@foreach(array_merge(['event','workshop','training','mentorship','appointment','programme_activity','career_action'], auth()->user()->isStaff() ? ['staff_meeting'] : []) as $type)<option value="{{ $type }}" @selected(request('event_type')===$type)>{{ ucfirst(str_replace('_',' ',$type)) }}</option>@endforeach</select>
 @if(request('programme_id'))<input type="hidden" name="programme_id" value="{{ request('programme_id') }}">@endif
 <input type="hidden" name="view" value="{{ $activeView }}">
 <button class="btn btn-primary btn-sm">Show calendar</button>
@@ -38,6 +38,7 @@
 @foreach($days->get($date->format('Y-m-d'), collect()) as $entry)
 <div class="schedule-item {{ $entry['status']==='cancelled' ? 'cancelled' : '' }}">
 <strong>{{ $entry['starts_at']->format('H:i') }}@if($entry['ends_at']) - {{ $entry['ends_at']->format('H:i') }}@endif</strong>
+@if(! empty($entry['locked']))<i class="fas fa-lock" aria-hidden="true"></i>@endif
 @if($entry['url'])<a href="{{ $entry['url'] }}">{{ $entry['title'] }}</a>@else<span>{{ $entry['title'] }}</span>@endif
 @if($entry['course_title'])<div>{{ $entry['course_title'] }}</div>@endif
 @if($entry['status']==='cancelled')<span>Cancelled</span>@elseif($entry['status']==='draft')<span>Draft</span>@endif

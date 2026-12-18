@@ -25,6 +25,13 @@ final class DashboardAreas
         'executive' => ['admin.executive-dashboard', 'Executive Dashboard', 'fa-building-columns', ['reports.view'], ['admin', 'programmes', 'meal', 'operations']],
     ];
 
+    /** key => [route, label, icon, who opens it]: dashboards made for one role rather than a permission. */
+    private const ROLE_AREAS = [
+        'communications' => ['admin.communications.dashboard', 'Communications', 'fa-bullhorn', [RoleDashboards::class, 'communications']],
+        'safeguarding' => ['admin.safeguarding.dashboard', 'Safeguarding', 'fa-shield-heart', [self::class, 'safeguarding']],
+        'office' => ['admin.office-care.index', 'Office care', 'fa-broom', [self::class, 'officeCare']],
+    ];
+
     /** @return list<array{route:string,label:string,icon:string}> */
     public static function for(User $user): array
     {
@@ -36,13 +43,28 @@ final class DashboardAreas
                 $tabs[] = compact('route', 'label', 'icon');
             }
         }
+        foreach (self::ROLE_AREAS as [$route, $label, $icon, $opens]) {
+            if ($opens($user)) {
+                $tabs[] = compact('route', 'label', 'icon');
+            }
+        }
 
         return $tabs;
+    }
+
+    public static function safeguarding(User $user): bool
+    {
+        return SafeguardingAccess::ready() && SafeguardingAccess::handles($user);
+    }
+
+    public static function officeCare(User $user): bool
+    {
+        return OfficeCareAccess::ready() && OfficeCareAccess::views($user);
     }
 
     /** Pages that keep "Dashboard" selected in the sidebar. */
     public static function routes(): array
     {
-        return ['admin.dashboard', 'admin.risks.*', 'admin.administration.*', ...array_values(array_diff(array_column(self::AREAS, 0), ['admin.hr.dashboard', 'admin.operations.index']))];
+        return ['admin.dashboard', 'admin.risks.*', 'admin.administration.*', 'admin.communications.*', 'admin.office-care.*', ...array_values(array_diff(array_column(self::AREAS, 0), ['admin.hr.dashboard', 'admin.operations.index']))];
     }
 }

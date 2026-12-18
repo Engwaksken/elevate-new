@@ -37,6 +37,8 @@ class RoleJobTitles
         'asset-stores-officer' => 'Assets & Stores Officer',
         'it-lead' => 'IT Officer',
         'it-assistant' => 'IT Assistant',
+        'safeguarding-officer' => 'Safeguarding Officer',
+        'office-assistant' => 'Office Assistant',
     ];
 
     /** The job title a user's roles suggest, if any. */

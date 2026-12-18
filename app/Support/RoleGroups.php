@@ -15,7 +15,8 @@ final class RoleGroups
         'Leadership & administration' => ['super-administrator', 'administrator', 'executive-director', 'board-member', 'viewer'],
         'Programmes & learning' => ['programs-lead', 'program-manager', 'program-officer', 'instructor', 'mentorship-coordinator', 'career-coach', 'placement-officer', 'library-administrator'],
         'Monitoring & evaluation' => ['meal-lead', 'me-officer'],
-        'Operations, HR & finance' => ['operations-lead', 'operations-officer', 'hr', 'finance', 'accountant', 'procurement-officer', 'asset-stores-officer', 'consultant'],
+        'Operations, HR & finance' => ['operations-lead', 'operations-officer', 'hr', 'finance', 'accountant', 'procurement-officer', 'asset-stores-officer', 'office-assistant', 'consultant'],
+        'Safeguarding' => ['safeguarding-officer'],
         'Communications & IT' => ['communications-lead', 'it-lead'],
     ];
 
@@ -41,6 +42,9 @@ final class RoleGroups
         'procurement-officer' => 'Raises and processes purchases',
         'asset-stores-officer' => 'Manages assets and stores',
         'it-lead' => 'Works the IT support queue and sees the audit logs',
+        'communications-lead' => 'Events, website content and stories cleared for public use',
+        'safeguarding-officer' => 'Receives and follows up safeguarding concerns; nobody else sees them',
+        'office-assistant' => 'Daily cleaning checklist, rooms to set up and office supplies',
         'student' => 'Learner on a course',
         'alumni' => 'Graduate of a programme',
         'job-seeker' => 'Uses the job board',

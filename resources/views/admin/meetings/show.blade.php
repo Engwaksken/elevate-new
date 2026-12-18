@@ -12,7 +12,10 @@
     <a href="{{ route('admin.meetings.index') }}" class="btn btn-outline">All meetings</a>
     @if($canRead && filled($meeting->minutes))<a href="{{ route('admin.meetings.pdf', $meeting) }}" class="btn btn-outline"><i class="fas fa-file-pdf" aria-hidden="true"></i> Minutes PDF</a>@endif
     @if($canManage && ! $meeting->cancelled_at)
-        @unless($meeting->hasMinutes())<form method="POST" action="{{ route('admin.meetings.cancel', $meeting) }}" onsubmit="return confirm('Cancel this meeting? Everyone invited is told if it has not started.')">@csrf<button class="btn btn-outline">Cancel meeting</button></form>@endunless
+        @unless($meeting->hasMinutes())
+            <form method="POST" action="{{ route('admin.meetings.cancel', $meeting) }}" onsubmit="return confirm('Cancel this meeting? Everyone invited is told if it has not started.')">@csrf<button class="btn btn-outline">Cancel meeting</button></form>
+            @if($meeting->isRepeating() && $later->isNotEmpty())<form method="POST" action="{{ route('admin.meetings.cancel', $meeting) }}" onsubmit="return confirm('Cancel this meeting and the {{ $later->count() }} later ones in the series? Meetings that already have minutes stay.')">@csrf<input type="hidden" name="scope" value="following"><button class="btn btn-outline">Cancel this and later</button></form>@endif
+        @endunless
         <button type="button" class="btn btn-primary" data-modal-open="meetingForm"><i class="fas fa-pen" aria-hidden="true"></i> Edit</button>
     @endif
     @if($canDelete)<form method="POST" action="{{ route('admin.meetings.destroy', $meeting) }}" onsubmit="return confirm('Delete this meeting and its minutes for good?')">@csrf @method('DELETE')<button class="btn btn-outline" style="color:#b42318">Delete</button></form>@endif
@@ -26,7 +29,14 @@
             @if($meeting->meeting_link)<li><span>Online link</span><strong><a href="{{ $meeting->meeting_link }}" target="_blank" rel="noopener noreferrer">Join meeting</a></strong></li>@endif
             <li><span>Chair</span><strong>{{ $meeting->chair?->name ?? '-' }}</strong></li>
             <li><span>Minute taker</span><strong>{{ $meeting->secretary?->name ?? '-' }}</strong></li>
+            @if($meeting->isRepeating())<li><span>Repeats</span><strong>{{ $meeting->repeatLabel() }}</strong></li>@endif
+            @if($meeting->locks_calendar)<li><span>Calendars</span><strong><i class="fas fa-lock" aria-hidden="true"></i> Locked for everyone invited</strong></li>@endif
         </ul>
+        @if($meeting->isRepeating() && $later->isNotEmpty())
+        <p style="margin:12px 0 4px;font-weight:600">Next in the series</p>
+        <ul>@foreach($later->take(5) as $next)<li><span><a href="{{ route('admin.meetings.show', $next) }}">{{ $next->starts_at->format('D d M Y, H:i') }}</a></span></li>@endforeach</ul>
+        @if($later->count() > 5)<small class="admin-cell-hint">and {{ $later->count() - 5 }} more</small>@endif
+        @endif
     </section>
     <section class="admin-panel">
         <div class="admin-panel-head"><div><h2>Agenda</h2></div></div>

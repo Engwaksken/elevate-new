@@ -395,6 +395,9 @@ class AppointmentService
         if ($clash) {
             throw ValidationException::withMessages([$field => $message]);
         }
+        // A staff meeting that locks the instructor's calendar. Participants are only told the time is taken.
+        // The default message means the instructor is acting; a custom one is for the participant.
+        \App\Models\StaffMeeting::assertFree($instructorId, $start, $end, $field, $message === 'This clashes with another approved appointment on your schedule.');
     }
 
     private function assertStatus(Appointment $appointment, array $allowed): void

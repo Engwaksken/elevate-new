@@ -214,6 +214,8 @@
         ['route' => 'staff.requisitions.index', 'label' => 'My Requisitions', 'icon' => 'fa-money-check-dollar', 'permissions' => [], 'active' => ['staff.requisitions.*'], 'keywords' => 'finance cash advance reimbursement payment request money'],
         ['route' => 'staff.concept-notes.index', 'label' => 'My Concept Notes', 'icon' => 'fa-file-lines', 'permissions' => [], 'active' => ['staff.concept-notes.*'], 'keywords' => 'concept note proposal activity plan budget'],
         ['route' => 'staff.evaluations.index', 'label' => 'My Evaluations', 'icon' => 'fa-scale-balanced', 'permissions' => [], 'active' => ['staff.evaluations.*'], 'badge' => $evaluationsPending, 'keywords' => 'quotation evaluation committee score procurement'],
+        ['route' => 'admin.safeguarding.report', 'label' => 'Report a Safeguarding Concern', 'icon' => 'fa-shield-heart', 'permissions' => [], 'active' => ['admin.safeguarding.report'],
+            'visible' => \App\Support\SafeguardingAccess::ready() && \App\Support\SafeguardingAccess::reports($sidebarUser) && ! \App\Support\OperationsAccess::boardOnly($sidebarUser), 'keywords' => 'safeguarding abuse child protection harassment exploitation concern psea'],
         ['route' => 'staff.complaints.index', 'label' => 'My Complaints', 'icon' => 'fa-comment-dots', 'permissions' => [], 'active' => ['staff.complaints.index'], 'keywords' => 'grievance complaint concern hr executive director report'],
         ['route' => 'staff.support.index', 'label' => 'Help & Support', 'icon' => 'fa-life-ring', 'permissions' => [], 'active' => ['staff.support.*'], 'keywords' => 'it ticket laptop problem request helpdesk'],
     ];
@@ -258,6 +260,11 @@
                 ['route' => 'admin.hr.leave.index', 'label' => 'Leave Approvals', 'icon' => 'fa-calendar-minus', 'permissions' => [],
                     // Supervisors (own team), HR and administrators only.
                     'visible' => \App\Support\LeaveApprovalAccess::canAccess($sidebarUser), 'keywords' => 'approve team leave requests'],
+                ['route' => 'admin.safeguarding.cases.index', 'label' => 'Safeguarding Cases', 'icon' => 'fa-shield-heart', 'permissions' => [], 'active' => ['admin.safeguarding.dashboard', 'admin.safeguarding.cases.*'],
+                    'visible' => \App\Support\SafeguardingAccess::ready() && \App\Support\SafeguardingAccess::handles($sidebarUser),
+                    'badge' => \App\Support\SafeguardingAccess::ready() && \App\Support\SafeguardingAccess::handles($sidebarUser) ? \App\Models\SafeguardingCase::where('status', 'reported')->count() : 0, 'keywords' => 'safeguarding concerns cases referrals'],
+                ['route' => 'admin.office-care.index', 'label' => 'Office Care', 'icon' => 'fa-broom', 'permissions' => [], 'active' => ['admin.office-care.*'],
+                    'visible' => \App\Support\OfficeCareAccess::ready() && \App\Support\OfficeCareAccess::views($sidebarUser), 'keywords' => 'cleaning cleaners checklist office assistant rooms supplies'],
                 ['route' => 'staff.complaints.inbox', 'label' => 'Complaints Inbox', 'icon' => 'fa-inbox', 'permissions' => [], 'active' => ['staff.complaints.inbox'],
                     'visible' => $complaintRecipients !== [], 'badge' => $complaintsOpen, 'keywords' => 'staff complaints grievances'],
                 ['route' => 'it-support.tickets.index', 'label' => 'IT Support Queue', 'icon' => 'fa-headset', 'permissions' => [],

@@ -62,6 +62,9 @@ class RoomBookingController extends Controller
         for ($i = 0; $i < $weeks; $i++) {
             $slots[] = [$from->copy()->addWeeks($i), $to->copy()->addWeeks($i)];
         }
+        foreach ($slots as [$slotFrom, $slotTo]) {
+            \App\Models\StaffMeeting::assertFree((int) $user->id, $slotFrom, $slotTo, 'starts_at');
+        }
         RoomBooking::reserve((int) $data['room_id'], $slots, ['booked_by' => $user->id] + collect($data)->only(['title', 'people', 'notes'])->all());
 
         return redirect()->route('admin.rooms.index', ['date' => $from->toDateString()])->with('success', $weeks > 1 ? "Room booked for {$weeks} weeks." : 'Room booked.');
@@ -72,6 +75,7 @@ class RoomBookingController extends Controller
         $user = $this->staff($request);
         abort_unless($booking->canChange($user), 403);
         [$data, $from, $to] = $this->validated($request, $booking);
+        \App\Models\StaffMeeting::assertFree((int) $booking->booked_by, $from, $to, 'starts_at', (int) $booking->booked_by === (int) $user->id);
         RoomBooking::reserve((int) $data['room_id'], [[$from, $to]], collect($data)->only(['title', 'people', 'notes'])->all() + ['people' => null, 'notes' => null], $booking);
         if ($booking->wasChanged(['room_id', 'starts_at', 'ends_at'])) {
             $this->tellBooker($booking, $user, 'Room booking changed', 'Now '.RoomBooking::roomName($booking->room()->first()).', '.$booking->starts_at->format('D d M Y, H:i').' to '.$booking->ends_at->format('H:i').'.');

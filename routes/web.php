@@ -1340,6 +1340,24 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff'])->group(fun
         Route::get('/{meeting}/minutes.pdf', 'pdf')->whereNumber('meeting')->name('pdf');
         Route::get('/{meeting}/file', 'file')->whereNumber('meeting')->name('file');
     });
+    Route::get('/communications-dashboard', \App\Http\Controllers\Admin\CommunicationsDashboardController::class)->name('communications.dashboard');
+    // Any member of staff reports a concern; only App\Support\SafeguardingAccess::handles opens the cases.
+    Route::controller(\App\Http\Controllers\Admin\SafeguardingController::class)->prefix('safeguarding')->name('safeguarding.')->group(function () {
+        Route::get('/report', 'report')->name('report');
+        Route::post('/report', 'store')->middleware('throttle:10,1')->name('store');
+        Route::get('/', 'dashboard')->name('dashboard');
+        Route::get('/cases', 'index')->name('cases.index');
+        Route::get('/cases/{case}', 'show')->whereNumber('case')->name('cases.show');
+        Route::put('/cases/{case}', 'update')->whereNumber('case')->name('cases.update');
+    });
+    // Office assistants and whoever manages administration (App\Support\OfficeCareAccess).
+    Route::controller(\App\Http\Controllers\Admin\OfficeCareController::class)->prefix('office-care')->name('office-care.')->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::post('/tasks', 'store')->middleware('throttle:60,1')->name('tasks.store');
+        Route::put('/tasks/{task}', 'update')->whereNumber('task')->name('tasks.update');
+        Route::post('/tasks/{task}/toggle', 'toggle')->whereNumber('task')->name('tasks.toggle');
+        Route::post('/tasks/{task}/check', 'check')->whereNumber('task')->middleware('throttle:120,1')->name('check');
+    });
     Route::get('/executive-dashboard', [ExecutiveDashboardController::class, 'index'])
         ->middleware('permission:reports.view')->name('executive-dashboard');
 
