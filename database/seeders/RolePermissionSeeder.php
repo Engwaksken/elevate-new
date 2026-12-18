@@ -41,6 +41,7 @@ class RolePermissionSeeder extends Seeder {
         Role::where('slug','hr')->first()?->permissions()->syncWithoutDetaching(Permission::where('slug','payroll.prepare')->pluck('id'));
         // Concept note approval (see the 2026_12_20 migration).
         Role::whereIn('slug',['executive-director','programs-lead','operations-lead'])->each(fn (Role $role) => $role->permissions()->syncWithoutDetaching(Permission::whereIn('slug',['concept_notes.approve'])->pluck('id')));
+        Role::where('slug','placement-officer')->each(fn (Role $role) => $role->permissions()->syncWithoutDetaching(Permission::whereIn('slug',\App\Support\RoleDashboards::PLACEMENT_PERMISSIONS)->pluck('id')));
         // Operations dashboard (see the 2026_12_31_000016 migration).
         $board = Permission::firstOrCreate(['slug'=>'operations.board'],['name'=>'Operations Board Snapshot','module'=>'operations']);
         Role::whereIn('slug',['board-member','executive-director','operations-lead','operations-officer'])->each(fn (Role $role) => $role->permissions()->syncWithoutDetaching([$board->id]));

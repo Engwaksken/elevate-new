@@ -304,6 +304,8 @@
                 ['route' => 'admin.participants.index', 'label' => 'Participants', 'icon' => 'fa-user-graduate', 'permissions' => ['users.view'], 'keywords' => 'students beneficiaries learners'],
                 ['route' => 'admin.participant-goals.index', 'label' => 'Participant Goals', 'icon' => 'fa-flag', 'permissions' => ['users.view']],
                 ['route' => 'admin.workspace.mentorship', 'label' => 'Mentorship', 'icon' => 'fa-handshake', 'permissions' => ['mentors.manage', 'mentorship.match'], 'keywords' => 'mentors mentees matching'],
+                ['route' => 'admin.placement.dashboard', 'label' => 'Placement Dashboard', 'icon' => 'fa-user-tie', 'permissions' => [], 'active' => ['admin.placement.*'],
+                    'visible' => \App\Support\RoleDashboards::placement($sidebarUser), 'keywords' => 'jobs placement employment hired interviews offers employers outcomes'],
                 ['route' => 'admin.workspace.jobs', 'label' => 'Jobs & Opportunities', 'icon' => 'fa-briefcase', 'permissions' => ['jobs.manage', 'hr.view', 'hr.manage'], 'keywords' => 'job board placements outcomes'],
             ],
         ],

@@ -1341,6 +1341,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff'])->group(fun
         Route::get('/{meeting}/file', 'file')->whereNumber('meeting')->name('file');
     });
     Route::get('/communications-dashboard', \App\Http\Controllers\Admin\CommunicationsDashboardController::class)->name('communications.dashboard');
+    Route::get('/placement-dashboard', \App\Http\Controllers\Admin\PlacementDashboardController::class)->name('placement.dashboard');
     // Any member of staff reports a concern; only App\Support\SafeguardingAccess::handles opens the cases.
     Route::controller(\App\Http\Controllers\Admin\SafeguardingController::class)->prefix('safeguarding')->name('safeguarding.')->group(function () {
         Route::get('/report', 'report')->name('report');

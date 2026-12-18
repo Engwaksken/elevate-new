@@ -136,7 +136,7 @@ final class StaffWorkspaceService
                 $this->item('MEAL reports awaiting approval', $this->count('meal_reports', fn ($q) => $q->where('status', 'draft')), 'fa-file-lines', 'admin.meal.reports.index'),
                 $this->item('Indicator results to verify', $this->count('indicator_results', fn ($q) => $q->where('verification_status', 'submitted')), 'fa-clipboard-check', 'admin.indicators.index'),
                 $this->item('Success stories to review', $this->count('success_stories', fn ($q) => $q->where('status', 'submitted')->whereNull('deleted_at')), 'fa-star', 'admin.meal.stories.index'),
-                $this->item('Jobs awaiting review', $this->count('jobs', fn ($q) => $q->where('status', 'pending')->whereNull('deleted_at')), 'fa-briefcase', 'admin.jobs.index'),
+                $this->item('Jobs awaiting review', $this->count('jobs', fn ($q) => $q->whereIn('status', ['pending', 'pending_approval'])->whereNull('deleted_at')), 'fa-briefcase', 'admin.jobs.index'),
                 $this->item('Employers awaiting approval', $this->count('employers', fn ($q) => $q->where('status', 'pending')), 'fa-building-circle-check', 'admin.jobs.employers.index'),
                 $this->item('Mentor applications to review', $this->count('mentor_profiles', fn ($q) => $q->where('status', 'pending')), 'fa-user-plus', 'admin.mentorship.mentors.index'),
                 $this->item('Contracts ending in 60 days', $this->count('employment_contracts', fn ($q) => $q->where('status', 'active')->whereNotNull('end_date')->whereBetween('end_date', [today()->toDateString(), today()->addDays(60)->toDateString()])), 'fa-file-contract', 'admin.hr.employees.index', 'danger'),
@@ -300,7 +300,7 @@ final class StaffWorkspaceService
             'hub' => ['admin.meal.dashboard', 'Open MEAL dashboard'],
             'priorities' => [
                 $this->item('Indicator results to verify', $this->count('indicator_results', fn ($q) => $q->where('verification_status', 'submitted')), 'fa-clipboard-check', 'admin.indicators.index', 'warning'),
-                $this->item('Outcomes to verify', $this->count('participant_outcomes', fn ($q) => $q->whereIn('verification_status', ['pending', 'submitted'])), 'fa-user-check', 'admin.jobs.outcomes.index', 'warning'),
+                $this->item('Outcomes to verify', $this->count('participant_outcomes', fn ($q) => $q->where('verification_status', 'submitted')), 'fa-user-check', 'admin.jobs.outcomes.index', 'warning'),
                 $this->item('MEAL reports awaiting approval', $this->count('meal_reports', fn ($q) => $q->where('status', 'draft')), 'fa-file-lines', 'admin.meal.reports.index', 'warning'),
                 $this->item('Success stories to review', $this->count('success_stories', fn ($q) => $q->where('status', 'submitted')->whereNull('deleted_at')), 'fa-star', 'admin.meal.stories.index', 'warning'),
             ],
@@ -488,9 +488,10 @@ final class StaffWorkspaceService
             'title' => 'Jobs & Placement',
             'icon' => 'fa-briefcase',
             'intro' => 'Applications and approvals waiting on you, then placements.',
+            'hub' => ['admin.placement.dashboard', 'Open placement dashboard'],
             'priorities' => [
                 $this->item('New applications', $this->count('job_applications', fn ($q) => $q->where('status', 'submitted')), 'fa-inbox', 'admin.jobs.applications.index', 'warning'),
-                $this->item('Jobs awaiting review', $this->count('jobs', fn ($q) => $q->where('status', 'pending')->whereNull('deleted_at')), 'fa-stamp', 'admin.jobs.index', 'warning'),
+                $this->item('Jobs awaiting review', $this->count('jobs', fn ($q) => $q->whereIn('status', ['pending', 'pending_approval'])->whereNull('deleted_at')), 'fa-stamp', 'admin.jobs.index', 'warning'),
                 $this->item('Employers awaiting approval', $this->count('employers', fn ($q) => $q->where('status', 'pending')), 'fa-building-circle-check', 'admin.jobs.employers.index', 'warning'),
                 $this->item('Placements this month', $this->count('job_applications', fn ($q) => $q->where('status', 'hired')->where('updated_at', '>=', now()->startOfMonth())), 'fa-user-tie', 'admin.jobs.outcomes.index'),
             ],
@@ -502,7 +503,7 @@ final class StaffWorkspaceService
             ],
             'attention' => [
                 $this->item('Jobs closing in 7 days', $this->count('jobs', fn ($q) => $q->where('status', 'published')->whereNull('deleted_at')->whereBetween('application_deadline', [today()->toDateString(), today()->addDays(7)->toDateString()])), 'fa-clock', 'admin.jobs.index'),
-                $this->item('Outcomes to verify', $this->count('participant_outcomes', fn ($q) => $q->whereIn('verification_status', ['pending', 'submitted'])), 'fa-user-check', 'admin.jobs.outcomes.index'),
+                $this->item('Outcomes to verify', $this->count('participant_outcomes', fn ($q) => $q->where('verification_status', 'submitted')), 'fa-user-check', 'admin.jobs.outcomes.index'),
             ],
             'links' => [
                 ['admin.jobs.index', 'Jobs', 'fa-briefcase'],
