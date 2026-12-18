@@ -43,7 +43,11 @@ class RoleDashboardsTest extends TestCase
         $lead = $this->staff('Comms Lead', 'communications-lead');
         $this->actingAs($lead)->get(route('admin.communications.dashboard'))->assertOk()->assertSee('Communications dashboard')->assertSee('Open day')->assertSee('Not published');
         $this->get(route('admin.dashboard'))->assertOk()->assertSee(route('admin.communications.dashboard'), false);
+        foreach (['operations-lead', 'programs-lead', 'executive-director', 'administrator'] as $role) {
+            $this->actingAs($this->staff(ucfirst($role), $role))->get(route('admin.communications.dashboard'))->assertOk();
+        }
         $this->actingAs($this->staff('Someone Else'))->get(route('admin.communications.dashboard'))->assertForbidden();
+        $this->actingAs($this->staff('Hr Person', 'hr'))->get(route('admin.communications.dashboard'))->assertForbidden();
     }
 
     public function test_any_staff_member_reports_a_concern_and_only_the_safeguarding_team_reads_it(): void
@@ -63,6 +67,16 @@ class RoleDashboardsTest extends TestCase
         $note = UserNotification::where('user_id', $officer->id)->where('type', 'safeguarding')->sole();
         $this->assertStringNotContainsString('shouting', $note->title.' '.$note->message);
         $this->assertSame(0, UserNotification::where('user_id', $hr->id)->count());
+        // Leads and administrators open the cases but are not told of each concern.
+        $ops = $this->staff('Ops Lead', 'operations-lead');
+        $programs = $this->staff('Programs Lead', 'programs-lead');
+        $admin = $this->staff('Admin Person', 'administrator');
+        foreach ([$ops, $programs, $admin] as $lead) {
+            $this->assertSame(0, UserNotification::where('user_id', $lead->id)->count());
+            $this->actingAs($lead)->get(route('admin.safeguarding.dashboard'))->assertOk()->assertSee('SG-2026-0001');
+            $this->get(route('admin.safeguarding.cases.show', $case))->assertOk()->assertSee('A trainer was seen shouting at a child.');
+        }
+        $this->actingAs($reporter);
 
         // The reporter sees the status only.
         $this->get(route('admin.safeguarding.report'))->assertSee('SG-2026-0001')->assertSee('Reported');

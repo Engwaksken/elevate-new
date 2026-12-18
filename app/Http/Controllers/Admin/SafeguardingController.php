@@ -30,7 +30,7 @@ class SafeguardingController extends Controller
 
         return view('admin.safeguarding.report', [
             'mine' => SafeguardingCase::where('reported_by', $request->user()->id)->latest()->limit(20)->get(['id', 'reference', 'category', 'status', 'created_at']),
-            'handlers' => SafeguardingAccess::handlers(),
+            'handlers' => SafeguardingAccess::team(),
         ]);
     }
 
@@ -113,7 +113,7 @@ class SafeguardingController extends Controller
 
         return view('admin.safeguarding.show', [
             'case' => $case->load(['reporter:id,name,email', 'handler:id,name', 'notes.author:id,name']),
-            'handlers' => SafeguardingAccess::handlers(),
+            'handlers' => SafeguardingAccess::team(),
         ]);
     }
 
@@ -123,7 +123,7 @@ class SafeguardingController extends Controller
         $data = $request->validate([
             'status' => ['required', Rule::in(array_keys(SafeguardingCase::STATUSES))],
             'risk_level' => ['required', Rule::in(SafeguardingCase::RISKS)],
-            'handler_user_id' => ['nullable', 'integer', Rule::in(SafeguardingAccess::handlers()->pluck('id')->push($case->handler_user_id)->filter()->all())],
+            'handler_user_id' => ['nullable', 'integer', Rule::in(SafeguardingAccess::team()->pluck('id')->push($case->handler_user_id)->filter()->all())],
             'referred_to' => ['nullable', 'required_if:status,referred', 'string', 'max:255'],
             'next_review_date' => ['nullable', 'date'],
             'outcome' => ['nullable', 'required_if:status,closed', 'string', 'max:10000'],
