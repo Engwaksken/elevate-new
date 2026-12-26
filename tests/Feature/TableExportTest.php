@@ -179,4 +179,35 @@ class TableExportTest extends TestCase
             ->assertOk()
             ->assertSee('Quiz 1');
     }
+
+    public function test_people_choose_which_columns_to_export(): void
+    {
+        Branch::create(['name' => 'Gulu Hub', 'code' => 'GH1', 'status' => 'active']);
+        $this->actingAs($this->admin());
+        $url = fn (array $query) => route('admin.branches.index', $query + ['export' => 'csv']);
+
+        $columns = collect($this->get($url(['export_columns' => 'list']))->assertOk()->json('columns'));
+        $this->assertContains('Name', $columns->pluck('label'));
+        $this->assertGreaterThan(2, $columns->count());
+        $this->assertSame($columns->count(), $columns->pluck('key')->unique()->count());
+
+        $heading = fn (array $query) => str_getcsv(trim(strtok(substr($this->get($url($query))->assertOk()->streamedContent(), 3), "\n")));
+        $all = $columns->pluck('label')->all();
+        $first = $columns[0];
+        $last = $columns->last();
+
+        // The usual order is kept, whatever order they were ticked in; links and forms both work.
+        $this->assertSame([$first['label'], $last['label']], $heading(['export_columns' => $last['key'].','.$first['key']]));
+        $this->assertSame([$first['label'], $last['label']], $heading(['export_columns' => [$last['key'], $first['key']]]));
+        $this->assertStringNotContainsString('Export', $this->get($url(['export_columns' => $first['key']]))->streamedContent());
+
+        // Nothing chosen, or nonsense, gives the whole table.
+        foreach ([[], ['export_columns' => ''], ['export_columns' => 'nope'], ['export_columns' => [['x']]]] as $query) {
+            $this->assertSame($all, $heading($query));
+        }
+        $this->assertStringStartsWith('%PDF', $this->get($url(['export' => 'pdf', 'export_columns' => $first['key']]))->assertOk()->getContent());
+
+        $this->get(route('admin.branches.index', ['export_columns' => 'list']))->assertOk()
+            ->assertSee('Columns to export')->assertDontSee('export_columns=list', false);
+    }
 }

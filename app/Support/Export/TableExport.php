@@ -142,6 +142,32 @@ class TableExport
         return array_map('strval', array_keys($this->columns));
     }
 
+    /** Short, URL-safe name of a column. Labels can be long (survey questions). */
+    public static function columnKey(string $label): string
+    {
+        return substr(md5($label), 0, 8);
+    }
+
+    /** Every column on offer. @return array<int, array{key: string, label: string}> */
+    public function columnChoices(): array
+    {
+        return array_map(fn ($label) => ['key' => static::columnKey($label), 'label' => $label], $this->headings());
+    }
+
+    /**
+     * Keep only the chosen columns, in their usual order. With nothing valid
+     * chosen, every column stays.
+     *
+     * @param  array<int, string>  $keys
+     */
+    public function only(array $keys): static
+    {
+        $kept = array_filter($this->columns, fn ($label) => in_array(static::columnKey((string) $label), $keys, true), ARRAY_FILTER_USE_KEY);
+        $this->columns = $kept ?: $this->columns;
+
+        return $this;
+    }
+
     /** @return array<string, string> */
     public function appliedFilters(): array
     {

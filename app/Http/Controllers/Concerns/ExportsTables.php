@@ -64,7 +64,7 @@ trait ExportsTables
      */
     protected function exportFiltersFromRequest(Request $request, array $labels = []): array
     {
-        $ignored = ['export', 'page', 'per_page', '_token'];
+        $ignored = ['export', 'export_columns', 'page', 'per_page', '_token'];
         $filters = [];
 
         foreach ($request->query() as $key => $value) {

@@ -58,6 +58,11 @@ class TaskPeriodExportAndLeaveCardsTest extends TestCase
         $this->assertStringNotContainsString('January', $month);
         $this->assertStringContainsString('January', $this->csv(['period' => 'month', 'month' => '2027-01']));
 
+        $key = \App\Support\Export\TableExport::columnKey('Task');
+        $only = $this->csv(['period' => 'month', 'month' => '2026-12', 'export_columns' => [$key]]);
+        $this->assertStringContainsString('First of month', $only);
+        $this->assertStringNotContainsString('Priority', $only);
+
         foreach (['week', 'month'] as $period) {
             $pdf = $this->get(route('staff.tasks.index', ['export' => 'pdf', 'period' => $period]))->assertOk();
             $this->assertStringStartsWith('%PDF', $pdf->getContent());

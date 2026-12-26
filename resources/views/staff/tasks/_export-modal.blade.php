@@ -1,7 +1,7 @@
 {{-- Download a week's or a month's tasks as CSV or PDF, plus the detailed weekly report. --}}
 <div class="eh-modal" id="task-export" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="task-export-title">
 <div class="eh-modal-dialog">
-<form method="GET" action="{{ route('staff.tasks.index') }}" data-task-export>
+<form method="GET" action="{{ route('staff.tasks.index') }}" data-task-export data-export-group>
     <div class="eh-modal-header">
         <div><h2 id="task-export-title">Export tasks</h2><p>Tasks that start, are due or were finished in the period you choose.</p></div>
         <button type="button" class="eh-modal-close" data-modal-close aria-label="Close"><i class="fas fa-xmark"></i></button>
@@ -34,6 +34,7 @@
         </div>
         @endif
     </div>
+    <x-export-columns :url="route('staff.tasks.index', ['export' => 'csv', 'period' => 'week'])" inline />
     <p class="st-muted" data-export-for="week"><i class="fas fa-circle-info" aria-hidden="true"></i> For a report with KPI progress and day-by-day tasks, open <a href="{{ route('staff.tasks.weekly-report', array_filter(['week' => $weekStart->toDateString(), 'member' => $view === 'team' ? request('member') : null])) }}">the weekly report (PDF)</a> for the week of {{ $weekStart->format('d M Y') }}.</p>
     </div>
     <div class="eh-modal-footer">

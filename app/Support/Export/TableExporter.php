@@ -29,8 +29,20 @@ class TableExporter
         return in_array($format, self::FORMATS, true);
     }
 
+    /**
+     * "export_columns=list" answers with the column names instead of a file (the
+     * "Columns" list beside the export buttons); otherwise it holds the chosen ones.
+     */
     public function download(TableExport $export, string $format): Response
     {
+        $chosen = request()->query('export_columns');
+        if ($chosen === 'list') {
+            return response()->json(['columns' => $export->columnChoices()])->header('Cache-Control', 'no-store');
+        }
+        if ($chosen) {
+            $export->only(array_filter(is_array($chosen) ? $chosen : explode(',', $chosen), 'is_string'));
+        }
+
         return match ($format) {
             'csv' => $this->csv($export),
             'pdf' => $this->pdf($export),
