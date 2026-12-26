@@ -35,15 +35,20 @@ class StaffAuthController extends Controller
             'password' => ['required', 'string'],
         ]);
 
+        app(\App\Services\SignInGuard::class)->ensureAllowed($request);
+
         if (! Auth::attempt([
             'email' => strtolower($credentials['email']),
             'password' => $credentials['password'],
         ], $request->boolean('remember'))) {
+            app(\App\Services\SignInGuard::class)->failed($request);
+
             throw ValidationException::withMessages([
                 'email' => 'The supplied staff credentials are incorrect.',
             ]);
         }
 
+        app(\App\Services\SignInGuard::class)->succeeded($request);
         $request->session()->regenerate();
         $user = Auth::user();
 

@@ -90,7 +90,7 @@ class AdminProfileController extends Controller
 
         $data=$request->validate([
             'current_password'=>['required','string'],
-            'password'=>['required','string','min:8','confirmed'],
+            'password'=>['required','string',\Illuminate\Validation\Rules\Password::min(8)->mixedCase()->numbers(),'confirmed'],
         ]);
 
         if(!Hash::check($data['current_password'],$user->password)){
@@ -103,6 +103,8 @@ class AdminProfileController extends Controller
             'password'=>Hash::make($data['password']),
         ]);
 
-        return back()->with('success','Password changed successfully.');
+        app(\App\Services\AccountSessions::class)->endOthers($user, $request->session()->getId());
+
+        return back()->with('success','Password changed. Any other devices were signed out.');
     }
 }

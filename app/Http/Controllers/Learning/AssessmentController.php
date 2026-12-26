@@ -171,10 +171,7 @@ class AssessmentController extends Controller
                 $marks = null;
 
                 if (in_array($question->question_type, ['multiple_choice','true_false'], true)) {
-                    $expected = data_get($question->correct_answer, 'value');
-                    $marks = (string) $value === (string) $expected
-                        ? (float) $question->marks
-                        : 0;
+                    $marks = $question->accepts($value) ? (float) $question->marks : 0;
 
                     $awarded += $marks;
                 } else {

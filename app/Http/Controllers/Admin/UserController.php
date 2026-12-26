@@ -799,6 +799,7 @@ class UserController extends Controller
                 'password' => Hash::make($data['password']),
                 'must_change_password' => true,
             ])->save();
+            app(\App\Services\AccountSessions::class)->endOthers($user, (int) $user->id === (int) auth()->id() ? $request->session()->getId() : null);
         }
 
         $oldRoleIds = collect($old['roles'] ?? [])->pluck('id')->map(fn ($id) => (int) $id)->sort()->values()->all();

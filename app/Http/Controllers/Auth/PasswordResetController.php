@@ -13,6 +13,9 @@ use Illuminate\Validation\Rules\Password as PasswordRule;
 
 class PasswordResetController extends Controller
 {
+    /** The same answer whether or not the address has an account, so nobody can test which emails are registered. */
+    private const SENT = 'If an account uses that email address, we have sent a link to reset its password. Check your spam folder too. If nothing arrives in a few minutes, check the spelling and try again.';
+
     public function requestForm()
     {
         return view('auth.passwords.email');
@@ -25,20 +28,16 @@ class PasswordResetController extends Controller
 
     public function email(Request $request)
     {
-        $status = $this->sendResetLink($request);
+        $this->sendResetLink($request);
 
-        return $status === Password::RESET_LINK_SENT
-            ? back()->with('success', __($status))
-            : back()->withErrors(['email' => __($status)])->onlyInput('email');
+        return back()->with('success', self::SENT);
     }
 
     public function staffEmail(Request $request)
     {
-        $status = $this->sendResetLink($request);
+        $this->sendResetLink($request);
 
-        return $status === Password::RESET_LINK_SENT
-            ? back()->with('success', __($status))
-            : back()->withErrors(['email' => __($status)])->onlyInput('email');
+        return back()->with('success', self::SENT);
     }
 
     public function resetForm(Request $request, string $token)
@@ -73,6 +72,9 @@ class PasswordResetController extends Controller
                     'password' => Hash::make($password),
                     'remember_token' => Str::random(60),
                 ])->save();
+
+                // Whoever knew the old password is signed out everywhere.
+                app(\App\Services\AccountSessions::class)->endOthers($user);
 
                 event(new PasswordReset($user));
             }

@@ -31,7 +31,7 @@ class PartnerDetailsService
             $rules['user_id'] = ['nullable', 'integer', Rule::exists('users', 'id')->where('user_type', 'participant')];
             $rules['status'] = ['required', 'in:pending,approved,rejected'];
         } else {
-            $rules['password'] = ['required', 'string', 'min:8', 'max:72', 'confirmed'];
+            $rules['password'] = ['required', 'string', \Illuminate\Validation\Rules\Password::min(8)->mixedCase()->numbers(), 'max:72', 'confirmed'];
             $rules['consent'] = ['accepted'];
         }
         if ($type === 'mentor') {

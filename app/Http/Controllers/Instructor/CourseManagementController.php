@@ -19,6 +19,7 @@ use App\Observers\LearningNotificationObserver;
 use App\Services\Files\FilePreviewService;
 use App\Services\Learning\InstructorScope;
 use App\Services\Learning\LearningFileService;
+use App\Services\Learning\QuestionSpreadsheet;
 use App\Services\CareerAiService;
 use App\Services\DocumentTextExtractor;
 use App\Services\Participant\ParticipantAssignmentService;
@@ -845,13 +846,10 @@ class CourseManagementController extends Controller
         $this->authoriseAssessment($course, $assessment);
         abort_unless(in_array($assessment->type, ['quiz', 'exam'], true), 404);
 
-        return response()->streamDownload(function () {
-            $output = fopen('php://output', 'w');
-            fputcsv($output, ['question_type', 'question_text', 'option_a', 'option_b', 'option_c', 'option_d', 'correct_option', 'marks']);
-            fputcsv($output, ['multiple_choice', 'Which planet is known as the Red Planet?', 'Earth', 'Mars', 'Venus', 'Jupiter', 'B', '1']);
-            fputcsv($output, ['true_false', 'The Earth orbits the Sun.', '', '', '', '', 'true', '1']);
-            fclose($output);
-        }, 'quiz-questions-template.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+        return response(app(QuestionSpreadsheet::class)->template(), 200, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Content-Disposition' => 'attachment; filename="'.$assessment->type.'-questions-template.xlsx"',
+        ]);
     }
 
     public function importQuestions(Request $request, Course $course, Assessment $assessment)
@@ -859,62 +857,19 @@ class CourseManagementController extends Controller
         $this->authoriseAssessment($course, $assessment);
         $this->authoriseSharedEdit($course);
         abort_unless(in_array($assessment->type, ['quiz', 'exam'], true), 404);
-        $data = $request->validate(['questions_file' => ['required', 'file', 'mimes:csv,txt', 'max:5120']]);
-        $handle = fopen($data['questions_file']->getRealPath(), 'r');
-        $header = $handle ? fgetcsv($handle) : false;
-        if (! is_array($header)) {
-            return back()->withErrors(['questions_file' => 'The CSV file is empty or could not be read.']);
-        }
-        $header[0] = preg_replace('/^\xEF\xBB\xBF/', '', (string) $header[0]);
-        $header = array_map(fn ($value) => strtolower(trim((string) $value)), $header);
-        $requiredHeaders = ['question_type', 'question_text', 'option_a', 'option_b', 'option_c', 'option_d', 'correct_option', 'marks'];
-        if (array_diff($requiredHeaders, $header)) {
-            fclose($handle);
-            return back()->withErrors(['questions_file' => 'Use the downloaded template headers: question_type, question_text, option_a–option_d, correct_option, marks.']);
-        }
+        $data = $request->validate(['questions_file' => ['required', 'file', 'extensions:xlsx,csv', 'mimes:xlsx,csv,txt,zip', 'max:5120']], [
+            'questions_file.extensions' => 'Upload the filled-in template as .xlsx or .csv.',
+            'questions_file.mimes' => 'Upload the filled-in template as .xlsx or .csv.',
+            'questions_file.max' => 'The file must be 5 MB or smaller.',
+        ]);
 
-        $rows = [];
-        $errors = [];
-        $line = 1;
-        while (($values = fgetcsv($handle)) !== false) {
-            $line++;
-            if (count(array_filter($values, fn ($value) => trim((string) $value) !== '')) === 0) continue;
-            $row = array_combine($header, array_pad(array_slice($values, 0, count($header)), count($header), ''));
-            $type = strtolower(trim((string) ($row['question_type'] ?? '')));
-            $optionValues = collect(['a', 'b', 'c', 'd'])->map(fn ($key) => trim((string) ($row['option_'.$key] ?? '')))->filter()->values();
-            $correct = trim((string) ($row['correct_option'] ?? ''));
-            if ($type === 'multiple_choice' && preg_match('/^[a-d]$/i', $correct)) {
-                $correct = trim((string) ($row['option_'.strtolower($correct)] ?? $correct));
-            }
-            $candidate = [
-                'question_type' => $type,
-                'question_text' => trim((string) ($row['question_text'] ?? '')),
-                'options_text' => $optionValues->implode("\n"),
-                'correct_value' => $type === 'true_false' ? strtolower($correct) : $correct,
-                'marks' => trim((string) ($row['marks'] ?? '')),
-            ];
-            $validator = validator($candidate, [
-                'question_type' => ['required', 'in:multiple_choice,true_false,short_text,long_text'],
-                'question_text' => ['required', 'string', 'max:10000'],
-                'options_text' => ['nullable', 'string'],
-                'correct_value' => ['nullable', 'string'],
-                'marks' => ['required', 'numeric', 'min:0.1'],
-            ]);
-            if ($validator->fails()) {
-                $errors[] = 'CSV row '.$line.': '.$validator->errors()->first();
-                continue;
-            }
-            try {
-                $rows[] = $this->questionPayload($candidate);
-            } catch (\InvalidArgumentException $exception) {
-                $errors[] = 'CSV row '.$line.': '.$exception->getMessage();
-            }
-        }
-        fclose($handle);
+        [$rows, $problems] = app(QuestionSpreadsheet::class)->read($data['questions_file']);
+        if ($problems) {
+            $shown = array_slice($problems, 0, 10);
+            $more = count($problems) - count($shown);
 
-        if ($errors) return back()->withErrors(['questions_file' => implode(' ', $errors)]);
-        if ($rows === []) return back()->withErrors(['questions_file' => 'The CSV contains no questions.']);
-        if (count($rows) > 500) return back()->withErrors(['questions_file' => 'Import up to 500 questions at a time.']);
+            return back()->withErrors(['questions_file' => 'Nothing was added. '.implode(' ', $shown).($more ? " And {$more} more." : '')]);
+        }
 
         DB::transaction(function () use ($assessment, $rows) {
             $position = (int) ($assessment->questions()->max('position') ?? 0);
@@ -935,23 +890,27 @@ class CourseManagementController extends Controller
             }
         } elseif ($type === 'multiple_choice') {
             $values = collect(preg_split('/\r\n|\r|\n/', (string) ($data['options_text'] ?? '')))
-                ->map(fn ($value) => trim((string) $value))->filter()->values();
+                ->map(fn ($value) => trim((string) $value))->filter(fn ($value) => $value !== '')->values();
             if ($values->count() < 2) throw new \InvalidArgumentException('Multiple-choice questions require at least two options.');
             $options = $values->mapWithKeys(fn ($value, $index) => [(string) $index => $value])->all();
         }
 
+        $keys = [];
         $correct = trim((string) ($data['correct_value'] ?? ''));
+        if ($type === 'true_false') $correct = strtolower($correct);
         if ($type === 'multiple_choice' && $correct !== '') {
-            $correctIndex = collect($options)->search(fn ($option) => $option === $correct);
-            if ($correctIndex === false) throw new \InvalidArgumentException('Correct option must match one of the listed options.');
-            $correct = (string) $correctIndex;
+            $find = fn (string $text) => collect($options)->search(fn ($option) => (string) $option === $text);
+            $texts = $find($correct) !== false ? [$correct] : array_map('trim', explode('|', $correct));
+            $keys = array_map($find, $texts);
+            if (in_array(false, $keys, true)) throw new \InvalidArgumentException('Correct option must match one of the listed options.');
+            $keys = array_values(array_unique(array_map('strval', $keys)));
         }
 
         return [
             'question_type' => $type,
             'question_text' => $data['question_text'],
             'options' => $options,
-            'correct_answer' => $correct !== '' ? ['value' => $correct] : null,
+            'correct_answer' => $correct === '' ? null : ['value' => $keys[0] ?? $correct] + (count($keys) > 1 ? ['values' => $keys] : []),
             'marks' => $data['marks'],
         ];
     }
@@ -1382,7 +1341,7 @@ class CourseManagementController extends Controller
         return response()->streamDownload(function () use ($rows) {
             $handle = fopen('php://output', 'w');
 
-            fputcsv($handle, [
+            \App\Support\SafeCsv::put($handle, [
                 'Participant',
                 'Email',
                 'Enrolment Status',
@@ -1398,7 +1357,7 @@ class CourseManagementController extends Controller
             ]);
 
             foreach ($rows as $row) {
-                fputcsv($handle, [
+                \App\Support\SafeCsv::put($handle, [
                     $row['participant'],
                     $row['email'],
                     $row['status'],

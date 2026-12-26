@@ -217,7 +217,7 @@ class AssignmentSubmissionSettingsTest extends TestCase
         $template = $this->actingAs($this->instructor)
             ->get(route('instructor.courses.assessments.questions.template', [$this->course, $quiz]))
             ->assertOk();
-        $this->assertStringContainsString('option_a', $template->streamedContent());
+        $this->assertStringContainsString('quiz-questions-template.xlsx', (string) $template->headers->get('content-disposition'));
 
         $csv = "question_type,question_text,option_a,option_b,option_c,option_d,correct_option,marks\n"
             ."multiple_choice,Which planet is red?,Earth,Mars,Venus,Jupiter,B,2\n"

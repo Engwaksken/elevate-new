@@ -56,7 +56,8 @@
     <section class="admin-panel"><h2 style="margin-top:0;font-size:1.05rem">Contracts</h2>
         @forelse($employee->contracts->sortByDesc('start_date') as $c)
             <div style="padding:6px 0;border-bottom:1px solid var(--ad-border,#eee)"><strong>{{ $c->contract_type ?: 'Contract' }}</strong> <span class="status-chip {{ $c->status }}">{{ ucfirst($c->status) }}</span>
-                <small class="admin-cell-hint">{{ optional($c->start_date)->format('d M Y') }} - {{ optional($c->end_date)->format('d M Y') ?: 'open-ended' }}</small></div>
+                <small class="admin-cell-hint">{{ optional($c->start_date)->format('d M Y') }} - {{ optional($c->end_date)->format('d M Y') ?: 'open-ended' }}</small>
+                @if($c->document_path && auth()->user()->hasPermission('hr.manage'))<a href="{{ route('admin.hr.contracts.document', $c) }}"><i class="fas fa-paperclip"></i> Contract document</a>@endif</div>
         @empty
             <div class="admin-empty">No contracts recorded. Add one from the directory list.</div>
         @endforelse

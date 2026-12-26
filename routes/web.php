@@ -243,12 +243,12 @@ Route::post('/support/chatbot',[ChatbotController::class, 'message'])
 // Participant authentication
 Route::middleware('guest')->group(function () {
     Route::get('/register', [ParticipantAuthController::class, 'create'])->name('register');
-    Route::post('/register', [ParticipantAuthController::class, 'store'])->name('register.store');
+    Route::post('/register', [ParticipantAuthController::class, 'store'])->middleware('throttle:30,1,register')->name('register.store');
     Route::get('/login', [ParticipantAuthController::class, 'showLogin'])->name('login');
-    Route::post('/login', [ParticipantAuthController::class, 'login'])->name('login.attempt');
+    Route::post('/login', [ParticipantAuthController::class, 'login'])->middleware('throttle:60,1,sign-in')->name('login.attempt');
 
     Route::get('/admin/login', [StaffAuthController::class, 'showLogin'])->name('admin.login');
-    Route::post('/admin/login', [StaffAuthController::class, 'login'])->name('admin.login.attempt');
+    Route::post('/admin/login', [StaffAuthController::class, 'login'])->middleware('throttle:60,1,sign-in')->name('admin.login.attempt');
     Route::get('/auth/{provider}/redirect', [\App\Http\Controllers\Auth\CloudSignInController::class, 'redirect'])->whereIn('provider', ['google', 'microsoft'])->middleware('throttle:20,1')->name('auth.cloud.redirect');
     Route::get('/auth/{provider}/callback', [\App\Http\Controllers\Auth\CloudSignInController::class, 'callback'])->whereIn('provider', ['google', 'microsoft'])->middleware('throttle:20,1')->name('auth.cloud.callback');
 
@@ -256,18 +256,21 @@ Route::middleware('guest')->group(function () {
     ->name('password.request');
 
 Route::post('/forgot-password', [PasswordResetController::class, 'email'])
+    ->middleware('throttle:10,1,password-reset')
     ->name('password.email');
 
 Route::get('/admin/forgot-password', [PasswordResetController::class, 'staffRequestForm'])
     ->name('admin.password.request');
 
 Route::post('/admin/forgot-password', [PasswordResetController::class, 'staffEmail'])
+    ->middleware('throttle:10,1,password-reset')
     ->name('admin.password.email');
 
 Route::get('/reset-password/{token}', [PasswordResetController::class, 'resetForm'])
     ->name('password.reset');
 
 Route::post('/reset-password', [PasswordResetController::class, 'reset'])
+    ->middleware('throttle:10,1,password-reset')
     ->name('password.update');
 });
 
@@ -976,7 +979,7 @@ Route::prefix('admin/library')->name('admin.library.')->middleware(['auth','staf
     Route::delete('/{resource}',[LibraryResourceController::class,'destroy'])->name('destroy');
 });
 
-Route::prefix('admin/career-ai')->name('admin.career-ai.')->middleware(['auth', 'staff'])->group(function () {
+Route::prefix('admin/career-ai')->name('admin.career-ai.')->middleware(['auth', 'staff', 'permission:settings.manage'])->group(function () {
     Route::get('/',[CareerAiController::class,'index'])->name('index');
     Route::put('/',[CareerAiController::class,'update'])->name('update');
 });
@@ -1103,6 +1106,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff'])->group(fun
         Route::post('/employees',[EmployeeController::class,'store'])->middleware('permission:hr.manage|employees.manage')->name('employees.store');
 
         Route::post('/employees/{employee}/contracts',[ContractController::class,'store'])->middleware('permission:hr.manage')->name('contracts.store');
+        Route::get('/contracts/{contract}/document',[ContractController::class,'document'])->middleware('permission:hr.manage')->name('contracts.document');
 
         // Supervisors (own team), HR and administrators; each action checks
         // App\Support\LeaveApprovalAccess in the controller.
@@ -1391,6 +1395,8 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff'])->group(fun
     Route::delete('/settings/{setting}',[SettingsController::class,'destroy'])
         ->middleware('permission:settings.manage')->name('settings.destroy');
     // Administrators (always let through by the role check) and IT only, whatever permissions others hold.
+    Route::get('/security-log',[\App\Http\Controllers\Admin\SecurityLogController::class,'index'])
+        ->middleware('role:'.implode(',', \App\Services\ItSupportTicketService::SUPPORT_ROLES))->name('security-log.index');
     Route::get('/audit-logs',[AuditLogController::class,'index'])
         ->middleware('role:'.implode(',', \App\Services\ItSupportTicketService::SUPPORT_ROLES))->name('audit-logs.index');
 
@@ -1534,9 +1540,11 @@ Route::middleware(['auth'])
     ->name('admin.elearning.')
     ->group(function () {
         Route::get('/certificates', [CertificateIndexController::class, 'index'])
+            ->middleware(['staff', 'permission:courses.view|reports.view|meal.view'])
             ->name('certificates.index');
 
         Route::delete('/certificates/bulk-delete', [CertificateIndexController::class, 'bulkDestroy'])
+            ->middleware(['staff', 'permission:courses.delete'])
             ->name('certificates.bulk-destroy');
     });
 
@@ -1661,7 +1669,7 @@ Route::middleware(['auth', \App\Http\Middleware\EnsureParticipantUser::class])->
 });
 
 Route::get('/surveys/{survey:slug}',[PublicSurveyController::class,'show'])->name('surveys.public.show');
-Route::post('/surveys/{survey:slug}',[PublicSurveyController::class,'store'])->name('surveys.public.store');
+Route::post('/surveys/{survey:slug}',[PublicSurveyController::class,'store'])->middleware('throttle:60,1,public-survey')->name('surveys.public.store');
 Route::get('/surveys/{survey:slug}/qr.svg',[PublicSurveyController::class,'qr'])->name('surveys.public.qr');
 
 Route::middleware(['auth', 'staff'])->prefix('admin')->name('admin.')->group(function () {

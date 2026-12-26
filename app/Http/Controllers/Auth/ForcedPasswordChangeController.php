@@ -39,6 +39,7 @@ class ForcedPasswordChangeController extends Controller
         ])->save();
 
         $request->session()->regenerate();
+        app(\App\Services\AccountSessions::class)->endOthers($user, $request->session()->getId());
 
         return redirect()->intended($this->home($request))
             ->with('success', 'Your password has been changed.');

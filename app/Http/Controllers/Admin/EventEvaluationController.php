@@ -239,7 +239,7 @@ class EventEvaluationController extends Controller
 
         return response()->streamDownload(function() use($events){
             $out=fopen('php://output','w');
-            fputcsv($out,[
+            \App\Support\SafeCsv::put($out,[
                 'Event','Type','Date','Registered','Attended','Attendance Rate %',
                 'Feedback Responses','Overall Rating','Relevance Rating','Recommend Rating'
             ]);
@@ -251,7 +251,7 @@ class EventEvaluationController extends Controller
 
                 $feedback=EventFeedbackResponse::where('event_id',$event->id)->get();
 
-                fputcsv($out,[
+                \App\Support\SafeCsv::put($out,[
                     $event->title,
                     $event->event_type,
                     $event->starts_at->format('Y-m-d'),

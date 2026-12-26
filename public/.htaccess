@@ -10,6 +10,16 @@
 
     RewriteEngine On
 
+    # Hidden files (.env, .git) are never served; .well-known is needed for certificates and app links.
+    RewriteRule (^|/)\.(?!well-known(/|$)) - [F,L]
+
+    # index.php is the only PHP file that may run. An uploaded script does nothing.
+    RewriteRule ^(?!index\.php(/|$)).*\.(php[0-9]*|phtml|phps|phar|pht|cgi|pl|py|sh|asp|aspx|jsp)(/|$) - [F,L,NC]
+
+    # Database dumps, backups and logs left here by mistake.
+    RewriteCond %{REQUEST_FILENAME} -f
+    RewriteRule \.(sql|bak|old|orig|log|ini|env|sqlite|swp)(\.gz|\.zip)?$ - [F,L,NC]
+
     # Handle Authorization Header
     RewriteCond %{HTTP:Authorization} .
     RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]

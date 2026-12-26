@@ -23,10 +23,18 @@
 </div>
 @else
 
-<div class="admin-stats-grid compact">
-    <div class="admin-stat"><span class="admin-stat-icon"><i class="fas fa-hourglass-half"></i></span><div><small>Awaiting approval</small><strong>{{ number_format($stats['pending']) }}</strong></div></div>
-    <div class="admin-stat"><span class="admin-stat-icon"><i class="fas fa-circle-check"></i></span><div><small>Approved this year</small><strong>{{ number_format($stats['approved']) }}</strong></div></div>
-    <div class="admin-stat"><span class="admin-stat-icon"><i class="fas fa-umbrella-beach"></i></span><div><small>Days taken this year</small><strong>{{ rtrim(rtrim(number_format($stats['days'], 1), '0'), '.') }}</strong></div></div>
+@php
+    $dayText = fn (float $n) => rtrim(rtrim(number_format($n, 1), '0'), '.').' '.($n == 1.0 ? 'day' : 'days');
+    $next = $stats['next'];
+    $onLeave = $next && $next->start_date->lte(today());
+@endphp
+<div class="admin-stats-grid">
+    @if($stats['main'])<x-stat-card :label="$stats['main']->name.' left'" :value="$dayText($stats['left'])" icon="fa-umbrella-beach" :hint="'In '.now()->year" :tone="$stats['left'] <= 0 ? 'danger' : 'success'" />@endif
+    <x-stat-card label="Awaiting approval" :value="$stats['pending']" icon="fa-hourglass-half" :hint="$stats['pending'] ? $dayText($stats['pending_days']).' requested' : 'Nothing waiting'" :tone="$stats['pending'] ? 'warning' : null" />
+    <x-stat-card label="Approved this year" :value="$stats['approved']" icon="fa-circle-check" :hint="\Illuminate\Support\Str::plural('request', $stats['approved'])" />
+    <x-stat-card label="Leave days this year" :value="$dayText($stats['days'])" icon="fa-calendar-check" :hint="$dayText($stats['started_days']).' used · '.$dayText($stats['days'] - $stats['started_days']).' still to come'" />
+    <x-stat-card :label="$onLeave ? 'On leave until' : 'Next leave'" :value="$next ? ($onLeave ? $next->end_date : $next->start_date)->format('d M Y') : 'None booked'" icon="fa-plane-departure" :hint="$next ? ($next->leaveType?->name ?? 'Leave').' · '.$dayText((float) $next->days_requested) : 'No approved leave ahead'" tone="info" />
+    <x-stat-card label="Not approved this year" :value="$stats['rejected']" icon="fa-circle-xmark" :hint="$stats['rejected'] ? 'See the notes on each request' : 'None rejected'" :tone="$stats['rejected'] ? 'danger' : null" />
 </div>
 
 <div class="lv-layout">

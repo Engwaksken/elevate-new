@@ -68,17 +68,17 @@ class FinanceReportController extends Controller
         return response()->streamDownload(function () use ($data) {
             $out = fopen('php://output', 'w');
             fwrite($out, "\xEF\xBB\xBF");
-            fputcsv($out, ['Budget vs actual', now()->format('d M Y H:i'), implode('; ', $data['filterLabels'])]);
-            fputcsv($out, ['Level', 'Activity code', 'Activity', 'Budget line', 'Currency', 'Budget', 'Actual (paid)', 'Pending payment', 'Committed', 'Variance (budget - actual)', 'Burn %', 'Available']);
+            \App\Support\SafeCsv::put($out, ['Budget vs actual', now()->format('d M Y H:i'), implode('; ', $data['filterLabels'])]);
+            \App\Support\SafeCsv::put($out, ['Level', 'Activity code', 'Activity', 'Budget line', 'Currency', 'Budget', 'Actual (paid)', 'Pending payment', 'Committed', 'Variance (budget - actual)', 'Burn %', 'Available']);
             foreach ($data['activities'] as $row) {
                 $code = $row['activity']->activity_code;
-                fputcsv($out, ['Activity', $code, $row['activity']->title, '', $row['currency'], $row['budget'], $row['actual'], $row['pending'], $row['committed'], $row['variance'], $row['burn'], $row['available']]);
+                \App\Support\SafeCsv::put($out, ['Activity', $code, $row['activity']->title, '', $row['currency'], $row['budget'], $row['actual'], $row['pending'], $row['committed'], $row['variance'], $row['burn'], $row['available']]);
                 foreach ($row['lines'] as $l) {
-                    fputcsv($out, ['Line', $code, $row['activity']->title, $l['line']->label(), $l['line']->currency, $l['budget'], $l['actual'], $l['pending'], $l['committed'], $l['variance'], $l['burn'], $l['available']]);
+                    \App\Support\SafeCsv::put($out, ['Line', $code, $row['activity']->title, $l['line']->label(), $l['line']->currency, $l['budget'], $l['actual'], $l['pending'], $l['committed'], $l['variance'], $l['burn'], $l['available']]);
                 }
             }
             $t = $data['totals'];
-            fputcsv($out, ['Total', '', '', '', implode('/', $t['currencies']), $t['budget'], $t['actual'], $t['pending'], $t['committed'], $t['variance'], $t['burn'], $t['available']]);
+            \App\Support\SafeCsv::put($out, ['Total', '', '', '', implode('/', $t['currencies']), $t['budget'], $t['actual'], $t['pending'], $t['committed'], $t['variance'], $t['burn'], $t['available']]);
             fclose($out);
         }, 'budget-vs-actual-'.now()->format('Y-m-d').'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
     }

@@ -49,10 +49,10 @@ Route::prefix('admin')
         Route::get('/workspace/jobs', [WorkspaceController::class, 'jobs'])->name('workspace.jobs');
         Route::get('/workspace/reports', [WorkspaceController::class, 'reports'])->name('workspace.reports');
 
-        Route::get('/import-centre', [DataImportCentreController::class, 'index'])->name('import-centre.index');
-        Route::get('/import-centre/template/{m}', [DataImportCentreController::class, 'template'])->name('import-centre.template');
-        Route::post('/import-centre/upload', [DataImportCentreController::class, 'upload'])->name('import-centre.upload');
-        Route::get('/import-centre/{dataImport}/preview', [DataImportCentreController::class, 'preview'])->name('import-centre.preview');
+        Route::get('/import-centre', [DataImportCentreController::class, 'index'])->name('import-centre.index')->middleware('permission:settings.manage');
+        Route::get('/import-centre/template/{m}', [DataImportCentreController::class, 'template'])->name('import-centre.template')->middleware('permission:settings.manage');
+        Route::post('/import-centre/upload', [DataImportCentreController::class, 'upload'])->name('import-centre.upload')->middleware('permission:settings.manage');
+        Route::get('/import-centre/{dataImport}/preview', [DataImportCentreController::class, 'preview'])->name('import-centre.preview')->middleware('permission:settings.manage');
 
         Route::get('/reports/mentorship-tracking', [TrackingReportsController::class, 'mentorship'])
             ->name('reports.mentorship-tracking');

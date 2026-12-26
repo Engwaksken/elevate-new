@@ -40,6 +40,8 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->web(
             append: [
+                \App\Http\Middleware\EndSuspendedSessions::class,
+                \App\Http\Middleware\BlockDangerousUploads::class,
                 \App\Http\Middleware\DynamicMaintenanceMode::class,
                 \App\Http\Middleware\EnsurePasswordChanged::class,
                 \App\Http\Middleware\EnsureParticipantHasGoal::class,
@@ -53,9 +55,11 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->api(
             prepend: [
                 \Laravel\Sanctum\Http\Middleware\EnsureFrontendRequestsAreStateful::class,
-            ]
+            ],
+            append: [\App\Http\Middleware\BlockDangerousUploads::class]
         );
 
+        $middleware->prepend(\App\Http\Middleware\ForceHttps::class);
         $middleware->append(
             \App\Http\Middleware\SecurityHeaders::class
         );

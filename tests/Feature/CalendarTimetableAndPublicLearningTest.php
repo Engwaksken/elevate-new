@@ -159,6 +159,7 @@ class CalendarTimetableAndPublicLearningTest extends TestCase
         $user = $this->participant($course);
         $this->actingAs($user)->get(route('calendar.index',['month'=>'2026-11']))->assertOk()->assertViewHas('days', fn ($days) => $days->get('2026-11-01')->first()['starts_at']->format('H:i') === '02:30');
         $user->update(['status'=>'inactive']);
-        $this->get(route('calendar.index'))->assertForbidden();
+        $this->get(route('calendar.index'))->assertRedirect(route('login'));
+        $this->assertGuest();
     }
 }

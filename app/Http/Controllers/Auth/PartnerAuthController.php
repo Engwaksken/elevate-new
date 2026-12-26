@@ -27,12 +27,17 @@ class PartnerAuthController extends Controller
             'password' => ['required', 'string'],
         ]);
 
+        app(\App\Services\SignInGuard::class)->ensureAllowed($request);
+
         if (! Auth::attempt($credentials, $request->boolean('remember'))) {
+            app(\App\Services\SignInGuard::class)->failed($request);
+
             throw ValidationException::withMessages([
                 'email' => 'These credentials do not match our records.',
             ]);
         }
 
+        app(\App\Services\SignInGuard::class)->succeeded($request);
         $request->session()->regenerate();
 
         /** @var \App\Models\User $user */

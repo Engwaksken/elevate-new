@@ -117,10 +117,10 @@ class CourseAttendanceReportController extends Controller
 
         return response()->streamDownload(function() use($records){
             $out=fopen('php://output','w');
-            fputcsv($out,['Date','Session','Course ID','Cohort ID','Participant','Email','Status','Remarks']);
+            \App\Support\SafeCsv::put($out,['Date','Session','Course ID','Cohort ID','Participant','Email','Status','Remarks']);
 
             foreach($records as $record){
-                fputcsv($out,[
+                \App\Support\SafeCsv::put($out,[
                     optional($record->session?->session_date)->format('Y-m-d'),
                     $record->session?->title,
                     $record->session?->course_id,

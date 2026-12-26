@@ -24,12 +24,17 @@ class AuthController extends Controller
             'device_name' => ['nullable', 'string', 'max:120'],
         ]);
 
+        app(\App\Services\SignInGuard::class)->ensureAllowed($request);
+
         $user = User::where('email', strtolower(trim($credentials['email'])))->first();
 
         if (! $user || ! Hash::check($credentials['password'], $user->password)) {
+            app(\App\Services\SignInGuard::class)->failed($request, 'app');
+
             throw ValidationException::withMessages(['email' => ['Invalid email or password.']]);
         }
 
+        app(\App\Services\SignInGuard::class)->succeeded($request);
         \App\Support\AppSignIn::prepare($user);
         $audiences = AppAudience::for($user);
 

@@ -373,7 +373,7 @@ class SurveyController extends Controller
                 $headers[]='Q'.$q->id.' '.$q->question_text;
             }
 
-            fputcsv($handle,$headers);
+            \App\Support\SafeCsv::put($handle,$headers);
 
             $survey->responses()
                 ->with(['user','answers'])
@@ -397,7 +397,7 @@ class SurveyController extends Controller
                                 : '';
                         }
 
-                        fputcsv($handle,$row);
+                        \App\Support\SafeCsv::put($handle,$row);
                     }
                 });
 

@@ -181,6 +181,23 @@ class StaffTaskService
             ->values();
     }
 
+    /** Tasks that start, are due or were finished in the period (whole days). @return Collection<int, Task> */
+    public function between(Collection $userIds, Carbon $from, Carbon $to): Collection
+    {
+        // "Up to the next day" rather than the last day's date: some databases store a time with the date.
+        $dates = [$from->toDateString(), $to->copy()->addDay()->toDateString()];
+
+        return $this->base($userIds)
+            ->where(fn (Builder $query) => $query
+                ->where(fn (Builder $due) => $due->where('due_date', '>=', $dates[0])->where('due_date', '<', $dates[1]))
+                ->orWhere(fn (Builder $start) => $start->where('start_date', '>=', $dates[0])->where('start_date', '<', $dates[1]))
+                ->orWhereBetween('completed_at', [$from->copy()->startOfDay(), $to->copy()->endOfDay()]))
+            ->orderBy('due_date')
+            ->orderByRaw('due_time is null')
+            ->orderBy('due_time')
+            ->get();
+    }
+
     /**
      * One week (Monday–Sunday) grouped by day, by due date or completion date.
      *
@@ -189,16 +206,7 @@ class StaffTaskService
     public function week(Collection $userIds, Carbon $weekStart): Collection
     {
         $weekEnd = $weekStart->copy()->endOfWeek();
-
-        $tasks = $this->base($userIds)
-            ->where(fn (Builder $query) => $query
-                ->whereBetween('due_date', [$weekStart->toDateString(), $weekEnd->toDateString()])
-                ->orWhereBetween('start_date', [$weekStart->toDateString(), $weekEnd->toDateString()])
-                ->orWhereBetween('completed_at', [$weekStart, $weekEnd]))
-            ->orderBy('due_date')
-            ->orderByRaw('due_time is null')
-            ->orderBy('due_time')
-            ->get();
+        $tasks = $this->between($userIds, $weekStart, $weekEnd);
 
         // Place each task on its assigned (start) day when that falls in this
         // week, otherwise on its due day, otherwise on the day it was finished.

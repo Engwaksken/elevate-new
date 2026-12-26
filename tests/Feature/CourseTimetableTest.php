@@ -132,7 +132,7 @@ class CourseTimetableTest extends TestCase
         $this->getJson('/api/v1/participant/courses/'.$this->course->id)->assertForbidden();
         $enrolled = $this->participant();
         $enrolled->update(['status' => 'inactive']);
-        $this->actingAs($enrolled)->get(route('learning.course.show', $this->course))->assertOk()->assertDontSee('Practical workshop');
+        $this->actingAs($enrolled)->get(route('learning.course.show', $this->course))->assertRedirect(route('login')); // signed out at once
     }
 
     public function test_overlaps_are_rejected_but_adjacent_and_cancelled_slots_are_allowed(): void

@@ -240,6 +240,8 @@ class ParticipantAuthController extends Controller
      */
     public function login(LoginRequest $request): RedirectResponse
     {
+        app(\App\Services\SignInGuard::class)->ensureAllowed($request);
+
         $credentials = [
             'email' => strtolower(
                 trim((string) $request->input('email'))
@@ -253,6 +255,8 @@ class ParticipantAuthController extends Controller
                 $request->boolean('remember')
             )
         ) {
+            app(\App\Services\SignInGuard::class)->failed($request);
+
             return back()
                 ->withErrors([
                     'email' => 'Invalid email or password.',
@@ -260,6 +264,7 @@ class ParticipantAuthController extends Controller
                 ->onlyInput('email');
         }
 
+        app(\App\Services\SignInGuard::class)->succeeded($request);
         $request->session()->regenerate();
 
         /** @var User|null $user */

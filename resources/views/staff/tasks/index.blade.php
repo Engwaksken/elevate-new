@@ -25,7 +25,7 @@
 <div class="admin-page-actions">
     <x-export-buttons />
     <a href="{{ route('staff.kpis.index') }}" class="btn btn-outline"><i class="fas fa-bullseye"></i> My KPIs</a>
-    <a href="{{ route('staff.tasks.weekly-report', array_filter(['week' => $weekStart->toDateString(), 'member' => $view === 'team' ? request('member') : null])) }}" class="btn btn-outline"><i class="fas fa-file-pdf"></i> Weekly report (PDF)</a>
+    <button type="button" class="btn btn-outline" data-modal-open="task-export"><i class="fas fa-file-export"></i> Weekly / monthly export</button>
     <button type="button" class="btn btn-outline" data-modal-open="monday-import"><i class="fas fa-file-import"></i> Import from monday.com</button>
     <button type="button" class="btn btn-primary" data-modal-open="task-new"><i class="fas fa-plus"></i> New tasks</button>
 </div>
@@ -170,6 +170,7 @@
 @endif
 </div>
 
+@include('staff.tasks._export-modal')
 @include('staff.tasks._import-modal', ['action' => route('staff.tasks.import.upload')])
 
 {{-- New tasks (one or several) --}}

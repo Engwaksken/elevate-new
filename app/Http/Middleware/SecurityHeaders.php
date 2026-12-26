@@ -33,9 +33,19 @@ class SecurityHeaders
         if ($pickers['frame']) {
             $policy .= " frame-src 'self'".$extra($pickers['frame']).';';
         }
+        // No plugins, and an injected <base> tag cannot redirect the page's links and scripts.
+        $policy .= " object-src 'none'; base-uri 'self';";
         $policy .= ' frame-ancestors '.($embeddable ? '*' : "'self'").';';
 
         $response->headers->set('Content-Security-Policy', $policy);
+
+        if ($request->isSecure() && app()->isProduction()) {
+            $response->headers->set('Strict-Transport-Security', 'max-age=31536000');
+        }
+        $response->headers->remove('X-Powered-By');
+        if (! headers_sent()) {
+            header_remove('X-Powered-By');
+        }
 
         return $response;
     }

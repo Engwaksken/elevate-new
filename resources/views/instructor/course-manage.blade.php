@@ -480,23 +480,27 @@ document.addEventListener('DOMContentLoaded', function () {
             <details class="ag-more ag-wide">
                 <summary>Preview &amp; manage questions ({{ $assessment->questions->count() }})</summary>
                 <div style="margin:12px 0;padding:14px;border:1px solid #eaecf0;border-radius:10px">
-                    <strong>Import questions from CSV</strong>
-                    <p class="icm-muted">Use the template columns: question_type, question_text, option_a–option_d, correct_option, marks. Multiple-choice correct answers use A–D; true/false answers use true or false. Existing questions are kept and imported questions are added.</p>
+                    <strong><i class="fas fa-file-excel"></i> Upload many questions at once</strong>
+                    <ol class="icm-muted" style="margin:6px 0 12px 18px;padding:0">
+                        <li>Download the Excel template (same layout as Blooket's; a Blooket file also works).</li>
+                        <li>Write one question per row, with the number of the correct answer.</li>
+                        <li>Upload it here. Questions already added are kept.</li>
+                    </ol>
+                    @error('questions_file')<div class="icm-notice" role="alert"><span><i class="fas fa-triangle-exclamation"></i> {{ $message }}</span></div>@enderror
                     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-                        <a class="btn btn-outline btn-sm" href="{{ route('instructor.courses.assessments.questions.template', [$course, $assessment]) }}"><i class="fas fa-download"></i> Download CSV template</a>
-                        <form method="POST" enctype="multipart/form-data" action="{{ route('instructor.courses.assessments.questions.import', [$course, $assessment]) }}" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">@csrf<input type="file" name="questions_file" accept=".csv,text/csv" required aria-label="Quiz questions CSV"><button class="btn btn-primary btn-sm" type="submit"><i class="fas fa-upload"></i> Upload questions</button></form>
+                        <a class="btn btn-outline btn-sm" href="{{ route('instructor.courses.assessments.questions.template', [$course, $assessment]) }}"><i class="fas fa-download"></i> Download template</a>
+                        <form method="POST" enctype="multipart/form-data" action="{{ route('instructor.courses.assessments.questions.import', [$course, $assessment]) }}" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">@csrf<input type="file" name="questions_file" accept=".xlsx,.csv" required aria-label="Filled-in question template"><button class="btn btn-primary btn-sm" type="submit"><i class="fas fa-upload"></i> Upload questions</button></form>
                     </div>
                 </div>
                 @forelse($assessment->questions as $question)
                     @php
-                        $correctKey = (string) data_get($question->correct_answer, 'value', '');
-                        $correctDisplay = $question->question_type === 'multiple_choice' ? ($question->options[$correctKey] ?? $correctKey) : $correctKey;
+                        $correctDisplay = implode(' | ', $question->correctTexts());
                         $optionsText = collect($question->options ?? [])->values()->implode("\n");
                     @endphp
                     <article style="margin:10px 0;padding:14px;border:1px solid #eaecf0;border-radius:10px">
                         <div style="display:flex;justify-content:space-between;gap:10px"><strong>Question {{ $loop->iteration }} · {{ ucfirst(str_replace('_',' ',$question->question_type)) }} · {{ number_format((float)$question->marks,1) }} mark(s)</strong><span class="icm-muted">{{ $question->options ? count($question->options).' options' : '' }}</span></div>
                         <p style="white-space:pre-wrap">{{ $question->question_text }}</p>
-                        @if($question->options)<ol type="A" style="margin:0 0 10px 20px">@foreach($question->options as $option)<li>{{ $option }} @if($correctDisplay !== '' && (string)$option === (string)$correctDisplay)<strong>(correct)</strong>@endif</li>@endforeach</ol>@endif
+                        @if($question->options)<ol type="A" style="margin:0 0 10px 20px">@foreach($question->options as $option)<li>{{ $option }} @if(in_array((string) $option, $question->correctTexts(), true))<strong>(correct)</strong>@endif</li>@endforeach</ol>@endif
                         @if($correctDisplay !== '')<p class="icm-muted"><strong>Correct answer:</strong> {{ $correctDisplay }}</p>@endif
                         <details class="icm-details"><summary>Edit question</summary>
                             <form method="POST" action="{{ route('instructor.courses.assessments.questions.update', [$course, $assessment, $question]) }}" class="icm-form-grid" style="margin-top:12px">@csrf @method('PUT')
@@ -504,14 +508,14 @@ document.addEventListener('DOMContentLoaded', function () {
                                 <div><label>Marks</label><input type="number" name="marks" min=".1" step=".1" value="{{ $question->marks }}" required></div>
                                 <div class="full"><label>Question</label><textarea name="question_text" required>{{ $question->question_text }}</textarea></div>
                                 <div class="full"><label>Options (one per line; for multiple choice)</label><textarea name="options_text">{{ $optionsText }}</textarea></div>
-                                <div><label>Correct value / option text</label><input name="correct_value" value="{{ $correctDisplay }}"></div>
+                                <div><label>Correct answer (text of the option; separate several with |)</label><input name="correct_value" value="{{ $correctDisplay }}"></div>
                                 <div><button class="btn btn-primary btn-sm" type="submit">Save question</button></div>
                             </form>
                         </details>
                         <form method="POST" action="{{ route('instructor.courses.assessments.questions.destroy', [$course, $assessment, $question]) }}" onsubmit="return confirm('Delete this question?')" style="margin-top:8px">@csrf @method('DELETE')<button class="btn btn-outline btn-sm" type="submit"><i class="fas fa-trash"></i> Delete question</button></form>
                     </article>
                 @empty
-                    <p class="icm-muted">No questions yet. Add one below or import a CSV.</p>
+                    <p class="icm-muted">No questions yet. Add one below or upload the template.</p>
                 @endforelse
             </details>
             <details class="ag-more ag-wide">
@@ -522,7 +526,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     <div><label>Marks</label><input type="number" name="marks" min=".1" step=".1" value="1" required></div>
                     <div class="full"><label>Question</label><textarea name="question_text" required></textarea></div>
                     <div class="full"><label>Options (one per line)</label><textarea name="options_text"></textarea></div>
-                    <div><label>Correct value</label><input name="correct_value"></div>
+                    <div><label>Correct answer (text of the option)</label><input name="correct_value"></div>
                     <div><button class="btn btn-primary btn-sm">Add Question</button></div>
                 </form>
             </details>

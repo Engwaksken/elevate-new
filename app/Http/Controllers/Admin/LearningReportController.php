@@ -35,9 +35,9 @@ class LearningReportController extends Controller
 
         return response()->streamDownload(function () use ($rows): void {
             $output = fopen('php://output', 'w');
-            fputcsv($output, ['Course', 'Programme ID', 'Branch ID', 'Enrolments', 'Completed', 'In progress', 'Completion rate (%)', 'Average progress (%)']);
+            \App\Support\SafeCsv::put($output, ['Course', 'Programme ID', 'Branch ID', 'Enrolments', 'Completed', 'In progress', 'Completion rate (%)', 'Average progress (%)']);
             foreach ($rows as $row) {
-                fputcsv($output, array_values($row));
+                \App\Support\SafeCsv::put($output, array_values($row));
             }
             fclose($output);
         }, 'learning-report-' . now()->format('Ymd_His') . '.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);

@@ -118,6 +118,10 @@ class ProfileController extends Controller
             );
         });
 
+        if(!empty($data['password'])){
+            app(\App\Services\AccountSessions::class)->endOthers($user, $request->session()->getId());
+        }
+
         return back()->with('success','Profile updated successfully.');
     }
 }

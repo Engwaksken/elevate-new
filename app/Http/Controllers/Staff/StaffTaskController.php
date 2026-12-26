@@ -46,7 +46,10 @@ class StaffTaskController extends Controller
         $scopeKpis = $kpis->whereIn('owner_id', $scope)->values();
         $kpiSummary = in_array($view, ['kpis', 'past'], true) ? $this->tasks->kpiSummary($scopeKpis, $weekStart) : collect();
 
-        if (($format = $this->exportFormat($request)) && $view === 'kpis') {
+        if (($format = $this->exportFormat($request)) && in_array($request->query('period'), ['week', 'month'], true)) {
+            return $this->exportPeriod($request, $format, $user, $teamIds);
+        }
+        if ($format && $view === 'kpis') {
             return $this->exportTable($format, 'KPI progress - Week of '.$weekStart->format('d M Y'), $kpiSummary, [
                 'KRA' => 'kra',
                 'KPI' => 'title',
@@ -69,22 +72,7 @@ class StaffTaskController extends Controller
             };
             $titles = ['today' => 'My Tasks - Today', 'week' => 'My Tasks - Week of '.$weekStart->format('d M Y'), 'past' => 'My Tasks - Past', 'team' => 'Team Tasks'];
 
-            return $this->exportTable($format, $titles[$view] ?? 'My Tasks', $source, [
-                'Task' => 'title',
-                'Assignee' => 'assignee.name',
-                'KPI' => fn (Task $t) => $t->kpiTitle(),
-                'Activity' => 'activity.title',
-                'Priority' => fn ($r) => str_replace('_', ' ', (string) $r->priority),
-                'Start' => 'start_date',
-                'Start time' => fn (Task $t) => $t->timeOf('start'),
-                'Due' => 'due_date',
-                'Due time' => fn (Task $t) => $t->timeOf('due'),
-                'Progress %' => 'progress_percent',
-                'Status' => fn ($r) => str_replace('_', ' ', (string) $r->status),
-                'Completed At' => 'completed_at',
-                'Outcome' => 'outcome',
-                'Assigned By' => 'creator.name',
-            ]);
+            return $this->exportTable($format, $titles[$view] ?? 'My Tasks', $source, $this->exportColumns());
         }
 
         return view('staff.tasks.index', [
@@ -103,6 +91,60 @@ class StaffTaskController extends Controller
             'assignable' => $assignable,
             'team' => $assignable->whereIn('id', $teamIds),
             'hasTeam' => $teamIds->isNotEmpty(),
+        ]);
+    }
+
+    /** Columns of every task export. @return array<string, string|\Closure> */
+    private function exportColumns(): array
+    {
+        return [
+            'Task' => 'title',
+            'Assignee' => 'assignee.name',
+            'KPI' => fn (Task $t) => $t->kpiTitle(),
+            'Activity' => 'activity.title',
+            'Priority' => fn ($r) => str_replace('_', ' ', (string) $r->priority),
+            'Start' => 'start_date',
+            'Start time' => fn (Task $t) => $t->timeOf('start'),
+            'Due' => 'due_date',
+            'Due time' => fn (Task $t) => $t->timeOf('due'),
+            'Progress %' => 'progress_percent',
+            'Status' => fn ($r) => str_replace('_', ' ', (string) $r->status),
+            'Completed At' => 'completed_at',
+            'Outcome' => 'outcome',
+            'Assigned By' => 'creator.name',
+        ];
+    }
+
+    /** One week's or one month's tasks: my own, my whole team's, or one team member's. */
+    private function exportPeriod(Request $request, string $format, \App\Models\User $user, \Illuminate\Support\Collection $teamIds)
+    {
+        $member = $request->query('who');
+        [$scope, $who] = match (true) {
+            $member === 'team' && $teamIds->isNotEmpty() => [$teamIds, 'My team'],
+            $teamIds->contains((int) $member) => [collect([(int) $member]), \App\Models\User::findOrFail((int) $member)->name],
+            default => [collect([$user->id]), $user->name],
+        };
+
+        if ($request->query('period') === 'month') {
+            $month = (string) $request->query('month');
+            $from = preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $month) ? Carbon::createFromFormat('!Y-m', $month) : today()->startOfMonth();
+            $to = $from->copy()->endOfMonth();
+            $label = $from->format('F Y');
+        } else {
+            $from = $this->weekStart(is_string($request->query('week')) ? $request->query('week') : null);
+            $to = $from->copy()->endOfWeek();
+            $label = 'Week of '.$from->format('d M Y');
+        }
+
+        $tasks = $this->tasks->between($scope, $from, $to);
+        $done = $tasks->where('status', 'completed')->count();
+
+        return $this->exportTable($format, 'Tasks - '.$who.' - '.$label, $tasks, $this->exportColumns(), [
+            'Staff' => $who,
+            'Period' => $from->format('d M Y').' to '.$to->format('d M Y'),
+            'Tasks' => $tasks->count(),
+            'Completed' => $done.($tasks->count() ? ' ('.round($done / $tasks->count() * 100).'%)' : ''),
+            'Overdue' => $tasks->filter->isOverdue()->count(),
         ]);
     }
 

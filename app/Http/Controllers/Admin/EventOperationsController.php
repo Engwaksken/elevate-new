@@ -201,12 +201,12 @@ class EventOperationsController extends Controller
 
         return response()->streamDownload(function() use($event,$records){
             $out=fopen('php://output','w');
-            fputcsv($out,['Participant','Email','Phone','Organisation','Account','Registered Via','Registration Status','Attendance Status','Check In','Check-in Method','Notes']);
+            \App\Support\SafeCsv::put($out,['Participant','Email','Phone','Organisation','Account','Registered Via','Registration Status','Attendance Status','Check In','Check-in Method','Notes']);
 
             foreach($event->registrations as $registration){
                 $record=$records->get($registration->id);
 
-                fputcsv($out,[
+                \App\Support\SafeCsv::put($out,[
                     $registration->displayName(),
                     $registration->displayEmail() ?: '',
                     $registration->displayPhone() ?: '',
@@ -272,14 +272,14 @@ class EventOperationsController extends Controller
 
         return response()->streamDownload(function() use($from,$to){
             $out=fopen('php://output','w');
-            fputcsv($out,['Source','Date','Reference','Participant/User ID','Status']);
+            \App\Support\SafeCsv::put($out,['Source','Date','Reference','Participant/User ID','Status']);
 
             $sessions=AttendanceSession::whereBetween('session_date',[$from->toDateString(),$to->toDateString()])->get()->keyBy('id');
             $records=AttendanceRecord::whereIn('attendance_session_id',$sessions->keys())->get();
 
             foreach($records as $record){
                 $session=$sessions->get($record->attendance_session_id);
-                fputcsv($out,['Course',$session?->session_date?->format('Y-m-d'),$session?->title,$record->user_id,$record->status]);
+                \App\Support\SafeCsv::put($out,['Course',$session?->session_date?->format('Y-m-d'),$session?->title,$record->user_id,$record->status]);
             }
 
             $events=Event::whereBetween('starts_at',[$from->copy()->startOfDay(),$to->copy()->endOfDay()])->get()->keyBy('id');
@@ -287,7 +287,7 @@ class EventOperationsController extends Controller
 
             foreach($eventRecords as $record){
                 $event=$events->get($record->event_id);
-                fputcsv($out,['Event',$event?->starts_at?->format('Y-m-d'),$event?->title,$record->user_id,$record->attendance_status]);
+                \App\Support\SafeCsv::put($out,['Event',$event?->starts_at?->format('Y-m-d'),$event?->title,$record->user_id,$record->attendance_status]);
             }
 
             fclose($out);
