@@ -1413,10 +1413,10 @@ Route::get('/events/{event}',[EventPortalController::class,'show'])->name('event
 Route::middleware(['auth', 'verified'])->group(function(){Route::post('/events/{event}/register',[EventPortalController::class,'register'])->name('events.register');});
 Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff'])->group(function(){
  Route::get('/events',[EventController::class,'index'])->name('events.index');
- Route::delete('/events/bulk-delete',[EventController::class,'bulkDestroy'])->name('events.bulk-destroy');
- Route::post('/events',[EventController::class,'store'])->name('events.store');
- Route::put('/events/{event}',[EventController::class,'update'])->name('events.update');
- Route::delete('/events/{event}',[EventController::class,'destroy'])->name('events.destroy');
+ Route::delete('/events/bulk-delete',[EventController::class,'bulkDestroy'])->middleware('permission:calendar.manage')->name('events.bulk-destroy');
+ Route::post('/events',[EventController::class,'store'])->middleware('permission:calendar.manage')->name('events.store');
+ Route::put('/events/{event}',[EventController::class,'update'])->middleware('permission:calendar.manage')->name('events.update');
+ Route::delete('/events/{event}',[EventController::class,'destroy'])->middleware('permission:calendar.manage')->name('events.destroy');
  Route::get('/events/{event}/attendance',[EventController::class,'attendance'])->name('events.attendance');
  Route::post('/events/{event}/attendance',[EventController::class,'saveAttendance'])->name('events.attendance.save');
 });

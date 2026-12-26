@@ -27,6 +27,17 @@ class StaffChatAndEventInvitationsTest extends TestCase
         Storage::fake('local');
     }
 
+    /** Staff whose role has the calendar permission. */
+    private function eventManager(): User
+    {
+        $role = \App\Models\Role::firstOrCreate(['slug' => 'program-officer'], ['name' => 'Program Officer']);
+        $role->permissions()->syncWithoutDetaching([\App\Models\Permission::firstOrCreate(['slug' => 'calendar.manage'], ['name' => 'Calendar Manage', 'module' => 'calendar'])->id]);
+        $user = $this->user('Grace Staff', 'staff');
+        $user->roles()->attach($role);
+
+        return $user;
+    }
+
     private function user(string $name, string $type): User
     {
         return User::factory()->create([
@@ -135,7 +146,7 @@ class StaffChatAndEventInvitationsTest extends TestCase
 
     public function test_staff_can_invite_people_when_creating_an_event_and_later(): void
     {
-        $staff = $this->user('Grace Staff', 'staff');
+        $staff = $this->eventManager();
         $colleague = $this->user('Peter Staff', 'staff');
         $participant = $this->user('Amina', 'participant');
         $later = $this->user('Naki', 'participant');
@@ -166,7 +177,7 @@ class StaffChatAndEventInvitationsTest extends TestCase
 
     public function test_event_invite_picker_can_select_all_participants_mentors_or_employers(): void
     {
-        $staff = $this->user('Grace Staff', 'staff');
+        $staff = $this->eventManager();
         $participant = $this->user('Amina', 'participant');
         $mentor = $this->user('Mary Mentor', 'mentor');
         $employer = $this->user('Acme Employer', 'employer');
@@ -191,7 +202,7 @@ class StaffChatAndEventInvitationsTest extends TestCase
 
     public function test_appreciation_reaches_only_selected_people_connected_to_the_event(): void
     {
-        $staff = $this->user('Grace Staff', 'staff');
+        $staff = $this->eventManager();
         $attendee = $this->user('Amina', 'participant');
         $invitedStaff = $this->user('Peter Staff', 'staff');
         $stranger = $this->user('Joan', 'participant');

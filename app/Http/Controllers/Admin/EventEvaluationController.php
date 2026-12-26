@@ -18,6 +18,7 @@ class EventEvaluationController extends Controller
     use ExportsTables;
     public function settings(Request $request,Event $event)
     {
+        \App\Support\EventAccess::authorizeRunning($event);
         $data=$request->validate([
             'certificate_title'=>['nullable','string','max:190'],
             'certificate_signatory_name'=>['nullable','string','max:190'],

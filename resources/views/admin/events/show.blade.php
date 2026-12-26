@@ -19,7 +19,7 @@
 <button type="button" class="appraisal-admin-kra-tab active" data-event-tab="checkin"><i class="fas fa-qrcode"></i> Check-in</button>
 <button type="button" class="appraisal-admin-kra-tab" data-event-tab="outputs"><i class="fas fa-chart-line"></i> Outputs</button>
 <button type="button" class="appraisal-admin-kra-tab" data-event-tab="people"><i class="fas fa-users"></i> People &amp; Appreciation</button>
-<button type="button" class="appraisal-admin-kra-tab" data-event-tab="settings"><i class="fas fa-gears"></i> Settings &amp; Reminders</button>
+@if($canRun)<button type="button" class="appraisal-admin-kra-tab" data-event-tab="settings"><i class="fas fa-gears"></i> Settings &amp; Reminders</button>@endif
 @if($canManageCertificates)<button type="button" class="appraisal-admin-kra-tab" data-event-tab="certificates"><i class="fas fa-award"></i> Certificates</button>@endif
 </div>
 
@@ -36,6 +36,7 @@
 <div class="admin-stat"><span class="admin-stat-icon"><i class="fas fa-qrcode"></i></span><div><small>Checked in by QR</small><strong>{{ $linkStats['qr_checkins'] }}</strong></div></div>
 </div>
 @include('admin.events.partials.links')
+@if($canRun)
 <div class="event-ops-grid">
 <section class="admin-panel">
 <div class="admin-panel-head"><div><h2>Invite People</h2><p>Invite staff or participants. Each person gets an in-app notification and an email.</p></div></div>
@@ -57,22 +58,23 @@
 </div>
 </section>
 </div>
+@endif
 
 <section class="admin-panel">
 <div class="admin-panel-head"><div><h2>Invited &amp; Registered</h2><p>{{ $people->count() }} {{ \Illuminate\Support\Str::plural('person', $people->count()) }} connected to this event.</p></div></div>
 <div class="admin-table-wrap"><table class="admin-table" id="event-people-table"><thead><tr>
-<th style="width:34px"><input type="checkbox" data-appreciation-all aria-label="Select everyone"></th><th>Name</th><th>Type</th><th>Invitation</th><th>Registration</th><th>Attendance</th><th class="table-actions">Actions</th>
+@if($canRun)<th style="width:34px"><input type="checkbox" data-appreciation-all aria-label="Select everyone"></th>@endif<th>Name</th><th>Type</th><th>Invitation</th><th>Registration</th><th>Attendance</th><th class="table-actions">Actions</th>
 </tr></thead><tbody>
 @forelse($people as $row)
 @php $person = $row['user']; @endphp
 <tr>
-<td><input type="checkbox" form="appreciation-form" name="user_ids[]" value="{{ $person->id }}" data-appreciation-row data-attended="{{ in_array($row['attendance'], ['present', 'late'], true) ? 1 : 0 }}" aria-label="Select {{ $person->name }}"></td>
+@if($canRun)<td><input type="checkbox" form="appreciation-form" name="user_ids[]" value="{{ $person->id }}" data-appreciation-row data-attended="{{ in_array($row['attendance'], ['present', 'late'], true) ? 1 : 0 }}" aria-label="Select {{ $person->name }}"></td>@endif
 <td><strong>{{ $person->name }}</strong><small class="admin-cell-hint">{{ $person->email }}</small></td>
 <td>{{ ucfirst((string) $person->user_type) }}</td>
 <td>@if($row['invitation'])<span class="status-chip {{ $row['invitation']->status === 'registered' ? 'active' : 'pending' }}">{{ ucfirst($row['invitation']->status) }}</span><small class="admin-cell-hint">{{ $row['invitation']->created_at?->format('d M Y') }}{{ $row['invitation']->inviter ? ' · by '.$row['invitation']->inviter->name : '' }}</small>@else<span class="admin-cell-hint">Not invited</span>@endif</td>
 <td>{{ $row['registration'] ? ucfirst((string) $row['registration']->status) : '—' }}</td>
 <td>{{ $row['attendance'] ? ucfirst(str_replace('_', ' ', $row['attendance'])) : 'Not recorded' }}</td>
-<td class="table-actions">@if($row['invitation'])<form method="POST" action="{{ route('admin.events.invitations.destroy', [$event, $row['invitation']]) }}">@csrf @method('DELETE')<button class="btn-icon danger" title="Withdraw invitation" aria-label="Withdraw invitation for {{ $person->name }}"><i class="fas fa-user-xmark"></i></button></form>@endif</td>
+<td class="table-actions">@if($canRun && $row['invitation'])<form method="POST" action="{{ route('admin.events.invitations.destroy', [$event, $row['invitation']]) }}">@csrf @method('DELETE')<button class="btn-icon danger" title="Withdraw invitation" aria-label="Withdraw invitation for {{ $person->name }}"><i class="fas fa-user-xmark"></i></button></form>@endif</td>
 </tr>
 @empty
 <tr><td colspan="7"><div class="admin-empty">Nobody has been invited or registered yet.</div></td></tr>
@@ -99,6 +101,7 @@
 </section>
 </div>
 
+@if($canRun)
 <div class="eh-modal" id="appreciation-modal" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="appreciation-title"><div class="eh-modal-dialog">
 <form method="POST" action="{{ route('admin.events.appreciation.send', $event) }}" id="appreciation-form">@csrf
 <div class="eh-modal-header"><div><h2 id="appreciation-title">Send Appreciation</h2><p>To <span data-appreciation-count>0</span> selected {{ \Illuminate\Support\Str::plural('person') }}.</p></div><button type="button" class="eh-modal-close" data-modal-close aria-label="Close"><i class="fas fa-xmark"></i></button></div>
@@ -109,6 +112,7 @@
 </div></div>
 <div class="eh-modal-footer"><button type="button" class="btn btn-outline" data-modal-close>Cancel</button><button class="btn btn-primary"><i class="fas fa-heart"></i> Send Appreciation</button></div>
 </form></div></div>
+@endif
 
 @if($canManageCertificates)
 <div class="appraisal-admin-kra-panel" data-event-panel="certificates">
@@ -124,6 +128,7 @@
 <section class="admin-panel"><div class="admin-panel-head"><div><h2>Event Outputs</h2><p>Feedback, reminders, attendance and MEAL reporting.</p></div></div><div class="event-operation-actions"><a href="{{ route('admin.events.feedback',$event) }}" class="btn btn-outline"><i class="fas fa-comments"></i> Feedback</a><a href="{{ route('admin.events.reminder-logs',$event) }}" class="btn btn-outline"><i class="fas fa-envelope-open-text"></i> Reminder Logs</a><a href="{{ route('admin.events.attendance.csv',$event) }}" class="btn btn-outline"><i class="fas fa-file-csv"></i> Attendance CSV</a><a href="{{ route('admin.events.meal-report',['from'=>$event->starts_at->format('Y-m-d'),'to'=>$event->starts_at->format('Y-m-d')]) }}" class="btn btn-outline"><i class="fas fa-chart-line"></i> MEAL Report</a></div></section>
 </div>
 
+@if($canRun)
 <div class="appraisal-admin-kra-panel" data-event-panel="settings">
 <div class="event-ops-grid">
 <section class="admin-panel">
@@ -199,6 +204,7 @@
 <section class="admin-panel"><div class="admin-panel-head"><div><h2>Calendar</h2><p>Add this event to a calendar.</p></div></div><div class="event-operation-actions"><a href="{{ route('admin.events.calendar',['month'=>$event->starts_at->format('Y-m')]) }}" class="btn btn-outline"><i class="fas fa-calendar-days"></i> Month Calendar</a><a href="{{ route('events.calendar',$event) }}" class="btn btn-outline"><i class="fas fa-calendar-plus"></i> Download .ics</a></div></section>
 </div>
 </div>
+@endif
 
 <script>
 document.addEventListener('DOMContentLoaded', function () {

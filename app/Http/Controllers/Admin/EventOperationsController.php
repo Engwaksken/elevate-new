@@ -58,6 +58,7 @@ class EventOperationsController extends Controller
                 : collect(),
             'event'=>$event,
             'reminders'=>$reminders,
+            'canRun'=>\App\Support\EventAccess::runs(auth()->user(),$event),
             'registered'=>$registered,
             'attended'=>$attended,
             'attendanceRate'=>$registered>0 ? round(($attended/$registered)*100,1) : 0,
@@ -123,6 +124,7 @@ class EventOperationsController extends Controller
 
     public function invite(Request $request, Event $event, EventInvitationService $invitations)
     {
+        \App\Support\EventAccess::authorizeRunning($event);
         $data=$request->validate([
             'invitee_ids'=>['required','array','min:1','max:1000'],
             'invitee_ids.*'=>['integer','distinct'],
@@ -136,6 +138,7 @@ class EventOperationsController extends Controller
 
     public function revokeInvitation(Event $event, EventInvitation $invitation)
     {
+        \App\Support\EventAccess::authorizeRunning($event);
         abort_unless((int)$invitation->event_id===(int)$event->id,404);
         $invitation->delete();
 
@@ -144,6 +147,7 @@ class EventOperationsController extends Controller
 
     public function appreciate(Request $request, Event $event, EventInvitationService $invitations)
     {
+        \App\Support\EventAccess::authorizeRunning($event);
         $data=$request->validate([
             'user_ids'=>['required','array','min:1','max:2000'],
             'user_ids.*'=>['integer','distinct'],
@@ -158,6 +162,7 @@ class EventOperationsController extends Controller
 
     public function saveReminder(Request $request, Event $event)
     {
+        \App\Support\EventAccess::authorizeRunning($event);
         $data=$request->validate([
             'preset'=>['nullable','in:same_day,1_day,2_days,3_days,7_days,14_days,custom'],
             'custom_value'=>['nullable','integer','min:1'],
@@ -187,6 +192,7 @@ class EventOperationsController extends Controller
 
     public function deleteReminder(Event $event, EventReminder $reminder)
     {
+        \App\Support\EventAccess::authorizeRunning($event);
         abort_unless((int)$reminder->event_id===(int)$event->id,404);
         $reminder->delete();
         return redirect()->to(route('admin.events.view',$event).'#settings')->with('success','Event reminder deleted.');

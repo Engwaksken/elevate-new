@@ -22,6 +22,17 @@ class EventAutomaticRemindersTest extends TestCase
         Mail::fake();
     }
 
+    /** Staff whose role has the calendar permission. */
+    private function eventManager(): User
+    {
+        $role = \App\Models\Role::firstOrCreate(['slug' => 'program-officer'], ['name' => 'Program Officer']);
+        $role->permissions()->syncWithoutDetaching([\App\Models\Permission::firstOrCreate(['slug' => 'calendar.manage'], ['name' => 'Calendar Manage', 'module' => 'calendar'])->id]);
+        $user = $this->user('Grace Staff', 'staff');
+        $user->roles()->attach($role);
+
+        return $user;
+    }
+
     private function user(string $name, string $type): User
     {
         return User::factory()->create(['name' => $name, 'user_type' => $type, 'status' => 'active', 'email_verified_at' => now()]);
@@ -37,7 +48,7 @@ class EventAutomaticRemindersTest extends TestCase
 
     public function test_new_events_get_default_one_day_and_one_hour_reminders(): void
     {
-        $this->actingAs($this->user('Grace Staff', 'staff'))->post(route('admin.events.store'), [
+        $this->actingAs($this->eventManager())->post(route('admin.events.store'), [
             'title' => 'Workshop', 'event_type' => 'workshop', 'starts_at' => now()->addWeek()->format('Y-m-d H:i'), 'delivery_mode' => 'physical',
         ])->assertSessionHasNoErrors();
 
@@ -119,7 +130,7 @@ class EventAutomaticRemindersTest extends TestCase
     public function test_staff_can_add_and_remove_reminders_from_the_event_page(): void
     {
         $event = $this->event();
-        $this->actingAs($this->user('Grace Staff', 'staff'))
+        $this->actingAs($this->eventManager())
             ->post(route('admin.events.reminders.store', $event), ['preset' => 'custom', 'custom_value' => 30, 'custom_unit' => 'minutes', 'delivery_method' => 'system'])
             ->assertRedirect(route('admin.events.view', $event).'#settings');
         $reminder = EventReminder::where('minutes_before', 30)->firstOrFail();
@@ -127,5 +138,68 @@ class EventAutomaticRemindersTest extends TestCase
         $this->get(route('admin.events.view', $event))->assertSee('30 minutes before');
         $this->delete(route('admin.events.reminders.destroy', [$event, $reminder]))->assertRedirect();
         $this->assertDatabaseMissing('event_reminders', ['id' => $reminder->id]);
+    }
+
+    public function test_only_staff_with_the_calendar_permission_change_events(): void
+    {
+        $event = $this->event();
+        $form = ['title' => 'Changed', 'event_type' => 'workshop', 'starts_at' => now()->addWeek()->format('Y-m-d H:i'), 'delivery_mode' => 'physical'];
+        $guest = $this->user('Amina', 'participant');
+        $invitation = EventInvitation::create(['event_id' => $event->id, 'user_id' => $guest->id, 'invited_by' => $guest->id]);
+        $reminder = EventReminder::create(['event_id' => $event->id, 'minutes_before' => 45, 'delivery_method' => 'system', 'is_active' => true]);
+        $running = [
+            ['post', route('admin.events.invitations.store', $event), ['invitee_ids' => [$guest->id]]],
+            ['delete', route('admin.events.invitations.destroy', [$event, $invitation]), []],
+            ['post', route('admin.events.appreciation.send', $event), ['user_ids' => [$guest->id], 'title' => 'Hi', 'message' => 'Hi']],
+            ['post', route('admin.events.reminders.store', $event), ['preset' => '1_day', 'delivery_method' => 'system']],
+            ['delete', route('admin.events.reminders.destroy', [$event, $reminder]), []],
+            ['post', route('admin.events.evaluation-settings', $event), []],
+        ];
+
+        // Other staff see the event and its attendance, without any way to change it.
+        $colleague = $this->user('Peter Staff', 'staff');
+        $this->actingAs($colleague);
+        $this->post(route('admin.events.store'), $form)->assertForbidden();
+        $this->put(route('admin.events.update', $event), $form)->assertForbidden();
+        $this->delete(route('admin.events.destroy', $event))->assertForbidden();
+        $this->delete(route('admin.events.bulk-destroy'), ['ids' => [$event->id]])->assertForbidden();
+        foreach ($running as [$method, $url, $data]) {
+            $this->$method($url, $data)->assertForbidden();
+        }
+        $this->assertSame('Career Fair', $event->fresh()->title);
+        $this->assertModelExists($invitation);
+        $this->get(route('admin.events.index'))->assertOk()->assertSee('Career Fair')->assertDontSee('Add Event')->assertDontSee('editEvent'.$event->id)->assertDontSee('Delete Selected');
+        $this->get(route('admin.events.view', $event))->assertOk()->assertSee('Amina')->assertDontSee('Send Invitations')->assertDontSee('Send Appreciation')->assertDontSee('Automatic Reminders');
+        $this->get(route('admin.events.attendance', $event))->assertOk();
+
+        // Staff assigned to the event run it, but do not edit or delete it.
+        $event->staff()->attach($colleague->id);
+        $this->get(route('admin.events.view', $event))->assertOk()->assertSee('Send Invitations')->assertSee('Automatic Reminders');
+        $this->post(route('admin.events.reminders.store', $event), ['preset' => '2_days', 'delivery_method' => 'system'])->assertRedirect();
+        $this->delete(route('admin.events.destroy', $event))->assertForbidden();
+
+        $this->actingAs($this->eventManager());
+        $this->get(route('admin.events.index'))->assertSee('Add Event')->assertSee('editEvent'.$event->id);
+        $this->put(route('admin.events.update', $event), $form)->assertSessionHasNoErrors();
+        $this->assertSame('Changed', $event->fresh()->title);
+        $this->delete(route('admin.events.destroy', $event))->assertRedirect();
+        $this->assertSoftDeleted($event);
+    }
+
+    public function test_the_communications_lead_is_given_event_access_once(): void
+    {
+        $lead = $this->user('Carol Comms', 'staff');
+        $role = \App\Models\Role::firstOrCreate(['slug' => 'communications-lead'], ['name' => 'Communications Lead']);
+        $role->permissions()->detach();
+        $lead->roles()->attach($role);
+        $this->actingAs($lead)->delete(route('admin.events.destroy', $this->event()))->assertForbidden();
+
+        $migration = require database_path('migrations/2026_12_31_000024_grant_calendar_permission_to_communications_lead.php');
+        $migration->up();
+        $migration->up();
+
+        $this->assertSame(['calendar.manage'], $role->permissions()->pluck('slug')->all());
+        $this->actingAs($lead->fresh())->get(route('admin.events.index'))->assertOk()->assertSee('Add Event');
+        $this->delete(route('admin.events.destroy', Event::firstOrFail()))->assertRedirect();
     }
 }
