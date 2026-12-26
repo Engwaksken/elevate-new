@@ -10,7 +10,7 @@
             <div class="eh-auth-gold-line"></div>
             <span class="eh-auth-badge"><i class="fas fa-bullseye"></i> BEFORE YOU START</span>
             <h1>What do you want to achieve?</h1>
-            <p>Set at least one goal to start your course lessons. Your mentor and the AI Career Mentor use it to guide you, and you can add more or change it any time from Mentorship &rsaquo; Goals.</p>
+            <p>Set at least one goal to start your course lessons. {{ ($aiEnabled ?? false) ? 'Your mentor and the AI Career Mentor use it' : 'Your mentor uses it' }} to guide you, and you can add more or change it any time from Mentorship &rsaquo; Goals.</p>
         </div>
     </section>
 
@@ -71,7 +71,7 @@
                         <i class="fas fa-calendar"></i>
                         <input id="goal-target-date" type="date" name="target_date" value="{{ old('target_date') }}" min="{{ now()->toDateString() }}">
                     </div>
-                    <small style="color:#667085">Not required. Your mentor and the AI Career Mentor plan steps around it.</small>
+                    <small style="color:#667085">Not required. {{ ($aiEnabled ?? false) ? 'Your mentor and the AI Career Mentor plan steps around it.' : 'Your mentor plans steps around it.' }}</small>
                 </div>
 
                 <div class="eh-auth-field">

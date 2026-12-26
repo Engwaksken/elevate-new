@@ -21,7 +21,11 @@ class GoalController extends Controller
             return redirect()->intended(route('dashboard'));
         }
 
-        return view('participant.goals.first', ['user' => $request->user(), 'goalCourses' => $request->user()->goalCourses()]);
+        return view('participant.goals.first', [
+            'user' => $request->user(),
+            'goalCourses' => $request->user()->goalCourses(),
+            'aiEnabled' => (bool) \App\Models\AiIntegration::activeSystem()?->encrypted_api_key,
+        ]);
     }
 
     public function store(Request $request): RedirectResponse

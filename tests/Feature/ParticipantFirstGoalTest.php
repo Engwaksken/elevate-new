@@ -37,6 +37,18 @@ class ParticipantFirstGoalTest extends TestCase
         $this->get(route('goals.first'))->assertRedirect(route('dashboard'));
     }
 
+    public function test_the_goal_page_mentions_the_ai_mentor_only_when_ai_is_on(): void
+    {
+        $this->actingAs($this->participant())->get(route('goals.first'))->assertOk()->assertDontSee('AI Career Mentor');
+
+        $config = \App\Models\AiIntegration::firstOrNew(['feature' => 'system_ai']);
+        $config->fill(['provider' => 'openai', 'model' => 'gpt-4o-mini', 'enabled' => true]);
+        $config->setApiKey('sk-test-key');
+        $config->save();
+
+        $this->get(route('goals.first'))->assertOk()->assertSee('AI Career Mentor');
+    }
+
     public function test_signing_in_without_a_goal_lands_on_the_goal_page(): void
     {
         $user = $this->participant();

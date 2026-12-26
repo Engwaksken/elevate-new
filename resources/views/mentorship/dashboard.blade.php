@@ -196,7 +196,7 @@
                             <div><label>Target value</label><input type="number" step="any" min="0" name="target_value" value="{{ old('target_value') }}" placeholder="e.g. 10"><small class="eh-goal-hint">Where you want to be</small></div>
                             <div><label>Current value</label><input type="number" step="any" min="0" name="current_value" value="{{ old('current_value') }}" placeholder="e.g. 2"><small class="eh-goal-hint">Where you are today</small></div>
                             <div><label>Unit</label><input name="unit" value="{{ old('unit') }}" maxlength="40" placeholder="e.g. applications"><small class="eh-goal-hint">What you count</small></div>
-                            <div class="full eh-goal-section"><strong>Timeline (optional)</strong><p>A target date keeps you on track. Your mentor and the AI Career Mentor plan steps around it.</p></div>
+                            <div class="full eh-goal-section"><strong>Timeline (optional)</strong><p>A target date keeps you on track. {{ ($aiEnabled ?? false) ? 'Your mentor and the AI Career Mentor plan steps around it.' : 'Your mentor plans steps around it.' }}</p></div>
                             <div><label>Start date</label><input type="date" name="start_date" value="{{ old('start_date') }}"><small class="eh-goal-hint">When you begin</small></div>
                             <div><label>Target date</label><input type="date" name="target_date" value="{{ old('target_date') }}"><small class="eh-goal-hint">When you want to achieve it</small></div>
                         </div>

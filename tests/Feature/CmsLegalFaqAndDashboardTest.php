@@ -68,7 +68,7 @@ class CmsLegalFaqAndDashboardTest extends TestCase
 
         auth()->logout();
         $this->get('/privacy-policy')->assertOk()
-            ->assertSee('<h2 id="who-we-are">Who we are</h2>', false)
+            ->assertSee('<h2 id="who-we-are">1. Who we are</h2>', false)
             ->assertSee('href="#your-rights"', false)
             ->assertSee('Example Org')
             ->assertSee(now()->format('j F Y'))
