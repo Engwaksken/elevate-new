@@ -228,47 +228,11 @@ class EventEvaluationController extends Controller
         ]);
     }
 
+    /** Older download address: the same CSV as the page's export button. */
     public function mealCsv(Request $request)
     {
-        $from=$request->date('from') ?: now()->startOfMonth();
-        $to=$request->date('to') ?: now()->endOfMonth();
+        $request->query->set('export','csv');
 
-        $events=Event::withCount(['registrations','attendanceRecords'])
-            ->whereBetween('starts_at',[$from->copy()->startOfDay(),$to->copy()->endOfDay()])
-            ->orderBy('starts_at')
-            ->get();
-
-        return response()->streamDownload(function() use($events){
-            $out=fopen('php://output','w');
-            \App\Support\SafeCsv::put($out,[
-                'Event','Type','Date','Registered','Attended','Attendance Rate %',
-                'Feedback Responses','Overall Rating','Relevance Rating','Recommend Rating'
-            ]);
-
-            foreach($events as $event){
-                $attended=$event->attendanceRecords()
-                    ->whereIn('attendance_status',['present','late'])
-                    ->count();
-
-                $feedback=EventFeedbackResponse::where('event_id',$event->id)->get();
-
-                \App\Support\SafeCsv::put($out,[
-                    $event->title,
-                    $event->event_type,
-                    $event->starts_at->format('Y-m-d'),
-                    $event->registrations_count,
-                    $attended,
-                    $event->registrations_count>0 ? round(($attended/$event->registrations_count)*100,1) : 0,
-                    $feedback->count(),
-                    round((float)$feedback->avg('overall_rating'),2),
-                    round((float)$feedback->avg('relevance_rating'),2),
-                    round((float)$feedback->avg('recommend_rating'),2),
-                ]);
-            }
-
-            fclose($out);
-        },'event-meal-report-'.$from->format('Ymd').'-'.$to->format('Ymd').'.csv',[
-            'Content-Type'=>'text/csv',
-        ]);
+        return $this->mealReport($request);
     }
 }

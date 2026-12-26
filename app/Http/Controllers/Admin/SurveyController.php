@@ -315,6 +315,7 @@ class SurveyController extends Controller
             );
 
             $columns=[
+                'Response ID'=>'id',
                 'Respondent'=>fn($r)=>$r->user?->name ?? 'Anonymous',
                 'Email'=>'user.email',
                 'Status'=>fn($r)=>ucfirst((string)$r->status),
@@ -322,7 +323,7 @@ class SurveyController extends Controller
             ];
             foreach($survey->questions as $question){
                 if(in_array($question->question_type,['heading','description'],true)) continue;
-                $columns[Str::limit('Q'.$question->id.' '.$question->question_text,80)]=function($r) use($question){
+                $columns['Q'.$question->id.' '.$question->question_text]=function($r) use($question){
                     $a=$r->answers->firstWhere('survey_question_id',$question->id);
                     return $a ? ($a->answer_text ?? implode(', ',(array)($a->answer_json ?? []))) : '';
                 };
@@ -351,57 +352,11 @@ class SurveyController extends Controller
         return view('admin.surveys.responses',compact('survey','responses','stats'));
     }
 
-    public function exportCsv(Survey $survey)
+    /** Older download address: the same CSV as the page's export button. */
+    public function exportCsv(Request $request, Survey $survey)
     {
-        abort_unless(
-            auth()->user()->isSuperAdmin()
-            || auth()->user()->hasPermission('survey_responses.export'),
-            403
-        );
+        $request->query->set('export','csv');
 
-        $survey->load('questions');
-
-        $filename=Str::slug($survey->title).'-responses-'.now()->format('Ymd-His').'.csv';
-
-        return response()->streamDownload(function() use($survey) {
-            $handle=fopen('php://output','w');
-            fwrite($handle,"\xEF\xBB\xBF");
-
-            $headers=['response_id','participant_name','participant_email','status','submitted_at'];
-
-            foreach($survey->questions as $q) {
-                $headers[]='Q'.$q->id.' '.$q->question_text;
-            }
-
-            \App\Support\SafeCsv::put($handle,$headers);
-
-            $survey->responses()
-                ->with(['user','answers'])
-                ->orderBy('id')
-                ->chunkById(200,function($responses) use($handle,$survey) {
-                    foreach($responses as $response) {
-                        $answers=$response->answers->keyBy('survey_question_id');
-
-                        $row=[
-                            $response->id,
-                            $response->user?->name ?? 'Anonymous',
-                            $response->user?->email ?? '',
-                            $response->status,
-                            optional($response->submitted_at)->format('Y-m-d H:i:s'),
-                        ];
-
-                        foreach($survey->questions as $q) {
-                            $a=$answers->get($q->id);
-                            $row[]=$a
-                                ? ($a->answer_text ?? implode(', ',$a->answer_json ?? []))
-                                : '';
-                        }
-
-                        \App\Support\SafeCsv::put($handle,$row);
-                    }
-                });
-
-            fclose($handle);
-        },$filename,['Content-Type'=>'text/csv; charset=UTF-8']);
+        return $this->responses($request,$survey);
     }
 }

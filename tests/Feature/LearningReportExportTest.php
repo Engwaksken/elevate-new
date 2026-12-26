@@ -55,7 +55,7 @@ class LearningReportExportTest extends TestCase
         $this->assertStringContainsString('text/csv', $response->headers->get('Content-Type'));
         $this->assertStringContainsString('attachment;', $response->headers->get('Content-Disposition'));
         $csv = $response->streamedContent();
-        $header = str_getcsv(strtok($csv, "\r\n"));
+        $header = str_getcsv(substr(strtok($csv, "\r\n"), strlen("\xEF\xBB\xBF")));
         $this->assertSame([
             'Course', 'Programme ID', 'Branch ID', 'Enrolments', 'Completed', 'In progress',
             'Completion rate (%)', 'Average progress (%)',

@@ -210,4 +210,38 @@ class TableExportTest extends TestCase
         $this->get(route('admin.branches.index', ['export_columns' => 'list']))->assertOk()
             ->assertSee('Columns to export')->assertDontSee('export_columns=list', false);
     }
+
+    public function test_the_report_pages_offer_the_column_list_for_csv_and_pdf(): void
+    {
+        $this->actingAs($this->admin());
+        $participant = User::factory()->create(['name' => 'Amina Learner', 'user_type' => 'participant']);
+        $question = str_repeat('How did the training change the way you run your business? ', 3).'Explain.';
+        $survey = \App\Models\Survey::create(['title' => 'Exit survey', 'slug' => 'exit', 'access_type' => 'authenticated', 'status' => 'published']);
+        $q = $survey->questions()->create(['question_text' => $question, 'question_type' => 'long_text', 'position' => 1]);
+        $reply = $survey->responses()->create(['user_id' => $participant->id, 'status' => 'submitted', 'submitted_at' => now()]);
+        $reply->answers()->create(['survey_question_id' => $q->id, 'answer_text' => 'It grew']);
+        \App\Models\Event::create(['title' => 'Career Fair', 'event_type' => 'career_fair', 'starts_at' => now(), 'delivery_mode' => 'physical']);
+
+        // page, address the page exports from, older CSV address, PDF address, a column
+        foreach ([
+            [route('admin.course-attendance-report.index'), null, route('admin.course-attendance-report.csv'), 'Participant'],
+            [route('admin.events.meal-report'), null, route('admin.events.meal-report.csv'), 'Event'],
+            [route('admin.surveys.responses', $survey), null, route('admin.surveys.responses.csv', $survey), 'Q'.$q->id.' '.$question],
+            [route('admin.learning-reports.index'), route('admin.learning-reports.pdf'), route('admin.learning-reports.csv'), 'Course'],
+        ] as [$page, $pdf, $csv, $column]) {
+            $this->get($page)->assertOk()->assertSee('Columns to export')->assertSee('data-export-link', false);
+
+            $columns = $this->get($csv.'?export_columns=list')->assertOk()->json('columns');
+            $this->assertContains($column, array_column($columns, 'label'), $page);
+            // CSV and PDF offer the same columns, so one choice fits both.
+            $this->assertSame($columns, $this->get(($pdf ?? $page).'?export=pdf&export_columns=list')->assertOk()->json('columns'));
+
+            $key = TableExport::columnKey($column);
+            $lines = explode("\n", trim(substr($this->get("{$csv}?export_columns={$key}")->assertOk()->streamedContent(), 3)));
+            $this->assertSame([$column], str_getcsv($lines[0]));
+            $this->assertStringStartsWith('%PDF', $this->get(($pdf ?? $page)."?export=pdf&export_columns={$key}")->assertOk()->getContent());
+        }
+        $this->assertStringContainsString('It grew', $this->get(route('admin.surveys.responses.csv', $survey))->streamedContent());
+        $this->assertStringContainsString('Career Fair', $this->get(route('admin.events.meal-report.csv'))->streamedContent());
+    }
 }

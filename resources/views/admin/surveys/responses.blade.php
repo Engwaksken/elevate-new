@@ -9,10 +9,7 @@
     </div>
     <div class="admin-page-actions">
         @if(auth()->user()->isSuperAdmin() || auth()->user()->hasPermission('survey_responses.export'))
-            <a href="{{route('admin.surveys.responses.csv',$survey)}}" class="btn btn-outline">
-                <i class="fas fa-file-csv"></i> Export CSV
-            </a>
-            <x-export-buttons :formats="['pdf']" size="md" />
+            <x-export-buttons size="md" />
         @endif
         <a href="{{route('admin.surveys.builder',$survey)}}" class="btn btn-outline">Builder</a>
     </div>

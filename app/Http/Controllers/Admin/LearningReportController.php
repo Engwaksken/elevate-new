@@ -10,7 +10,7 @@ use App\Models\Programme;
 use App\Models\Branch;
 use App\Support\Export\TableExport;
 use App\Support\Export\TableExporter;
-use Symfony\Component\HttpFoundation\StreamedResponse;
+use Symfony\Component\HttpFoundation\Response;
 
 class LearningReportController extends Controller
 {
@@ -29,21 +29,17 @@ class LearningReportController extends Controller
         ]);
     }
 
-    public function csv(LearningReportRequest $request): StreamedResponse
+    public function csv(LearningReportRequest $request): Response
     {
-        $rows = $this->rows($request);
-
-        return response()->streamDownload(function () use ($rows): void {
-            $output = fopen('php://output', 'w');
-            \App\Support\SafeCsv::put($output, ['Course', 'Programme ID', 'Branch ID', 'Enrolments', 'Completed', 'In progress', 'Completion rate (%)', 'Average progress (%)']);
-            foreach ($rows as $row) {
-                \App\Support\SafeCsv::put($output, array_values($row));
-            }
-            fclose($output);
-        }, 'learning-report-' . now()->format('Ymd_His') . '.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+        return app(TableExporter::class)->download($this->table($request), 'csv');
     }
 
-    public function pdf(LearningReportRequest $request)
+    public function pdf(LearningReportRequest $request): Response
+    {
+        return app(TableExporter::class)->download($this->table($request), 'pdf');
+    }
+
+    private function table(LearningReportRequest $request): TableExport
     {
         $columns = [];
         foreach ([
@@ -59,19 +55,16 @@ class LearningReportController extends Controller
             $columns[$label] = $key;
         }
 
-        // Rendered through the shared branded export template.
-        return app(TableExporter::class)->pdf(
-            TableExport::make('Learning report')
-                ->columns($columns)
-                ->source($this->rows($request))
-                ->filters([
-                    'From' => $request->validated('from'),
-                    'To' => $request->validated('to'),
-                    'Course' => $request->filled('course_id') ? Course::find($request->validated('course_id'))?->title : null,
-                    'Programme' => $request->filled('programme_id') ? Programme::find($request->validated('programme_id'))?->name : null,
-                    'Branch' => $request->filled('branch_id') ? Branch::find($request->validated('branch_id'))?->name : null,
-                ])
-        );
+        return TableExport::make('Learning report')
+            ->columns($columns)
+            ->source($this->rows($request))
+            ->filters([
+                'From' => $request->validated('from'),
+                'To' => $request->validated('to'),
+                'Course' => $request->filled('course_id') ? Course::find($request->validated('course_id'))?->title : null,
+                'Programme' => $request->filled('programme_id') ? Programme::find($request->validated('programme_id'))?->name : null,
+                'Branch' => $request->filled('branch_id') ? Branch::find($request->validated('branch_id'))?->name : null,
+            ]);
     }
 
     private function rows(LearningReportRequest $request): array

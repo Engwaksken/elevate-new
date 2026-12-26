@@ -5,7 +5,7 @@
 <div class="admin-page-header">
     <div><span class="admin-eyebrow">Reports</span><h1>Learning Report</h1><p>Review enrolments, completion and learning progress by course.</p></div>
     @if(auth()->user()->hasPermission('reports.view'))
-    <div class="admin-page-actions"><a class="btn btn-outline" href="{{ $csvUrl }}"><i class="fas fa-file-csv"></i> Export CSV</a><a class="btn btn-primary" href="{{ $pdfUrl }}"><i class="fas fa-file-pdf"></i> Export PDF</a></div>
+    <div class="admin-page-actions"><div class="eh-export-buttons" style="display:inline-flex;gap:6px;flex-wrap:wrap;align-items:center" role="group" aria-label="Export" data-export-group><a class="btn btn-outline" data-export-link href="{{ $csvUrl }}"><i class="fas fa-file-csv"></i> Export CSV</a><a class="btn btn-outline" data-export-link href="{{ $pdfUrl }}"><i class="fas fa-file-pdf"></i> Export PDF</a><x-export-columns :url="$csvUrl" button="btn btn-outline" /></div></div>
     @endif
 </div>
 

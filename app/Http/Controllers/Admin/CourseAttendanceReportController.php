@@ -79,63 +79,12 @@ class CourseAttendanceReportController extends Controller
         ]);
     }
 
+    /** Older download address: the same CSV as the page's export button. */
     public function csv(Request $request)
     {
-        $sessions=AttendanceSession::query();
+        $request->query->set('export','csv');
 
-        if($request->filled('course_id')){
-            $sessions->where('course_id',$request->integer('course_id'));
-        }
-
-        if($request->filled('cohort_id')){
-            $sessions->where('cohort_id',$request->integer('cohort_id'));
-        }
-
-        if($request->filled('from')){
-            $sessions->whereDate('session_date','>=',$request->date('from'));
-        }
-
-        if($request->filled('to')){
-            $sessions->whereDate('session_date','<=',$request->date('to'));
-        }
-
-        $sessionIds=$sessions->pluck('id');
-
-        $query=AttendanceRecord::whereIn('attendance_session_id',$sessionIds)
-            ->with(['session','user']);
-
-        if($status=$request->get('status')){
-            $query->where('status',$status);
-        }
-
-        if($search=trim((string)$request->get('search'))){
-            $query->whereHas('user',fn($q)=>$q->where('name','like',"%{$search}%")
-                ->orWhere('email','like',"%{$search}%"));
-        }
-
-        $records=$query->orderBy('attendance_session_id')->orderBy('user_id')->get();
-
-        return response()->streamDownload(function() use($records){
-            $out=fopen('php://output','w');
-            \App\Support\SafeCsv::put($out,['Date','Session','Course ID','Cohort ID','Participant','Email','Status','Remarks']);
-
-            foreach($records as $record){
-                \App\Support\SafeCsv::put($out,[
-                    optional($record->session?->session_date)->format('Y-m-d'),
-                    $record->session?->title,
-                    $record->session?->course_id,
-                    $record->session?->cohort_id,
-                    $record->user?->name,
-                    $record->user?->email,
-                    $record->status,
-                    $record->remarks,
-                ]);
-            }
-
-            fclose($out);
-        },'course-attendance-report-'.now()->format('Ymd_His').'.csv',[
-            'Content-Type'=>'text/csv',
-        ]);
+        return $this->index($request);
     }
 
     public function participant(Request $request)
