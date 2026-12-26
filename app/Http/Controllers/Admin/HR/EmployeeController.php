@@ -73,6 +73,7 @@ class EmployeeController extends Controller
                 'Employee No.'=>'employee_number',
                 'Gender'=>fn($e)=>PersonalDetails::genderLabel($e->user?->profile,''),
                 ...($canSeeDisability ? [
+                    'Date of birth'=>fn($e)=>PersonalDetails::birthDateLabel($e->user?->profile,''),
                     'PWD'=>fn($e)=>$e->user?->profile?->is_pwd ? 'Yes' : 'No',
                     'Type of impairment'=>fn($e)=>PersonalDetails::impairmentsLabel($e->user?->profile),
                 ] : []),
@@ -124,7 +125,7 @@ class EmployeeController extends Controller
 
     public function store(Request $request, HrComplianceService $compliance, AuditService $audit)
     {
-        $details=PersonalDetails::validated($request,User::find($request->input('user_id'))?->profile);
+        $details=PersonalDetails::validated($request,User::find($request->input('user_id'))?->profile)+PersonalDetails::birthDate($request);
         $data=$this->validated($request);
         $data['employee_number']=$data['employee_number'] ?? EmployeeNumber::next();
         $employee=Employee::create($data);
@@ -142,7 +143,7 @@ class EmployeeController extends Controller
         $old=$employee->toArray();
         // A record always stays with its own account.
         $request->merge(['user_id'=>$employee->user_id]);
-        $details=PersonalDetails::validated($request,$employee->user?->profile);
+        $details=PersonalDetails::validated($request,$employee->user?->profile)+PersonalDetails::birthDate($request);
         $employee->update($this->validated($request,$employee));
         if($employee->user) PersonalDetails::save($employee->user,$details);
         \App\Support\RoleJobTitles::fillBlank($employee->fresh());

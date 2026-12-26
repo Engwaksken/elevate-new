@@ -3,7 +3,7 @@
     $modalId = 'editEmployee'.$employee->id;
     $employeeFormTabs = [
         'job' => ['label' => 'Job', 'icon' => 'fa-id-badge', 'fields' => ['employee_number', 'status', 'department_id', 'position_id', 'new_position_title', 'supervisor_user_id', 'employment_type']],
-        'personal' => ['label' => 'Gender & Disability', 'icon' => 'fa-person', 'fields' => \App\Support\PersonalDetails::FIELDS],
+        'personal' => ['label' => 'Personal', 'icon' => 'fa-person', 'fields' => ['date_of_birth', ...\App\Support\PersonalDetails::FIELDS]],
         'terms' => ['label' => 'Dates & Location', 'icon' => 'fa-calendar-days', 'fields' => ['work_location', 'work_location_other', 'start_date', 'probation_end_date']],
         'emergency' => ['label' => 'Emergency Contact', 'icon' => 'fa-phone', 'fields' => ['emergency_contact_name', 'emergency_contact_phone']],
     ];
@@ -24,6 +24,7 @@
             @include('admin.hr.partials.employment-fields', ['employee' => $employee, 'positions' => $positions, 'id' => $modalId])
         </div></x-form-tab>
         <x-form-tab name="personal"><div class="modal-grid">
+            <div class="form-group"><label for="{{ $modalId }}-dob">Date of birth</label><input id="{{ $modalId }}-dob" type="date" name="date_of_birth" max="{{ now()->subDay()->format('Y-m-d') }}" value="{{ old('_employee_form') === (string) $employee->id ? old('date_of_birth') : $employee->user?->profile?->date_of_birth?->format('Y-m-d') }}"></div>
             @include('partials.personal-details-fields', ['profile' => $employee->user?->profile, 'id' => $modalId, 'useOld' => old('_employee_form') === (string) $employee->id])
         </div></x-form-tab>
         <x-form-tab name="terms"><div class="modal-grid">

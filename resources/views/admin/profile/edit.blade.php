@@ -53,6 +53,12 @@
                 <label for="profileEmail">Email Address *</label>
                 <input id="profileEmail" type="email" name="email" value="{{ old('email',$user->email) }}" required placeholder="name@example.com">
             </div>
+            <div class="form-group">
+                <label for="profileBirthDate">Date of Birth</label>
+                <x-date-parts id="profileBirthDate" name="date_of_birth" label="Date of birth" :value="$user->profile?->date_of_birth" :max-year="now()->year - 10" />
+                @error('date_of_birth')<small class="form-hint" style="color:#b42318">{{ $message }}</small>@enderror
+                <small class="form-hint">Seen only by HR and leads who manage staff records. Used to wish you a happy birthday.</small>
+            </div>
         </div>
         <div class="eh-form-actions">
             <button class="btn btn-primary"><i class="fas fa-floppy-disk"></i> Save Profile</button>

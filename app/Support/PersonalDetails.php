@@ -92,7 +92,31 @@ final class PersonalDetails
         return $details + ['disability_types' => $types ?: null, 'disability_other' => $other ?: null];
     }
 
-    /** Save the details on the person's profile. The audit trail notes the change without the disability details. */
+    /**
+     * Date of birth from an HR form or My Profile; empty when the form has no such field.
+     * Pages show the date itself, never an age.
+     *
+     * @return array{date_of_birth?: ?string}
+     */
+    public static function birthDate(Request $request): array
+    {
+        DateParts::merge($request, 'date_of_birth');
+        if (! $request->has('date_of_birth')) {
+            return [];
+        }
+
+        return ['date_of_birth' => $request->validate(
+            ['date_of_birth' => ['nullable', 'date', 'after:1900-01-01', 'before:today']],
+            ['date_of_birth.date' => 'Choose a day, month and year that make a real date of birth.']
+        )['date_of_birth'] ?? null];
+    }
+
+    public static function birthDateLabel(?Profile $profile, string $blank = 'Not recorded'): string
+    {
+        return $profile?->date_of_birth?->format('d M Y') ?? $blank;
+    }
+
+    /** Save the details on the person's profile. The audit trail notes the change without the date of birth or disability details. */
     public static function save(User $user, array $details): void
     {
         if ($details === []) {
@@ -112,7 +136,7 @@ final class PersonalDetails
         if ($changed->isNotEmpty()) {
             app(AuditService::class)->log('users', 'personal_details_updated', $user,
                 ['gender' => $old?->gender],
-                ['gender' => $profile->gender, 'disability_details_changed' => $changed->reject(fn ($key) => $key === 'gender')->isNotEmpty()]);
+                ['gender' => $profile->gender, 'date_of_birth_changed' => $changed->contains('date_of_birth'), 'disability_details_changed' => $changed->diff(['gender', 'date_of_birth'])->isNotEmpty()]);
         }
     }
 

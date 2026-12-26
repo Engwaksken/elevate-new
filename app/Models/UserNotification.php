@@ -59,6 +59,9 @@ class UserNotification extends Model
         return match ($this->type) {
             'account_admin_notice' => 'Announcement',
             'esign' => 'E-signature',
+            'greeting_birthday' => 'Birthday',
+            'greeting_holiday' => 'Public holiday',
+            'greeting_special' => 'Special day',
             'hr_policy_shared' => 'HR policy',
             'hr_policy_signed' => 'HR policy',
             'hr_policy_reviewed' => 'HR policy',
@@ -74,7 +77,7 @@ class UserNotification extends Model
     public function icon(): string
     {
         foreach ([
-            'account_admin_notice' => 'fa-bullhorn', 'task' => 'fa-list-check', 'leave' => 'fa-umbrella-beach', 'appraisal' => 'fa-chart-line',
+            'greeting_birthday' => 'fa-cake-candles', 'greeting' => 'fa-star', 'account_admin_notice' => 'fa-bullhorn', 'task' => 'fa-list-check', 'leave' => 'fa-umbrella-beach', 'appraisal' => 'fa-chart-line',
             'performance' => 'fa-chart-line', 'procurement' => 'fa-cart-shopping', 'finance' => 'fa-coins', 'payment' => 'fa-coins', 'payroll' => 'fa-coins',
             'concept' => 'fa-file-lines', 'esign' => 'fa-file-signature', 'document' => 'fa-folder-open', 'hr_' => 'fa-id-card', 'contract' => 'fa-file-contract',
             'it_support' => 'fa-life-ring', 'chat' => 'fa-comments', 'certificate' => 'fa-award', 'event' => 'fa-calendar-day', 'appointment' => 'fa-calendar-check',

@@ -1340,6 +1340,14 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff'])->group(fun
         Route::get('/{meeting}/minutes.pdf', 'pdf')->whereNumber('meeting')->name('pdf');
         Route::get('/{meeting}/file', 'file')->whereNumber('meeting')->name('file');
     });
+    // HR, the Communications Lead and administrators (App\Support\GreetingAccess, checked in the controller).
+    Route::controller(\App\Http\Controllers\Admin\GreetingMessageController::class)->prefix('greetings')->name('greetings.')->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::post('/', 'store')->name('store');
+        Route::put('/{greeting}', 'update')->name('update');
+        Route::delete('/{greeting}', 'destroy')->name('destroy');
+        Route::post('/{greeting}/test', 'test')->middleware('throttle:10,1')->name('test');
+    });
     Route::get('/communications-dashboard', \App\Http\Controllers\Admin\CommunicationsDashboardController::class)->name('communications.dashboard');
     Route::get('/placement-dashboard', \App\Http\Controllers\Admin\PlacementDashboardController::class)->name('placement.dashboard');
     // Any member of staff reports a concern; only App\Support\SafeguardingAccess::handles opens the cases.

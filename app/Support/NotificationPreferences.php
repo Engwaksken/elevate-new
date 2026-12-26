@@ -32,6 +32,9 @@ class NotificationPreferences
         'reminders' => [
             'course_timetable_reminder', 'reminder',
         ],
+        'greetings' => [
+            'greeting',
+        ],
     ];
 
     public static function labels(): array
@@ -43,6 +46,7 @@ class NotificationPreferences
             'jobs' => 'Jobs and opportunities',
             'account' => 'Account and roles',
             'reminders' => 'Timetable and career step reminders',
+            'greetings' => 'Birthday, holiday and special-day messages',
         ];
     }
 

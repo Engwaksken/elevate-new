@@ -48,3 +48,6 @@ Schedule::command('meal:generate-reports')->dailyAt('06:00')->timezone('Africa/K
 
 // Working mornings: each staff member's top tasks, requests waiting on them and role priorities.
 Schedule::command('staff:daily-reminders')->weekdays()->at('07:30')->timezone('Africa/Kampala')->withoutOverlapping();
+
+// Birthday, public holiday and special-day messages: once per person, in batches through the day.
+Schedule::command('greetings:send')->everyFiveMinutes()->timezone('Africa/Kampala')->between('08:00', '20:00')->withoutOverlapping();

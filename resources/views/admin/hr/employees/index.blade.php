@@ -108,7 +108,7 @@ document.addEventListener('DOMContentLoaded', function () {
 @php
 $employeeFormTabs = [
     'employee' => ['label' => 'Employee', 'icon' => 'fa-id-badge', 'fields' => ['user_id', 'employee_number', 'status']],
-    'personal' => ['label' => 'Gender & Disability', 'icon' => 'fa-person', 'fields' => \App\Support\PersonalDetails::FIELDS],
+    'personal' => ['label' => 'Personal', 'icon' => 'fa-person', 'fields' => ['date_of_birth', ...\App\Support\PersonalDetails::FIELDS]],
     'placement' => ['label' => 'Placement', 'icon' => 'fa-sitemap', 'fields' => ['department_id', 'employment_type', 'position_id', 'new_position_title', 'supervisor_user_id', 'work_location']],
     'dates' => ['label' => 'Dates', 'icon' => 'fa-calendar-days', 'fields' => ['start_date', 'probation_end_date']],
 ];
@@ -121,6 +121,7 @@ $employeeFormTabs = [
 <div class="form-group"><label>Status *</label><select name="status">@foreach(['active','probation','on_leave','suspended'] as $s)<option value="{{ $s }}">{{ ucfirst(str_replace('_',' ',$s)) }}</option>@endforeach</select></div>
 </div></x-form-tab>
 <x-form-tab name="personal"><div class="modal-grid">
+<div class="form-group"><label for="create-employee-dob">Date of birth</label><input id="create-employee-dob" type="date" name="date_of_birth" max="{{ now()->subDay()->format('Y-m-d') }}" value="{{ old('_employee_form') === 'create' ? old('date_of_birth') : '' }}"></div>
 @include('partials.personal-details-fields', ['profile' => null, 'id' => 'create-employee', 'useOld' => old('_employee_form') === 'create'])
 </div></x-form-tab>
 <x-form-tab name="placement"><div class="modal-grid">

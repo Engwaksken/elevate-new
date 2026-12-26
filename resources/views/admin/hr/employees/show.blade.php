@@ -38,6 +38,7 @@
             <dt>Phone</dt><dd>{{ $user?->phone ?? '-' }}</dd>
             <dt>Gender</dt><dd>{{ \App\Support\PersonalDetails::genderLabel($user?->profile) }}</dd>
             @if($canManageEmployees)
+            <dt>Date of birth</dt><dd>{{ \App\Support\PersonalDetails::birthDateLabel($user?->profile) }}</dd>
             <dt>PWD</dt><dd>{{ $user?->profile?->is_pwd ? 'Yes' : 'No' }}</dd>
             @if($user?->profile?->is_pwd)<dt>Impairment</dt><dd>{{ \App\Support\PersonalDetails::impairmentsLabel($user->profile) ?: 'Type not recorded' }}</dd>@endif
             @endif

@@ -8,6 +8,7 @@
         ['admin.hr.compliance.index', 'Documents & Compliance', 'fa-folder-open', ['admin.hr.compliance.*']],
         ['admin.hr.leave.index', 'Leave', 'fa-calendar-minus', ['admin.hr.leave.*']],
         ['admin.hr.leave-settings.index', 'Leave Settings', 'fa-sliders', ['admin.hr.leave-settings.*'], true],
+        ['admin.greetings.index', 'Birthday & Holiday Messages', 'fa-cake-candles', ['admin.greetings.*'], true],
         ['admin.hr.appraisals.index', 'Appraisals', 'fa-clipboard-check', ['admin.hr.appraisals.*']],
         ['admin.payroll.index', 'Payroll', 'fa-money-check-dollar', ['admin.payroll.*']],
         ['admin.hr.exits.index', 'Exits', 'fa-door-open', ['admin.hr.exits.*']],

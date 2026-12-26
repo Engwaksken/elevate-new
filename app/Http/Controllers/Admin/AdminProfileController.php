@@ -57,7 +57,10 @@ class AdminProfileController extends Controller
             ],
         ]);
 
+        $birthDate=\App\Support\PersonalDetails::birthDate($request);
+
         $user->update($data);
+        \App\Support\PersonalDetails::save($user,$birthDate);
 
         return back()->with('success','Profile updated.');
     }

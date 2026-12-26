@@ -72,6 +72,7 @@ class CommunicationsDashboardController extends Controller
             'links' => array_values(array_filter([
                 ['admin.cms.index', 'Website content', 'fa-globe'], ['admin.events.index', 'Events', 'fa-calendar-days'], ['admin.events.calendar', 'Events calendar', 'fa-calendar'],
                 ['admin.meal.stories.index', 'Success stories', 'fa-star'], ['admin.participant-feedback.index', 'Participant feedback', 'fa-comments'], ['admin.notifications.index', 'Send a notification', 'fa-bullhorn'],
+                ...(\App\Support\GreetingAccess::manages($request->user()) ? [['admin.greetings.index', 'Birthday & holiday messages', 'fa-cake-candles']] : []),
             ], fn ($l) => Route::has($l[0]))),
         ]);
     }
