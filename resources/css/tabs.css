@@ -1,6 +1,6 @@
 /*
- * One look for every row of tabs: a compact row on a white, ringed bar (so it stands
- * out from the patterned page background) that scrolls
+ * One look for every row of tabs: each tab is white with a ring (so it stands out
+ * from the patterned page background), in a compact row that scrolls
  * sideways on touch screens when it does not fit (resources/js/tab-rows.js fades the cut-off
  * edge and keeps the open tab in view). Loaded last; the repeated :root beats
  * the older per-page tab styles.
@@ -10,16 +10,16 @@
     flex-wrap:nowrap;
     align-items:stretch;
     justify-content:flex-start;
-    gap:2px;
+    gap:6px;
     width:auto;
     max-width:100%;
     min-width:0;
     margin:0 0 14px;
-    padding:4px;
-    border:1px solid #e3d3cb;
-    border-radius:10px;
-    background:#fff;
-    box-shadow:0 0 0 3px rgba(255,255,255,.85),0 2px 6px rgba(94,40,0,.08);
+    padding:2px;
+    border:0;
+    border-radius:0;
+    background:transparent;
+    box-shadow:none;
     list-style:none;
     overflow-x:auto;
     overflow-y:hidden;
@@ -42,10 +42,10 @@
     min-height:36px;
     margin:0;
     padding:6px 11px;
-    border:0;
-    border-radius:7px;
-    background:transparent;
-    box-shadow:none;
+    border:1px solid #dcc9c0;
+    border-radius:9px;
+    background:#fff;
+    box-shadow:0 1px 2px rgba(94,40,0,.08);
     color:#344054;
     font:inherit;
     font-size:.82rem;
@@ -58,25 +58,18 @@
     cursor:pointer;
 }
 :root:root :is(.admin-tab-nav,.admin-tabs,.eh-tab-nav,.eh-detail-tabs,.eh-profile-tabs,.appraisal-kra-tabs,.appraisal-admin-kra-tabs,.pa-tabs,.st-tabs,.es-tabs,.appt-tabs,.notification-tabs,.icm-tabs,.mc-tabs,.calendar-view-tabs) :is(a,button)>i{margin:0;color:inherit;font-size:.8rem;opacity:.75}
-:root:root :is(.admin-tab-nav,.admin-tabs,.eh-tab-nav,.eh-detail-tabs,.eh-profile-tabs,.appraisal-kra-tabs,.appraisal-admin-kra-tabs,.pa-tabs,.st-tabs,.es-tabs,.appt-tabs,.notification-tabs,.icm-tabs,.mc-tabs,.calendar-view-tabs) :is(a,button):hover{background:#faf5f5;color:#800000}
+:root:root :is(.admin-tab-nav,.admin-tabs,.eh-tab-nav,.eh-detail-tabs,.eh-profile-tabs,.appraisal-kra-tabs,.appraisal-admin-kra-tabs,.pa-tabs,.st-tabs,.es-tabs,.appt-tabs,.notification-tabs,.icm-tabs,.mc-tabs,.calendar-view-tabs) :is(a,button):hover{border-color:#b98080;background:#faf5f5;color:#800000}
 :root:root :is(.admin-tab-nav,.admin-tabs,.eh-tab-nav,.eh-detail-tabs,.eh-profile-tabs,.appraisal-kra-tabs,.appraisal-admin-kra-tabs,.pa-tabs,.st-tabs,.es-tabs,.appt-tabs,.notification-tabs,.icm-tabs,.mc-tabs,.calendar-view-tabs) :is(a,button):focus-visible{outline:2px solid #800000;outline-offset:-2px}
 
 /* Open tab */
 :root:root :is(.admin-tab-nav,.admin-tabs,.eh-tab-nav,.eh-detail-tabs,.eh-profile-tabs,.appraisal-kra-tabs,.appraisal-admin-kra-tabs,.pa-tabs,.st-tabs,.es-tabs,.appt-tabs,.notification-tabs,.icm-tabs,.mc-tabs,.calendar-view-tabs) :is(a,button):is(.active,.is-active,[aria-current="page"],[aria-selected="true"]){
+    border-color:#800000;
     background:#fbeeee;
+    box-shadow:inset 0 0 0 1px #800000;
     color:#800000;
     font-weight:700;
 }
-:root:root :is(.admin-tab-nav,.admin-tabs,.eh-tab-nav,.eh-detail-tabs,.eh-profile-tabs,.appraisal-kra-tabs,.appraisal-admin-kra-tabs,.pa-tabs,.st-tabs,.es-tabs,.appt-tabs,.notification-tabs,.icm-tabs,.mc-tabs,.calendar-view-tabs) :is(a,button):is(.active,.is-active,[aria-current="page"],[aria-selected="true"])::after{
-    content:"";
-    position:absolute;
-    right:8px;
-    bottom:0;
-    left:8px;
-    height:2px;
-    border-radius:2px 2px 0 0;
-    background:#800000;
-}
+:root:root :is(.admin-tab-nav,.admin-tabs,.eh-tab-nav,.eh-detail-tabs,.eh-profile-tabs,.appraisal-kra-tabs,.appraisal-admin-kra-tabs,.pa-tabs,.st-tabs,.es-tabs,.appt-tabs,.notification-tabs,.icm-tabs,.mc-tabs,.calendar-view-tabs) :is(a,button):is(.active,.is-active,[aria-current="page"],[aria-selected="true"])::after{content:none}
 
 /* Counts */
 :root:root :is(.appraisal-kra-tab,.appraisal-admin-kra-tab)>small,
@@ -97,7 +90,7 @@
 :root:root .appt-tabs a[aria-current="page"] .appt-count{background:#fbeaea;color:#800000}
 
 /* A tab holding a form mistake stays red (components/form-tabs). */
-:root:root .form-tabs__nav .form-tabs__tab.has-error{color:#b42318}
+:root:root .form-tabs__nav .form-tabs__tab.has-error{border-color:#b42318;color:#b42318}
 
 /* Content sits close under its tabs. */
 :root:root :is(.eh-tab-content,.admin-tab-content){padding-top:0}
