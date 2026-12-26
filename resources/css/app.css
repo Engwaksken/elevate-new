@@ -68,6 +68,7 @@
 @import './collapse-long.css';
 @import './notification-bell.css';
 @import './tabs.css';
+@import './ai-thinking.css';
 
 .eh-admin-topbar__icon-btn,
 .role-topbar__link,

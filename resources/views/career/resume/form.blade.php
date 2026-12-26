@@ -40,7 +40,7 @@
     </div>
 @endif
 @if($resume->exists)
-    <form id="ai-summary-form" method="POST" action="{{ route('career.resume.ai.summary', $resume) }}" hidden>@csrf</form>
+    <form id="ai-summary-form" method="POST" action="{{ route('career.resume.ai.summary', $resume) }}" data-ai-thinking="Writing your summary" hidden>@csrf</form>
 @endif
 
 <div class="career-workspace">
@@ -271,17 +271,17 @@
                         <tr>
                             <td><strong><i class="fas fa-wand-magic-sparkles" style="color:#800000;margin-right:6px"></i>Find out how to improve my resume</strong></td>
                             <td>You get up to five simple changes that would make the biggest difference, with example sentences.</td>
-                            <td class="table-actions"><form method="POST" action="{{ route('career.resume.ai.improve',$resume) }}">@csrf<button class="btn btn-primary btn-sm">Check it</button></form></td>
+                            <td class="table-actions"><form method="POST" action="{{ route('career.resume.ai.improve',$resume) }}" data-ai-thinking="Reading your resume">@csrf<button class="btn btn-primary btn-sm">Check it</button></form></td>
                         </tr>
                         <tr>
                             <td><strong><i class="fas fa-laptop" style="color:#800000;margin-right:6px"></i>Make sure it works for online applications</strong></td>
                             <td>Many employers use computer systems to read resumes. This checks that yours is easy for them to read.</td>
-                            <td class="table-actions"><form method="POST" action="{{ route('career.resume.ai.ats',$resume) }}">@csrf<button class="btn btn-primary btn-sm">Check it</button></form></td>
+                            <td class="table-actions"><form method="POST" action="{{ route('career.resume.ai.ats',$resume) }}" data-ai-thinking="Checking your resume">@csrf<button class="btn btn-primary btn-sm">Check it</button></form></td>
                         </tr>
                         </tbody>
                     </table></div>
 
-                    <form method="POST" action="{{ route('career.resume.ai.tailor',$resume) }}" class="spacing-top">@csrf
+                    <form method="POST" action="{{ route('career.resume.ai.tailor',$resume) }}" data-ai-thinking="Comparing your resume with the job" class="spacing-top">@csrf
                         <div class="form-group">
                             <label for="tailor-job">See how well I match a job <span class="required">*</span></label>
                             <textarea id="tailor-job" name="job_description" rows="5" required placeholder="Copy the job advert from the website or email and paste it here..."></textarea>

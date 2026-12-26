@@ -464,7 +464,7 @@ document.addEventListener('DOMContentLoaded',()=>{
             data.delete('_method');
             const token=form.querySelector('input[name="_token"]')?.value;
             testResult.className='ai-test-result';
-            testResult.textContent='Testing…';
+            window.ehAiThinking(testResult,{label:'Asking the AI provider'});
             testBtn.disabled=true;
             try{
                 const res=await fetch(@json(route('admin.platform-settings.ai-test')),{

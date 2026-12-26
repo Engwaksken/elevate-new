@@ -278,7 +278,7 @@
                     .eh-ai-msg{padding:12px 14px;border-radius:14px;max-width:85%;line-height:1.5;white-space:pre-wrap}
                     .eh-ai-msg.user{align-self:flex-end;background:#800000;color:#fff;border-bottom-right-radius:4px}
                     .eh-ai-msg.assistant{align-self:flex-start;background:#f6f1ea;color:#101828;border-bottom-left-radius:4px}
-                    .eh-ai-msg.thinking{align-self:flex-start;background:#f6f1ea;color:#667085;font-style:italic}
+                    .eh-ai-msg.thinking{align-self:flex-start;background:#f6f1ea;color:#667085}
                     .eh-ai-turn{border:1px solid #eadede;border-radius:12px;background:#fff;flex:none}
                     .eh-ai-turn > summary{list-style:none;display:flex;align-items:center;gap:10px;padding:10px 14px;cursor:pointer;color:#101828}
                     .eh-ai-turn > summary::-webkit-details-marker{display:none}
@@ -588,9 +588,12 @@
         if (!message) return;
         error.textContent = '';
         var turn = startTurn(message, true);
-        var thinking = el('div', 'eh-ai-msg thinking', 'Thinking...');
+        var thinking = el('div', 'eh-ai-msg thinking', 'Thinking…');
         turn.querySelector('.eh-ai-turn-body').appendChild(thinking);
+        // A question sent from the dashboard runs before app.js has loaded; app.js then picks up the attribute.
+        if (window.ehAiThinking) window.ehAiThinking(thinking); else thinking.setAttribute('data-ai-thinking-box', '');
         scrollDown();
+        thinking.scrollIntoView({ block: 'nearest' }); // the chat can sit below the visible part of the page
         send.disabled = true;
 
         request('POST', form.dataset.endpoint, { message: message, history: history.slice(-8) }).then(function (data) {

@@ -60,7 +60,7 @@
 <div class="admin-panel">
     @if($canManage)
     <div class="hr-toolbar-forms">
-        <form method="POST" action="{{ route('admin.hr.recruitment.screen', $vacancy) }}">@csrf
+        <form method="POST" action="{{ route('admin.hr.recruitment.screen', $vacancy) }}" data-ai-thinking="Screening the applicants">@csrf
             <div>
                 <strong style="display:block;margin-bottom:4px"><i class="fas fa-robot" aria-hidden="true"></i> AI screening</strong>
                 <small class="admin-cell-hint">{{ $aiReady ? 'Uses the active AI provider (Settings > AI).' : 'No AI provider is active - rule-based scoring will be used.' }}</small>
@@ -85,7 +85,7 @@
         @endforeach
     </div>
 
-    <form method="POST" action="{{ route('admin.hr.recruitment.bulk', $vacancy) }}" id="bulkApplicants">@csrf
+    <form method="POST" action="{{ route('admin.hr.recruitment.bulk', $vacancy) }}" id="bulkApplicants" data-ai-thinking="Screening the applicants" data-ai-thinking-when="action=screen">@csrf
     @if($canManage)
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px">
         <label for="bulk-action" class="admin-cell-hint" style="display:inline">With selected:</label>
@@ -189,7 +189,7 @@
     <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:flex-start">
         <p style="margin:0;max-width:640px">Panel members score each question during the interview. The candidate's interview score is the weighted total as a percentage, averaged across the panel.</p>
         @if($canManage)
-        <form method="POST" action="{{ route('admin.hr.recruitment.questions.suggest', $vacancy) }}">@csrf<button class="btn btn-outline btn-sm"><i class="fas fa-wand-magic-sparkles" aria-hidden="true"></i> Suggest questions with AI</button></form>
+        <form method="POST" action="{{ route('admin.hr.recruitment.questions.suggest', $vacancy) }}" data-ai-thinking="Writing questions">@csrf<button class="btn btn-outline btn-sm"><i class="fas fa-wand-magic-sparkles" aria-hidden="true"></i> Suggest questions with AI</button></form>
         @endif
     </div>
     <div class="admin-table-wrap" style="margin-top:12px"><table class="admin-table">

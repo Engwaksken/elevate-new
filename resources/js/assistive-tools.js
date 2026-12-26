@@ -1,3 +1,5 @@
+import { showThinking } from './ai-thinking';
+
 const EH_A11Y_KEY='eh360_accessibility_preferences';
 
 const defaultPrefs={
@@ -133,6 +135,23 @@ function addChatMessage(role,text,links=[]){
     container.scrollTop=container.scrollHeight;
 }
 
+/* Moving dots and "Thinking…" in the chat; returns a function that takes them away. */
+function showChatThinking(){
+    const container=document.querySelector('[data-chat-messages]');
+    if(!container) return ()=>{};
+
+    const wrapper=document.createElement('div');
+    wrapper.className='eh-chat-message bot';
+    const bubble=document.createElement('div');
+    bubble.className='eh-chat-bubble';
+    wrapper.appendChild(bubble);
+    container.appendChild(wrapper);
+    showThinking(bubble);
+    container.scrollTop=container.scrollHeight;
+
+    return ()=>wrapper.remove();
+}
+
 function setChatBusy(busy){
     const form=document.querySelector('[data-chat-form]');
     if(!form) return;
@@ -232,6 +251,7 @@ document.addEventListener('DOMContentLoaded',()=>{
         addChatMessage('user',message);
         textarea.value='';
         setChatBusy(true);
+        const stopThinking=showChatThinking();
 
         try{
             const response=await fetch(form.action,{
@@ -249,8 +269,10 @@ document.addEventListener('DOMContentLoaded',()=>{
                 throw new Error(data?.message || 'Unable to send message.');
             }
 
+            stopThinking();
             addChatMessage('bot',data.message || 'I could not find an answer for that.',data.links || []);
         }catch(error){
+            stopThinking();
             const serverMessage=error?.message && error.message!=='Failed to fetch' ? error.message : '';
             addChatMessage('bot',serverMessage || 'The assistant is temporarily unavailable. Please try again in a moment. You can still use the Accessibility button and the main navigation.');
         }finally{

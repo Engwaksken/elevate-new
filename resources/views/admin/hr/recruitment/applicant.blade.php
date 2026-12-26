@@ -27,7 +27,7 @@
     <div class="admin-page-actions">
         @if($applicant->cv_path)<a href="{{ route('admin.hr.recruitment.applicant.cv', $applicant) }}" class="btn btn-outline"><i class="fas fa-file-arrow-down" aria-hidden="true"></i> Download CV</a>@endif
         @if($canManage)
-            <form method="POST" action="{{ route('admin.hr.recruitment.applicant.screen', $applicant) }}">@csrf<button class="btn btn-outline"><i class="fas fa-robot" aria-hidden="true"></i> {{ $applicant->ai_screened_at ? 'Re-screen' : 'Screen' }} with AI</button></form>
+            <form method="POST" action="{{ route('admin.hr.recruitment.applicant.screen', $applicant) }}" data-ai-thinking="Reading the application">@csrf<button class="btn btn-outline"><i class="fas fa-robot" aria-hidden="true"></i> {{ $applicant->ai_screened_at ? 'Re-screen' : 'Screen' }} with AI</button></form>
         @endif
     </div>
 </div>

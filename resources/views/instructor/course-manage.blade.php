@@ -564,7 +564,7 @@ document.addEventListener('DOMContentLoaded', function () {
         </form>
     @endif
     <div style="display:flex;gap:8px;margin:12px 0;flex-wrap:wrap">
-        <form method="POST" action="{{ route('instructor.courses.submissions.ai-mark', $course) }}" data-ai-selection-form>@csrf<button class="btn btn-outline"><i class="fas fa-wand-magic-sparkles"></i> AI mark selected</button></form>
+        <form method="POST" action="{{ route('instructor.courses.submissions.ai-mark', $course) }}" data-ai-thinking="Marking the selected work" data-ai-selection-form>@csrf<button class="btn btn-outline"><i class="fas fa-wand-magic-sparkles"></i> AI mark selected</button></form>
         <form method="POST" action="{{ route('instructor.courses.submissions.ai-approve', $course) }}" data-ai-selection-form>@csrf<button class="btn btn-primary"><i class="fas fa-check-double"></i> Approve selected AI marks</button></form>
     </div>
     @if($pendingExtensionCount > 0)

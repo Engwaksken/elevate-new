@@ -220,7 +220,7 @@
                                     <td class="table-actions"><div class="action-group">
                                         <a class="btn btn-primary btn-sm" href="{{ route('career.cover-letter.download',$letter) }}"><i class="fas fa-file-pdf"></i> PDF</a>
                                         <button type="button" class="btn btn-outline btn-sm" data-document-share="{{ route('career.documents.share',['type'=>'cover-letter','id'=>$letter->id]) }}"><i class="fas fa-share-nodes"></i> Share</button>
-                                        <form method="POST" action="{{ route('career.cover-letter.ai.improve',$letter) }}">@csrf<button class="btn btn-outline btn-sm" title="AI rewrites your letter in clear, natural language. You choose whether to use it."><i class="fas fa-wand-magic-sparkles"></i> Improve with AI</button></form>
+                                        <form method="POST" action="{{ route('career.cover-letter.ai.improve',$letter) }}" data-ai-thinking="Improving your letter">@csrf<button class="btn btn-outline btn-sm" title="AI rewrites your letter in clear, natural language. You choose whether to use it."><i class="fas fa-wand-magic-sparkles"></i> Improve with AI</button></form>
                                         <button type="button" class="btn btn-outline btn-sm" data-modal-open="cover-letter-edit-{{ $letter->id }}"><i class="fas fa-pen"></i> Edit</button>
                                         <form method="POST" action="{{ route('career.cover-letter.destroy',$letter) }}" onsubmit="return confirm('Delete this cover letter?')">@csrf @method('DELETE')<button class="btn btn-danger btn-sm"><i class="fas fa-trash"></i> Delete</button></form>
                                     </div></td>
@@ -267,7 +267,7 @@
                                     <li>Add the employer and paste the job advert if you have them. This makes the letter better, but you can skip it.</li>
                                     <li>Click "Write my cover letter". It appears in the Cover Letters tab, where you can improve, edit or download it.</li>
                                 </ol>
-                                <form method="POST" action="{{ route('career.cover-letter.generate') }}">@csrf
+                                <form method="POST" action="{{ route('career.cover-letter.generate') }}" data-ai-thinking="Writing your cover letter">@csrf
                                     <div class="form-grid">
                                         <div class="form-group"><label for="gen-resume">Which resume? <span class="required">*</span></label><select id="gen-resume" name="resume_id" required>@foreach($resumes as $resume)<option value="{{ $resume->id }}">{{ $resume->title }}</option>@endforeach</select></div>
                                         <div class="form-group"><label for="gen-job">Job title <span class="required">*</span></label><input id="gen-job" name="job_title" required placeholder="For example: Program Officer"></div>

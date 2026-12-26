@@ -27,7 +27,7 @@
     "src": "node_modules/pdfjs-dist/legacy/build/pdf.worker.min.mjs"
   },
   "resources/css/app.css": {
-    "file": "assets/app-D2wjfuAJ.css",
+    "file": "assets/app-BjOsHmmf.css",
     "src": "resources/css/app.css",
     "isEntry": true,
     "name": "app",
@@ -36,7 +36,7 @@
     ]
   },
   "resources/js/app.js": {
-    "file": "assets/app-BtCBFRdM.js",
+    "file": "assets/app-UOCPCSBg.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true

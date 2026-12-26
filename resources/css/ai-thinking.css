@@ -1,0 +1,14 @@
+/* "Thinking…" while AI prepares an answer (resources/js/ai-thinking.js) */
+.eh-thinking{display:inline-flex;align-items:center;gap:9px;color:#475467;font-style:normal}
+.eh-thinking small{color:#667085;font-size:.8em;font-variant-numeric:tabular-nums}
+.eh-thinking-dots{display:inline-flex;flex:none;gap:4px}
+.eh-thinking-dots i{width:7px;height:7px;border-radius:50%;background:#800000;animation:eh-thinking 1.2s infinite ease-in-out}
+.eh-thinking-dots i:nth-child(2){animation-delay:.16s}
+.eh-thinking-dots i:nth-child(3){animation-delay:.32s}
+@keyframes eh-thinking{0%,70%,100%{opacity:.3;transform:translateY(0)}35%{opacity:1;transform:translateY(-4px)}}
+.eh-thinking-cover{position:fixed;inset:0;z-index:4000;display:grid;place-items:center;padding:20px;background:rgba(16,24,40,.45)}
+.eh-thinking-card{width:min(420px,100%);padding:24px;border-radius:16px;background:#fff;box-shadow:0 20px 50px rgba(16,24,40,.25);text-align:center}
+.eh-thinking-card .eh-thinking{font-size:1.02rem;font-weight:700;color:#101828;text-align:left}
+.eh-thinking-card p{margin:10px 0 0;color:#667085;font-size:.88rem}
+@media (prefers-reduced-motion:reduce){.eh-thinking-dots i{animation-name:eh-thinking-fade;animation-duration:2.4s}}
+@keyframes eh-thinking-fade{0%,100%{opacity:.35}50%{opacity:1}}
