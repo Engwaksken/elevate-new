@@ -209,9 +209,17 @@ class _MyKpisScreenState extends State<MyKpisScreen> {
   final _loader = GlobalKey<WorkspaceLoaderState>();
   bool _hasRecord = false;
 
+  /// The Executive Director: the Board Chair approves, and nobody else sees them.
+  bool _boardApproval = false;
+
   Future<Map<String, dynamic>> _load() async {
     final data = await _api.kpis();
-    if (mounted) setState(() => _hasRecord = data['has_staff_record'] == true);
+    if (mounted) {
+      setState(() {
+        _hasRecord = data['has_staff_record'] == true;
+        _boardApproval = data['board_approval'] == true;
+      });
+    }
     return data;
   }
 
@@ -238,7 +246,7 @@ class _MyKpisScreenState extends State<MyKpisScreen> {
   Future<void> _submit() async {
     final confirmed = await confirmDialog(context,
         title: 'Submit your KPIs?',
-        message: 'Your supervisor will be asked to approve every draft or returned KPI.',
+        message: '${_boardApproval ? 'The Board Chair' : 'Your supervisor'} will be asked to approve every draft or returned KPI.',
         confirmLabel: 'Submit');
     if (!confirmed || !mounted) return;
     await runWorkspaceAction(context, _api.submitKpis, onDone: _reload);
@@ -311,6 +319,14 @@ class _MyKpisScreenState extends State<MyKpisScreen> {
                 message: 'HR has not set up your employee record yet, so you cannot add KPIs of your own.',
               )
             else ...[
+              if (_boardApproval)
+                const Card(
+                  child: ListTile(
+                    leading: Icon(Icons.lock_outline),
+                    title: Text('Your KPIs are private'),
+                    subtitle: Text('Only you and the Board Chair can see them, and only the Board Chair can approve them.'),
+                  ),
+                ),
               ..._plan(
                 context,
                 data,

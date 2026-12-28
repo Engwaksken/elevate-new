@@ -9,7 +9,10 @@
 </div>
 <div class="admin-page-actions">
     @if($canManage)<a href="{{ route('admin.hr.employees.index') }}" class="btn btn-outline"><i class="fas fa-pen" aria-hidden="true"></i> Change supervisors</a>@endif
-    <button type="button" class="btn btn-primary" onclick="window.print()"><i class="fas fa-print" aria-hidden="true"></i> Print</button>
+    @if($tree)
+        <a href="{{ route('staff.org-chart.pdf') }}" class="btn btn-outline" data-oc-export><i class="fas fa-file-pdf" aria-hidden="true"></i> PDF</a>
+        <a href="{{ route('staff.org-chart.print') }}" class="btn btn-primary" target="_blank" data-oc-export="print"><i class="fas fa-print" aria-hidden="true"></i> Print</a>
+    @endif
 </div>
 </div>
 

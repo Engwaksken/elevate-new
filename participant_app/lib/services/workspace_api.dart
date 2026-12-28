@@ -134,6 +134,8 @@ class WorkspaceApi {
 
   Future<Map<String, dynamic>> deleteStaffKpi(int id) => _send('DELETE', 'staff-kpis/kpi/$id');
 
+  Future<Map<String, dynamic>> orgChart() => _get('org-chart');
+
   // ----------------------------------------------------------------- leave
 
   Future<Map<String, dynamic>> leave() => _get('leave');

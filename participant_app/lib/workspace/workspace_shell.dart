@@ -20,6 +20,7 @@ import '../widgets/state_views.dart';
 import 'home_folds.dart';
 import 'kpi_screens.dart';
 import 'meal_screens.dart';
+import 'org_chart_screen.dart';
 import 'partner_screens.dart';
 import 'staff_screens.dart';
 import 'workspace_notifications.dart';
@@ -31,6 +32,7 @@ enum WorkspacePlace {
   tasks('My tasks', 'Tasks', Icons.task_alt_outlined, Icons.task_alt),
   kpis('My KPIs', 'KPIs', Icons.track_changes_outlined, Icons.track_changes),
   staffKpis('Staff KPIs', 'Staff KPIs', Icons.groups_outlined, Icons.groups),
+  orgChart('Org Chart', 'Org Chart', Icons.account_tree_outlined, Icons.account_tree),
   leave('My leave', 'Leave', Icons.beach_access_outlined, Icons.beach_access),
   mentoring('Mentoring', 'Mentees', Icons.diversity_3_outlined, Icons.diversity_3),
   jobs('My jobs', 'Jobs', Icons.work_outline, Icons.work),
@@ -234,7 +236,8 @@ class _WorkspaceShellState extends State<WorkspaceShell> {
               selectedIndex: _index,
               onSelected: select,
               destinations: destinations,
-              body: IndexedStack(index: _index, children: pages),
+              // Several tabs have an Add button, and they are all built at once: no shared animation tag.
+              body: HeroMode(enabled: false, child: IndexedStack(index: _index, children: pages)),
             ),
           ),
         ],
@@ -258,6 +261,7 @@ Widget? screenForPlace(WorkspacePlace place) {
     WorkspacePlace.applicants => titled(const ApplicationsScreen()),
     WorkspacePlace.kpis => const MyKpisScreen(),
     WorkspacePlace.staffKpis => const StaffKpisScreen(),
+    WorkspacePlace.orgChart => const OrgChartScreen(),
     WorkspacePlace.approvals => const LeaveApprovalsScreen(),
     WorkspacePlace.clearances => const ExitClearancesScreen(),
     WorkspacePlace.complaints => const ComplaintsScreen(),
@@ -384,6 +388,8 @@ class _WorkspaceHomeState extends State<_WorkspaceHome> {
                 ActionChip(avatar: const Icon(Icons.track_changes, size: 18), label: const Text('My KPIs'), onPressed: () => widget.onOpen(WorkspacePlace.kpis)),
               if (access['staff_kpis'] == true)
                 ActionChip(avatar: const Icon(Icons.groups_outlined, size: 18), label: const Text('Set staff KPIs'), onPressed: () => widget.onOpen(WorkspacePlace.staffKpis)),
+              if (access['org_chart'] == true)
+                ActionChip(avatar: const Icon(Icons.account_tree_outlined, size: 18), label: const Text('Org Chart'), onPressed: () => widget.onOpen(WorkspacePlace.orgChart)),
               ActionChip(avatar: const Icon(Icons.forum_outlined, size: 18), label: const Text('Raise a complaint'), onPressed: () => widget.onOpen(WorkspacePlace.complaints)),
             ]),
           ],
@@ -511,6 +517,7 @@ class _WorkspaceDrawer extends StatelessWidget {
         if (staff) ...[
           if (access['kpis'] == true) item(WorkspacePlace.kpis),
           if (access['staff_kpis'] == true) item(WorkspacePlace.staffKpis),
+          if (access['org_chart'] == true) item(WorkspacePlace.orgChart),
           item(WorkspacePlace.approvals),
           item(WorkspacePlace.clearances),
           item(WorkspacePlace.signatures),

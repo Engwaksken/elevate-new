@@ -35,7 +35,13 @@ a.oc-name:hover{color:#800000;text-decoration:underline}
     .oc-card,.oc-unplaced .oc-card{width:100%;text-align:left}
     .oc-toggle{align-self:flex-start}
 }
+.oc-print-frame{position:fixed;left:-9999px;top:0;width:1122px;height:793px;border:0}
+
+/* Printing from the browser's own menu: the chart panel only, without the rest of the page. */
 @media print{
+    body:has(.oc-panel) :not(.oc-panel,.oc-panel *,:has(.oc-panel)),
     .oc-toolbar,.oc-toggle{display:none!important}
+    :root:has(.oc-panel),body:has(.oc-panel),body :has(.oc-panel){background:#fff!important}
+    body .oc-panel{border:0;box-shadow:none}
     .oc-scroll{overflow:visible}
 }

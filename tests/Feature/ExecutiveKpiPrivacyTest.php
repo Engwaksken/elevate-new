@@ -163,7 +163,37 @@ class ExecutiveKpiPrivacyTest extends TestCase
             $this->assertContains($name, $unplaced);
         }
 
+        \Laravel\Sanctum\Sanctum::actingAs($officer);
+        $this->getJson('/api/v1/workspace/org-chart')->assertOk()
+            ->assertJsonPath('tree.0.name', 'Dora Director')
+            ->assertJsonPath('tree.0.children.0.children.0.name', 'Olive Officer')
+            ->assertJsonMissingPath('tree.0.employee_id');
+        $this->getJson('/api/v1/workspace/home')->assertOk()->assertJsonPath('access.org_chart', true);
+        $this->getJson('/api/v1/workspace/kpis')->assertOk()->assertJsonPath('board_approval', false);
+        \Laravel\Sanctum\Sanctum::actingAs($this->director);
+        $this->getJson('/api/v1/workspace/kpis')->assertOk()->assertJsonPath('board_approval', true);
+
+        // Print and PDF hold the chart alone, with closed teams left out.
+        $this->actingAs($officer)->get(route('staff.org-chart.print'))->assertOk()
+            ->assertSee('Olive Officer')->assertDontSee('Lola Loose')->assertDontSee('<nav', false);
+        $this->get(route('staff.org-chart.print', ['closed' => $this->supervisor->id]))->assertOk()
+            ->assertDontSee('Olive Officer')->assertSee('1 person in this team');
+        $pdf = $this->get(route('staff.org-chart.pdf'))->assertOk()->assertHeader('content-type', 'application/pdf')->getContent();
+        $this->assertStringStartsWith('%PDF', $pdf);
+        $this->assertSame(1, (new \Smalot\PdfParser\Parser())->parseContent($pdf)->getDetails()['Pages']);
+
+        // Too many teams for one readable page: an overview, then a page for each team.
+        $person = fn (int $id, array $team = []) => ['id' => $id, 'name' => "Person $id", 'title' => null, 'department' => null, 'executive' => false, 'children' => $team, 'reports' => count($team)];
+        $big = [$person(1, array_map(fn (int $i) => $person($i * 100, array_map(fn (int $j) => $person($i * 100 + $j), range(1, 9))), range(1, 8)))];
+        $pages = app(\App\Services\HR\OrgChartSheet::class)->pages($big);
+        $this->assertCount(9, $pages);
+        $this->assertCount(9, $pages[0]['cards']);
+        $this->assertSame([10], array_values(array_unique(array_map(fn ($page) => count($page['cards']), array_slice($pages, 1)))));
+
         $this->actingAs($officer)->get(route('staff.org-chart'))->assertOk()->assertSee('Dora Director')->assertDontSee('Change supervisors');
         $this->actingAs(User::factory()->create(['user_type' => 'participant', 'status' => 'active']))->get(route('staff.org-chart'))->assertStatus(403);
+        $this->get(route('staff.org-chart.pdf'))->assertStatus(403);
+        \Laravel\Sanctum\Sanctum::actingAs(User::factory()->create(['user_type' => 'participant', 'status' => 'active']));
+        $this->getJson('/api/v1/workspace/org-chart')->assertStatus(403);
     }
 }

@@ -114,6 +114,8 @@ Route::middleware(['auth', 'staff'])
 
 // Who reports to whom, for all staff.
 Route::middleware(['auth', 'staff'])->get('/staff/org-chart', \App\Http\Controllers\Staff\OrgChartController::class)->name('staff.org-chart');
+Route::middleware(['auth', 'staff'])->get('/staff/org-chart/print', [\App\Http\Controllers\Staff\OrgChartController::class, 'print'])->name('staff.org-chart.print');
+Route::middleware(['auth', 'staff'])->get('/staff/org-chart/pdf', [\App\Http\Controllers\Staff\OrgChartController::class, 'pdf'])->name('staff.org-chart.pdf');
 
 // Staff self-service purchase requests: any staff member raises and tracks their own.
 Route::middleware(['auth', 'staff'])

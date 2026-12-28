@@ -98,6 +98,7 @@ class HomeController extends Controller
             'web_home' => self::pathOf(\App\Support\RoleShell::homeUrl($user)),
             'access' => [
                 'kpis' => $staff,
+                'org_chart' => $staff,
                 'staff_kpis' => $staff && (bool) $this->safe(fn () => $kpis->canManageStaffTargets($user), false),
                 'meal' => $staff && MealAccess::canView($user),
                 'meal_manage' => $staff && MealAccess::canManage($user),

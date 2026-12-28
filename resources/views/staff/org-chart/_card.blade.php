@@ -8,6 +8,6 @@
     <span class="oc-title">{{ $person['title'] ?? 'Job title not set' }}</span>
     @if($person['department'])<span class="oc-department">{{ $person['department'] }}</span>@endif
     @if(! empty($person['children']))
-        <button type="button" class="oc-toggle" data-oc-toggle aria-expanded="true" aria-label="Show or hide the team of {{ $person['name'] }}"><i class="fas fa-chevron-down" aria-hidden="true"></i> {{ $person['reports'] }}</button>
+        <button type="button" class="oc-toggle" data-oc-toggle="{{ $person['id'] }}" aria-expanded="true" aria-label="Show or hide the team of {{ $person['name'] }}"><i class="fas fa-chevron-down" aria-hidden="true"></i> {{ $person['reports'] }}</button>
     @endif
 </div>

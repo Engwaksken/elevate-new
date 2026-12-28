@@ -13,6 +13,29 @@ document.addEventListener('DOMContentLoaded', () => {
         toggles.forEach((toggle) => setOpen(toggle, button.dataset.ocAll === 'open'));
     }));
 
+    // Print and PDF show the chart alone, with the same teams closed as on the page.
+    document.querySelectorAll('[data-oc-export]').forEach((link) => {
+        const base = link.href;
+        link.addEventListener('click', (event) => {
+            const closed = toggles.filter((toggle) => toggle.getAttribute('aria-expanded') !== 'true').map((toggle) => toggle.dataset.ocToggle);
+            link.href = closed.length ? `${base}?closed=${closed.join(',')}` : base;
+            if (link.dataset.ocExport !== 'print' || event.ctrlKey || event.metaKey || event.shiftKey) return;
+
+            event.preventDefault();
+            document.querySelector('[data-oc-print-frame]')?.remove();
+            const frame = document.createElement('iframe');
+            frame.dataset.ocPrintFrame = '';
+            frame.title = 'Org chart to print';
+            frame.className = 'oc-print-frame';
+            frame.addEventListener('load', () => {
+                frame.contentWindow.focus();
+                frame.contentWindow.print();
+            });
+            frame.src = link.href;
+            document.body.append(frame);
+        });
+    });
+
     const scroll = chart.querySelector('.oc-scroll');
     const centre = (card) => {
         const box = card.getBoundingClientRect();

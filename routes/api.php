@@ -84,6 +84,8 @@ Route::prefix('v1')->group(function () {
                 Route::put('/staff-kpis/kpi/{kpi}', [$kpis, 'staffUpdate'])->whereNumber('kpi');
                 Route::delete('/staff-kpis/kpi/{kpi}', [$kpis, 'staffDestroy'])->whereNumber('kpi');
 
+                Route::get('/org-chart', \App\Http\Controllers\Api\V1\Workspace\OrgChartController::class);
+
                 $leave = \App\Http\Controllers\Api\V1\Workspace\LeaveController::class;
                 Route::get('/leave', [$leave, 'index']);
                 Route::post('/leave', [$leave, 'store'])->middleware('throttle:20,1');

@@ -7,6 +7,7 @@ import 'package:elevateher360_participant/services/api_service.dart';
 import 'package:elevateher360_participant/workspace/meal_screens.dart';
 import 'package:elevateher360_participant/workspace/partner_screens.dart';
 import 'package:elevateher360_participant/workspace/staff_screens.dart';
+import 'package:elevateher360_participant/workspace/org_chart_screen.dart';
 import 'package:elevateher360_participant/workspace/workspace_shell.dart';
 import 'package:elevateher360_participant/workspace/workspace_widgets.dart';
 import 'package:flutter/material.dart';
@@ -43,7 +44,7 @@ class WorkspaceFakeAdapter implements HttpClientAdapter {
         ],
         'unread_notifications': 7,
         'web_home': '/admin',
-        'access': {'meal': mealAccess, 'meal_manage': mealAccess, 'learning': mealAccess},
+        'access': {'org_chart': mealAccess, 'meal': mealAccess, 'meal_manage': mealAccess, 'learning': mealAccess},
       });
     }
     if (path.endsWith('/workspace/tasks')) {
@@ -311,14 +312,25 @@ void main() {
       await tester.scrollUntilVisible(find.text('Success stories'), 300);
       expect(find.text('Success stories'), findsOneWidget);
       expect(find.text('MEAL dashboard'), findsNothing);
+      expect(find.text('Org Chart'), findsNothing); // a server without the chart yet
 
       await signIn(['staff'], mealAccess: true);
       await tester.pumpWidget(app(const WorkspaceShell(key: ValueKey('meal'))));
       await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(find.text('Org Chart'), 100);
+      expect(find.text('Org Chart'), findsOneWidget);
       await tester.scrollUntilVisible(find.text('Success stories'), 300);
       expect(find.text('MEAL dashboard'), findsOneWidget);
       expect(find.text('Learning dashboard'), findsOneWidget);
       expect(find.text('MEAL reports'), findsOneWidget);
+
+      // The chart opens from the menu as well as from the home screen.
+      tester.state<ScaffoldState>(find.byType(Scaffold).first).openDrawer();
+      await tester.pumpAndSettle();
+      final inMenu = find.descendant(of: find.byType(NavigationDrawer), matching: find.text('Org Chart'));
+      await tester.tap(inMenu);
+      await tester.pumpAndSettle();
+      expect(find.byType(OrgChartScreen), findsOneWidget);
     });
 
     testWidgets('MEAL dashboard shows impact, programmes and indicators', (tester) async {

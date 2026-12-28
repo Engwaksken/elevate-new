@@ -7,6 +7,7 @@ import 'package:elevateher360_participant/services/api_service.dart';
 import 'package:elevateher360_participant/widgets/login_guides.dart';
 import 'package:elevateher360_participant/workspace/home_folds.dart';
 import 'package:elevateher360_participant/workspace/kpi_screens.dart';
+import 'package:elevateher360_participant/workspace/org_chart_screen.dart';
 import 'package:elevateher360_participant/workspace/workspace_notifications.dart';
 import 'package:elevateher360_participant/workspace/workspace_shell.dart';
 import 'package:flutter/material.dart';
@@ -22,6 +23,7 @@ const _kpi = {
 class _Fake implements HttpClientAdapter {
   final requests = <RequestOptions>[];
   final read = <int>{};
+  bool boardApproval = false;
 
   RequestOptions get lastWrite => requests.lastWhere((r) => r.method != 'GET');
 
@@ -53,6 +55,7 @@ class _Fake implements HttpClientAdapter {
     if (path.endsWith('/workspace/kpis')) {
       return json({
         'has_staff_record': true,
+        'board_approval': boardApproval,
         'contract': {'start_date': '2026-07-01', 'end_date': '2027-06-30'},
         'kpis': [
           _kpi,
@@ -64,6 +67,19 @@ class _Fake implements HttpClientAdapter {
         'to_review': [
           {'employee_id': 9, 'name': 'Olivia Officer', 'kpis': [{..._kpi, 'id': 21, 'title': 'Partners signed'}, {..._kpi, 'id': 22, 'title': 'Visits made'}]},
         ],
+      });
+    }
+    if (path.endsWith('/workspace/org-chart')) {
+      Map<String, dynamic> person(int id, String name, String? title, [List<Map<String, dynamic>> team = const [], int reports = 0]) =>
+          {'id': id, 'name': name, 'title': title, 'department': null, 'reports': reports, 'children': team};
+      return json({
+        'tree': [
+          person(1, 'Dora Director', 'Executive Director', [
+            person(2, 'Lena Lead', 'Programmes Lead', [person(3, 'Olivia Officer', 'Programme Officer')], 1),
+          ], 2),
+        ],
+        'unplaced': [person(4, 'Lola Loose', null)],
+        'total': 4,
       });
     }
     if (path.endsWith('/workspace/staff-kpis')) {
@@ -98,6 +114,54 @@ void main() {
   tearDown(() => ApiService.instance.dio.httpClientAdapter = previous);
 
   Widget app(Widget home) => MaterialApp(theme: AppTheme.light(), home: home);
+
+  testWidgets('org chart opens teams and finds people with their supervisor', (tester) async {
+    tester.view.physicalSize = const Size(320, 1100);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(app(const OrgChartScreen()));
+    await tester.pumpAndSettle();
+    expect(find.text('Lena Lead'), findsOneWidget);
+    expect(find.text('Olivia Officer'), findsNothing);
+    expect(find.text('Not on the chart yet'), findsOneWidget);
+    expect(find.text('Lola Loose'), findsOneWidget);
+
+    await tester.tap(find.text('Lena Lead'));
+    await tester.pumpAndSettle();
+    expect(find.text('Olivia Officer'), findsOneWidget);
+    await tester.tap(find.text('Collapse all'));
+    await tester.pumpAndSettle();
+    expect(find.text('Lena Lead'), findsNothing);
+    await tester.tap(find.text('Expand all'));
+    await tester.pumpAndSettle();
+    expect(find.text('Olivia Officer'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'programme officer');
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Reports to Lena Lead'), findsOneWidget);
+    expect(find.text('Dora Director'), findsNothing);
+    await tester.enterText(find.byType(TextField), 'nobody');
+    await tester.pumpAndSettle();
+    expect(find.text('No one found.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('KPI wording names the Board Chair only for the Executive Director', (tester) async {
+    tester.view.physicalSize = const Size(400, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    for (final board in [true, false]) {
+      api.boardApproval = board;
+      await tester.pumpWidget(app(MyKpisScreen(key: ValueKey(board))));
+      await tester.pumpAndSettle();
+      expect(find.text('Your KPIs are private'), board ? findsOneWidget : findsNothing);
+      await tester.tap(find.text('Submit for approval'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining(board ? 'The Board Chair will be asked' : 'Your supervisor will be asked'), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+    }
+  });
 
   testWidgets('tasks and responses share a row, start closed and open one at a time', (tester) async {
     tester.view.physicalSize = const Size(320, 700);

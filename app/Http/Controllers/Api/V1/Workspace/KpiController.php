@@ -35,6 +35,8 @@ class KpiController extends Controller
 
         return response()->json([
             'has_staff_record' => (bool) $employee,
+            // The Executive Director's KPIs go to the Board Chair and are private to the two of them.
+            'board_approval' => ExecutiveKpis::isPrivate($employee),
             'can_submit' => $kpis->contains(fn (StaffKpi $kpi) => $kpi->isEditableByOwner()),
             'can_manage_staff' => $this->kpis->canManageStaffTargets($user),
             'to_review' => $this->kpis->pendingTeamReviews($user)->map(fn ($rows) => [
