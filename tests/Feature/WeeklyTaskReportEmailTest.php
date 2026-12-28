@@ -101,7 +101,7 @@ class WeeklyTaskReportEmailTest extends TestCase
         $this->assertSame(0, $this->copiesSent());
     }
 
-    public function test_the_appraisal_manager_is_used_when_the_hr_record_has_no_supervisor(): void
+    public function test_the_appraisal_manager_gets_nothing_when_the_hr_record_has_no_supervisor(): void
     {
         $manager = User::factory()->create(['user_type' => 'staff', 'status' => 'active', 'email' => 'manager@example.org']);
         $employee = Employee::where('user_id', $this->staff->id)->first();
@@ -112,7 +112,7 @@ class WeeklyTaskReportEmailTest extends TestCase
 
         $this->artisan('tasks:send-weekly-reports')->assertSuccessful();
 
-        Mail::assertSent(SystemMail::class, fn (SystemMail $mail) => $mail->hasTo('manager@example.org'));
+        Mail::assertNotSent(SystemMail::class, fn (SystemMail $mail) => $mail->hasTo('manager@example.org') || $mail->hasCc('manager@example.org'));
     }
 
     public function test_it_is_scheduled_for_friday_afternoon(): void

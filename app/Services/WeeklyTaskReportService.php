@@ -43,8 +43,8 @@ class WeeklyTaskReportService
     }
 
     /**
-     * The person's supervisor: the HR record first, then an active supervisor
-     * assignment, then the manager on their latest appraisal.
+     * The person's current supervisor: the HR record first, then an active supervisor
+     * assignment. An appraisal's manager may be a former supervisor, so is not used.
      */
     public function supervisorFor(User $person): ?User
     {
@@ -60,11 +60,6 @@ class WeeklyTaskReportService
                 ->where('employee_id', $employee->id)->where('is_active', true)
                 ->where(fn ($q) => $q->whereNull('effective_to')->orWhereDate('effective_to', '>=', today()))
                 ->latest('effective_from')->value('supervisor_user_id');
-        }
-
-        if (! $supervisorId) {
-            $supervisorId = DB::table('appraisals')->where('employee_id', $employee->id)
-                ->whereNotNull('manager_user_id')->latest('id')->value('manager_user_id');
         }
 
         $supervisor = $supervisorId ? User::find($supervisorId) : null;
