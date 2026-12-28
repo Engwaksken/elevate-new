@@ -4,12 +4,14 @@ namespace App\Services;
 
 use App\Models\Employee;
 use App\Models\LeaveRequest;
+use App\Models\StaffKpi;
 use App\Models\Task;
 use App\Models\User;
 use App\Models\WeeklyReport;
 use App\Models\WeeklyReportItem;
 use App\Services\Planning\KpiProgressService;
 use App\Support\ExecutiveKpis;
+use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -25,6 +27,21 @@ use Illuminate\Validation\ValidationException;
 final class WeeklyReportService
 {
     public const TASK_STATUSES = ['not_started' => 'Not started', 'in_progress' => 'In progress', 'completed' => 'Done'];
+
+    /** What the website and the app may send. Items are keyed by task id. */
+    public const RULES = [
+        'week' => ['required', 'date'],
+        'priorities' => ['nullable', 'string', 'max:5000'], 'challenges' => ['nullable', 'string', 'max:5000'], 'solutions' => ['nullable', 'string', 'max:5000'], 'support_needed' => ['nullable', 'string', 'max:5000'],
+        'items' => ['nullable', 'array', 'max:80'],
+        'items.*.left_out' => ['nullable', 'boolean'],
+        'items.*.task_status' => ['nullable', 'in:not_started,in_progress,completed'],
+        'items.*.estimated_hours' => ['nullable', 'numeric', 'min:0', 'max:80'],
+        'items.*.deliverable' => ['nullable', 'string', 'max:500'],
+        'items.*.achievement' => ['nullable', 'string', 'max:5000'],
+        'items.*.achieved_value' => ['nullable', 'numeric', 'min:0', 'max:999999999999'],
+        'items.*.evidence' => ['nullable', 'string', 'max:5000'],
+        'items.*.file' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png,doc,docx,xls,xlsx,csv', 'max:10240'],
+    ];
 
     public function __construct(private StaffTaskService $tasks, private KpiProgressService $progress, private NotificationDispatcher $notifications) {}
 
@@ -86,6 +103,45 @@ final class WeeklyReportService
         }
 
         return $date->copy()->startOfWeek(Carbon::MONDAY)->startOfDay();
+    }
+
+    /** @return array{0: Carbon, 1: array, 2: array, 3: array} the week, the texts, the activities and their files */
+    public static function input(Request $request): array
+    {
+        $rules = self::RULES;
+        $rules['week'][] = 'before_or_equal:'.today()->addWeeks(5)->toDateString();
+        $data = $request->validate($rules, [], ['items.*.estimated_hours' => 'estimated hours', 'items.*.achieved_value' => 'result', 'items.*.file' => 'evidence file', 'items.*.achievement' => 'achievement', 'items.*.deliverable' => 'deliverable', 'items.*.evidence' => 'evidence']);
+        $items = collect($data['items'] ?? []);
+
+        return [self::monday($data['week']), collect($data)->only(['priorities', 'challenges', 'solutions', 'support_needed'])->all(),
+            $items->map(fn ($row) => collect($row)->except('file')->all())->all(), $items->map(fn ($row) => $row['file'] ?? null)->filter()->all()];
+    }
+
+    /** The person's approved KPIs with a target, and how far each one is. */
+    public function targets(User $user, Carbon $monday): Collection
+    {
+        return StaffKpi::with('employee')->whereHas('employee', fn ($q) => $q->where('user_id', $user->id))->where('status', 'approved')->whereNotNull('target_value')
+            ->where(fn ($q) => $q->whereNull('employment_contract_id')->orWhereHas('contract', fn ($c) => $c->whereIn('status', ['active', 'draft'])))->orderBy('position')->get()
+            ->map(fn ($kpi) => ['kpi' => $kpi, 'overview' => $this->progress->overview($kpi, WeeklyReport::friday($monday))]);
+    }
+
+    /** Reports of other weeks still waiting for this reviewer. */
+    public function waitingElsewhere(Collection $userIds, Carbon $monday): Collection
+    {
+        return WeeklyReport::with('user:id,name')->whereIn('user_id', $userIds)->where('status', 'submitted')->whereDate('week_start', '!=', $monday->toDateString())->orderBy('week_start')->limit(50)->get();
+    }
+
+    /**
+     * The app saves one activity at a time. Before submitting, the week's other tasks are added and all
+     * are brought up to date, so none is missing from the report without the person having left it out.
+     */
+    public function fillFromTasks(User $person, Carbon $monday): WeeklyReport
+    {
+        $report = $this->find($person, $monday);
+        abort_unless($report->isEditable(), 403, 'This report has been submitted, so it can no longer be changed.');
+        $rows = $this->rows($report)->filter(fn ($item) => $item->task)->keyBy('task_id')->map(fn ($item) => ['left_out' => $item->left_out, 'achieved_value' => $item->achieved_value]);
+
+        return $this->save($person, $monday, [], $rows->all());
     }
 
     public function find(User $person, Carbon $monday): WeeklyReport

@@ -84,6 +84,16 @@ Route::prefix('v1')->group(function () {
                 Route::put('/staff-kpis/kpi/{kpi}', [$kpis, 'staffUpdate'])->whereNumber('kpi');
                 Route::delete('/staff-kpis/kpi/{kpi}', [$kpis, 'staffDestroy'])->whereNumber('kpi');
 
+                $weekly = \App\Http\Controllers\Api\V1\Workspace\WeeklyReportController::class;
+                Route::get('/weekly-reports', [$weekly, 'index']);
+                // POST: a file can only be uploaded this way.
+                Route::post('/weekly-reports', [$weekly, 'save'])->middleware('throttle:60,1');
+                Route::post('/weekly-reports/submit', [$weekly, 'submit'])->middleware('throttle:20,1');
+                Route::get('/weekly-reports/team', [$weekly, 'team']);
+                Route::get('/weekly-reports/{report}', [$weekly, 'show'])->whereNumber('report');
+                Route::post('/weekly-reports/{report}/withdraw', [$weekly, 'withdraw'])->whereNumber('report');
+                Route::post('/weekly-reports/{report}/review', [$weekly, 'review'])->whereNumber('report');
+
                 Route::get('/org-chart', \App\Http\Controllers\Api\V1\Workspace\OrgChartController::class);
 
                 $leave = \App\Http\Controllers\Api\V1\Workspace\LeaveController::class;

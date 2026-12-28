@@ -17,6 +17,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
+use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
 /** Monthly KPI targets, and weekly reports whose accepted results reach the KPI and the work plan once. */
@@ -249,5 +250,54 @@ class WeeklyReportTest extends TestCase
         auth()->logout();
         $this->artisan('tasks:send-weekly-reports', ['--force' => true])->assertSuccessful();
         Mail::assertSent(SystemMail::class, fn ($m) => $m->hasTo($this->lead->email) && str_contains(implode(' ', $m->lines), 'waits for your review') && $m->actionUrl === route('staff.weekly.show', WeeklyReport::sole()));
+    }
+
+    public function test_the_app_writes_submits_and_reviews_a_report(): void
+    {
+        $api = '/api/v1/workspace/weekly-reports';
+        $second = $this->task($this->staff, null, ['title' => 'Write the brief', 'due_date' => '2027-02-04']);
+        Sanctum::actingAs($this->staff);
+        $this->getJson('/api/v1/workspace/home')->assertOk()->assertJsonPath('access.weekly_reports', true)->assertJsonPath('access.team_weekly_reports', false);
+        $this->getJson($api)->assertOk()->assertJsonPath('report.week', self::WEEK)->assertJsonPath('report.id', null)->assertJsonPath('report.editable', true)
+            ->assertJsonCount(2, 'report.items')->assertJsonPath('report.items.0.countable', true)->assertJsonPath('reviewers', 'Lena Lead')->assertJsonPath('targets.0.title', 'Placements KPI');
+
+        // One activity at a time, with a file.
+        $this->postJson($api, ['week' => self::WEEK, 'items' => [$this->task->id => ['estimated_hours' => 500]]])->assertStatus(422)->assertJsonValidationErrors("items.{$this->task->id}.estimated_hours");
+        $this->post($api, ['week' => self::WEEK, 'items' => [$this->task->id => ['evidence' => ''] + self::DONE + ['file' => UploadedFile::fake()->create('offers.pdf', 20, 'application/pdf')]]], ['Accept' => 'application/json'])
+            ->assertOk()->assertJsonPath('report.items.0.evidence_name', 'offers.pdf')->assertJsonPath('report.items.0.status', 'completed');
+        $this->postJson($api, ['week' => self::WEEK, 'challenges' => 'Few employers'])->assertOk()->assertJsonPath('report.challenges', 'Few employers');
+
+        // A task never opened in the app is not left out silently.
+        $this->postJson("$api/submit", ['week' => self::WEEK])->assertStatus(422)->assertJsonPath('errors.report.0', 'Say what was achieved, or why it was not done, for: Write the brief.');
+        $this->postJson($api, ['week' => self::WEEK, 'items' => [$second->id => ['achievement' => 'Half written']]])->assertOk();
+        // Finished afterwards from the task list: the report follows.
+        $second->update(['status' => 'completed']);
+        $this->postJson("$api/submit", ['week' => self::WEEK])->assertOk()->assertJsonPath('message', 'Weekly report submitted to Lena Lead.');
+        $report = WeeklyReport::sole();
+        $this->assertSame(['completed', 'completed'], $report->items()->pluck('task_status')->all());
+        $first = $report->items()->where('task_id', $this->task->id)->sole();
+        $this->assertSame([10.0, 'offers.pdf', 'Placed ten women', 'Three offers'], [(float) $first->achieved_value, $first->evidence_name, $first->achievement, $first->deliverable]);
+        $this->postJson($api, ['week' => self::WEEK, 'challenges' => 'Changed'])->assertForbidden();
+        $this->postJson("$api/submit", ['week' => self::WEEK])->assertForbidden();
+        $this->getJson("$api/team")->assertForbidden();
+        $this->postJson("$api/{$report->id}/review", ['decision' => 'accept'])->assertForbidden();
+
+        foreach ([$this->person('Hana Hr', 'hr'), $this->person('Adam Admin', 'super-administrator')] as $other) {
+            Sanctum::actingAs($other);
+            $this->getJson("$api/{$report->id}")->assertForbidden();
+        }
+
+        Sanctum::actingAs($this->lead);
+        $this->getJson('/api/v1/workspace/home')->assertJsonPath('access.team_weekly_reports', true);
+        $this->getJson("$api/team")->assertOk()->assertJsonPath('people.0.report_id', $report->id)->assertJsonPath('people.0.state_label', 'Awaiting review');
+        $this->getJson("$api/team?week=2027-02-08")->assertOk()->assertJsonPath('people.0.report_id', null)->assertJsonPath('older.0.report_id', $report->id);
+        $this->getJson("$api/{$report->id}")->assertOk()->assertJsonPath('report.mine', false)->assertJsonPath('report.can_accept', true)->assertJsonPath('report.items.0.achieved_value', 10);
+        $this->postJson("$api/{$report->id}/review", ['decision' => 'return'])->assertStatus(422)->assertJsonValidationErrors('review_comment');
+        $this->postJson("$api/{$report->id}/review", ['decision' => 'accept'])->assertOk();
+        $this->assertSame(10.0, (float) $this->kpi->fresh()->achieved_value);
+
+        Sanctum::actingAs($this->staff);
+        $this->postJson("$api/{$report->id}/withdraw")->assertForbidden();
+        $this->getJson("$api?week=2027-02-08")->assertOk()->assertJsonPath('report.future', true)->assertJsonPath('report.id', null);
     }
 }

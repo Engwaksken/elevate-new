@@ -23,6 +23,7 @@ import 'meal_screens.dart';
 import 'org_chart_screen.dart';
 import 'partner_screens.dart';
 import 'staff_screens.dart';
+import 'weekly_report_screens.dart';
 import 'workspace_notifications.dart';
 import 'workspace_widgets.dart';
 
@@ -30,6 +31,8 @@ import 'workspace_widgets.dart';
 enum WorkspacePlace {
   home('Home', 'Home', Icons.space_dashboard_outlined, Icons.space_dashboard),
   tasks('My tasks', 'Tasks', Icons.task_alt_outlined, Icons.task_alt),
+  weeklyReports('My weekly report', 'Weekly', Icons.event_note_outlined, Icons.event_note),
+  teamWeeklyReports('Team weekly reports', 'Team', Icons.rate_review_outlined, Icons.rate_review),
   kpis('My KPIs', 'KPIs', Icons.track_changes_outlined, Icons.track_changes),
   staffKpis('Staff KPIs', 'Staff KPIs', Icons.groups_outlined, Icons.groups),
   orgChart('Org Chart', 'Org Chart', Icons.account_tree_outlined, Icons.account_tree),
@@ -259,6 +262,8 @@ Widget? screenForPlace(WorkspacePlace place) {
     WorkspacePlace.mentoring => titled(const MentoringScreen()),
     WorkspacePlace.jobs => titled(const EmployerJobsScreen()),
     WorkspacePlace.applicants => titled(const ApplicationsScreen()),
+    WorkspacePlace.weeklyReports => const MyWeeklyReportScreen(),
+    WorkspacePlace.teamWeeklyReports => const TeamWeeklyReportsScreen(),
     WorkspacePlace.kpis => const MyKpisScreen(),
     WorkspacePlace.staffKpis => const StaffKpisScreen(),
     WorkspacePlace.orgChart => const OrgChartScreen(),
@@ -281,6 +286,8 @@ WorkspacePlace? placeForWork(String path) => switch (Uri.tryParse(path)?.path) {
       '/staff/hr' => WorkspacePlace.leave,
       '/staff/exit-clearances' => WorkspacePlace.clearances,
       '/staff/signatures' => WorkspacePlace.signatures,
+      '/staff/weekly-reports' => WorkspacePlace.weeklyReports,
+      '/staff/weekly-reports/team' => WorkspacePlace.teamWeeklyReports,
       _ => null,
     };
 
@@ -289,6 +296,7 @@ WorkspacePlace placeForNotification(String destination, List<String> audiences) 
   final v = destination.toLowerCase();
   // The morning reminder lists tasks, requests and priorities: the home screen shows all three.
   if (v.contains('daily_reminder')) return WorkspacePlace.home;
+  if (v.contains('weekly-reports')) return v.contains('weekly-reports/team') ? WorkspacePlace.teamWeeklyReports : WorkspacePlace.weeklyReports;
   if (v.contains('success_story') || v.contains('story')) return WorkspacePlace.stories;
   if (v.contains('meal_report') || v.contains('meal')) return WorkspacePlace.reports;
   if (v.contains('clearance') || v.contains('exit')) return WorkspacePlace.clearances;
@@ -384,6 +392,8 @@ class _WorkspaceHomeState extends State<_WorkspaceHome> {
             Wrap(spacing: AppSpacing.sm, runSpacing: AppSpacing.sm, children: [
               ActionChip(avatar: const Icon(Icons.add_task, size: 18), label: const Text('Add a task'), onPressed: () => widget.onOpen(WorkspacePlace.tasks)),
               ActionChip(avatar: const Icon(Icons.event_available, size: 18), label: const Text('Apply for leave'), onPressed: () => widget.onOpen(WorkspacePlace.leave)),
+              if (access['weekly_reports'] == true)
+                ActionChip(avatar: const Icon(Icons.event_note_outlined, size: 18), label: const Text('Weekly report'), onPressed: () => widget.onOpen(WorkspacePlace.weeklyReports)),
               if (access['kpis'] == true)
                 ActionChip(avatar: const Icon(Icons.track_changes, size: 18), label: const Text('My KPIs'), onPressed: () => widget.onOpen(WorkspacePlace.kpis)),
               if (access['staff_kpis'] == true)
@@ -515,6 +525,8 @@ class _WorkspaceDrawer extends StatelessWidget {
         ),
         const Divider(),
         if (staff) ...[
+          if (access['weekly_reports'] == true) item(WorkspacePlace.weeklyReports),
+          if (access['team_weekly_reports'] == true) item(WorkspacePlace.teamWeeklyReports),
           if (access['kpis'] == true) item(WorkspacePlace.kpis),
           if (access['staff_kpis'] == true) item(WorkspacePlace.staffKpis),
           if (access['org_chart'] == true) item(WorkspacePlace.orgChart),

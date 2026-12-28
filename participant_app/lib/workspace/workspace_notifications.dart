@@ -7,6 +7,7 @@ import '../core/theme/app_theme.dart';
 import '../services/api_service.dart';
 import '../services/workspace_api.dart';
 import '../widgets/selection_app_bar.dart';
+import 'weekly_report_screens.dart';
 import 'workspace_shell.dart';
 import 'workspace_widgets.dart';
 
@@ -72,7 +73,7 @@ class _WorkspaceNotificationsScreenState extends State<WorkspaceNotificationsScr
     final audiences = await ApiService.instance.audiences();
     if (!mounted) return;
     final place = placeForNotification('${n['type']} ${n['path'] ?? ''}', audiences);
-    final screen = place == WorkspacePlace.notifications ? null : screenForPlace(place);
+    final screen = weeklyReportScreenFor(n['path']?.toString()) ?? (place == WorkspacePlace.notifications ? null : screenForPlace(place));
     if (screen != null) {
       unawaited(Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen)));
     } else if (n['path'] != null) {

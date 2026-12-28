@@ -17,6 +17,7 @@ use App\Models\User;
 use App\Services\Dashboard\StaffWorkspaceService;
 use App\Services\StaffKpiService;
 use App\Services\StaffTaskService;
+use App\Services\WeeklyReportService;
 use App\Support\AppAudience;
 use App\Support\MealAccess;
 use App\Support\ComplaintAccess;
@@ -38,7 +39,7 @@ use Throwable;
  */
 class HomeController extends Controller
 {
-    public function home(Request $request, StaffWorkspaceService $workspace, StaffTaskService $tasks, StaffKpiService $kpis)
+    public function home(Request $request, StaffWorkspaceService $workspace, StaffTaskService $tasks, StaffKpiService $kpis, WeeklyReportService $weekly)
     {
         $user = $request->user();
         $audiences = AppAudience::for($user);
@@ -99,6 +100,8 @@ class HomeController extends Controller
             'access' => [
                 'kpis' => $staff,
                 'org_chart' => $staff,
+                'weekly_reports' => $staff && WeeklyReportService::ready(),
+                'team_weekly_reports' => $staff && WeeklyReportService::ready() && (bool) $this->safe(fn () => $weekly->reviewedUserIds($user)->isNotEmpty(), false),
                 'staff_kpis' => $staff && (bool) $this->safe(fn () => $kpis->canManageStaffTargets($user), false),
                 'meal' => $staff && MealAccess::canView($user),
                 'meal_manage' => $staff && MealAccess::canManage($user),

@@ -134,6 +134,45 @@ class WorkspaceApi {
 
   Future<Map<String, dynamic>> deleteStaffKpi(int id) => _send('DELETE', 'staff-kpis/kpi/$id');
 
+  // -------------------------------------------------------- weekly reports
+
+  Future<Map<String, dynamic>> weeklyReport({String? week}) =>
+      _get('weekly-reports', {if (week != null) 'week': week});
+
+  Future<Map<String, dynamic>> weeklyReportById(int id) => _get('weekly-reports/$id');
+
+  Future<Map<String, dynamic>> teamWeeklyReports({String? week}) =>
+      _get('weekly-reports/team', {if (week != null) 'week': week});
+
+  Future<Map<String, dynamic>> saveWeeklyReport(String week, Map<String, dynamic> texts) =>
+      _send('POST', 'weekly-reports', {'week': week, ...texts});
+
+  /// Saves one activity, keyed by its task, with an optional evidence file.
+  Future<Map<String, dynamic>> saveWeeklyActivity(String week, int taskId, Map<String, dynamic> fields, {String? filePath}) =>
+      _guard(() async {
+        final data = {
+          'week': week,
+          'items': {
+            '$taskId': {
+              ...fields,
+              if (filePath != null)
+                'file': await MultipartFile.fromFile(filePath, filename: File(filePath).uri.pathSegments.last),
+            },
+          },
+        };
+        return _send('POST', 'weekly-reports', filePath == null ? data : FormData.fromMap(data));
+      });
+
+  Future<Map<String, dynamic>> submitWeeklyReport(String week) => _send('POST', 'weekly-reports/submit', {'week': week});
+
+  Future<Map<String, dynamic>> withdrawWeeklyReport(int id) => _send('POST', 'weekly-reports/$id/withdraw');
+
+  Future<Map<String, dynamic>> reviewWeeklyReport(int id, {required bool accept, String? comment}) =>
+      _send('POST', 'weekly-reports/$id/review', {
+        'decision': accept ? 'accept' : 'return',
+        if (comment != null && comment.trim().isNotEmpty) 'review_comment': comment.trim(),
+      });
+
   Future<Map<String, dynamic>> orgChart() => _get('org-chart');
 
   // ----------------------------------------------------------------- leave
