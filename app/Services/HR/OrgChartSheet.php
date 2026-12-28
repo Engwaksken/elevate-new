@@ -33,11 +33,11 @@ class OrgChartSheet
     /**
      * @param  list<array>  $tree  from OrgChartService::build()
      * @param  list<int>  $closed  people whose team is left out
-     * @return list<array{team: ?string, scale: float, cards: list<array>, lines: list<array>}>
+     * @return list<array{team: ?string, leader: ?int, scale: float, cards: list<array>, lines: list<array>}>
      */
-    public function pages(array $tree, array $closed = [], ?string $team = null): array
+    public function pages(array $tree, array $closed = [], ?string $team = null, ?int $leader = null): array
     {
-        $page = ['team' => $team] + $this->layout($tree, $closed);
+        $page = ['team' => $team, 'leader' => $leader] + $this->layout($tree, $closed);
         if ($page['scale'] >= self::READABLE) {
             return [$page];
         }
@@ -52,9 +52,9 @@ class OrgChartSheet
             return [$page];
         }
 
-        $pages = [['team' => $team] + $this->layout($tree, [...$closed, ...array_column($leaders, 'id')])];
-        foreach ($leaders as $leader) {
-            array_push($pages, ...$this->pages([$leader], $closed, $leader['name']));
+        $pages = [['team' => $team, 'leader' => $leader] + $this->layout($tree, [...$closed, ...array_column($leaders, 'id')])];
+        foreach ($leaders as $lead) {
+            array_push($pages, ...$this->pages([$lead], $closed, $lead['name'], $lead['id']));
         }
 
         return $pages;
@@ -115,7 +115,7 @@ class OrgChartSheet
         $teamWidth = $columns ? array_sum(array_column($columns, 'width')) + self::GAP * (count($columns) - 1) : 0;
 
         return [
-            'person' => $person, 'text' => $text['lines'], 'card' => $text['height'], 'columns' => $columns, 'team' => $teamWidth,
+            'person' => $person, 'closed' => $isClosed, 'text' => $text['lines'], 'card' => $text['height'], 'columns' => $columns, 'team' => $teamWidth,
             'width' => max(self::CARD, $teamWidth),
             'height' => $text['height'] + ($columns ? self::DROP + max(array_column($columns, 'height')) : 0),
         ];
@@ -127,6 +127,7 @@ class OrgChartSheet
         $this->cards[] = [
             'x' => $middle - self::CARD / 2, 'y' => $y, 'w' => self::CARD, 'h' => $branch['card'],
             'text' => $branch['text'], 'executive' => $branch['person']['executive'],
+            'person' => $branch['person'], 'closed' => $branch['closed'],
         ];
         if (! $branch['columns']) {
             return;

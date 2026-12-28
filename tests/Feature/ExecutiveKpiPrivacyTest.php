@@ -183,6 +183,11 @@ class ExecutiveKpiPrivacyTest extends TestCase
         $this->assertStringStartsWith('%PDF', $pdf);
         $this->assertSame(1, (new \Smalot\PdfParser\Parser())->parseContent($pdf)->getDetails()['Pages']);
 
+        // The screen shows the same pages, with buttons to open and close teams.
+        $this->get(route('staff.org-chart'))->assertOk()->assertSee('data-oc-page=""', false)->assertSee('data-oc-switch="'.$this->supervisor->id.'" aria-expanded="true"', false)->assertDontSee(route('admin.hr.employees.show', $this->employee), false);
+        $this->get(route('staff.org-chart.print', ['screen' => 1, 'closed' => $this->supervisor->id]))->assertOk()
+            ->assertSee('data-oc-switch="'.$this->supervisor->id.'" aria-expanded="false"', false)->assertDontSee('Olive Officer')->assertDontSee('<html', false);
+
         // Too many teams for one readable page: an overview, then a page for each team.
         $person = fn (int $id, array $team = []) => ['id' => $id, 'name' => "Person $id", 'title' => null, 'department' => null, 'executive' => false, 'children' => $team, 'reports' => count($team)];
         $big = [$person(1, array_map(fn (int $i) => $person($i * 100, array_map(fn (int $j) => $person($i * 100 + $j), range(1, 9))), range(1, 8)))];

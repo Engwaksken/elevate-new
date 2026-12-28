@@ -21,9 +21,18 @@
         <div class="search-box"><i class="fas fa-magnifying-glass" aria-hidden="true"></i><input type="search" data-oc-filter placeholder="Find a name, job title or department..." aria-label="Find a person"></div>
         <button type="button" class="btn btn-outline btn-sm" data-oc-all="open">Expand all</button>
         <button type="button" class="btn btn-outline btn-sm" data-oc-all="close">Collapse all</button>
+        <div class="oc-pager" data-oc-pager hidden>
+            <button type="button" class="btn btn-outline btn-sm" data-oc-step="-1" aria-label="Page before"><i class="fas fa-chevron-left" aria-hidden="true"></i></button>
+            <select data-oc-select aria-label="Page of the chart"></select>
+            <button type="button" class="btn btn-outline btn-sm" data-oc-step="1" aria-label="Next page"><i class="fas fa-chevron-right" aria-hidden="true"></i></button>
+        </div>
+        <button type="button" class="btn btn-outline btn-sm oc-full" data-oc-full hidden><i class="fas fa-expand" aria-hidden="true"></i> Full screen</button>
     </div>
     @if($tree)
-        <div class="oc-scroll" tabindex="0" role="region" aria-label="Organisation chart">
+        <style>@include('staff.org-chart._sheet-style')</style>
+        <div class="oc-pages" data-oc-pages data-oc-url="{{ route('staff.org-chart.print', ['screen' => 1]) }}" role="region" aria-label="Organisation chart">@include('staff.org-chart._pages')</div>
+        {{-- Phones: the same people as an indented list. --}}
+        <div class="oc-list">
             <ul class="oc-tree">
                 @foreach($tree as $person)@include('staff.org-chart._node')@endforeach
             </ul>
