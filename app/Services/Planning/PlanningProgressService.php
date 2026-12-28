@@ -41,7 +41,8 @@ final class PlanningProgressService
         return $deliverable->contributions()->where('status', '!=', 'cancelled')->whereHas('workplan', fn ($plan) => $plan->whereIn('status', self::COUNTED));
     }
 
-    private function rollUp(int $id): void
+    /** Works out an organizational deliverable again from its departments, and from KPIs linked straight to it. */
+    public function rollUp(int $id): void
     {
         $parent = Activity::with('workplan')->find($id);
         $children = $parent ? $this->contributions($parent)->get() : collect();
@@ -61,7 +62,7 @@ final class PlanningProgressService
         // Results add up only when every one of them is counted in the same unit as the target.
         $unit = mb_strtolower(trim((string) $parent->unit));
         if ($parent->target_value !== null && $unit !== '' && $children->every(fn ($child) => mb_strtolower(trim((string) $child->unit)) === $unit)) {
-            $changes['achieved_value'] = $children->sum(fn ($child) => (float) $child->achieved_value);
+            $changes['achieved_value'] = $children->sum(fn ($child) => (float) $child->achieved_value) + (float) app(KpiProgressService::class)->sumFor($parent);
             if ((float) $parent->target_value > 0) {
                 $changes['progress_percent'] = round(min(100, $changes['achieved_value'] / (float) $parent->target_value * 100), 2);
                 // Departments may finish their share while the organization's target is still short.

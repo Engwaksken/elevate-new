@@ -55,6 +55,10 @@ final class PlanChangeService
                 $new[$field] = self::plain($value);
             }
         }
+        if ($subject instanceof StaffKpi && array_intersect_key($new, ['target_value' => 1, 'target_type' => 1, 'milestones' => 1])) {
+            $now = $new + $subject->only(['target_value', 'target_type', 'milestones']);
+            StaffKpi::assertAddsUp($now['milestones'], $now['target_value'], $now['target_type']);
+        }
         if ($new === []) {
             throw ValidationException::withMessages(['reason' => 'Nothing was changed.']);
         }
@@ -385,11 +389,28 @@ final class PlanChangeService
 
     private static function plain(mixed $value): mixed
     {
-        return $value instanceof CarbonInterface ? $value->toDateString() : ($value === '' ? null : $value);
+        return $value instanceof CarbonInterface ? $value->toDateString() : match (true) {
+            is_array($value) => self::plainArray($value),
+            is_bool($value) => (int) $value,
+            default => $value === '' ? null : $value,
+        };
+    }
+
+    /** Empty entries left out and in a fixed order, as MySQL keeps JSON keys in its own order. */
+    private static function plainArray(array $value): ?array
+    {
+        $value = array_filter($value, fn ($v) => $v !== null && $v !== '');
+        ksort($value);
+
+        return $value === [] ? null : array_map(fn ($v) => is_numeric($v) ? (float) $v : $v, $value);
     }
 
     private static function same(mixed $a, mixed $b): bool
     {
+        if (is_array($a) || is_array($b)) {
+            return self::plain($a) == self::plain($b);
+        }
+
         return is_numeric($a) && is_numeric($b) ? abs((float) $a - (float) $b) < 0.00001 : (string) $a === (string) $b;
     }
 

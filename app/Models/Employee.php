@@ -8,6 +8,7 @@ class Employee extends Model
     public function user(){ return $this->belongsTo(User::class); }
     /** Recorded on the person's profile (shared with Users and My Profile). */
     public function gender(): ?string { return $this->user?->profile?->gender; }
+    public function department(){ return $this->belongsTo(Department::class); }
     public function position(){ return $this->belongsTo(Position::class); }
     public function supervisor(){ return $this->belongsTo(User::class, 'supervisor_user_id'); }
     public function contracts(){ return $this->hasMany(EmploymentContract::class); }

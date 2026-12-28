@@ -228,7 +228,7 @@ details[open] summary .fa-chevron-down{transform:rotate(180deg)}
     </div>
     <div class="eh-modal-body">
         @if($errors->any() && ! old('kpi_id'))<div class="icm-notice" role="alert"><span><i class="fas fa-triangle-exclamation"></i> {{ $errors->first() }}</span></div>@endif
-        @include('staff.kpis._fields', ['prefix' => 'kpi-new'])
+        @include('staff.kpis._fields', ['prefix' => 'kpi-new', 'kpi' => null, 'approved' => false])
     </div>
     <div class="eh-modal-footer">
         <button type="button" class="btn btn-outline" data-modal-close>Cancel</button>

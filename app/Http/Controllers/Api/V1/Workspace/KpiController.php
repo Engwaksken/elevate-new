@@ -205,6 +205,8 @@ class KpiController extends Controller
             'status' => $kpi->status,
             'review_comment' => $kpi->review_comment,
             'target_value' => $kpi->target_value === null ? null : (float) $kpi->target_value,
+            'achieved_value' => $kpi->achieved_value === null ? null : (float) $kpi->achieved_value,
+            'milestones' => $kpi->milestones,
             'deliverable' => $kpi->activity?->label(),
             'objective' => $kpi->objective()?->label(),
             'change_pending' => $kpi->changes->contains('status', 'pending'),

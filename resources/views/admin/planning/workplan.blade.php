@@ -35,7 +35,7 @@
 <td>{{ $a->responsible?->name ?? 'Not set' }}@if($organization && $a->department)<small class="admin-cell-hint">{{ $a->department->name }}</small>@endif</td>
 <td class="{{ $late->contains($a->id) ? 'pl-late' : '' }}">{{ $a->end_date?->format('d M Y') ?? '-' }}</td>
 <td>@if($a->target_value !== null){{ $num($a->achieved_value ?? 0) }} of {{ $num($a->target_value) }} {{ $a->unit }}@else - @endif</td>
-<td><strong>{{ number_format((float) $a->progress_percent) }}%</strong><span class="pl-bar"><span style="width:{{ min(100, (float) $a->progress_percent) }}%"></span></span>@if($calculated->contains($a->id))<small class="admin-cell-hint">From departments</small>@endif</td>
+<td><strong>{{ number_format((float) $a->progress_percent) }}%</strong><span class="pl-bar"><span style="width:{{ min(100, (float) $a->progress_percent) }}%"></span></span>@if($calculated->contains($a->id))<small class="admin-cell-hint">From departments</small>@elseif($fromKpis->has($a->id))<small class="admin-cell-hint">{{ $num($fromKpis[$a->id]) }} from weekly reports</small>@endif</td>
 @if($money)<td>{{ $a->budget === null ? '-' : ($a->currency ?: 'UGX').' '.number_format((float) $a->budget) }}@if($a->budgetLines->isNotEmpty())<small class="admin-cell-hint">Used or committed: {{ number_format($spent($a)) }}</small>@endif</td>@endif
 <td><span class="status-chip {{ $late->contains($a->id) ? 'cancelled' : $a->status }}">{{ $late->contains($a->id) ? 'Overdue' : ucfirst(str_replace('_', ' ', $a->status)) }}</span></td>
 @if($canEdit || $reportable->isNotEmpty())<td class="table-actions"><div class="action-group">@if($a->status !== 'cancelled')
@@ -76,7 +76,7 @@
 <div class="eh-modal-body">@if($failed)<div class="icm-notice" role="alert"><span>{{ $errors->first() }}</span></div>@endif<div class="modal-grid">
 @if($auto)<p class="form-group full">Progress is worked out from the departmental deliverables. Add notes here.</p>
 @else
-@if((float) $a->target_value > 0)<div class="form-group"><label for="{{ $id }}-a">Achieved so far, of {{ $num($a->target_value) }} {{ $a->unit }}</label><input id="{{ $id }}-a" type="number" step="any" min="0" name="achieved_value" value="{{ $v('achieved_value') === null ? '' : (float) $v('achieved_value') }}"></div>
+@if((float) $a->target_value > 0)<div class="form-group"><label for="{{ $id }}-a">{{ $fromKpis->has($a->id) ? 'Other results' : 'Achieved so far, of '.$num($a->target_value).' '.$a->unit }}</label><input id="{{ $id }}-a" type="number" step="any" min="0" name="achieved_value" value="{{ ($typed = $failed ? old('achieved_value') : $a->other_achieved) === null ? '' : (float) $typed }}">@if($fromKpis->has($a->id))<small class="form-hint">Results that are not in staff KPIs. The {{ $num($fromKpis[$a->id]) }} from accepted weekly reports is added to it.</small>@endif</div>
 @else<div class="form-group"><label for="{{ $id }}-p">Progress %</label><input id="{{ $id }}-p" type="number" min="0" max="100" step="any" name="progress_percent" value="{{ (float) $v('progress_percent') }}"></div>@endif
 <div class="form-group"><label for="{{ $id }}-s">Status</label><select id="{{ $id }}-s" name="status">@foreach(['not_started' => 'Not started', 'in_progress' => 'In progress', 'delayed' => 'Delayed', 'completed' => 'Completed'] as $k => $l)<option value="{{ $k }}" @selected($v('status') === $k)>{{ $l }}</option>@endforeach</select></div>
 @endif

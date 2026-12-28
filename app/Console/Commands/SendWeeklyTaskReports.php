@@ -58,7 +58,7 @@ class SendWeeklyTaskReports extends Command
             $summary = $data['summary'];
 
             // Nothing planned, done or outstanding: no report to send.
-            if ($summary['planned'] === 0 && $data['carriedOver']->isEmpty()) {
+            if ($summary['planned'] === 0 && $data['carriedOver']->isEmpty() && ! $data['report']) {
                 $skipped++;
                 continue;
             }
@@ -71,6 +71,9 @@ class SendWeeklyTaskReports extends Command
                 'name' => $reports->filename($person, $weekStart),
                 'mime' => 'application/pdf',
             ];
+            $report = $data['report'];
+            $private = \App\Support\ExecutiveKpis::isPrivateUser($person->id);
+            $ready = \App\Services\WeeklyReportService::ready() && ! $private;
             $figures = [
                 "Tasks this week: {$summary['planned']} · Completed: {$summary['completed']} ({$summary['completion_rate']}%) · Done on time: {$summary['on_time']}",
                 "Still open: {$summary['open']} · Overdue: {$summary['overdue']}",
@@ -83,10 +86,11 @@ class SendWeeklyTaskReports extends Command
                     lines: array_merge(
                         ["Here is {$person->name}'s task report for the week of {$range}. The full report is attached as a PDF."],
                         $figures,
+                        $ready ? [$report ? 'The weekly report has been submitted'.($report->status === 'accepted' ? ' and accepted.' : ' and waits for your review.') : 'The weekly report has not been submitted yet.'] : [],
                         ["{$person->name} has been sent a copy."],
                     ),
-                    actionUrl: $teamUrl,
-                    actionLabel: 'Open team tasks',
+                    actionUrl: $report ? route('staff.weekly.show', $report) : $teamUrl,
+                    actionLabel: $report ? 'Open the report' : 'Open team tasks',
                     greeting: 'Hello '.strtok((string) $supervisor->name, ' '),
                     files: [$attachment],
                 ));
@@ -106,6 +110,7 @@ class SendWeeklyTaskReports extends Command
                         lines: array_merge(
                             ["Here is your task report for the week of {$range}. A copy has been sent to your supervisor, {$supervisor->name}."],
                             $figures,
+                            $ready && ! $report ? ['You have not submitted your weekly report yet. Open Weekly Report to send it today.'] : [],
                             ['The full report is attached as a PDF.'],
                         ),
                         actionUrl: route('staff.tasks.index', ['view' => 'week', 'week' => $weekKey]),

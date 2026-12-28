@@ -115,6 +115,7 @@ class PlanningWorkplanController extends Controller
             'canClose' => $workplan->isRunning() && (PlanningAccess::canEditPlan($user, $workplan) || PlanningAccess::isApprover($user, $workplan)),
             'reportable' => $workplan->isRunning() ? $workplan->activities->filter(fn ($a) => $a->status !== 'cancelled' && PlanningAccess::canReport($user, $a->setRelation('workplan', $workplan)))->pluck('id') : collect(),
             'calculated' => $workplan->activities->filter(fn ($a) => $this->counts($a)->isNotEmpty())->pluck('id'),
+            'fromKpis' => $workplan->activities->mapWithKeys(fn ($a) => [$a->id => app(\App\Services\Planning\KpiProgressService::class)->sumFor($a)])->filter(),
             'late' => $this->late($workplan)->pluck('id'),
             'approvers' => PlanningAccess::approversOf($workplan)->pluck('name')->join(', '),
             'positions' => $money ? $balance->lines($workplan->activities->flatMap->budgetLines) : [],
@@ -216,8 +217,10 @@ class PlanningWorkplanController extends Controller
         if (! $calculated) {
             $percent = (float) ($data['progress_percent'] ?? $activity->progress_percent);
             if ((float) $activity->target_value > 0 && isset($data['achieved_value'])) {
-                $percent = min(100, (float) $data['achieved_value'] / (float) $activity->target_value * 100);
-                $values['achieved_value'] = $data['achieved_value'];
+                // Results from staff KPIs come in through weekly reports; what is typed here is added to them.
+                $values['other_achieved'] = $data['achieved_value'];
+                $values['achieved_value'] = (float) $data['achieved_value'] + (float) app(\App\Services\Planning\KpiProgressService::class)->sumFor($activity);
+                $percent = min(100, $values['achieved_value'] / (float) $activity->target_value * 100);
             }
             $status = $data['status'] ?? $activity->status;
             if ($status === 'completed' && (float) $activity->target_value > 0 && $percent < 100) {
@@ -236,7 +239,7 @@ class PlanningWorkplanController extends Controller
 
     public static function planningYear(): int
     {
-        return now()->month === 12 ? now()->year + 1 : now()->year;
+        return \App\Services\Planning\PlanningYear::current();
     }
 
     public static function statusLabel(Workplan $plan): string

@@ -17,7 +17,7 @@ class PlanChange extends Model
 
     private const LABELS = ['kra' => 'KRA', 'title' => 'Title', 'name' => 'Name', 'activity_id' => 'Work plan deliverable', 'parent_activity_id' => 'Organizational deliverable',
         'strategic_objective_id' => 'Strategic objective', 'responsible_user_id' => 'Responsible person', 'department_id' => 'Department', 'measurement_method' => 'How it is measured',
-        'target_value' => 'Target number', 'target_type' => 'How progress counts', 'target_numeric' => 'Annual target', 'end_date' => 'Deadline', 'milestone_id' => 'Milestone'];
+        'target_value' => 'Target number', 'target_type' => 'How progress counts', 'milestones' => 'Monthly targets', 'counts_in_plan' => 'Results added to the deliverable', 'target_numeric' => 'Annual target', 'end_date' => 'Deadline', 'milestone_id' => 'Milestone'];
 
     /** Ids shown as the name of what they point to. */
     private const NAMES = ['activity_id' => [Activity::class, 'title'], 'parent_activity_id' => [Activity::class, 'title'], 'strategic_objective_id' => [StrategicObjective::class, 'title'],
@@ -70,6 +70,8 @@ class PlanChange extends Model
     {
         return match (true) {
             $value === null || $value === '' || $value === [] => 'Not set',
+            $field === 'milestones' => collect($value)->sortKeys()->map(fn ($v, $k) => Carbon::createFromFormat('!Y-m', $k)->format('M Y').': '.rtrim(rtrim(number_format((float) $v, 2), '0'), '.'))->join(', '),
+            $field === 'counts_in_plan' => $value ? 'Yes' : 'No',
             is_array($value) => collect($value)->map(fn ($v, $k) => "$k: $v")->join(', '),
             isset(self::NAMES[$field]) => (string) (self::NAMES[$field][0]::whereKey($value)->value(self::NAMES[$field][1]) ?? 'No longer on record'),
             $field === 'target_type' => StaffKpi::TARGET_TYPES[$value] ?? (string) $value,

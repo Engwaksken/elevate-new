@@ -88,6 +88,20 @@ Route::middleware(['auth', 'staff'])
         Route::delete('/{task}', [\App\Http\Controllers\Staff\StaffTaskController::class, 'destroy'])->name('destroy');
     });
 
+// Weekly work plan and report, built from tasks. Who reads one: App\Services\WeeklyReportService.
+Route::middleware(['auth', 'staff'])->controller(\App\Http\Controllers\Staff\WeeklyReportController::class)
+    ->prefix('staff/weekly-reports')->name('staff.weekly.')->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::put('/', 'save')->middleware('throttle:60,1')->name('save');
+        Route::get('/team', 'team')->name('team');
+        Route::get('/status', 'status')->name('status');
+        Route::get('/evidence/{item}', 'evidence')->whereNumber('item')->name('evidence');
+        Route::get('/{report}', 'show')->whereNumber('report')->name('show');
+        Route::get('/{report}/pdf', 'pdf')->whereNumber('report')->name('pdf');
+        Route::post('/{report}/withdraw', 'withdraw')->whereNumber('report')->name('withdraw');
+        Route::post('/{report}/review', 'review')->whereNumber('report')->name('review');
+    });
+
 // Contract KPIs: set per employment contract, approved by the supervisor, used each quarter.
 Route::middleware(['auth', 'staff'])
     ->prefix('staff/kpis')

@@ -11,6 +11,7 @@
 .pl-diff li{padding:5px 0;border-bottom:1px solid #f2f4f7;overflow-wrap:anywhere}
 .pl-diff del{color:#b42318}.pl-diff ins{color:#067647;text-decoration:none;font-weight:700}
 .pl-change{padding:14px 0;border-bottom:1px solid #e4e7ec}.pl-change:last-child{border-bottom:0}
+.pl-months{margin-top:6px;border-collapse:collapse;font-size:.8rem}.pl-months th,.pl-months td{padding:4px 14px 4px 0;text-align:left;border-bottom:1px solid #f2f4f7}.pl-months td:first-child{padding-left:12px}
 .pl-late{color:#b42318;font-weight:700}
 .pl-objective summary,.pl-goal summary,.kpi-item summary,.admin-table summary{cursor:pointer;font-size:.8rem;margin-top:4px}
 .status-chip.approved{background:#ecfdf3;color:#067647}

@@ -3,8 +3,8 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 class Activity extends Model
 {
-    protected $fillable=['parent_activity_id','strategic_objective_id','department_id','target_value','achieved_value','unit','workplan_id','milestone_id','programme_id','project_id','cohort_id','activity_code','title','description','location','start_date','end_date','responsible_user_id','budget','currency','funding_source','priority','status','progress_percent','expected_output','actual_output','challenges','lessons_learned','next_action'];
-    protected $casts=['start_date'=>'date','end_date'=>'date','budget'=>'decimal:2','target_value'=>'decimal:2','achieved_value'=>'decimal:2','progress_percent'=>'decimal:2'];
+    protected $fillable=['parent_activity_id','strategic_objective_id','department_id','target_value','achieved_value','other_achieved','unit','workplan_id','milestone_id','programme_id','project_id','cohort_id','activity_code','title','description','location','start_date','end_date','responsible_user_id','budget','currency','funding_source','priority','status','progress_percent','expected_output','actual_output','challenges','lessons_learned','next_action'];
+    protected $casts=['start_date'=>'date','end_date'=>'date','budget'=>'decimal:2','target_value'=>'decimal:2','achieved_value'=>'decimal:2','other_achieved'=>'decimal:2','progress_percent'=>'decimal:2'];
     /** The organizational deliverable a departmental one contributes to. */
     public function parent(){ return $this->belongsTo(self::class, 'parent_activity_id'); }
     public function contributions(){ return $this->hasMany(self::class, 'parent_activity_id'); }

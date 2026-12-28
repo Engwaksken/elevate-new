@@ -55,6 +55,16 @@
         }
     }
 
+    // Weekly reports waiting for this person's review.
+    $weeklyReady = \App\Services\WeeklyReportService::ready();
+    $weeklyPending = 0;
+    if ($sidebarUser && $weeklyReady) {
+        try {
+            $weeklyPending = \App\Models\WeeklyReport::where('status', 'submitted')->whereIn('user_id', app(\App\Services\WeeklyReportService::class)->reviewedUserIds($sidebarUser))->count();
+        } catch (\Throwable) {
+        }
+    }
+
     // E-signatures waiting for this person's signature.
     $signaturePending = 0;
     if ($sidebarUser && \Illuminate\Support\Facades\Schema::hasTable('signature_requests')) {
@@ -195,6 +205,7 @@
 
     $myWorkItems = [
         ['route' => 'staff.tasks.index', 'label' => 'My Tasks', 'icon' => 'fa-list-check', 'permissions' => [], 'active' => ['staff.tasks.*'], 'keywords' => 'to do work assignments'],
+        ['route' => $weeklyPending ? 'staff.weekly.team' : 'staff.weekly.index', 'label' => 'Weekly Report', 'icon' => 'fa-calendar-week', 'permissions' => [], 'active' => ['staff.weekly.*'], 'visible' => $weeklyReady, 'badge' => $weeklyPending, 'keywords' => 'weekly work plan report achievements evidence hours review'],
         ['route' => 'staff.kpis.index', 'label' => 'My KPIs', 'icon' => 'fa-bullseye', 'permissions' => [], 'active' => ['staff.kpis.index'], 'keywords' => 'targets indicators contract'],
         ['route' => 'staff.kpis.staff.index', 'label' => 'Staff KPIs', 'icon' => 'fa-users-viewfinder', 'permissions' => [], 'active' => ['staff.kpis.staff.*'], 'visible' => $staffKpisVisible, 'keywords' => 'set team kpis targets supervisor'],
         ['route' => 'staff.kpis.executive', 'label' => 'Executive Director KPIs', 'icon' => 'fa-user-lock', 'permissions' => [], 'active' => ['staff.kpis.executive'], 'visible' => \App\Support\ExecutiveKpis::isChair($sidebarUser), 'keywords' => 'board chair approve executive director kpis'],

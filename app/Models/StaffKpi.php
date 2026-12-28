@@ -27,6 +27,8 @@ class StaffKpi extends Model
         'strategic_objective_id',
         'target_value',
         'target_type',
+        'milestones',
+        'counts_in_plan',
         'employee_id',
         'employment_contract_id',
         'kra',
@@ -46,6 +48,9 @@ class StaffKpi extends Model
     protected $casts = [
         'weight' => 'decimal:2',
         'target_value' => 'decimal:2',
+        'achieved_value' => 'decimal:2',
+        'milestones' => 'array',
+        'counts_in_plan' => 'boolean',
         'reviewed_at' => 'datetime',
     ];
 
@@ -63,7 +68,42 @@ class StaffKpi extends Model
                     $kpi->target = rtrim(rtrim(number_format((float) $kpi->target_value, 2, '.', ''), '0'), '.');
                 }
             }
+            // From places that do not show the months, such as the app: they would no longer add up.
+            if ($kpi->exists && $kpi->milestones && $kpi->isDirty(['target_value', 'target_type']) && ! $kpi->isDirty('milestones')) {
+                self::assertAddsUp($kpi->milestones, $kpi->target_value, $kpi->target_type);
+            }
         });
+        static::updated(function (StaffKpi $kpi) {
+            if ($kpi->wasChanged(['activity_id', 'unit', 'target_type', 'counts_in_plan'])) {
+                $progress = app(\App\Services\Planning\KpiProgressService::class);
+                $before = $kpi->getOriginal('activity_id');
+                $progress->recalculate($kpi);
+                if ((int) $before !== (int) $kpi->activity_id) {
+                    $progress->refreshDeliverable($before);
+                }
+            }
+        });
+    }
+
+    public static function assertAddsUp(?array $milestones, mixed $target, ?string $type): void
+    {
+        \Illuminate\Support\Facades\Validator::make(['milestones' => $milestones, 'target_value' => $target, 'target_type' => $type],
+            ['milestones' => [new \App\Rules\MilestonesAddUp]])->validate();
+    }
+
+    /** "2027-01" => target; empty months left out, in order. Null when nothing is set. */
+    public static function cleanMilestones(mixed $value): ?array
+    {
+        $months = collect(is_array($value) ? $value : [])->filter(fn ($v, $month) => is_numeric($v) && preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', (string) $month))
+            ->map(fn ($v) => round((float) $v, 2))->sortKeys()->all();
+
+        return $months === [] ? null : $months;
+    }
+
+    public function setMilestonesAttribute(mixed $value): void
+    {
+        $months = self::cleanMilestones(is_string($value) ? json_decode($value, true) : $value);
+        $this->attributes['milestones'] = $months === null ? null : json_encode($months);
     }
 
     /** What staff and supervisors may fill in on a KPI. A link the KPI already has stays valid when that plan closes. */
@@ -80,6 +120,9 @@ class StaffKpi extends Model
             'strategic_objective_id' => ['nullable', 'integer', $linked('strategic_objective_id', 'selectable', StrategicObjective::class)],
             'target_value' => ['nullable', 'numeric', 'min:0', 'max:999999999999'],
             'target_type' => ['nullable', 'in:'.implode(',', array_keys(self::TARGET_TYPES))],
+            'milestones' => ['nullable', 'array', 'max:36', new \App\Rules\MilestonesAddUp],
+            'milestones.*' => ['nullable', 'numeric', 'min:0', 'max:999999999999'],
+            'counts_in_plan' => ['nullable', 'boolean'],
             'kra' => ['required', 'string', 'max:255'],
             'title' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string', 'max:5000'],

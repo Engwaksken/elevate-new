@@ -25,8 +25,20 @@ class WeeklyTaskReportService
             'person' => $person,
             'weekStart' => $weekStart,
             'weekEnd' => $weekStart->copy()->endOfWeek(),
+            'report' => $this->report($person, $weekStart),
             'kpiSummary' => $this->tasks->kpiSummary($this->tasks->linkableKpis($scope), $weekStart),
         ];
+    }
+
+    /** The submitted report. The Executive Director's is shown only to them and the Board Chair. */
+    public function report(User $person, Carbon $weekStart): ?\App\Models\WeeklyReport
+    {
+        if (! WeeklyReportService::ready() || ! \App\Support\ExecutiveKpis::visibleTo(auth()->user(), (int) $person->id)) {
+            return null;
+        }
+        $report = \App\Models\WeeklyReport::with(['items.staffKpi', 'reviewer:id,name'])->where('user_id', $person->id)->whereDate('week_start', $weekStart->toDateString())->first();
+
+        return $report && ! $report->isEditable() ? $report : null;
     }
 
     /** The PDF as a string. Pass $data to reuse figures already computed. */
