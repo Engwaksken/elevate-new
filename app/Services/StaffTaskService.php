@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use App\Models\Appraisal;
 use App\Models\AppraisalKpi;
 use App\Models\Employee;
 use App\Models\StaffKpi;
@@ -22,14 +21,12 @@ class StaffTaskService
     public const KPI_TASKS_SHOWN = 30;
 
     /**
-     * Staff the user supervises: direct reports on the HR record or in an appraisal.
+     * Staff the user supervises now, from the supervisor on the employee record. Having managed
+     * someone's appraisal does not count, so former supervisors lose access.
      */
     public function teamMemberIds(User $user): Collection
     {
         return Employee::where('supervisor_user_id', $user->id)->pluck('user_id')
-            ->merge(Appraisal::where('manager_user_id', $user->id)
-                ->join('employees', 'employees.id', '=', 'appraisals.employee_id')
-                ->pluck('employees.user_id'))
             ->filter()
             ->map(fn ($id) => (int) $id)
             ->reject(fn (int $id) => $id === $user->id)

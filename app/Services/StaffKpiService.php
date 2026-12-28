@@ -307,8 +307,7 @@ class StaffKpiService
     }
 
     /**
-     * The supervisor on the employee record decides. StaffTaskService::teamMemberIds is wider
-     * (it adds everyone whose appraisal the user ever managed), so it is not used here.
+     * The supervisor on the employee record decides, as in StaffTaskService::teamMemberIds.
      * The Executive Director is left out: only the Board Chair sees those KPIs.
      */
     private function supervisedBy(Builder $employees, User $supervisor): Builder

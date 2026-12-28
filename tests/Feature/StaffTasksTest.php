@@ -185,6 +185,30 @@ class StaffTasksTest extends TestCase
         $tab($this->staff, ['export' => 'csv']);
     }
 
+    public function test_a_former_supervisor_no_longer_reaches_the_persons_tasks_or_kpis(): void
+    {
+        $task = $this->task(['title' => 'Place two graduates', 'due_date' => '2026-10-01', 'appraisal_kpi_id' => $this->kpi->id]);
+        $new = User::factory()->create(['user_type' => 'staff', 'status' => 'active', 'name' => 'Nina New']);
+        // Olivia moves to another supervisor; Sam is still the manager on her appraisal.
+        Employee::where('user_id', $this->staff->id)->update(['supervisor_user_id' => $new->id]);
+
+        foreach ([['view' => 'team'], ['view' => 'kpis', 'member' => 'team'], ['view' => 'kpis', 'member' => $this->staff->id], []] as $query) {
+            $this->actingAs($this->supervisor)->get(route('staff.tasks.index', $query))->assertOk()
+                ->assertDontSee('Olivia Officer')->assertDontSee('Place two graduates')->assertDontSee('Graduates placed in jobs');
+        }
+        $csv = $this->get(route('staff.tasks.index', ['view' => 'team', 'member' => 'team', 'export' => 'csv']))->assertOk()->streamedContent();
+        $this->assertStringNotContainsString('Place two graduates', $csv);
+        $this->post(route('staff.tasks.store'), ['title' => 'Not allowed', 'assigned_to' => $this->staff->id, 'priority' => 'medium'])->assertSessionHasErrors('assigned_to');
+        $this->patch(route('staff.tasks.complete', $task))->assertForbidden();
+
+        \Laravel\Sanctum\Sanctum::actingAs($this->supervisor);
+        $this->postJson("/api/v1/workspace/tasks/{$task->id}/move")->assertForbidden();
+        $this->assertSame('not_started', $task->fresh()->status);
+
+        $this->actingAs($new)->get(route('staff.tasks.index', ['view' => 'team']))->assertOk()->assertSee('Place two graduates');
+        $this->get(route('staff.tasks.index', ['view' => 'kpis', 'member' => 'team']))->assertOk()->assertSee('Graduates placed in jobs');
+    }
+
     public function test_staff_cannot_assign_outside_their_team_or_use_someone_elses_kpi(): void
     {
         $outsider = User::factory()->create(['user_type' => 'staff', 'status' => 'active']);
