@@ -99,6 +99,9 @@ class AuditLogUsageTabsTest extends TestCase
         $page = $this->tab(['tab' => 'app'])->assertSeeInOrder(['Dora Daily', 'Wanda Weekly', 'Gina Gone'])->assertDontSee('Walter Website');
         $this->assertSame(['people' => 3, 'today' => 1, 'week' => 2, 'month' => 2, 'sign_ins' => 1, 'failed' => 1], $page->viewData('stats'));
 
+        // The three breakdowns start collapsed.
+        $this->assertSame(3, substr_count($page->getContent(), '<details class="pa-card audit-fold">'));
+
         $breakdowns = $page->viewData('breakdowns');
         $this->assertSame(['1.10.0' => 1, '1.8.0' => 1], $breakdowns['App version'][1]->all());
         $this->assertSame(['Android' => 2], $breakdowns['Phone type'][1]->all());

@@ -7,10 +7,21 @@
     <x-stat-card label="App sign-ins" :value="$stats['sign_ins']" icon="fa-right-to-bracket" :hint="number_format($stats['failed']).' failed, last 30 days'" />
 </div>
 
-<div class="pa-viz" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px">
+<style>
+.audit-fold summary{display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:pointer;list-style:none}
+.audit-fold summary::-webkit-details-marker{display:none}
+.audit-fold summary strong{display:block;font-size:.85rem;color:var(--pa-ink)}
+.audit-fold summary small{font-size:.72rem;color:var(--pa-ink-2)}
+.audit-fold summary i{color:var(--pa-ink-2);transition:transform .2s}
+.audit-fold[open] summary i{transform:rotate(180deg)}
+</style>
+<div class="pa-viz" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;align-items:start">
     @foreach($breakdowns as $title => [$caption, $counts])
-    <figure class="pa-card">
-        <figcaption><strong>{{ $title }}</strong><span>{{ $caption }}</span></figcaption>
+    <details class="pa-card audit-fold">
+        <summary>
+            <span><strong>{{ $title }}</strong><small>{{ $caption }}</small></span>
+            <i class="fas fa-chevron-down" aria-hidden="true"></i>
+        </summary>
         @if($counts->isEmpty())
             <p class="admin-cell-hint" style="margin:14px 0 0">Nothing recorded yet.</p>
         @else
@@ -23,7 +34,7 @@
             @endforeach
         </ul>
         @endif
-    </figure>
+    </details>
     @endforeach
 </div>
 
