@@ -29,6 +29,23 @@
 <div class="admin-panel"><div class="admin-empty"><i class="fas fa-id-badge"></i><strong>No employee record yet</strong><span>Ask HR to set up your employee record and contract, then set your KPIs here.</span></div></div>
 @endif
 
+@if($employee)
+@php
+    $byStatus = $kpis->countBy('status');
+    $toSubmit = ($byStatus['draft'] ?? 0) + ($byStatus['returned'] ?? 0);
+    $weightOk = abs($totalWeight - 100) < 0.01;
+    $quarter = $quarters->firstWhere('current', true);
+@endphp
+<div class="admin-stats-grid">
+    <x-stat-card label="My KPIs" :value="$kpis->count()" icon="fa-bullseye" :hint="$kpis->isEmpty() ? 'None added yet' : 'In '.$kpis->unique('kra')->count().' '.\Illuminate\Support\Str::plural('result area', $kpis->unique('kra')->count())" />
+    <x-stat-card label="Approved" :value="$byStatus['approved'] ?? 0" icon="fa-circle-check" :hint="'Of '.$kpis->count()" tone="success" />
+    <x-stat-card label="Awaiting approval" :value="$byStatus['submitted'] ?? 0" icon="fa-hourglass-half" :hint="($byStatus['submitted'] ?? 0) ? 'With '.$approver : 'Nothing waiting'" :tone="($byStatus['submitted'] ?? 0) ? 'warning' : null" />
+    <x-stat-card label="To submit" :value="$toSubmit" icon="fa-pen" :hint="($byStatus['returned'] ?? 0) ? $byStatus['returned'].' returned for changes' : ($toSubmit ? 'Drafts' : 'Nothing to submit')" :tone="($byStatus['returned'] ?? 0) ? 'danger' : null" />
+    <x-stat-card label="Total weight" :value="rtrim(rtrim(number_format($totalWeight, 2), '0'), '.').'%'" icon="fa-scale-balanced" :hint="$weightOk ? 'Adds up to 100%' : 'Should be 100%'" :tone="$weightOk ? 'success' : ($kpis->isEmpty() ? null : 'warning')" />
+    @if($quarter)<x-stat-card label="KPI tasks this quarter" :value="$quarter['done'].' of '.$quarter['total']" icon="fa-list-check" hint="Completed" tone="info" />@endif
+</div>
+@endif
+
 @if($canManageTargets)
 <details class="admin-panel" style="margin-bottom:18px;padding:0">
     <summary style="cursor:pointer;list-style:none;padding:16px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px">

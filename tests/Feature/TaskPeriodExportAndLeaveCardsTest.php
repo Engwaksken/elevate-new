@@ -89,7 +89,7 @@ class TaskPeriodExportAndLeaveCardsTest extends TestCase
         $annual = LeaveType::firstOrCreate(['name' => 'Annual Leave'], ['code' => 'AL', 'default_days' => 21, 'is_active' => true]);
         $annual->update(['default_days' => 21, 'is_active' => true]);
         $employee = Employee::create(['user_id' => $this->me->id, 'employee_number' => 'E-1']);
-        $this->actingAs($this->me)->get(route('hr.leave.index'))->assertOk()->assertSee('None booked');
+        $this->actingAs($this->me)->get(route('hr.leave.index'))->assertOk()->assertSee('No approved leave ahead');
 
         foreach ([['hr_approved', '2026-03-02', '2026-03-06', 5], ['hr_approved', '2026-12-21', '2026-12-22', 2], ['submitted', '2026-12-28', '2026-12-28', 1], ['rejected', '2026-06-01', '2026-06-03', 3]] as [$status, $from, $to, $days]) {
             LeaveRequest::create(['employee_id' => $employee->id, 'leave_type_id' => $annual->id, 'start_date' => $from, 'end_date' => $to, 'days_requested' => $days, 'status' => $status]);

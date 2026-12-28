@@ -33,7 +33,7 @@
     <x-stat-card label="Awaiting approval" :value="$stats['pending']" icon="fa-hourglass-half" :hint="$stats['pending'] ? $dayText($stats['pending_days']).' requested' : 'Nothing waiting'" :tone="$stats['pending'] ? 'warning' : null" />
     <x-stat-card label="Approved this year" :value="$stats['approved']" icon="fa-circle-check" :hint="\Illuminate\Support\Str::plural('request', $stats['approved'])" />
     <x-stat-card label="Leave days this year" :value="$dayText($stats['days'])" icon="fa-calendar-check" :hint="$dayText($stats['started_days']).' used · '.$dayText($stats['days'] - $stats['started_days']).' still to come'" />
-    <x-stat-card :label="$onLeave ? 'On leave until' : 'Next leave'" :value="$next ? ($onLeave ? $next->end_date : $next->start_date)->format('d M Y') : 'None booked'" icon="fa-plane-departure" :hint="$next ? ($next->leaveType?->name ?? 'Leave').' · '.$dayText((float) $next->days_requested) : 'No approved leave ahead'" tone="info" />
+    <x-stat-card :label="$onLeave ? 'On leave until' : 'Next leave'" :value="$next ? ($onLeave ? $next->end_date : $next->start_date)->format('d M Y') : 'None'" icon="fa-plane-departure" :hint="$next ? ($next->leaveType?->name ?? 'Leave').' · '.$dayText((float) $next->days_requested) : 'No approved leave ahead'" tone="info" />
     <x-stat-card label="Not approved this year" :value="$stats['rejected']" icon="fa-circle-xmark" :hint="$stats['rejected'] ? 'See the notes on each request' : 'None rejected'" :tone="$stats['rejected'] ? 'danger' : null" />
 </div>
 

@@ -70,7 +70,7 @@ class _OrgChartScreenState extends State<OrgChartScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Org Chart')),
+      appBar: AppBar(title: const Text('WITU Org Chart')),
       body: Column(children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(AppSpacing.page, AppSpacing.md, AppSpacing.page, 0),

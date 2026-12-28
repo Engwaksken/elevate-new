@@ -6,6 +6,7 @@ import '../core/formatters.dart';
 import '../core/theme/app_theme.dart';
 import '../services/workspace_api.dart';
 import '../widgets/feedback.dart';
+import '../widgets/progress_widgets.dart';
 import '../widgets/state_views.dart';
 import 'workspace_widgets.dart';
 
@@ -319,6 +320,8 @@ class _MyKpisScreenState extends State<MyKpisScreen> {
                 message: 'HR has not set up your employee record yet, so you cannot add KPIs of your own.',
               )
             else ...[
+              _KpiStats(kpis: listOf(data['kpis']), totalWeight: doubleOf(data['total_weight']) ?? 0),
+              const SizedBox(height: AppSpacing.md),
               if (_boardApproval)
                 const Card(
                   child: ListTile(
@@ -348,6 +351,55 @@ class _MyKpisScreenState extends State<MyKpisScreen> {
         },
       ),
     );
+  }
+}
+
+/// How many KPIs are approved, waiting and still to submit, and their weight.
+class _KpiStats extends StatelessWidget {
+  const _KpiStats({required this.kpis, required this.totalWeight});
+
+  final List<Map<String, dynamic>> kpis;
+  final double totalWeight;
+
+  @override
+  Widget build(BuildContext context) {
+    int count(String status) => kpis.where((k) => k['status'] == status).length;
+    final submitted = count('submitted');
+    final returned = count('returned');
+    final toSubmit = count('draft') + returned;
+    final balanced = (totalWeight - 100).abs() < 0.01;
+    return ResponsiveGrid(children: [
+      StatCard(
+        icon: Icons.check_circle_outline,
+        value: '${count('approved')} of ${kpis.length}',
+        label: 'KPIs approved',
+        tone: PillTone.success,
+      ),
+      StatCard(
+        icon: Icons.hourglass_empty,
+        value: '$submitted',
+        label: 'Awaiting approval',
+        caption: submitted > 0 ? null : 'Nothing waiting',
+        accent: StatAccent.at(1),
+        tone: submitted > 0 ? PillTone.warning : null,
+      ),
+      StatCard(
+        icon: Icons.edit_outlined,
+        value: '$toSubmit',
+        label: 'To submit',
+        caption: returned > 0 ? '$returned returned' : null,
+        accent: StatAccent.at(2),
+        tone: returned > 0 ? PillTone.danger : null,
+      ),
+      StatCard(
+        icon: Icons.balance,
+        value: _weight(totalWeight),
+        label: 'Total weight',
+        caption: balanced ? 'Adds up to 100%' : 'Should be 100%',
+        accent: StatAccent.at(3),
+        tone: balanced ? PillTone.success : (kpis.isEmpty ? null : PillTone.warning),
+      ),
+    ]);
   }
 }
 

@@ -1,10 +1,10 @@
 @extends('layouts.admin')
-@section('title','Org Chart | ElevateHer360')
+@section('title','WITU Org Chart')
 @section('content')
 <div class="admin-page-header">
 <div>
     <span class="admin-eyebrow">People</span>
-    <h1>Org Chart</h1>
+    <h1>WITU Org Chart</h1>
     <p>Who reports to whom, from the supervisor on each employee record. {{ $total }} {{ Str::plural('person', $total) }}.</p>
 </div>
 <div class="admin-page-actions">

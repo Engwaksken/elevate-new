@@ -4,6 +4,7 @@ import '../core/formatters.dart';
 import '../core/theme/app_theme.dart';
 import '../services/workspace_api.dart';
 import '../widgets/feedback.dart';
+import '../widgets/progress_widgets.dart';
 import '../widgets/state_views.dart';
 import 'workspace_widgets.dart';
 
@@ -297,7 +298,12 @@ class _LeaveScreenState extends State<LeaveScreen> {
           }
           final types = listOf(data['types']).where((t) => t['remaining'] != null).toList();
           final requests = listOf(data['requests']);
+          final stats = data['stats'];
           return RefreshableList(children: [
+            if (stats is Map) ...[
+              _LeaveStats(Map<String, dynamic>.from(stats)),
+              const SizedBox(height: AppSpacing.lg),
+            ],
             const SectionHeader(title: 'Days left this year', padding: EdgeInsets.only(bottom: AppSpacing.sm)),
             Wrap(
               spacing: AppSpacing.sm,
@@ -335,6 +341,71 @@ class _LeaveScreenState extends State<LeaveScreen> {
         },
       ),
     );
+  }
+}
+
+/// The same figures as the cards on the website's My Leave page.
+class _LeaveStats extends StatelessWidget {
+  const _LeaveStats(this.stats);
+
+  final Map<String, dynamic> stats;
+
+  String _days(dynamic value) {
+    final n = doubleOf(value) ?? 0;
+    return '${formatNumber(n)} ${n == 1 ? 'day' : 'days'}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final pending = intOf(stats['pending']);
+    final approved = intOf(stats['approved']);
+    final rejected = intOf(stats['rejected']);
+    final left = doubleOf(stats['left']);
+    final next = stats['next'] is Map ? stats['next'] as Map : null;
+    final onLeave = next?['on_leave'] == true;
+    final toCome = (doubleOf(stats['days']) ?? 0) - (doubleOf(stats['days_used']) ?? 0);
+    return ResponsiveGrid(children: [
+      if (stats['main_type'] != null && left != null)
+        StatCard(
+          icon: Icons.beach_access,
+          value: _days(left),
+          label: '${stats['main_type']} left',
+          caption: 'This year',
+          tone: left <= 0 ? PillTone.danger : PillTone.success,
+        ),
+      StatCard(
+        icon: Icons.hourglass_empty,
+        value: '$pending',
+        label: 'Awaiting approval',
+        caption: pending > 0 ? '${_days(stats['pending_days'])} requested' : 'Nothing waiting',
+        accent: StatAccent.at(1),
+        tone: pending > 0 ? PillTone.warning : null,
+      ),
+      StatCard(
+        icon: Icons.event_available,
+        value: _days(stats['days']),
+        label: 'Approved this year',
+        caption: '$approved ${approved == 1 ? 'request' : 'requests'}, ${_days(toCome)} to come',
+        accent: StatAccent.at(2),
+      ),
+      StatCard(
+        icon: Icons.flight_takeoff,
+        value: next == null
+            ? 'None'
+            : formatDateTime(onLeave ? next['end_date'] : next['start_date'], withTime: false) ?? 'None',
+        label: onLeave ? 'On leave until' : 'Next leave',
+        caption: next == null ? 'No approved leave ahead' : '${next['type'] ?? 'Leave'}',
+        accent: StatAccent.at(3),
+      ),
+      if (rejected > 0)
+        StatCard(
+          icon: Icons.cancel_outlined,
+          value: '$rejected',
+          label: 'Not approved',
+          caption: 'See the notes below',
+          tone: PillTone.danger,
+        ),
+    ]);
   }
 }
 

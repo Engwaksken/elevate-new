@@ -46,6 +46,31 @@ class LeaveService
         return $names->isEmpty() ? null : 'Your gender is not recorded, so '.$names->join(', ', ' and ').' cannot be requested yet. Add it in My Profile or ask HR.';
     }
 
+    /** Figures for the cards at the top of My Leave, on the website and in the app. */
+    public function yearStats(Employee $employee, Collection $leaveTypes, Collection $balances, int $year): array
+    {
+        $thisYear=$employee->leaveRequests()->whereYear('start_date',$year)->get(['id','status','start_date','days_requested']);
+        $approved=$thisYear->where('status','hr_approved');
+        $pending=$employee->leaveRequests()->whereIn('status',['pending','submitted','supervisor_approved'])->get(['id','days_requested']);
+
+        // Annual leave is the balance people ask about; otherwise the first type with a limit.
+        $limited=$leaveTypes->filter(fn($type)=>($balances[$type->id] ?? null)!==null);
+        $main=$limited->first(fn($type)=>str_contains(strtolower($type->name),'annual')) ?? $limited->first();
+
+        return [
+            'main'=>$main,
+            'left'=>$main ? (float)$balances[$main->id] : null,
+            'pending'=>$pending->count(),
+            'pending_days'=>(float)$pending->sum('days_requested'),
+            'approved'=>$approved->count(),
+            'days'=>(float)$approved->sum('days_requested'),
+            'started_days'=>(float)$approved->filter(fn($l)=>$l->start_date->lte(today()))->sum('days_requested'),
+            'rejected'=>$thisYear->where('status','rejected')->count(),
+            'next'=>$employee->leaveRequests()->with('leaveType')->where('status','hr_approved')
+                ->whereDate('end_date','>=',today())->orderBy('start_date')->first(),
+        ];
+    }
+
     /**
      * Days left for one type this year: the HR balance when one is set up,
      * otherwise the type's default allowance minus approved and pending days.

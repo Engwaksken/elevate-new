@@ -121,6 +121,7 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(app(const OrgChartScreen()));
     await tester.pumpAndSettle();
+    expect(find.text('WITU Org Chart'), findsOneWidget);
     expect(find.text('Lena Lead'), findsOneWidget);
     expect(find.text('Olivia Officer'), findsNothing);
     expect(find.text('Not on the chart yet'), findsOneWidget);
@@ -241,6 +242,9 @@ void main() {
     await tester.pumpWidget(app(const MyKpisScreen()));
     await tester.pumpAndSettle();
     expect(find.text('Total weight 80%, should be 100%'), findsOneWidget);
+    expect(find.text('0 of 2'), findsOneWidget);
+    expect(find.text('1 returned'), findsOneWidget);
+    expect(find.text('80%'), findsOneWidget);
     expect(find.text('Reviewer: Raise the target'), findsOneWidget);
     expect(find.text('Weight 40% · Target 12 reports'), findsWidgets);
 

@@ -190,6 +190,9 @@ class MobileWorkspaceApiTest extends TestCase
         $this->postJson('/api/v1/workspace/leave', ['leave_type_id' => $annual->id, 'start_date' => '2026-12-14', 'end_date' => '2026-12-15', 'reason' => 'Family'])
             ->assertCreated()->assertJsonPath('request.status_label', 'Waiting for supervisor');
         $leave = LeaveRequest::sole();
+        $this->getJson('/api/v1/workspace/leave')->assertOk()
+            ->assertJsonPath('stats.pending', 1)->assertJsonPath('stats.pending_days', 2)
+            ->assertJsonPath('stats.approved', 0)->assertJsonPath('stats.next', null);
 
         Sanctum::actingAs($supervisor);
         $this->getJson('/api/v1/workspace/home')->assertJsonPath('counts.leave_to_approve', 1);
@@ -203,8 +206,14 @@ class MobileWorkspaceApiTest extends TestCase
         $this->postJson("/api/v1/workspace/approvals/leave/{$leave->id}/approve")->assertOk()->assertJsonPath('message', 'Leave approved.');
         $this->assertSame('hr_approved', $leave->fresh()->status);
 
-        // Withdrawing is only for requests still waiting.
         Sanctum::actingAs($staff);
+        $this->getJson('/api/v1/workspace/leave')->assertOk()
+            ->assertJsonPath('stats.pending', 0)->assertJsonPath('stats.approved', 1)
+            ->assertJsonPath('stats.days', 2)->assertJsonPath('stats.days_used', 0)
+            ->assertJsonPath('stats.next.type', 'Test Annual')->assertJsonPath('stats.next.on_leave', false)
+            ->assertJsonPath('stats.next.start_date', '2026-12-14');
+
+        // Withdrawing is only for requests still waiting.
         $this->postJson("/api/v1/workspace/leave/{$leave->id}/withdraw")->assertStatus(422);
     }
 

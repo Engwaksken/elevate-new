@@ -27,6 +27,7 @@ class LeaveController extends Controller
         $employee = Employee::where('user_id', $request->user()->id)->first();
         $types = $service->availableTypes($employee);
         $year = now()->year;
+        $balances = $employee ? $types->mapWithKeys(fn (LeaveType $t) => [$t->id => $service->remaining($employee, $t, $year)]) : collect();
 
         return response()->json([
             'has_staff_record' => (bool) $employee,
@@ -36,12 +37,36 @@ class LeaveController extends Controller
                 'name' => $t->name,
                 'requires_attachment' => (bool) $t->requires_attachment,
                 'is_paid' => (bool) $t->is_paid,
-                'remaining' => $employee ? $service->remaining($employee, $t, $year) : null,
+                'remaining' => $balances->get($t->id),
             ])->values(),
+            'stats' => $employee ? $this->stats($service->yearStats($employee, $types, $balances, $year)) : null,
             'requests' => $employee
                 ? $employee->leaveRequests()->with('leaveType')->latest()->limit(50)->get()->map(fn ($l) => $this->leave($l))->values()
                 : [],
         ]);
+    }
+
+    /** The cards at the top of My leave. */
+    private function stats(array $stats): array
+    {
+        $next = $stats['next'];
+
+        return [
+            'main_type' => $stats['main']?->name,
+            'left' => $stats['left'],
+            'pending' => $stats['pending'],
+            'pending_days' => $stats['pending_days'],
+            'approved' => $stats['approved'],
+            'days' => $stats['days'],
+            'days_used' => $stats['started_days'],
+            'rejected' => $stats['rejected'],
+            'next' => $next ? [
+                'type' => $next->leaveType?->name,
+                'on_leave' => $next->start_date->lte(today()),
+                'start_date' => $next->start_date->toDateString(),
+                'end_date' => $next->end_date->toDateString(),
+            ] : null,
+        ];
     }
 
     public function store(StoreLeaveRequest $request, LeaveService $service)

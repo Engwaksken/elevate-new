@@ -175,7 +175,7 @@ class ExecutiveKpiPrivacyTest extends TestCase
 
         // Print and PDF hold the chart alone, with closed teams left out.
         $this->actingAs($officer)->get(route('staff.org-chart.print'))->assertOk()
-            ->assertSee('Olive Officer')->assertDontSee('Lola Loose')->assertDontSee('<nav', false);
+            ->assertSee('WITU Org Chart')->assertSee('Olive Officer')->assertDontSee('Lola Loose')->assertDontSee('<nav', false);
         $this->get(route('staff.org-chart.print', ['closed' => $this->supervisor->id]))->assertOk()
             ->assertDontSee('Olive Officer')->assertSee('1 person in this team');
         $pdf = $this->get(route('staff.org-chart.pdf'))->assertOk()->assertHeader('content-type', 'application/pdf')->getContent();

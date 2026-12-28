@@ -61,6 +61,10 @@ class WorkspaceFakeAdapter implements HttpClientAdapter {
     if (path.endsWith('/workspace/leave')) {
       return json({
         'has_staff_record': true,
+        'stats': {
+          'main_type': 'Annual Leave', 'left': 18.5, 'pending': 1, 'pending_days': 2, 'approved': 1, 'days': 5, 'days_used': 3, 'rejected': 0,
+          'next': {'type': 'Annual Leave', 'on_leave': false, 'start_date': '2026-12-28', 'end_date': '2026-12-29'},
+        },
         'types': [
           {'id': 1, 'name': 'Annual Leave', 'requires_attachment': false, 'remaining': 18.5},
         ],
@@ -278,6 +282,11 @@ void main() {
 
       await tester.pumpWidget(app(const Scaffold(body: LeaveScreen())));
       await tester.pumpAndSettle();
+      expect(find.text('Annual Leave left'), findsOneWidget);
+      expect(find.text('18.5 days'), findsOneWidget);
+      expect(find.text('1 request, 2 days to come'), findsOneWidget);
+      expect(find.text('Next leave'), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('Withdraw'), 200);
       expect(find.text('Annual Leave: 18.5'), findsOneWidget);
       expect(find.text('Waiting for supervisor'), findsOneWidget);
       expect(find.text('Withdraw'), findsOneWidget);

@@ -3,7 +3,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>{{ $title }}</title>
+<title>{{ $heading }}</title>
 <style>
     @page { size: A4 landscape; margin: 0; }
     * { box-sizing: border-box; }

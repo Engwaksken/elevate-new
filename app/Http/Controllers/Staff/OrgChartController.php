@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Staff;
 use App\Http\Controllers\Controller;
 use App\Services\HR\OrgChartService;
 use App\Services\HR\OrgChartSheet;
-use App\Services\SettingsService;
 use App\Support\EmployeeDirectoryAccess;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
@@ -37,7 +36,7 @@ class OrgChartController extends Controller
     public function pdf(Request $request): Response
     {
         return Pdf::loadView('staff.org-chart.sheet', $this->sheet($request))->setPaper('a4', 'landscape')
-            ->download('org-chart-'.now()->format('Y-m-d').'.pdf');
+            ->download('witu-org-chart-'.now()->format('Y-m-d').'.pdf');
     }
 
     /** `closed` lists the people whose team is collapsed on the page, so the copy matches the screen. */
@@ -47,12 +46,9 @@ class OrgChartController extends Controller
         abort_if($tree === [], 404, 'There is no org chart yet. HR needs to set supervisors first.');
         $closed = array_map('intval', array_filter(explode(',', $request->string('closed')->toString()), 'ctype_digit'));
 
-        $name = trim((string) app(SettingsService::class)->get('branding.system_name')) ?: config('app.name');
-
         return [
             'pages' => app(OrgChartSheet::class)->pages($tree, $closed),
-            'title' => 'Org Chart',
-            'heading' => $name.' Org Chart',
+            'heading' => 'WITU Org Chart',
         ];
     }
 }
