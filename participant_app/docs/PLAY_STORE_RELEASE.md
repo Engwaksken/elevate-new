@@ -26,6 +26,10 @@ flutter build appbundle --release --obfuscate --split-debug-info=build/symbols
 
 Output: `build/app/outputs/bundle/release/app-release.aab` - this is the file you upload.
 
+- **Use Java 21.** With Java 17 the build stops at `lintVitalAnalyzeRelease` with
+  `NoSuchMethodError ... List.removeLast()`. Point Flutter at a Java 21 install once per PC:
+  `flutter config --jdk-dir "C:\path\to\jdk-21"` (check with `flutter config --list`).
+- A failed build leaves the previous `app-release.aab` in place. Check the file's date before uploading.
 - Keep the `build/symbols` folder for this version (zip it with the version number). It is needed
   to read crash reports from the obfuscated build.
 - Point the app at another server with `--dart-define=API_BASE_URL=https://.../api/v1/participant`
