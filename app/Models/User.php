@@ -57,6 +57,8 @@ class User extends Authenticatable implements MustVerifyEmail
 
     public function profile(): HasOne { return $this->hasOne(Profile::class); }
     public function participantIdAliases(): HasMany { return $this->hasMany(ParticipantIdAlias::class); }
+    /** Phones registered by the mobile app, latest first. */
+    public function appDevices(): HasMany { return $this->hasMany(ParticipantDeviceToken::class)->latest('last_seen_at'); }
     public function consents(): HasMany { return $this->hasMany(Consent::class); }
     public function goals(): HasMany { return $this->hasMany(ParticipantGoal::class); }
     public function enrolments(): HasMany { return $this->hasMany(Enrolment::class); }

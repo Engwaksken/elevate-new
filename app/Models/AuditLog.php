@@ -34,6 +34,36 @@ class AuditLog extends Model
         return $this->belongsTo(User::class);
     }
 
+    /** The mobile app's HTTP client names itself "Dart/3.x (dart:io)". */
+    public const APP_AGENT = 'Dart/';
+
+    /** Where the change was made: app, web or system (scheduled jobs and commands). */
+    public function source(): string
+    {
+        $agent = (string) $this->user_agent;
+
+        return match (true) {
+            str_starts_with($agent, self::APP_AGENT) => 'app',
+            $agent === '' || $agent === 'Symfony' => 'system',
+            default => 'web',
+        };
+    }
+
+    public function sourceLabel(): string
+    {
+        return ['app' => 'Mobile app', 'web' => 'Website', 'system' => 'System'][$this->source()];
+    }
+
+    public function scopeFromSource($query, string $source)
+    {
+        return match ($source) {
+            'app' => $query->where('user_agent', 'like', self::APP_AGENT.'%'),
+            'system' => $query->where(fn ($q) => $q->whereNull('user_agent')->orWhereIn('user_agent', ['', 'Symfony'])),
+            'web' => $query->whereNotNull('user_agent')->whereNotIn('user_agent', ['', 'Symfony'])->where('user_agent', 'not like', self::APP_AGENT.'%'),
+            default => $query,
+        };
+    }
+
     public function auditable(): MorphTo
     {
         return $this->morphTo();
