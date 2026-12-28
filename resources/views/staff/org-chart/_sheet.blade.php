@@ -1,11 +1,13 @@
-{{-- One landscape A4 page of the org chart. On screen ($screen) cards also link to staff files and open or close teams. --}}
+{{-- One page of the org chart: landscape A4 on paper. On screen ($screen) it has no heading, and cards also link to staff files and open or close teams. --}}
 @php
     $s = $page['scale'];
     $screen = $screen ?? false;
 @endphp
-<div class="sheet">
+<div class="sheet" @if($screen) style="height:{{ $page['height'] }}px" @endif>
+    @unless($screen)
     <div class="sh-heading">{{ $heading }}{{ $page['team'] ? ': '.$page['team'].' and team' : '' }}</div>
     <div class="sh-meta">{{ now()->format('j F Y') }}@if($count > 1) | Page {{ $number }} of {{ $count }}@endif</div>
+    @endunless
     @foreach($page['lines'] as $line)<div class="sh-line" style="left:{{ $line['x'] }}px;top:{{ $line['y'] }}px;width:{{ $line['w'] }}px;height:{{ $line['h'] }}px"></div>
     @endforeach
     @foreach($page['cards'] as $card)

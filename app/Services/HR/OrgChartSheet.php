@@ -7,6 +7,7 @@ use Illuminate\Support\Str;
 /**
  * Lays the organisation chart out on landscape A4 pages, for printing and PDF:
  * one page when it is readable, otherwise an overview and a page for each team.
+ * The screen version (screenPages) has no paper margins and larger cards.
  * Every box and line gets a fixed position, because the PDF writer cannot do
  * the flexible layout the web page uses.
  */
@@ -27,8 +28,33 @@ class OrgChartSheet
     /** People without a team of their own are stacked, this many to a column. */
     private const STACK = 6;
 
+    /** On screen: about five cards across the page, so names stay easy to read. */
+    private const SCREEN_READABLE = 1.15;
+    private const SCREEN_LARGEST = 1.5;
+    private const SCREEN_CARD = 164;
+    private const SCREEN_MARGIN = 10;
+    private const SCREEN_ACROSS = 5;
+
+    private bool $screen = false;
+    /** On screen, whether the first team without open teams below it is spread over the width. */
+    private bool $spread = false;
+    private int $card = self::CARD;
+    private int $stackGap = self::STACK_GAP;
+
     private array $cards = [];
     private array $lines = [];
+
+    /** The same chart for the web page: as wide as the page body, and as high as it needs. */
+    public function screenPages(array $tree, array $closed = []): array
+    {
+        $sheet = new self();
+        $sheet->screen = true;
+        $sheet->card = self::SCREEN_CARD;
+        // Room for the button under a card.
+        $sheet->stackGap = 20;
+
+        return $sheet->pages($tree, $closed);
+    }
 
     /**
      * @param  list<array>  $tree  from OrgChartService::build()
@@ -37,8 +63,8 @@ class OrgChartSheet
      */
     public function pages(array $tree, array $closed = [], ?string $team = null, ?int $leader = null): array
     {
-        $page = ['team' => $team, 'leader' => $leader] + $this->layout($tree, $closed);
-        if ($page['scale'] >= self::READABLE) {
+        $page = ['team' => $team, 'leader' => $leader] + $this->best($tree, $closed);
+        if ($page['scale'] >= ($this->screen ? self::SCREEN_READABLE : self::READABLE)) {
             return [$page];
         }
 
@@ -52,7 +78,7 @@ class OrgChartSheet
             return [$page];
         }
 
-        $pages = [['team' => $team, 'leader' => $leader] + $this->layout($tree, [...$closed, ...array_column($leaders, 'id')])];
+        $pages = [['team' => $team, 'leader' => $leader] + $this->best($tree, [...$closed, ...array_column($leaders, 'id')])];
         foreach ($leaders as $lead) {
             array_push($pages, ...$this->pages([$lead], $closed, $lead['name'], $lead['id']));
         }
@@ -60,12 +86,25 @@ class OrgChartSheet
         return $pages;
     }
 
+    private function best(array $tree, array $closed): array
+    {
+        $this->spread = $this->screen;
+        $page = $this->layout($tree, $closed);
+        if (! $this->screen || $page['scale'] >= self::SCREEN_READABLE) {
+            return $page;
+        }
+        $this->spread = false;
+        $narrow = $this->layout($tree, $closed);
+
+        return $narrow['scale'] > $page['scale'] ? $narrow : $page;
+    }
+
     private function layout(array $tree, array $closed): array
     {
         $this->cards = $this->lines = [];
         $x = $height = 0;
         foreach ($tree as $person) {
-            $branch = $this->measure($person, array_flip($closed));
+            $branch = $this->measure($person, array_flip($closed), count($tree) === 1);
             $this->place($branch, $x, 0);
             $x += $branch['width'] + self::GAP * 2;
             $height = max($height, $branch['height']);
@@ -73,10 +112,12 @@ class OrgChartSheet
         $width = max(1, $x - self::GAP * 2);
         $height = max(1, $height);
 
-        $scale = min(1.1, (self::WIDTH - self::MARGIN * 2) / $width, (self::HEIGHT - self::MARGIN * 2 - self::HEADER) / $height);
+        $scale = $this->screen
+            ? min(self::SCREEN_LARGEST, (self::WIDTH - self::SCREEN_MARGIN * 2) / $width)
+            : min(1.1, (self::WIDTH - self::MARGIN * 2) / $width, (self::HEIGHT - self::MARGIN * 2 - self::HEADER) / $height);
 
         $left = (self::WIDTH - $width * $scale) / 2;
-        $top = self::MARGIN + self::HEADER;
+        $top = $this->screen ? self::SCREEN_MARGIN : self::MARGIN + self::HEADER;
         $fit = fn (array $box) => [
             'x' => round($left + $box['x'] * $scale, 2),
             'y' => round($top + $box['y'] * $scale, 2),
@@ -86,23 +127,25 @@ class OrgChartSheet
 
         return [
             'scale' => $scale,
+            'height' => $this->screen ? (int) ceil($height * $scale) + self::SCREEN_MARGIN * 2 + 6 : self::HEIGHT - 2,
             'cards' => array_map($fit, $this->cards),
             'lines' => array_map($fit, $this->lines),
         ];
     }
 
     /** The size of a person's card and everything under it. */
-    private function measure(array $person, array $closed): array
+    private function measure(array $person, array $closed, bool $first = false): array
     {
         $isClosed = isset($closed[$person['id']]);
         $text = $this->text($person, $isClosed);
         $branches = [];
         if (! $isClosed) {
-            [$leaders, $others] = collect($person['children'])->partition(fn (array $child) => (bool) $child['children']);
+            [$leaders, $others] = collect($person['children'])->partition(fn (array $child) => $child['children'] && ! ($this->screen && isset($closed[$child['id']])));
+            $only = $first && count($person['children']) === 1;
             foreach ($leaders as $child) {
-                $branches[] = [$this->measure($child, $closed)];
+                $branches[] = [$this->measure($child, $closed, $only)];
             }
-            foreach ($others->chunk(self::STACK) as $stack) {
+            foreach ($others->chunk($this->spread && $first ? max(1, (int) ceil($others->count() / max(1, self::SCREEN_ACROSS - $leaders->count()))) : self::STACK) as $stack) {
                 $branches[] = $stack->map(fn (array $child) => $this->measure($child, $closed))->values()->all();
             }
         }
@@ -110,13 +153,13 @@ class OrgChartSheet
         $columns = array_map(fn (array $stack) => [
             'people' => $stack,
             'width' => max(array_column($stack, 'width')),
-            'height' => array_sum(array_column($stack, 'height')) + self::STACK_GAP * (count($stack) - 1),
+            'height' => array_sum(array_column($stack, 'height')) + $this->stackGap * (count($stack) - 1),
         ], $branches);
         $teamWidth = $columns ? array_sum(array_column($columns, 'width')) + self::GAP * (count($columns) - 1) : 0;
 
         return [
             'person' => $person, 'closed' => $isClosed, 'text' => $text['lines'], 'card' => $text['height'], 'columns' => $columns, 'team' => $teamWidth,
-            'width' => max(self::CARD, $teamWidth),
+            'width' => max($this->card, $teamWidth),
             'height' => $text['height'] + ($columns ? self::DROP + max(array_column($columns, 'height')) : 0),
         ];
     }
@@ -125,7 +168,7 @@ class OrgChartSheet
     {
         $middle = $x + $branch['width'] / 2;
         $this->cards[] = [
-            'x' => $middle - self::CARD / 2, 'y' => $y, 'w' => self::CARD, 'h' => $branch['card'],
+            'x' => $middle - $this->card / 2, 'y' => $y, 'w' => $this->card, 'h' => $branch['card'],
             'text' => $branch['text'], 'executive' => $branch['person']['executive'],
             'person' => $branch['person'], 'closed' => $branch['closed'],
         ];
@@ -138,15 +181,26 @@ class OrgChartSheet
         $centres = [];
         $left = $x + ($branch['width'] - $branch['team']) / 2;
         foreach ($branch['columns'] as $column) {
-            $centre = $centres[] = $left + $column['width'] / 2;
+            $centre = $left + $column['width'] / 2;
             $top = $bar + self::DROP / 2;
-            $this->line($centre, $bar, $centre, $top);
+            // On screen, people above each other branch off a line beside them: they share a supervisor.
+            $beside = $this->screen && count($column['people']) > 1 ? $centre - $this->card / 2 - 6 : null;
+            $centres[] = $beside ?? $centre;
+            if ($beside === null) {
+                $this->line($centre, $bar, $centre, $top);
+            }
             foreach ($column['people'] as $i => $child) {
-                if ($i > 0) {
-                    $this->line($centre, $top - self::STACK_GAP, $centre, $top);
+                if ($beside !== null) {
+                    $level = $top + $child['card'] / 2;
+                    $this->line($beside, $level, $beside + 6, $level);
+                    if ($i === count($column['people']) - 1) {
+                        $this->line($beside, $bar, $beside, $level);
+                    }
+                } elseif ($i > 0) {
+                    $this->line($centre, $top - $this->stackGap, $centre, $top);
                 }
                 $this->place($child, $centre - $child['width'] / 2, $top);
-                $top += $child['height'] + self::STACK_GAP;
+                $top += $child['height'] + $this->stackGap;
             }
             $left += $column['width'] + self::GAP;
         }
@@ -175,11 +229,13 @@ class OrgChartSheet
                 $height += $step;
             }
         };
-        $add($person['name'], 23, 2, 11, 15, 'name');
-        $add($person['title'] ?? 'Job title not set', 29, 2, 10, 13, 'title');
-        $add($person['department'], 31, 1, 9, 12, 'department');
+        // Fewer letters fit on the narrower cards of the screen.
+        [$name, $title, $small] = $this->screen ? [20, 25, 27] : [23, 29, 31];
+        $add($person['name'], $name, 2, 11, 15, 'name');
+        $add($person['title'] ?? 'Job title not set', $title, 2, 10, 13, 'title');
+        $add($person['department'], $small, 1, 9, 12, 'department');
         if ($closed && $person['children']) {
-            $add($person['reports'].' '.Str::plural('person', $person['reports']).' in this team', 31, 1, 9, 12, 'department');
+            $add($person['reports'].' '.Str::plural('person', $person['reports']).' in this team', $small, 1, 9, 12, 'department');
         }
 
         return ['lines' => $lines, 'height' => $height + 8];

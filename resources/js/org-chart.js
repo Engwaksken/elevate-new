@@ -11,7 +11,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const isOpen = (toggle) => toggle.getAttribute('aria-expanded') === 'true';
     const closedTeams = () => toggles.filter((toggle) => !isOpen(toggle)).map((toggle) => toggle.dataset.ocToggle);
 
-    // Wide screens: the A4 pages of the PDF, one at a time and scaled to fit the window.
+    // Wide screens: one page at a time, as wide as the page body.
     const holder = chart.querySelector('[data-oc-pages]');
     const pager = chart.querySelector('[data-oc-pager]');
     const select = chart.querySelector('[data-oc-select]');
@@ -22,11 +22,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const fit = () => {
         if (!holder?.clientWidth) return;
-        const full = document.fullscreenElement === chart;
-        // In full screen the search bar stays above the page; otherwise only the site's top bar does.
-        const above = full ? holder.getBoundingClientRect().top - chart.getBoundingClientRect().top + 24 : 88;
-        const scale = Math.min((holder.clientWidth - 2) / 1122, Math.max(320, window.innerHeight - above) / 793);
-        pages().forEach((page) => page.style.setProperty('--oc-fit', scale.toFixed(4)));
+        // Small charts stop growing once the names are large.
+        pages().forEach((page) => page.style.setProperty('--oc-fit', Math.min(holder.clientWidth / 1122, 1.8 / Number(page.dataset.ocScale)).toFixed(4)));
     };
     const show = (key) => {
         const all = pages();
@@ -106,7 +103,6 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
     if (holder) new ResizeObserver(fit).observe(holder);
-    window.addEventListener('resize', fit);
     setUpPages();
 
     // Print and PDF show the chart alone, with the same teams closed as on the page.

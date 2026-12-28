@@ -61,7 +61,7 @@ class OrgChartController extends Controller
     private function screen(Request $request, array $tree, array $closed): array
     {
         return [
-            'pages' => $tree ? app(OrgChartSheet::class)->pages($tree, $closed) : [],
+            'pages' => $tree ? app(OrgChartSheet::class)->screenPages($tree, $closed) : [],
             'closed' => $closed,
             'heading' => self::HEADING,
             'canOpenFiles' => EmployeeDirectoryAccess::canView($request->user()),

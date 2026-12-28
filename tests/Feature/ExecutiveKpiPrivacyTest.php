@@ -195,6 +195,14 @@ class ExecutiveKpiPrivacyTest extends TestCase
         $this->assertCount(9, $pages);
         $this->assertCount(9, $pages[0]['cards']);
         $this->assertSame([10], array_values(array_unique(array_map(fn ($page) => count($page['cards']), array_slice($pages, 1)))));
+        // On screen the cards are larger, nobody is missing and nothing is wider than the page.
+        $pages = app(\App\Services\HR\OrgChartSheet::class)->screenPages($big);
+        $this->assertCount(81, array_unique(array_merge(...array_map(fn ($page) => array_map(fn ($card) => $card['person']['id'], $page['cards']), $pages))));
+        foreach ($pages as $page) {
+            $this->assertGreaterThanOrEqual(1.15, $page['scale']);
+            $this->assertLessThanOrEqual(1122, max(array_map(fn ($card) => $card['x'] + $card['w'], $page['cards'])));
+            $this->assertLessThanOrEqual($page['height'], max(array_map(fn ($card) => $card['y'] + $card['h'], $page['cards'])));
+        }
 
         $this->actingAs($officer)->get(route('staff.org-chart'))->assertOk()->assertSee('Dora Director')->assertDontSee('Change supervisors');
         $this->actingAs(User::factory()->create(['user_type' => 'participant', 'status' => 'active']))->get(route('staff.org-chart'))->assertStatus(403);
