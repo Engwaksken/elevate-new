@@ -104,12 +104,14 @@ class ContractKpiPlanTest extends TestCase
         $this->assertSame(['approved'], StaffKpi::pluck('status')->unique()->values()->all());
         $this->assertTrue(UserNotification::where('user_id', $this->staff->id)->where('title', 'Your KPIs were approved')->exists());
 
-        // Editing an approved KPI sends it back for re-approval.
+        // Editing an approved KPI asks the supervisor; the agreed one stays until then.
         $kpi = StaffKpi::first();
         $this->actingAs($this->staff)->put(route('staff.kpis.update', $kpi), [
-            'kra' => $kpi->kra, 'title' => 'Graduates placed in decent jobs', 'weight' => 60,
-        ]);
-        $this->assertSame('draft', $kpi->fresh()->status);
+            'kra' => $kpi->kra, 'title' => 'Graduates placed in decent jobs', 'weight' => 60, 'reason' => 'Matches the new framework',
+        ])->assertSessionHasNoErrors();
+        $this->assertSame(['approved', 'Graduates placed in jobs'], [$kpi->fresh()->status, $kpi->fresh()->title]);
+        $this->actingAs($this->supervisor)->post(route('admin.planning.changes.decide', $kpi->changes()->sole()), ['decision' => 'approve'])->assertSessionHasNoErrors();
+        $this->assertSame(['approved', 'Graduates placed in decent jobs'], [$kpi->fresh()->status, $kpi->fresh()->title]);
     }
 
     public function test_only_the_supervisor_can_review(): void
@@ -236,11 +238,15 @@ class ContractKpiPlanTest extends TestCase
             $this->assertEquals(['approved', $manager->id, $this->contract->id, $this->employee->id],
                 [$kpi->status, $kpi->reviewed_by, $kpi->employment_contract_id, $kpi->employee_id]);
 
-            $this->actingAs($manager)->put(route('staff.kpis.staff.update', $kpi), $this->kpiData(['title' => "KPI $i changed"]))->assertSessionHasNoErrors();
+            $this->actingAs($manager)->put(route('staff.kpis.staff.update', $kpi), $this->kpiData(['title' => "KPI $i changed", 'reason' => 'New priority']))->assertSessionHasNoErrors();
+            $this->assertSame("KPI $i", $kpi->fresh()->title);
+            $this->actingAs($this->staff)->post(route('admin.planning.changes.decide', $kpi->changes()->sole()), ['decision' => 'approve'])->assertSessionHasNoErrors();
             $this->assertSame("KPI $i changed", $kpi->fresh()->title);
             $this->actingAs($manager)->get(route('staff.kpis.staff.show', $this->employee))->assertOk()->assertSee("KPI $i changed");
-            $this->actingAs($manager)->delete(route('staff.kpis.staff.destroy', $kpi))->assertRedirect();
-            $this->assertModelMissing($kpi);
+            $this->actingAs($manager)->delete(route('staff.kpis.staff.destroy', $kpi), ['reason' => 'No longer needed'])->assertSessionHasNoErrors();
+            $this->assertNotSoftDeleted($kpi);
+            $this->actingAs($this->staff)->post(route('admin.planning.changes.decide', $kpi->changes()->where('status', 'pending')->sole()), ['decision' => 'approve'])->assertSessionHasNoErrors();
+            $this->assertSoftDeleted($kpi);
         }
 
         $this->assertTrue(UserNotification::where('user_id', $this->staff->id)->where('title', 'A KPI was set for you')->exists());

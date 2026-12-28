@@ -5,13 +5,14 @@ use App\Http\Controllers\Controller;
 use App\Models\Workplan;
 use App\Models\Activity;
 use App\Models\FundingSource;
-use App\Services\CalendarSyncService;
+use App\Services\Planning\PlanChangeService;
 use Illuminate\Http\Request;
 
 class ActivityController extends Controller
 {
-    public function store(Request $request, Workplan $workplan, CalendarSyncService $calendar)
+    public function store(Request $request, Workplan $workplan, PlanChangeService $changes)
     {
+        abort_if($workplan->isPlanning(), 404); // organizational and departmental plans have their own pages
         $data=$request->validate([
             'milestone_id'=>['nullable','exists:milestones,id'],
             'programme_id'=>['nullable','exists:programmes,id'],
@@ -31,17 +32,14 @@ class ActivityController extends Controller
             'expected_output'=>['nullable','string'],
         ]);
 
-        $activity=$workplan->activities()->create($data);
+        $change=$changes->add($request->user(),$workplan,'deliverable',$data+['status'=>'planned'],$request->input('reason'));
 
-        if($activity->start_date){
-            $calendar->syncFromModel($activity,'activity',$activity->title,$activity->start_date->startOfDay(),$activity->end_date?->endOfDay());
-        }
-
-        return back()->with('success','Activity created.');
+        return back()->with('success',$change ? 'This workplan is approved, so the new activity was sent for approval.' : 'Activity created.');
     }
 
     public function updateProgress(Request $request, Activity $activity)
     {
+        abort_if($activity->workplan->isPlanning(), 404);
         $activity->update($request->validate([
             'status'=>['required','in:planned,not_started,in_progress,delayed,completed,cancelled'],
             'progress_percent'=>['required','numeric','min:0','max:100'],

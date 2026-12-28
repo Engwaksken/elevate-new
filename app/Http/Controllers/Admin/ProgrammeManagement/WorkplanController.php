@@ -11,6 +11,7 @@ use App\Models\Project;
 use App\Models\User;
 use App\Models\Workplan;
 use App\Services\WorkplanProgressService;
+use App\Support\PlanningAccess;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 
@@ -25,7 +26,7 @@ class WorkplanController extends Controller
             'approvals.user',
             'creator',
             'approver',
-        ])->withCount(['milestones','activities'])->latest();
+        ])->withCount(['milestones','activities'])->where('level', 'project')->latest(); // the others are under Planning
 
         if ($search = trim((string) $request->get('search'))) {
             $query->where(function ($q) use ($search) {
@@ -70,10 +71,10 @@ class WorkplanController extends Controller
             'users'=>User::where('user_type','staff')->orderBy('name')->get(),
             'fundingSourceOptions'=>FundingSource::activeNames(),
             'stats'=>[
-                'total'=>Workplan::count(),
-                'draft'=>Workplan::where('status','draft')->count(),
-                'submitted'=>Workplan::whereIn('status',['submitted','under_review'])->count(),
-                'approved'=>Workplan::where('status','approved')->count(),
+                'total'=>Workplan::where('level','project')->count(),
+                'draft'=>Workplan::where('level','project')->where('status','draft')->count(),
+                'submitted'=>Workplan::where('level','project')->whereIn('status',['submitted','under_review'])->count(),
+                'approved'=>Workplan::where('level','project')->where('status','approved')->count(),
             ],
         ]);
     }
@@ -157,6 +158,7 @@ class WorkplanController extends Controller
 
     public function submit(Workplan $workplan)
     {
+        abort_if($workplan->isPlanning(), 404); // organizational and departmental plans have their own pages
         if ($workplan->status !== 'draft') {
             return back()->with('error','Only draft workplans can be submitted.');
         }
@@ -169,8 +171,13 @@ class WorkplanController extends Controller
 
     public function approve(Request $request, Workplan $workplan)
     {
+        abort_if($workplan->isPlanning(), 404); // organizational and departmental plans have their own pages
         if (! $workplan->canBeApproved()) {
             return back()->with('error','Only submitted workplans can be approved.');
+        }
+
+        if (! PlanningAccess::canApprovePlan($request->user(), $workplan)) {
+            return back()->with('error','You wrote or submitted this workplan, so somebody else has to approve it.');
         }
 
         $request->validate(['comments'=>['nullable','string','max:2000']]);
@@ -193,6 +200,7 @@ class WorkplanController extends Controller
 
     public function returnForRevision(Request $request, Workplan $workplan)
     {
+        abort_if($workplan->isPlanning(), 404); // organizational and departmental plans have their own pages
         if (! $workplan->canBeApproved()) {
             return back()->with('error','Only submitted workplans can be returned.');
         }
@@ -212,6 +220,7 @@ class WorkplanController extends Controller
 
     public function reject(Request $request, Workplan $workplan)
     {
+        abort_if($workplan->isPlanning(), 404); // organizational and departmental plans have their own pages
         if (! $workplan->canBeApproved()) {
             return back()->with('error','Only submitted workplans can be rejected.');
         }
@@ -231,6 +240,7 @@ class WorkplanController extends Controller
 
     public function start(Workplan $workplan, WorkplanProgressService $progress)
     {
+        abort_if($workplan->isPlanning(), 404); // organizational and departmental plans have their own pages
         if ($workplan->status !== 'approved') {
             return back()->with('error','Only approved workplans can be started.');
         }
@@ -243,6 +253,7 @@ class WorkplanController extends Controller
 
     public function complete(Workplan $workplan, WorkplanProgressService $progress)
     {
+        abort_if($workplan->isPlanning(), 404); // organizational and departmental plans have their own pages
         if (! in_array($workplan->status, ['in_progress','on_hold'], true)) {
             return back()->with('error','Only active workplans can be completed.');
         }

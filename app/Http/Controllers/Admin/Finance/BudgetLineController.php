@@ -210,6 +210,6 @@ class BudgetLineController extends Controller
     /** The activity's budget is the sum of its lines. */
     private function syncActivityBudget(int $activityId): void
     {
-        Activity::whereKey($activityId)->update(['budget' => BudgetLine::where('activity_id', $activityId)->sum('amount')]);
+        Activity::whereKey($activityId)->whereHas('workplan', fn ($plan) => $plan->where('level', 'project'))->update(['budget' => BudgetLine::where('activity_id', $activityId)->sum('amount')]);
     }
 }

@@ -44,8 +44,8 @@ final class OperationsCalendarService
             $add($t->due_date, 'My tasks', $t->title, $user->name, route('staff.tasks.index'));
         }
         if ($user->hasPermission('workplans.view')) {
-            foreach ($due(Activity::with('responsible:id,name')->whereNotIn('status', ['completed', 'cancelled']), 'end_date') as $a) {
-                $add($a->end_date, 'Workplan', $a->title, $a->responsible?->name, route('admin.workplans.index'));
+            foreach ($due(Activity::with(['responsible:id,name', 'workplan:id,level'])->whereNotIn('status', ['completed', 'cancelled']), 'end_date') as $a) {
+                $add($a->end_date, 'Workplan', $a->title, $a->responsible?->name, $a->workplan?->isPlanning() ? route('admin.planning.workplans.show', $a->workplan_id) : route('admin.workplans.index'));
             }
         }
         if ($user->hasPermission('procurement.view')) {

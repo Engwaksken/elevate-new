@@ -66,12 +66,12 @@ class KpiController extends Controller
     {
         abort_unless($kpi->employee_id === $this->employee($request)->id, 403);
 
-        // Changing a submitted or approved KPI sends it back to draft so the supervisor sees the change.
-        $backToDraft = ! $kpi->isEditableByOwner();
-        $kpi->update($request->validate(StaffKpi::rules()) + ($backToDraft ? ['status' => 'draft'] : []));
+        // An approved KPI keeps its agreed values until the change is approved.
+        $backToDraft = $kpi->status === 'submitted';
+        $change = $this->kpis->changeOwn($request->user(), $kpi, $request->validate(StaffKpi::rules($kpi)), $this->reason($request));
 
         return response()->json([
-            'message' => $backToDraft ? 'KPI updated and moved back to draft. Submit it again for approval.' : 'KPI updated.',
+            'message' => $change ? 'Change sent for approval. Your KPI stays as it is until then.' : ($backToDraft ? 'KPI updated and moved back to draft. Submit it again for approval.' : 'KPI updated.'),
             'kpi' => $this->kpi($kpi),
         ]);
     }
@@ -164,17 +164,17 @@ class KpiController extends Controller
     public function staffUpdate(Request $request, StaffKpi $kpi): JsonResponse
     {
         $this->authorizeFor($request, $kpi->employee);
-        $this->kpis->setForStaff($request->user(), $kpi->employee, $kpi, $request->validate(StaffKpi::rules()));
+        $change = $this->kpis->setForStaff($request->user(), $kpi->employee, $kpi, $request->validate(StaffKpi::rules($kpi)), $this->reason($request));
 
-        return response()->json(['message' => 'KPI saved and approved.', 'kpi' => $this->kpi($kpi)]);
+        return response()->json(['message' => $change ? 'Change sent to the staff member to agree. The KPI stays as it is until then.' : 'KPI saved and approved.', 'kpi' => $this->kpi($kpi)]);
     }
 
     public function staffDestroy(Request $request, StaffKpi $kpi): JsonResponse
     {
         $this->authorizeFor($request, $kpi->employee);
-        $this->kpis->removeForStaff($request->user(), $kpi);
+        $change = $this->kpis->removeForStaff($request->user(), $kpi, $this->reason($request));
 
-        return response()->json(['message' => 'KPI removed.']);
+        return response()->json(['message' => $change ? 'Removal sent to the staff member to agree. The KPI stays until then.' : 'KPI removed.']);
     }
 
     /* ------------------------------------------------------------- helpers */
@@ -204,7 +204,17 @@ class KpiController extends Controller
             'weight' => (float) $kpi->weight,
             'status' => $kpi->status,
             'review_comment' => $kpi->review_comment,
+            'target_value' => $kpi->target_value === null ? null : (float) $kpi->target_value,
+            'deliverable' => $kpi->activity?->label(),
+            'objective' => $kpi->objective()?->label(),
+            'change_pending' => $kpi->changes->contains('status', 'pending'),
         ];
+    }
+
+    /** App versions before the change requests do not ask for a reason. */
+    private function reason(Request $request): string
+    {
+        return $request->string('reason')->trim()->limit(2000, '')->toString() ?: 'Changed in the app; no reason given.';
     }
 
     private function employee(Request $request): Employee

@@ -6,7 +6,7 @@
     <div>
         <span class="admin-eyebrow">Planning & Performance</span>
         <h1>Workplans</h1>
-        <p>Create, submit, approve and monitor workplans, milestones and activities.</p>
+        <p>Project and programme workplans with their milestones and activities.@if(\App\Support\PlanningAccess::opensWorkplans(auth()->user())) <a href="{{ route('admin.planning.workplans.index') }}">Organizational and departmental work plans</a>@endif</p>
     </div>
     <div class="admin-page-actions">
         <x-export-buttons />
@@ -158,6 +158,7 @@
 <div class="form-group"><label>Responsible Staff</label><select name="responsible_user_id"><option value="">None</option>@foreach($users as $u)<option value="{{ $u->id }}">{{ $u->name }}</option>@endforeach</select></div>
 <div class="form-group"><label>Weight</label><input type="number" name="weight" min=".01" step=".01"></div>
 <div class="form-group full"><label>Expected Result</label><textarea name="expected_result"></textarea></div>
+@if($workplan->isRunning())@include('admin.planning._reason', ['prefix' => 'm-reason'.$workplan->id])@endif
 </div></div><div class="eh-modal-footer"><button type="button" class="btn btn-outline" data-modal-close>Cancel</button><button class="btn btn-primary">Add Milestone</button></div>
 </form></div></div>
 
@@ -166,7 +167,7 @@
 <form method="POST" action="{{ route('admin.activities.store',$workplan) }}">@csrf
 <div class="eh-modal-body">
 <x-form-tabs id="addActivity{{ $workplan->id }}-tabs" label="Activity details" :tabs="[
-    'details' => ['label' => 'Details', 'icon' => 'fa-circle-info', 'fields' => ['activity_code', 'milestone_id', 'title', 'expected_output']],
+    'details' => ['label' => 'Details', 'icon' => 'fa-circle-info', 'fields' => ['activity_code', 'milestone_id', 'title', 'expected_output', 'reason']],
     'schedule' => ['label' => 'Schedule & Owner', 'icon' => 'fa-calendar-days', 'fields' => ['start_date', 'end_date', 'location', 'responsible_user_id']],
     'budget' => ['label' => 'Budget & Funding', 'icon' => 'fa-coins', 'fields' => ['budget', 'currency', 'funding_source']],
 ]">
@@ -175,6 +176,7 @@
 <div class="form-group"><label>Milestone</label><select name="milestone_id"><option value="">None</option>@foreach($workplan->milestones as $m)<option value="{{ $m->id }}">{{ $m->title }}</option>@endforeach</select></div>
 <div class="form-group full"><label>Title *</label><input name="title" required></div>
 <div class="form-group full"><label>Expected Output</label><textarea name="expected_output"></textarea></div>
+@if($workplan->isRunning())@include('admin.planning._reason', ['prefix' => 'a-reason'.$workplan->id])@endif
 </div></x-form-tab>
 <x-form-tab name="schedule"><div class="modal-grid">
 <div class="form-group"><label>Start Date</label><input type="date" name="start_date"></div>

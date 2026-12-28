@@ -4,12 +4,16 @@ namespace App\Services;
 
 use App\Models\Appraisal;
 use App\Models\AppraisalCycle;
+use App\Models\Activity;
 use App\Models\Employee;
 use App\Models\EmploymentContract;
+use App\Models\PlanChange;
 use App\Models\StaffKpi;
+use App\Models\StrategicObjective;
 use App\Models\Task;
 use App\Models\User;
 use App\Services\HR\AppraisalWorkflowService;
+use App\Services\Planning\PlanChangeService;
 use App\Support\ExecutiveKpis;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -47,6 +51,7 @@ class StaffKpiService
     public function kpis(Employee $employee, ?EmploymentContract $contract): Collection
     {
         return $employee->kpis()
+            ->with(['activity.workplan', 'activity.parent.strategicObjective', 'activity.strategicObjective', 'strategicObjective', 'changes.requester:id,name', 'changes.decider:id,name'])
             ->where('employment_contract_id', $contract?->id)
             ->get();
     }
@@ -289,11 +294,53 @@ class StaffKpiService
             ->whereHas('employee', fn ($employee) => $this->supervisedBy($employee, $user));
     }
 
-    public function setStaffKpiTarget(User $actor, StaffKpi $kpi, ?string $target, ?string $unit): void
+    /** Null when saved at once; an approved KPI needs the staff member's agreement. */
+    public function setStaffKpiTarget(User $actor, StaffKpi $kpi, ?string $target, ?string $unit, ?string $reason): ?PlanChange
     {
         abort_unless($kpi->employee && $this->canSetKpisFor($actor, $kpi->employee), 403);
 
-        $kpi->update(['target' => $target, 'unit' => $unit]);
+        return app(PlanChangeService::class)->change($actor, $kpi, ['target' => $target, 'unit' => $unit] + ($kpi->target_value !== null && is_numeric($target) ? ['target_value' => $target] : []), $reason);
+    }
+
+    /**
+     * A staff member changes their own KPI. One still waiting for approval goes back to draft; an
+     * approved one keeps its agreed values until the approver accepts the change.
+     */
+    public function changeOwn(User $owner, StaffKpi $kpi, array $data, ?string $reason): ?PlanChange
+    {
+        if ($kpi->status === 'approved') {
+            return app(PlanChangeService::class)->change($owner, $kpi, $data, $reason);
+        }
+        $kpi->update($data + ($kpi->isEditableByOwner() ? [] : ['status' => 'draft']));
+
+        return null;
+    }
+
+    /**
+     * What a KPI can be linked to: deliverables of approved work plans, the person's own department
+     * first, and objectives of the active strategic plan. A link the KPI already has is kept.
+     */
+    public function linkOptions(?Employee $employee, Collection $kpis): array
+    {
+        $deliverables = Activity::query()->linkable()->orWhereIn('id', $kpis->pluck('activity_id')->filter())
+            ->with('workplan.department:id,name')->orderBy('activity_code')->orderBy('title')->get()
+            ->sortBy(fn (Activity $a) => match (true) {
+                $a->workplan->level === 'organization' => 1,
+                $employee?->department_id && (int) $a->workplan->department_id === (int) $employee->department_id => 0,
+                default => 2,
+            })
+            ->groupBy(fn (Activity $a) => ($a->workplan->department?->name ?? 'Organizational work plan').' '.$a->workplan->financial_year);
+
+        return [
+            'deliverables' => $deliverables,
+            'objectives' => StrategicObjective::query()->selectable()->orWhereIn('id', $kpis->pluck('strategic_objective_id')->filter())->orderBy('code')->orderBy('id')->get(),
+        ];
+    }
+
+    /** KPIs taken out of the plan, kept for the record. */
+    public function removedKpis(Employee $employee, ?EmploymentContract $contract): Collection
+    {
+        return StaffKpi::onlyTrashed()->where('employee_id', $employee->id)->where('employment_contract_id', $contract?->id)->whereNotNull('reviewed_at')->latest('deleted_at')->get();
     }
 
     /**
@@ -325,11 +372,15 @@ class StaffKpiService
 
     /**
      * Add or change a KPI on someone's behalf. The person setting it has the authority to
-     * approve it, so it is approved at once and the staff member is told.
+     * approve it, so it is approved at once and the staff member is told. Changing a KPI that is
+     * already approved needs the staff member's agreement, and the request is returned.
      */
-    public function setForStaff(User $actor, Employee $employee, StaffKpi $kpi, array $data): void
+    public function setForStaff(User $actor, Employee $employee, StaffKpi $kpi, array $data, ?string $reason = null): ?PlanChange
     {
         $isNew = ! $kpi->exists;
+        if (! $isNew && $kpi->status === 'approved') {
+            return app(PlanChangeService::class)->change($actor, $kpi, $data, $reason);
+        }
 
         $kpi->fill($data + [
             'employee_id' => $employee->id,
@@ -343,16 +394,22 @@ class StaffKpiService
             $this->notifySafely($employee->user, $isNew ? 'A KPI was set for you' : 'Your KPI was updated',
                 $actor->name.($isNew ? ' set the KPI "' : ' updated the KPI "').$kpi->title.'".');
         }
+
+        return null;
     }
 
-    public function removeForStaff(User $actor, StaffKpi $kpi): void
+    public function removeForStaff(User $actor, StaffKpi $kpi, ?string $reason = null): ?PlanChange
     {
         $user = $kpi->employee?->user;
-        $kpi->delete();
+        if ($change = app(PlanChangeService::class)->remove($actor, $kpi, $reason)) {
+            return $change;
+        }
 
         if ($user) {
             $this->notifySafely($user, 'Your KPI was removed', $actor->name.' removed the KPI "'.$kpi->title.'".');
         }
+
+        return null;
     }
 
     private function notifySafely(User $user, string $title, string $message, ?string $url = null): void

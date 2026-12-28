@@ -25,6 +25,8 @@
 @endif
 @error('kpis')<div class="admin-panel" style="margin-bottom:18px;padding:12px 18px;color:#b42318" role="alert"><span><i class="fas fa-triangle-exclamation" aria-hidden="true"></i> {{ $message }}</span></div>@enderror
 
+@include('staff.kpis._changes')
+
 @if(! $employee)
 <div class="admin-panel"><div class="admin-empty"><i class="fas fa-id-badge"></i><strong>No employee record yet</strong><span>Ask HR to set up your employee record and contract, then set your KPIs here.</span></div></div>
 @endif
@@ -53,7 +55,7 @@
         <span class="btn btn-outline btn-sm"><span class="staff-targets-expand">Expand</span><span class="staff-targets-collapse">Collapse</span> <i class="fas fa-chevron-down"></i></span>
     </summary>
     <div style="padding:0 20px 18px">
-    <p class="st-muted">These are the staff you supervise. Changes apply to future appraisals; existing appraisal snapshots stay unchanged.</p>
+    <p class="st-muted">These are the staff you supervise. Changes to an approved KPI go to the staff member to agree first. Appraisals already started keep their copy.</p>
     <div class="admin-table-wrap">
         <table class="admin-table">
             <thead><tr><th>Staff member</th><th>KPI</th><th>Target</th><th>Unit</th><th>Save</th></tr></thead>
@@ -67,6 +69,7 @@
                             @csrf @method('PUT')
                             <input name="target" value="{{ $staffKpi->target }}" maxlength="255" aria-label="Target for {{ $staffKpi->title }}" placeholder="Set target" style="width:220px;max-width:100%;flex:0 1 220px">
                             <input name="unit" value="{{ $staffKpi->unit }}" maxlength="100" aria-label="Unit for {{ $staffKpi->title }}" placeholder="Unit" style="width:100px;max-width:100%;flex:0 1 100px">
+                            @if($staffKpi->status === 'approved')<input name="reason" maxlength="2000" required aria-label="Reason for changing {{ $staffKpi->title }}" placeholder="Reason for the change" style="flex:1 1 200px">@endif
                             <button class="btn btn-outline btn-sm"><i class="fas fa-floppy-disk"></i> Save</button>
                         </form>
                     </td>
@@ -146,6 +149,7 @@ details[open] summary .fa-chevron-down{transform:rotate(180deg)}
                                 <span><i class="fas fa-weight-hanging"></i> {{ (float) $kpi->weight }}%</span>
                             </div>
                             @if($kpi->status === 'returned' && $kpi->review_comment)<p class="kpi-return-note"><i class="fas fa-comment"></i> {{ $kpi->reviewer?->name }}: {{ $kpi->review_comment }}</p>@endif
+                            @include('staff.kpis._links')
                         </div>
                         <span class="kpi-status kpi-status-{{ $kpi->status }}">{{ $statusLabels[$kpi->status] ?? $kpi->status }}</span>
                         <button type="button" class="btn btn-outline btn-sm" data-modal-open="kpi-edit-{{ $kpi->id }}"><i class="fas fa-pen"></i><span class="sr-only"> Edit {{ $kpi->title }}</span></button>
@@ -164,6 +168,7 @@ details[open] summary .fa-chevron-down{transform:rotate(180deg)}
         @endif
     @endif
 </section>
+@include('staff.kpis._removed')
 </div>
 
 <div class="appraisal-admin-kra-panel" data-kpi-panel="quarters">
@@ -244,18 +249,18 @@ details[open] summary .fa-chevron-down{transform:rotate(180deg)}
         <button type="button" class="eh-modal-close" data-modal-close aria-label="Close"><i class="fas fa-xmark"></i></button>
     </div>
     <div class="eh-modal-body">
-        @unless($kpi->isEditableByOwner())<div class="icm-notice"><span><i class="fas fa-circle-info"></i> This KPI is {{ strtolower($statusLabels[$kpi->status]) }}. Saving changes moves it back to draft for re-approval. Quarterly appraisals already started keep their copy.</span></div>@endunless
-        @include('staff.kpis._fields', ['prefix' => 'kpi-'.$kpi->id, 'kpi' => $kpi])
+        @unless($kpi->isEditableByOwner())<div class="icm-notice"><span><i class="fas fa-circle-info"></i> This KPI is {{ strtolower($statusLabels[$kpi->status]) }}. {{ $kpi->status === 'approved' ? 'It stays as it is until '.$approver.' approves your change.' : 'Saving changes moves it back to draft, to be submitted again.' }} Quarterly appraisals already started keep their copy.</span></div>@endunless
+        @include('staff.kpis._fields', ['prefix' => 'kpi-'.$kpi->id, 'kpi' => $kpi, 'approved' => $kpi->status === 'approved'])
     </div>
     <div class="eh-modal-footer">
         @if($kpi->status !== 'approved')
             <button type="submit" form="kpi-delete-{{ $kpi->id }}" class="btn btn-outline st-delete"><i class="fas fa-trash"></i> Delete</button>
         @endif
         <button type="button" class="btn btn-outline" data-modal-close>Cancel</button>
-        <button class="btn btn-primary"><i class="fas fa-floppy-disk"></i> Save</button>
+        <button class="btn btn-primary"><i class="fas fa-floppy-disk"></i> {{ $kpi->status === 'approved' ? 'Send for approval' : 'Save' }}</button>
     </div>
 </form>
-<form method="POST" action="{{ route('staff.kpis.destroy', $kpi) }}" id="kpi-delete-{{ $kpi->id }}" data-delete-form data-confirm="Delete the KPI “{{ $kpi->title }}”? Tasks linked to it stay, unlinked.">@csrf @method('DELETE')</form>
+<form method="POST" action="{{ route('staff.kpis.destroy', $kpi) }}" id="kpi-delete-{{ $kpi->id }}" data-delete-form data-confirm="Delete the KPI “{{ $kpi->title }}”? Tasks linked to it stay.">@csrf @method('DELETE')</form>
 </div>
 </div>
 @endforeach
@@ -278,7 +283,7 @@ details[open] summary .fa-chevron-down{transform:rotate(180deg)}
                     <tr>
                         <td><input type="checkbox" name="kpi_ids[]" value="{{ $kpi->id }}" checked data-row-select aria-label="Select {{ $kpi->title }}"></td>
                         <td>{{ $kpi->kra }}</td>
-                        <td><strong>{{ $kpi->title }}</strong>@if($kpi->measurement_method)<small class="admin-cell-hint">{{ $kpi->measurement_method }}</small>@endif</td>
+                        <td><strong>{{ $kpi->title }}</strong>@if($kpi->measurement_method)<small class="admin-cell-hint">{{ $kpi->measurement_method }}</small>@endif<small class="admin-cell-hint">{{ $kpi->activity ? 'For: '.$kpi->activity->label() : ($kpi->strategicObjective ? 'Objective: '.$kpi->strategicObjective->label() : 'Not linked to a work plan') }}</small></td>
                         <td>{{ $kpi->target ?: '-' }} {{ $kpi->unit }}</td>
                         <td>{{ (float) $kpi->weight }}%</td>
                     </tr>

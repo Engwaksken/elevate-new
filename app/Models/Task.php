@@ -71,7 +71,7 @@ class Task extends Model
 
     public function staffKpi()
     {
-        return $this->belongsTo(StaffKpi::class);
+        return $this->belongsTo(StaffKpi::class)->withTrashed();
     }
 
     /**

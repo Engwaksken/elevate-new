@@ -9,6 +9,14 @@ class WorkplanProgressService
     {
         $milestones = $workplan->milestones()->get();
 
+        // Organizational and departmental plans are measured by their deliverables.
+        if ($workplan->isPlanning()) {
+            $deliverables = $workplan->activities()->where('status', '!=', 'cancelled');
+            $workplan->forceFill(['progress_percent' => round((float) $deliverables->avg('progress_percent'), 2)])->saveQuietly();
+
+            return $workplan->fresh();
+        }
+
         if ($milestones->isEmpty()) {
             $workplan->update(['progress_percent'=>0]);
             return $workplan->fresh();

@@ -1,0 +1,2 @@
+{{-- Asked for once something is approved. Expects $prefix. --}}
+<div class="form-group full"><label for="{{ $prefix }}-reason">Reason for the change *</label><textarea id="{{ $prefix }}-reason" name="reason" rows="2" maxlength="2000" required>{{ $old ?? '' }}</textarea><small class="form-hint">This is already approved, so the change waits for approval. Until then the current version stays.</small></div>

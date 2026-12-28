@@ -84,9 +84,8 @@ class MobileKpiAndGuidesApiTest extends TestCase
 
         Sanctum::actingAs($this->staff);
         $this->deleteJson(self::API."/kpis/$id")->assertForbidden();
-        $this->putJson(self::API."/kpis/$id", $this->kpiData(['title' => 'Changed']))->assertOk()->assertJsonPath('kpi.status', 'draft');
-        $this->deleteJson(self::API."/kpis/$id")->assertOk();
-        $this->assertSame(0, StaffKpi::count());
+        $this->putJson(self::API."/kpis/$id", $this->kpiData(['title' => 'Changed']))->assertOk()->assertJsonPath('kpi.status', 'approved')->assertJsonPath('kpi.title', 'Monthly reports')->assertJsonPath('kpi.change_pending', true);
+        $this->deleteJson(self::API."/kpis/$id")->assertForbidden();
     }
 
     public function test_whoever_supervises_the_person_sets_their_kpis(): void
@@ -98,8 +97,14 @@ class MobileKpiAndGuidesApiTest extends TestCase
             $this->getJson(self::API.'/staff-kpis?search=Olivia')->assertOk()->assertJsonPath('data.0.name', 'Olivia Officer');
             $id = $this->postJson(self::API."/staff-kpis/{$this->employee->id}", $this->kpiData())->assertCreated()->assertJsonPath('kpi.status', 'approved')->json('kpi.id');
             $this->assertSame($manager->id, StaffKpi::sole()->reviewed_by);
+            // Approved, so the staff member has to agree first.
+            $this->putJson(self::API."/staff-kpis/kpi/$id", $this->kpiData(['weight' => 60]))->assertOk()->assertJsonPath('kpi.change_pending', true);
+            $this->getJson(self::API."/staff-kpis/{$this->employee->id}")->assertOk()->assertJsonPath('total_weight', 50);
+            // Not approved yet: changed and deleted at once.
+            StaffKpi::whereKey($id)->update(['status' => 'submitted']);
             $this->putJson(self::API."/staff-kpis/kpi/$id", $this->kpiData(['weight' => 60]))->assertOk();
             $this->getJson(self::API."/staff-kpis/{$this->employee->id}")->assertOk()->assertJsonPath('total_weight', 60);
+            StaffKpi::whereKey($id)->update(['status' => 'submitted']);
             $this->deleteJson(self::API."/staff-kpis/kpi/$id")->assertOk();
         }
     }

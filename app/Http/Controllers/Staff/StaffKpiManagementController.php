@@ -53,7 +53,9 @@ class StaffKpiManagementController extends Controller
             'employee' => $employee->load(['user', 'supervisor']),
             'contract' => $contract,
             'contracts' => $employee->contracts()->orderByDesc('start_date')->get(),
-            'kpis' => $this->kpis->kpis($employee, $contract),
+            'kpis' => $kpis = $this->kpis->kpis($employee, $contract),
+            'links' => $this->kpis->linkOptions($employee, $kpis),
+            'removedKpis' => $this->kpis->removedKpis($employee, $contract),
         ]);
     }
 
@@ -76,7 +78,10 @@ class StaffKpiManagementController extends Controller
     public function update(Request $request, StaffKpi $kpi): RedirectResponse
     {
         $this->authorizeFor($request, $kpi->employee);
-        $this->kpis->setForStaff($request->user(), $kpi->employee, $kpi, $request->validate(StaffKpi::rules()));
+        $change = $this->kpis->setForStaff($request->user(), $kpi->employee, $kpi, $request->validate(StaffKpi::rules($kpi)), $request->string('reason')->limit(2000, '')->toString());
+        if ($change) {
+            return $this->back($kpi->employee, $kpi->employment_contract_id, 'Change sent to '.($kpi->employee->user?->name ?? 'the staff member').' to agree. The KPI stays as it is until then.');
+        }
 
         return $this->back($kpi->employee, $kpi->employment_contract_id, 'KPI saved and approved. Appraisals already started keep their copy.');
     }
@@ -85,7 +90,9 @@ class StaffKpiManagementController extends Controller
     {
         $employee = $kpi->employee;
         $this->authorizeFor($request, $employee);
-        $this->kpis->removeForStaff($request->user(), $kpi);
+        if ($this->kpis->removeForStaff($request->user(), $kpi, $request->string('reason')->limit(2000, '')->toString())) {
+            return $this->back($employee, $kpi->employment_contract_id, 'Removal sent to '.($employee->user?->name ?? 'the staff member').' to agree. The KPI stays until then.');
+        }
 
         return $this->back($employee, $kpi->employment_contract_id, 'KPI removed.');
     }

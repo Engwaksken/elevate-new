@@ -47,6 +47,14 @@ class RolePermissionSeeder extends Seeder {
         // Operations dashboard (see the 2026_12_31_000016 migration).
         $board = Permission::firstOrCreate(['slug'=>'operations.board'],['name'=>'Operations Board Snapshot','module'=>'operations']);
         Role::whereIn('slug',['board-member','board-chair','executive-director','operations-lead','operations-officer'])->each(fn (Role $role) => $role->permissions()->syncWithoutDetaching([$board->id]));
+        // Planning and performance framework (see the 2026_12_31_000026 migration).
+        foreach (['planning.monitor'=>'Planning Monitor','planning.manage'=>'Planning Manage','planning.approve'=>'Planning Approve'] as $slug=>$name) {
+            Permission::firstOrCreate(['slug'=>$slug],['name'=>$name,'module'=>'planning']);
+        }
+        Role::firstOrCreate(['slug'=>'pm-team-lead'],['name'=>'PM / Team Lead','is_system'=>true]);
+        foreach (\App\Support\PlanningAccess::ROLE_GRANTS as $slug=>$grants) {
+            Role::where('slug',$slug)->first()?->permissions()->syncWithoutDetaching(Permission::whereIn('slug',$grants)->pluck('id'));
+        }
         // Office administration registers and stores (see the 2026_12_31_000017 migration).
         Role::whereIn('slug',['executive-director','operations-lead','operations-officer'])->each(fn (Role $role) => $role->permissions()->syncWithoutDetaching(Permission::whereIn('slug',['administration.view','administration.manage'])->pluck('id')));
         // Procurement Admin access (see the 2026_10_07 grant migration).

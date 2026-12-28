@@ -14,7 +14,7 @@ final class RoleGroups
 {
     public const STAFF_GROUPS = [
         'Leadership & administration' => ['super-administrator', 'administrator', 'executive-director', 'board-chair', 'board-member', 'viewer'],
-        'Programmes & learning' => ['programs-lead', 'program-manager', 'program-officer', 'instructor', 'mentorship-coordinator', 'career-coach', 'placement-officer', 'library-administrator'],
+        'Programmes & learning' => ['programs-lead', 'program-manager', 'pm-team-lead', 'program-officer', 'instructor', 'mentorship-coordinator', 'career-coach', 'placement-officer', 'library-administrator'],
         'Monitoring & evaluation' => ['meal-lead', 'me-officer'],
         'Operations, HR & finance' => ['operations-lead', 'operations-officer', 'hr', 'finance', 'accountant', 'procurement-officer', 'asset-stores-officer', 'office-assistant', 'consultant'],
         'Safeguarding' => ['safeguarding-officer'],
@@ -33,6 +33,7 @@ final class RoleGroups
         'viewer' => 'Read-only access to every area',
         'programs-lead' => 'Runs all programmes and branches',
         'program-manager' => 'Manages programmes across branches',
+        'pm-team-lead' => 'Follows the organizational work plan; supervision and KPIs stay with each supervisor',
         'program-officer' => 'Works with participants at assigned branches',
         'instructor' => 'Teaches assigned courses',
         'meal-lead' => 'Owns indicators, results and reports',

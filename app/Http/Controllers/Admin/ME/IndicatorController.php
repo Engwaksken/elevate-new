@@ -150,6 +150,10 @@ class IndicatorController extends Controller
 
     public function verify(IndicatorResult $result)
     {
+        if ($result->data_source === 'strategic plan' && (int) $result->entered_by === (int) auth()->id()) {
+            return back()->with('error','Somebody else has to verify a result you recorded.');
+        }
+
         $result->update([
             'verification_status'=>'verified',
             'verified_by'=>auth()->id(),

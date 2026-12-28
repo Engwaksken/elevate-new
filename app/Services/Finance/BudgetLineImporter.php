@@ -143,7 +143,7 @@ class BudgetLineImporter extends SpreadsheetImport
     private function syncBudgets(array $activityIds): void
     {
         foreach (array_unique($activityIds) as $id) {
-            Activity::whereKey($id)->update(['budget' => BudgetLine::where('activity_id', $id)->sum('amount')]);
+            Activity::whereKey($id)->whereHas('workplan', fn ($plan) => $plan->where('level', 'project'))->update(['budget' => BudgetLine::where('activity_id', $id)->sum('amount')]);
         }
     }
 }

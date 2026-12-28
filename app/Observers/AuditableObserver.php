@@ -66,7 +66,7 @@ class AuditableObserver
     private function moduleName(Model $model): string
     {
         return match(class_basename($model)) {
-            'Task','Deliverable','Workplan','Activity','Milestone' => 'Planning & Delivery',
+            'StrategicPlan','StrategicGoal','StrategicObjective','IndicatorTarget','Task','Deliverable','Workplan','Activity','Milestone' => 'Planning & Delivery',
             'PurchaseRequest','PurchaseOrder','Supplier' => 'Procurement',
             'Asset','AssetAssignment','AssetMaintenance','AssetDisposal' => 'Assets',
             'Employee','LeaveRequest','Appraisal','StaffExit' => 'Human Resources',

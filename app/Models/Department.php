@@ -21,7 +21,7 @@ class Department extends Model
 
     public static function idReferences(): array
     {
-        return ['employees'=>'department_id','positions'=>'department_id'];
+        return ['employees'=>'department_id','positions'=>'department_id','workplans'=>'department_id','activities'=>'department_id'];
     }
 
     public function head(): BelongsTo

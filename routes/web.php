@@ -1290,6 +1290,42 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff'])->group(fun
             Route::post('/{register}', 'store')->where('register', '[a-z_]+')->middleware('throttle:60,1')->name('store');
         });
     });
+    // Planning and performance framework: access is decided in App\Support\PlanningAccess.
+    Route::prefix('planning')->name('planning.')->group(function () {
+        Route::controller(\App\Http\Controllers\Admin\Planning\StrategyController::class)->prefix('strategy')->name('strategy.')->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::post('/', 'store')->name('store');
+            Route::put('/{plan}', 'update')->whereNumber('plan')->name('update');
+            Route::post('/{plan}/step', 'step')->whereNumber('plan')->name('step');
+            Route::post('/{plan}/goals', 'storeGoal')->whereNumber('plan')->name('goals.store');
+            Route::put('/goals/{goal}', 'updateGoal')->name('goals.update');
+            Route::delete('/goals/{goal}', 'destroyGoal')->name('goals.destroy');
+            Route::post('/goals/{goal}/objectives', 'storeObjective')->name('objectives.store');
+            Route::put('/objectives/{objective}', 'updateObjective')->name('objectives.update');
+            Route::delete('/objectives/{objective}', 'destroyObjective')->name('objectives.destroy');
+            Route::post('/objectives/{objective}/indicators', 'storeIndicator')->name('indicators.store');
+            Route::delete('/indicators/{indicator}', 'destroyIndicator')->name('indicators.destroy');
+            Route::post('/indicators/{indicator}/targets', 'storeTarget')->name('targets.store');
+            Route::post('/indicators/{indicator}/results', 'storeResult')->middleware('throttle:60,1')->name('results.store');
+        });
+        Route::controller(\App\Http\Controllers\Admin\Planning\PlanningWorkplanController::class)->group(function () {
+            Route::get('/workplans', 'index')->name('workplans.index');
+            Route::post('/workplans', 'store')->name('workplans.store');
+            Route::get('/workplans/{workplan}', 'show')->whereNumber('workplan')->name('workplans.show');
+            Route::post('/workplans/{workplan}/submit', 'submit')->name('workplans.submit');
+            Route::post('/workplans/{workplan}/decide', 'decide')->name('workplans.decide');
+            Route::post('/workplans/{workplan}/close', 'close')->name('workplans.close');
+            Route::post('/workplans/{workplan}/deliverables', 'storeDeliverable')->name('deliverables.store');
+            Route::put('/deliverables/{activity}', 'updateDeliverable')->name('deliverables.update');
+            Route::delete('/deliverables/{activity}', 'destroyDeliverable')->name('deliverables.destroy');
+            Route::put('/deliverables/{activity}/report', 'report')->name('deliverables.report');
+        });
+        Route::controller(\App\Http\Controllers\Admin\Planning\PlanChangeController::class)->prefix('changes')->name('changes.')->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::post('/{change}/decide', 'decide')->name('decide');
+            Route::post('/{change}/withdraw', 'withdraw')->name('withdraw');
+        });
+    });
     // Open to all staff; changing somebody else's booking is checked in App\Models\RoomBooking.
     Route::controller(\App\Http\Controllers\Admin\RoomBookingController::class)->prefix('meeting-rooms')->name('rooms.')->group(function () {
         Route::get('/', 'index')->name('index');

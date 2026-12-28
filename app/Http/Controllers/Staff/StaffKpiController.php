@@ -38,6 +38,8 @@ class StaffKpiController extends Controller
                 'Description' => 'description',
                 'Measurement' => 'measurement_method',
                 'Target' => 'target',
+                'Work plan deliverable' => fn ($r) => $r->activity?->label(),
+                'Strategic objective' => fn ($r) => $r->objective()?->label(),
                 'Unit' => 'unit',
                 'Weight %' => 'weight',
                 'Status' => fn ($r) => str_replace('_', ' ', (string) $r->status),
@@ -55,6 +57,8 @@ class StaffKpiController extends Controller
             'kpis' => $kpis,
             'quarters' => $employee ? $this->kpis->quarterProgress($employee, $kpis, $quarters) : collect(),
             'pendingReviews' => $this->kpis->pendingTeamReviews($user),
+            'links' => $this->kpis->linkOptions($employee, $kpis),
+            'removedKpis' => $employee ? $this->kpis->removedKpis($employee, $contract) : collect(),
             'canSubmit' => $kpis->contains(fn (StaffKpi $kpi) => $kpi->isEditableByOwner()),
             'canManageTargets' => $canManageTargets,
             'approver' => $this->approver($employee),
@@ -69,9 +73,12 @@ class StaffKpiController extends Controller
         $data = $request->validate([
             'target' => ['nullable', 'string', 'max:255'],
             'unit' => ['nullable', 'string', 'max:100'],
+            'reason' => ['nullable', 'string', 'max:2000'],
         ]);
 
-        $this->kpis->setStaffKpiTarget($request->user(), $kpi, $data['target'] ?? null, $data['unit'] ?? null);
+        if ($this->kpis->setStaffKpiTarget($request->user(), $kpi, $data['target'] ?? null, $data['unit'] ?? null, $data['reason'] ?? null)) {
+            return back()->with('success', 'Change sent to '.($kpi->employee->user?->name ?? 'the staff member').' to agree. The current target stays until then.');
+        }
 
         return back()->with('success', 'Staff KPI target updated. New appraisals will use this target; existing appraisal snapshots are unchanged.');
     }
@@ -96,8 +103,10 @@ class StaffKpiController extends Controller
         $employee = $this->employee($request);
         abort_unless($kpi->employee_id === $employee->id, 403);
 
-        // Changing a submitted or approved KPI sends it back to draft so the supervisor sees the change.
-        $kpi->update($this->validated($request) + ($kpi->isEditableByOwner() ? [] : ['status' => 'draft']));
+        // An approved KPI keeps its agreed values until the change is approved.
+        if ($this->kpis->changeOwn($request->user(), $kpi, $this->validated($request, $kpi), $request->string('reason')->limit(2000, '')->toString())) {
+            return $this->back($kpi->contract, 'Change sent to '.$this->approver($employee).' for approval. Your KPI stays as it is until then.');
+        }
 
         return $this->back($kpi->contract, $kpi->wasChanged('status') ? 'KPI updated and moved back to draft - submit it again for approval.' : 'KPI updated.');
     }
@@ -166,9 +175,9 @@ class StaffKpiController extends Controller
         return ExecutiveKpis::isPrivate($employee) ? 'the Board Chair' : 'your supervisor';
     }
 
-    private function validated(Request $request): array
+    private function validated(Request $request, ?StaffKpi $kpi = null): array
     {
-        return $request->validate(StaffKpi::rules());
+        return $request->validate(StaffKpi::rules($kpi));
     }
 
     private function employee(Request $request): Employee

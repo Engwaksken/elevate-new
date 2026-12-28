@@ -44,6 +44,17 @@
         }
     }
 
+    // Changes to approved plans waiting for this person's decision.
+    $planChangesPending = 0;
+    $planningWorkplans = \App\Support\PlanningAccess::opensWorkplans($sidebarUser);
+    if ($planningWorkplans) {
+        try {
+            $planChangeService = app(\App\Services\Planning\PlanChangeService::class);
+            $planChangesPending = $planChangeService->planChanges()->where('status', 'pending')->limit(100)->get()->filter(fn ($change) => $planChangeService->canDecide($sidebarUser, $change))->count();
+        } catch (\Throwable) {
+        }
+    }
+
     // E-signatures waiting for this person's signature.
     $signaturePending = 0;
     if ($sidebarUser && \Illuminate\Support\Facades\Schema::hasTable('signature_requests')) {
@@ -247,6 +258,19 @@
             'section' => 'Workspace',
             'open' => true,
             'items' => $myWorkItems,
+        ],
+        [
+            'label' => 'Planning & Performance',
+            'colour' => 'meal',
+            'section' => 'Workspace',
+            'items' => [
+                ['route' => 'admin.planning.strategy.index', 'label' => 'Strategic Plan', 'icon' => 'fa-compass', 'permissions' => [], 'active' => ['admin.planning.strategy.*'],
+                    'visible' => \App\Support\PlanningAccess::opens($sidebarUser), 'keywords' => 'strategy goals objectives outcomes indicators targets framework 2027'],
+                ['route' => 'admin.planning.workplans.index', 'label' => 'Work Plans', 'icon' => 'fa-list-check', 'permissions' => [], 'active' => ['admin.planning.workplans.*'],
+                    'visible' => $planningWorkplans, 'keywords' => 'organizational departmental annual work plan deliverables'],
+                ['route' => 'admin.planning.changes.index', 'label' => 'Plan Changes', 'icon' => 'fa-code-compare', 'permissions' => [], 'active' => ['admin.planning.changes.*'],
+                    'visible' => $planningWorkplans, 'badge' => $planChangesPending, 'keywords' => 'change request approve history'],
+            ],
         ],
         [
             'label' => 'Self-Service',

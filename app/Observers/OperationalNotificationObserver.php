@@ -105,7 +105,7 @@ class OperationalNotificationObserver
                 'activity',
                 $event === 'created' ? 'New activity assigned' : 'Activity updated',
                 "{$name}".($status ? ' is now '.str_replace('_', ' ', $status).'.' : '.'),
-                '/admin/workplans',
+                $model->workplan?->isPlanning() ? '/admin/planning/workplans/'.$model->workplan_id : '/admin/workplans',
             ],
             'PurchaseRequest' => [
                 'procurement',
@@ -123,7 +123,7 @@ class OperationalNotificationObserver
                 'workplan',
                 $event === 'created' ? 'Workplan assigned' : 'Workplan updated',
                 "{$name}".($status ? ' is now '.str_replace('_', ' ', $status).'.' : '.'),
-                '/admin/workplans',
+                $model->isPlanning() ? '/admin/planning/workplans/'.$model->getKey() : '/admin/workplans',
             ],
             default => ['system', 'Record updated', "{$name} was updated.", '/notifications'],
         };

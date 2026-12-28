@@ -9,6 +9,7 @@
 </div>
 </div>
 
+@include('staff.kpis._changes')
 @forelse($plans as $plan)
 @php($name = $plan['employee']->user?->name ?? 'Executive Director')
 <section class="admin-panel kpi-review-panel">
@@ -17,7 +18,7 @@
             @if($plan['contract'])· contract from {{ $plan['contract']->start_date->format('d M Y') }}@endif</h2>
     </div>
 
-    @if($plan['unsent'])<p class="st-muted">{{ $plan['unsent'] }} {{ Str::plural('KPI', $plan['unsent']) }} still being worked on and not yet submitted to you.</p>@endif
+    @if($plan['unsent'])<p class="st-muted">{{ $plan['unsent'] }} {{ $plan['unsent'] === 1 ? 'KPI' : 'KPIs' }} still being worked on and not yet submitted to you.</p>@endif
 
     @foreach(['waiting' => 'Awaiting your approval', 'approved' => 'Approved'] as $group => $heading)
         @continue($plan[$group]->isEmpty())
@@ -34,7 +35,8 @@
                     <td>{{ $kpi->kra }}</td>
                     <td><strong>{{ $kpi->title }}</strong>
                         @if($kpi->description)<small class="admin-cell-hint">{{ $kpi->description }}</small>@endif
-                        @if($kpi->measurement_method)<small class="admin-cell-hint">Measured by: {{ $kpi->measurement_method }}</small>@endif</td>
+                        @if($kpi->measurement_method)<small class="admin-cell-hint">Measured by: {{ $kpi->measurement_method }}</small>@endif
+                        @include('staff.kpis._links')</td>
                     <td>{{ $kpi->target ?: '-' }} {{ $kpi->unit }}</td>
                     <td>{{ (float) $kpi->weight }}%</td>
                 </tr>
