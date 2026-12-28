@@ -6,13 +6,19 @@ use App\Models\Activity;
 use App\Models\Appraisal;
 use App\Models\AppraisalCycle;
 use App\Models\Employee;
+use App\Models\FundingOpportunity;
+use App\Models\IncomeRecord;
+use App\Models\OperationsSnapshot;
 use App\Models\PlanChange;
 use App\Models\StaffKpi;
+use App\Models\StrategicPlan;
 use App\Models\User;
 use App\Models\WeeklyReport;
 use App\Models\Workplan;
 use App\Services\StaffKpiService;
 use App\Services\WeeklyReportService;
+use App\Support\FundingAccess;
+use App\Support\OperationsAccess;
 use App\Support\PlanningAccess;
 use Illuminate\Support\Carbon;
 
@@ -27,7 +33,7 @@ final class PlanningWorkItems
     public function __construct(private WeeklyReportService $weekly, private PlanChangeService $changes, private StaffKpiService $kpis) {}
 
     /** The last week whose Friday has passed. */
-    private static function lastWeek(): Carbon
+    public static function lastWeek(): Carbon
     {
         $monday = WeeklyReportService::monday(null);
 
@@ -35,7 +41,7 @@ final class PlanningWorkItems
     }
 
     /** Nobody is late for a week before weekly reports were in use. */
-    private static function inUse(Carbon $monday): bool
+    public static function inUse(Carbon $monday): bool
     {
         return WeeklyReportService::ready() && WeeklyReport::whereDate('week_start', '<=', $monday->toDateString())->exists();
     }
@@ -80,6 +86,34 @@ final class PlanningWorkItems
     public function kpiChangesToDecide(User $user): int
     {
         return PlanningAccess::ready() ? PlanChange::where('status', 'pending')->where('subject_type', StaffKpi::class)->with('subject')->limit(500)->get()->filter(fn ($change) => $this->changes->canDecide($user, $change))->count() : 0;
+    }
+
+    /** Work plans and strategic plans waiting for my approval. */
+    public function plansToApprove(User $user): int
+    {
+        if (! PlanningAccess::opens($user)) {
+            return 0;
+        }
+
+        return Workplan::with('department')->whereIn('level', ['organization', 'department'])->whereIn('status', ['submitted', 'under_review'])->get()->filter(fn ($plan) => PlanningAccess::canApprovePlan($user, $plan))->count()
+            + StrategicPlan::where('status', 'submitted')->get()->filter(fn ($plan) => PlanningAccess::canApproveStrategy($user, $plan))->count();
+    }
+
+    /** Board figures of a finished quarter that I may approve. */
+    public function boardReportsToApprove(User $user): int
+    {
+        return OperationsSnapshot::whereNull('approved_at')->get()->filter(fn ($s) => OperationsAccess::canApproveSnapshot($user, $s) && $s->calculated_at?->gt(OperationsSnapshot::range($s->year, $s->quarter)[1]))->count();
+    }
+
+    public function fundingDeadlines(User $user): int
+    {
+        return FundingAccess::ready() ? FundingOpportunity::where('owner_user_id', $user->id)->deadlineWithin(14)->count() : 0;
+    }
+
+    /** For finance, who record the money. */
+    public function incomeToRecord(User $user): int
+    {
+        return FundingAccess::recordsIncome($user) && ! $user->isSuperAdmin() ? IncomeRecord::overdue()->count() + FundingOpportunity::unscheduled()->count() : 0;
     }
 
     /** Work plan deliverables I am responsible for, late or due within a week. */

@@ -283,6 +283,12 @@
                     'visible' => \App\Support\PlanningAccess::opens($sidebarUser) && ! \App\Support\OperationsAccess::boardOnly($sidebarUser), 'keywords' => 'management decisions follow up actions'],
                 ['route' => 'admin.planning.changes.index', 'label' => 'Plan Changes', 'icon' => 'fa-code-compare', 'permissions' => [], 'active' => ['admin.planning.changes.*'],
                     'visible' => $planningWorkplans, 'badge' => $planChangesPending, 'keywords' => 'change request approve history'],
+                ['route' => 'admin.planning.funding.index', 'label' => 'Fundraising', 'icon' => 'fa-seedling', 'permissions' => [], 'active' => ['admin.planning.funding.*'],
+                    'visible' => \App\Support\FundingAccess::opens($sidebarUser), 'keywords' => 'donors grants proposals pipeline funding opportunities'],
+                ['route' => 'admin.planning.income.index', 'label' => 'Income', 'icon' => 'fa-coins', 'permissions' => [], 'active' => ['admin.planning.income.*'],
+                    'visible' => \App\Support\FundingAccess::sees($sidebarUser), 'keywords' => 'money received expected instalments income target'],
+                ['route' => 'admin.operations.board', 'label' => 'Board Dashboard', 'icon' => 'fa-landmark', 'permissions' => ['operations.board'], 'active' => ['admin.operations.board'],
+                    'keywords' => 'board performance quarterly snapshot'],
             ],
         ],
         [

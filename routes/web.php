@@ -1322,6 +1322,20 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff'])->group(fun
         });
         // New actions and their steps use the operations records routes.
         Route::get('/actions', [\App\Http\Controllers\Admin\Planning\ActionTrackerController::class, 'index'])->name('actions.index');
+        // Who sees and records what: App\Support\FundingAccess.
+        Route::controller(\App\Http\Controllers\Admin\Planning\FundingController::class)->prefix('fundraising')->name('funding.')->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::post('/', 'store')->middleware('throttle:60,1')->name('store');
+            Route::put('/{opportunity}', 'update')->whereNumber('opportunity')->name('update');
+            Route::delete('/{opportunity}', 'destroy')->whereNumber('opportunity')->name('destroy');
+        });
+        Route::controller(\App\Http\Controllers\Admin\Planning\IncomeController::class)->prefix('income')->name('income.')->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::post('/', 'store')->middleware('throttle:60,1')->name('store');
+            Route::post('/target', 'target')->name('target');
+            Route::put('/{income}', 'update')->whereNumber('income')->name('update');
+            Route::post('/{income}/step', 'step')->whereNumber('income')->middleware('throttle:60,1')->name('step');
+        });
         Route::controller(\App\Http\Controllers\Admin\Planning\PlanChangeController::class)->prefix('changes')->name('changes.')->group(function () {
             Route::get('/', 'index')->name('index');
             Route::post('/{change}/decide', 'decide')->name('decide');
@@ -1410,7 +1424,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff'])->group(fun
         Route::post('/tasks/{task}/check', 'check')->whereNumber('task')->middleware('throttle:120,1')->name('check');
     });
     Route::get('/executive-dashboard', [ExecutiveDashboardController::class, 'index'])
-        ->middleware('permission:reports.view')->name('executive-dashboard');
+        ->name('executive-dashboard');
 
     Route::get('/learning-reports', [LearningReportController::class, 'index'])
         ->middleware('permission:reports.view')->name('learning-reports.index');

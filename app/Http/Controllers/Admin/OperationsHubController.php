@@ -12,7 +12,9 @@ use App\Models\User;
 use App\Services\NotificationDispatcher;
 use App\Services\Operations\OperationsCalendarService;
 use App\Services\Operations\OperationsKpiService;
+use App\Services\Planning\PerformanceOverview;
 use App\Support\OperationsAccess;
+use App\Support\ReportFile;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
@@ -21,7 +23,7 @@ use Illuminate\Validation\Rule;
 /** The three levels of the operations dashboard (daily, management, Board) and the calendar. All read the same records. */
 class OperationsHubController extends Controller
 {
-    public function __construct(private OperationsKpiService $kpis) {}
+    public function __construct(private OperationsKpiService $kpis, private PerformanceOverview $performance) {}
 
     /** Daily: the work in front of this person. */
     public function daily(Request $request)
@@ -96,14 +98,23 @@ class OperationsHubController extends Controller
         abort_if($request->integer('snapshot') && ! $available->contains('id', $id), 404);
         $snapshot = $id ? OperationsSnapshot::with(['preparer:id,name', 'approver:id,name'])->find($id) : null;
 
+        if ($snapshot && $request->query('export') === 'xlsx') {
+            $table = ['title' => 'Operations', 'note' => null, 'columns' => ['Measure' => false, 'Actual' => false, 'Target' => false, 'Basis' => false], 'total' => null,
+                'rows' => array_map(fn ($m) => [$m['label'], OperationsKpiService::show($m), OperationsKpiService::show($m, 'target'), $m['detail']], $snapshot->metrics)];
+            $text = ['title' => 'Key matters and decisions', 'note' => null, 'columns' => ['Part' => false, 'Text' => false], 'rows' => [['Key matters', $snapshot->highlights ?: 'Nothing added.'], ['Decisions needed from the Board', $snapshot->decisions ?: 'None.']], 'total' => null];
+            $report = PerformanceOverview::report($snapshot->overview ?? ['cards' => [], 'sections' => []], [$text], $snapshot->approved_at ? 'Approved on '.$snapshot->approved_at->format('d M Y') : 'DRAFT, not approved');
+
+            return ReportFile::download('xlsx', 'Board performance report', $snapshot->label(), ['sections' => [...$report['sections'], $table]] + $report);
+        }
         if ($snapshot && $request->query('export') === 'pdf') {
-            return Pdf::loadView('admin.operations.pack-pdf', ['title' => 'Operations Board snapshot', 'label' => $snapshot->label(), 'metrics' => $snapshot->metrics, 'snapshot' => $snapshot, 'refreshed' => $snapshot->calculated_at, 'branch' => null, 'department' => null, 'overdue' => collect(), 'compare' => collect()])
+            return Pdf::loadView('admin.operations.pack-pdf', ['title' => 'Board performance report', 'overview' => $snapshot->overview, 'label' => $snapshot->label(), 'metrics' => $snapshot->metrics, 'snapshot' => $snapshot, 'refreshed' => $snapshot->calculated_at, 'branch' => null, 'department' => null, 'overdue' => collect(), 'compare' => collect()])
                 ->setPaper('a4')->download("operations-board-{$snapshot->year}-q{$snapshot->quarter}.pdf");
         }
 
         return view('admin.operations.board', [
             'available' => $available, 'snapshot' => $snapshot, 'manages' => $manages,
-            'before' => collect($snapshot?->previous()?->metrics ?? [])->keyBy('key'),
+            'before' => collect(($previous = $snapshot?->previous())?->metrics ?? [])->keyBy('key'),
+            'beforeCards' => collect($previous?->overview['cards'] ?? [])->keyBy('key'),
             'canApprove' => $snapshot && OperationsAccess::canApproveSnapshot($user, $snapshot),
         ]);
     }
@@ -124,7 +135,7 @@ class OperationsHubController extends Controller
         abort_if($snapshot->approved_at, 422, 'An approved snapshot cannot be changed.');
         // The Board sees totals only, so no links to the records are kept.
         $metrics = array_map(fn ($m) => ['url' => null] + $m, $this->kpis->metrics($from, $to));
-        $snapshot->fill(['metrics' => $metrics, 'calculated_at' => now(), 'prepared_by' => $request->user()->id]);
+        $snapshot->fill(['metrics' => $metrics, 'overview' => $this->performance->board((int) $data['year'], $to->isFuture() ? now() : $to), 'calculated_at' => now(), 'prepared_by' => $request->user()->id]);
         foreach (['highlights', 'decisions'] as $field) {
             if ($request->has($field)) {
                 $snapshot->{$field} = $data[$field] ?? null;
@@ -143,7 +154,7 @@ class OperationsHubController extends Controller
             return back()->withErrors(['snapshot' => 'These figures were worked out before the quarter ended. Prepare it again after '.$to->format('d M Y').', then approve.']);
         }
         $snapshot->update(['approved_by' => $request->user()->id, 'approved_at' => now()]);
-        $notifications->notifyMany(OperationsAccess::withRoles(['board-member', 'board-chair']), 'operations_snapshot', 'Operations snapshot: '.$snapshot->label(), 'The approved operations figures for the quarter are ready to read.', route('admin.operations.board', ['snapshot' => $snapshot->id], false));
+        $notifications->notifyMany(OperationsAccess::withRoles(['board-member', 'board-chair']), 'operations_snapshot', 'Board report: '.$snapshot->label(), 'The approved performance figures for the quarter are ready to read.', route('admin.operations.board', ['snapshot' => $snapshot->id], false));
 
         return back()->with('success', 'Snapshot approved and shared with the Board.');
     }

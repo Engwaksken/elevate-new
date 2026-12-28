@@ -6,10 +6,28 @@
 <div>
 <span class="admin-eyebrow">Executive Reporting</span>
 <h1>Executive Dashboard</h1>
-<p>Organisation-wide operational snapshot across programmes, learning, mentorship, jobs, MEAL, HR, assets and procurement.</p>
+<p>{{ $overview ? 'What needs attention, then strategy, departments, money and risks.' : 'Organisation-wide operational snapshot across programmes, learning, mentorship, jobs, MEAL, HR, assets and procurement.' }}</p>
 </div>
-<div class="admin-page-actions"><a class="btn btn-primary" href="#donors"><i class="fas fa-hand-holding-dollar" aria-hidden="true"></i> Donor reporting</a></div>
+<div class="admin-page-actions">
+@if($overview)
+@if(count($planYears) > 1)<form method="GET" data-auto-filter><select name="plan_year" aria-label="Year">@foreach($planYears as $y)<option value="{{ $y }}" @selected($y === $planYear)>{{ $y }}</option>@endforeach</select><button class="btn btn-outline btn-sm">Show</button></form>@endif
+@foreach(['pdf' => ['PDF', 'fa-file-pdf'], 'xlsx' => ['Excel', 'fa-file-excel']] as $format => [$label, $icon])<a class="btn btn-outline" rel="nofollow" href="{{ route('admin.executive-dashboard', ['report' => 'performance', 'plan_year' => $planYear, 'export' => $format]) }}"><i class="fas {{ $icon }}" aria-hidden="true"></i> {{ $label }}</a>@endforeach
+@endif
+<a class="btn btn-primary" href="#donors"><i class="fas fa-hand-holding-dollar" aria-hidden="true"></i> Donor reporting</a></div>
 </div>
+
+@if($overview)
+<section class="admin-panel executive-section"><div class="admin-panel-head"><div><h2>Needs my attention</h2></div></div>
+@if($attention)<ul class="xa">@foreach($attention as $item)<li class="{{ $item['tone'] === 'danger' ? 'is-late' : '' }}">@if($item['url'])<a href="{{ $item['url'] }}">@endif<strong>{{ number_format($item['value']) }}</strong><span>{{ $item['label'] }}</span>@if($item['url'])</a>@endif</li>@endforeach</ul>
+@else<div class="admin-empty">Nothing is waiting for you.</div>@endif</section>
+<style>
+.xa{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:8px;list-style:none;margin:0;padding:0}
+.xa li{border:1px solid #e4e7ec;border-left:4px solid #d4af37;border-radius:8px;background:#fff}.xa li.is-late{border-left-color:#b42318}
+.xa li>a,.xa li:not(:has(a)){display:flex;gap:10px;align-items:baseline;padding:10px 12px;color:inherit;text-decoration:none}.xa li>a:hover span{text-decoration:underline}
+.xa strong{min-width:1.6em;font-size:1.05rem}.xa .is-late strong{color:#b42318}
+</style>
+@include('admin.planning._overview')
+@endif
 
 @php
 $groups=[

@@ -1,12 +1,12 @@
 @extends('layouts.admin')
-@section('title','Operations Board snapshot | ElevateHer360')
+@section('title','Board dashboard | ElevateHer360')
 @section('content')
 @include('admin.operations._nav')
 @php $last = now()->subMonthsNoOverflow(3); $editing = $snapshot && ! $snapshot->approved_at ? $snapshot : null; @endphp
-<div class="admin-page-header"><div><span class="admin-eyebrow">Operations</span><h1>Board snapshot</h1><p>Approved quarterly totals, trends and decisions needed. No names or confidential details.</p></div>
+<div class="admin-page-header"><div><span class="admin-eyebrow">Operations</span><h1>Board dashboard</h1><p>Approved quarterly figures on strategy, outcomes, money, fundraising and risks. No names of staff or individual scores.</p></div>
     <div class="admin-page-actions">
         @if($available->count() > 1)<form method="GET" data-auto-filter><select name="snapshot" aria-label="Quarter">@foreach($available as $s)<option value="{{ $s->id }}" @selected($snapshot?->id === $s->id)>{{ $s->label() }}{{ $s->approved_at ? '' : ' (draft)' }}</option>@endforeach</select><button class="btn btn-outline btn-sm">Open</button></form>@endif
-        @if($snapshot)<a class="btn btn-outline" href="{{ route('admin.operations.board', ['snapshot' => $snapshot->id, 'export' => 'pdf']) }}"><i class="fas fa-file-pdf" aria-hidden="true"></i> PDF</a>@endif
+        @if($snapshot)<a class="btn btn-outline" href="{{ route('admin.operations.board', ['snapshot' => $snapshot->id, 'export' => 'pdf']) }}"><i class="fas fa-file-pdf" aria-hidden="true"></i> PDF</a><a class="btn btn-outline" href="{{ route('admin.operations.board', ['snapshot' => $snapshot->id, 'export' => 'xlsx']) }}"><i class="fas fa-file-excel" aria-hidden="true"></i> Excel</a>@endif
         @if($manages)<button type="button" class="btn btn-primary" data-modal-open="prepareSnapshot">Prepare a quarter</button>@endif
     </div></div>
 @error('snapshot')<div class="alert alert-danger" role="alert">{{ $message }}</div>@enderror
@@ -14,12 +14,17 @@
 <section class="admin-panel executive-section">
     <div class="admin-panel-head" style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center"><div><h2>{{ $snapshot->label() }}</h2><p>{{ $snapshot->approved_at ? 'Approved by '.($snapshot->approver?->name ?? 'a former staff member').' on '.$snapshot->approved_at->format('d M Y') : 'Draft, seen only by operations managers. Prepared by '.($snapshot->preparer?->name ?? 'a former staff member') }}. Figures worked out {{ $snapshot->calculated_at?->format('d M Y, H:i') }}.</p></div>
     @if($canApprove)<form method="POST" action="{{ route('admin.operations.snapshots.approve', $snapshot) }}" onsubmit="return confirm('Approve this snapshot and share it with the Board? It cannot be changed afterwards.')">@csrf<button class="btn btn-primary">Approve for the Board</button></form>@endif</div>
-    @include('admin.operations._metrics', ['metrics' => $snapshot->metrics, 'before' => $before])
+    @if($canApprove)<p class="form-hint">Before approving, check that risk titles, key matters and decisions name nobody.</p>@endif
+    @if(! $snapshot->overview)<p class="form-hint">{{ $snapshot->approved_at ? 'This quarter was approved before strategy, finance and fundraising figures were added.' : 'Prepare this quarter again to add strategy, finance and fundraising figures.' }}</p>@endif
 </section>
 <div class="od-split">
     <section class="admin-panel"><div class="admin-panel-head"><div><h2>Key matters</h2></div></div><p style="white-space:pre-line;margin:0">{{ $snapshot->highlights ?: 'Nothing added.' }}</p></section>
     <section class="admin-panel"><div class="admin-panel-head"><div><h2>Decisions needed from the Board</h2></div></div><p style="white-space:pre-line;margin:0">{{ $snapshot->decisions ?: 'None.' }}</p></section>
 </div>
+@if($snapshot->overview)@include('admin.planning._overview', ['overview' => $snapshot->overview])@endif
+<section class="admin-panel executive-section"><div class="admin-panel-head"><div><h2>Operations</h2></div></div>
+    @include('admin.operations._metrics', ['metrics' => $snapshot->metrics, 'before' => $before])
+</section>
 @else
 <div class="admin-panel"><div class="admin-empty">No approved snapshot yet.</div></div>
 @endif

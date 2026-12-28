@@ -13,6 +13,6 @@ class FundingSource extends Model
 
     public static function textReferences(): array
     {
-        return ['purchase_requests'=>'funding_source','assets'=>'funding_source','activities'=>'funding_source'];
+        return ['purchase_requests'=>'funding_source','assets'=>'funding_source','activities'=>'funding_source','funding_opportunities'=>'funder','income_records'=>'funder'];
     }
 }

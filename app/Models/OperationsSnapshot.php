@@ -6,12 +6,12 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-/** The operations figures of one quarter, frozen for the Board. It cannot change once approved. */
+/** The performance figures of one quarter, frozen for the Board. It cannot change once approved. */
 class OperationsSnapshot extends Model
 {
     protected $guarded = ['id'];
 
-    protected $casts = ['metrics' => 'array', 'calculated_at' => 'datetime', 'approved_at' => 'datetime', 'year' => 'integer', 'quarter' => 'integer'];
+    protected $casts = ['metrics' => 'array', 'overview' => 'array', 'calculated_at' => 'datetime', 'approved_at' => 'datetime', 'year' => 'integer', 'quarter' => 'integer'];
 
     public function preparer(): BelongsTo { return $this->belongsTo(User::class, 'prepared_by'); }
     public function approver(): BelongsTo { return $this->belongsTo(User::class, 'approved_by'); }

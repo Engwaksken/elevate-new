@@ -30,7 +30,7 @@ tr.total td{font-weight:bold;background:#f9fafb}
     <thead><tr>@foreach($section['columns'] as $label => $number)<th class="{{ $number ? 'num' : '' }}">{{ $label }}</th>@endforeach</tr></thead>
     <tbody>
     @foreach($section['rows'] as $row)
-        <tr>@foreach(array_values($section['columns']) as $i => $number)<td class="{{ $number ? 'num' : '' }}">{{ $cell($row[$i]) }}</td>@endforeach</tr>
+        <tr>@foreach(array_values($section['columns']) as $i => $number)<td class="{{ $number ? 'num' : '' }}">{{ $number === '%' ? ($row[$i] === null ? '-' : $cell($row[$i]).'%') : $cell($row[$i]) }}</td>@endforeach</tr>
     @endforeach
     @if($section['total'])
         <tr class="total">@foreach(array_values($section['columns']) as $i => $number)<td class="{{ $number ? 'num' : '' }}">{{ $cell($section['total'][$i]) }}</td>@endforeach</tr>
@@ -42,5 +42,5 @@ tr.total td{font-weight:bold;background:#f9fafb}
 @endif
 @endforeach
 <p class="muted">{{ $report['note'] ?? '' }}</p>
-<table class="sig"><tr><td>Prepared by</td><td>Reviewed by</td><td>Approved by</td></tr></table>
+@if($report['signatures'] ?? true)<table class="sig"><tr><td>Prepared by</td><td>Reviewed by</td><td>Approved by</td></tr></table>@endif
 </body></html>

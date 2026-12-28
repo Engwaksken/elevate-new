@@ -89,7 +89,7 @@ class MonthlyReports
                 $this->section('Approved but not paid at month end', ['Voucher date' => false, 'Voucher' => false, 'Payee' => false, 'Amount' => true],
                     $owed->map(fn ($v) => [$v->voucher_date->format('d M Y'), $v->voucher_number, $v->payee_name, (float) $v->amount])->all(), ['Total', '', '', $this->sum($owed, 'amount')]),
             ],
-            'note' => 'Covers payments recorded on vouchers. Income is not recorded in this system, so this is not an income statement.',
+            'note' => 'Covers payments recorded on vouchers. Income is kept in the income register, so this is not an income statement.',
         ];
     }
 

@@ -22,7 +22,7 @@ final class DashboardAreas
         'learning' => ['admin.learning.dashboard', 'Learning', 'fa-chart-pie', \App\Http\Controllers\Admin\LearningDashboardController::PERMISSIONS, ['admin', 'programmes', 'programmeOfficer', 'meal']],
         'compliance' => ['admin.compliance.dashboard', 'Compliance & Risks', 'fa-shield-halved', ['reports.view', 'finance.view', 'hr.view', 'procurement.view'], ['admin', 'operations']],
         'assets' => ['admin.assets.dashboard', 'Assets', 'fa-laptop', ['assets.view'], ['admin', 'operations', 'assets']],
-        'executive' => ['admin.executive-dashboard', 'Executive Dashboard', 'fa-building-columns', ['reports.view'], ['admin', 'programmes', 'meal', 'operations']],
+        'executive' => ['admin.executive-dashboard', 'Executive Dashboard', 'fa-building-columns', ['reports.view', 'planning.manage'], ['admin', 'programmes', 'meal', 'operations']],
     ];
 
     /** key => [route, label, icon, who opens it]: dashboards made for one role rather than a permission. */
