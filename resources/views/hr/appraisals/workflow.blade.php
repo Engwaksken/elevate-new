@@ -33,6 +33,7 @@
         && in_array($appraisal->status, ['meeting_pending', 'meeting_completed'], true);
 @endphp
 
+<style>.eh-bs .form-control[readonly]{background:#f2f4f7}</style>
 <div class="eh-bs">
     @if(session('success'))
         <div class="alert alert-success">{{ session('success') }}</div>
@@ -93,6 +94,12 @@
         </form>
     @endif
 
+    @include('hr.appraisals._weekly-results')
+
+    @if(! $canEmployeeEdit && ($isEmployee || $isSupervisor || $appraisal->status === 'completed'))
+        @include('hr.appraisals._results')
+    @endif
+
     @if($canEmployeeEdit)
         <form method="POST" action="{{ route('staff.performance.employee.save', $appraisal) }}" id="employee-appraisal-form">
             @csrf
@@ -130,7 +137,7 @@
                 <div>
                     <h2 class="h5 mb-1">KRAs & KPIs</h2>
                     <div class="text-muted small">
-                        KRA weights must total 100%. KPI weights inside each KRA must also total 100%.
+                        KRA weights must total 100%. KPI weights inside each KRA must also total 100%. Targets and weights of approved KPIs are fixed here; change them on <a href="{{ route('staff.kpis.index') }}">My KPIs</a>.
                     </div>
                 </div>
 
@@ -141,12 +148,13 @@
 
             <div id="kra-list">
                 @foreach($appraisal->kras as $kraIndex => $kra)
+                    @php $fromPlan = $kra->kpis->contains(fn ($row) => \App\Services\HR\AppraisalResultsService::locked($row)); $lockedKra = \App\Services\HR\AppraisalResultsService::lockedKra($kra); @endphp
                     <div class="card mb-3 kra-card" data-kra-index="{{ $kraIndex }}">
                         <div class="card-header bg-white d-flex justify-content-between align-items-center">
                             <strong>KRA <span class="kra-number">{{ $kraIndex + 1 }}</span></strong>
-                            <button type="button" class="btn btn-sm btn-outline-danger remove-kra">
+                            @if($fromPlan)<small class="text-muted"><i class="fas fa-lock me-1"></i>From your approved KPIs</small>@else<button type="button" class="btn btn-sm btn-outline-danger remove-kra">
                                 <i class="fas fa-trash me-1"></i>Remove KRA
-                            </button>
+                            </button>@endif
                         </div>
 
                         <div class="card-body">
@@ -159,7 +167,7 @@
                                         class="form-control"
                                         name="kras[{{ $kraIndex }}][title]"
                                         value="{{ old("kras.$kraIndex.title", $kra->title) }}"
-                                        required
+                                        required @readonly($fromPlan)
                                     >
                                 </div>
 
@@ -172,8 +180,8 @@
                                         step="0.01"
                                         class="form-control"
                                         name="kras[{{ $kraIndex }}][weight]"
-                                        value="{{ old("kras.$kraIndex.weight", $kra->weight) }}"
-                                        required
+                                        value="{{ $lockedKra ? $kra->weight : old("kras.$kraIndex.weight", $kra->weight) }}"
+                                        required @readonly($lockedKra)
                                     >
                                 </div>
 
@@ -218,9 +226,9 @@
 
                             <div class="d-flex justify-content-between align-items-center mt-4 mb-2">
                                 <strong>KPIs</strong>
-                                <button type="button" class="btn btn-sm btn-outline-secondary add-kpi">
+                                @unless($lockedKra)<button type="button" class="btn btn-sm btn-outline-secondary add-kpi">
                                     <i class="fas fa-plus me-1"></i>Add KPI
-                                </button>
+                                </button>@endunless
                             </div>
 
                             <div class="table-responsive">
@@ -239,18 +247,19 @@
                                     </thead>
                                     <tbody class="kpi-list">
                                         @foreach($kra->kpis as $kpiIndex => $kpi)
+                                            @php $lock = \App\Services\HR\AppraisalResultsService::locked($kpi); @endphp
                                             <tr class="kpi-row">
                                                 <td>
                                                     <input type="hidden" name="kras[{{ $kraIndex }}][kpis][{{ $kpiIndex }}][id]" value="{{ $kpi->id }}">
-                                                    <input class="form-control" name="kras[{{ $kraIndex }}][kpis][{{ $kpiIndex }}][title]" value="{{ $kpi->title }}" required>
+                                                    <input class="form-control" name="kras[{{ $kraIndex }}][kpis][{{ $kpiIndex }}][title]" value="{{ $kpi->title }}" required @readonly($lock)>
                                                 </td>
-                                                <td><input class="form-control" name="kras[{{ $kraIndex }}][kpis][{{ $kpiIndex }}][target]" value="{{ $kpi->target }}"></td>
-                                                <td><input class="form-control" name="kras[{{ $kraIndex }}][kpis][{{ $kpiIndex }}][actual_achievement]" value="{{ $kpi->actual_achievement }}"></td>
-                                                <td><input type="number" min="0" max="100" step="0.01" class="form-control" name="kras[{{ $kraIndex }}][kpis][{{ $kpiIndex }}][weight]" value="{{ $kpi->weight }}" required></td>
+                                                <td><input class="form-control" name="kras[{{ $kraIndex }}][kpis][{{ $kpiIndex }}][target]" value="{{ $kpi->target }}" @readonly($lock)>@if($lock)<small class="text-muted">{{ $kpi->target_value !== null ? 'For this period' : 'Whole KPI; no monthly targets set' }}{{ $kpi->unit ? ' · '.$kpi->unit : '' }}</small>@endif</td>
+                                                <td><input class="form-control" name="kras[{{ $kraIndex }}][kpis][{{ $kpiIndex }}][actual_achievement]" value="{{ $kpi->actual_achievement }}" @readonly($kpi->achieved_value !== null)>@if($kpi->achieved_value !== null)<small class="text-muted">From accepted weekly reports</small>@endif</td>
+                                                <td><input type="number" min="0" max="100" step="0.01" class="form-control" name="kras[{{ $kraIndex }}][kpis][{{ $kpiIndex }}][weight]" value="{{ $kpi->weight }}" required @readonly($lockedKra)></td>
                                                 <td><input type="number" min="1" max="5" step="0.1" class="form-control" name="kras[{{ $kraIndex }}][kpis][{{ $kpiIndex }}][employee_score]" value="{{ $kpi->employee_score }}"></td>
                                                 <td>{{ $kpi->supervisor_score ?? '-' }}</td>
                                                 <td><strong>{{ $kpi->agreed_score ?? '-' }}</strong></td>
-                                                <td><button type="button" class="btn btn-sm btn-outline-danger remove-kpi"><i class="fas fa-times"></i></button></td>
+                                                <td>@unless($lock)<button type="button" class="btn btn-sm btn-outline-danger remove-kpi"><i class="fas fa-times"></i></button>@endunless</td>
                                             </tr>
                                         @endforeach
                                     </tbody>
@@ -374,7 +383,7 @@
                                 <div class="row g-2 border-top py-2 align-items-end">
                                     <div class="col-md-5">
                                         <strong>{{ $kpi->title }}</strong>
-                                        <div class="small text-muted">Self score: {{ $kpi->employee_score ?? '-' }}</div>
+                                        <div class="small text-muted">Target: {{ $kpi->target ?? '-' }} · Achieved: {{ $kpi->actual_achievement ?? '-' }} {{ $kpi->unit }} · Self score: {{ $kpi->employee_score ?? '-' }}</div>
                                         @include('hr.appraisals._kpi-task-evidence', ['tasks' => $kpiTasks->get($kpi->id, collect())])
                                     </div>
 

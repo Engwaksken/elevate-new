@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Concerns\ExportsTables;
 use App\Http\Controllers\Controller;
+use App\Models\Activity;
 use App\Models\Branch;
 use App\Models\Department;
 use App\Models\Employee;
@@ -13,6 +14,7 @@ use App\Models\StaffMeeting;
 use App\Models\User;
 use App\Services\NotificationDispatcher;
 use App\Support\OperationsAccess;
+use App\Support\PlanningAccess;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -20,7 +22,7 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
-/** Administration requests, compliance obligations, follow-up actions and IT checks: one register, one workflow. */
+/** Administration requests, compliance obligations, management actions and IT checks: one register, one workflow. */
 class OperationsRecordController extends Controller
 {
     use ExportsTables;
@@ -71,7 +73,8 @@ class OperationsRecordController extends Controller
         $this->authorizeView($request->user(), $record);
 
         return view('admin.operations.records.show', [
-            'record' => $record->load(['owner:id,name', 'requester:id,name', 'branch', 'department', 'meeting', 'events.user:id,name']),
+            'record' => $record->load(['owner:id,name', 'requester:id,name', 'branch', 'department', 'meeting', 'events.user:id,name', 'deliverable.workplan.department:id,name']),
+            'deliverables' => $record->canLink($request->user()) ? self::deliverables($request->user(), $record->activity_id) : collect(),
             'staff' => OperationsAccess::staff()->get(['id', 'name']),
             'me' => $request->user(),
         ]);
@@ -158,7 +161,8 @@ class OperationsRecordController extends Controller
             'complete' => $record->canWork($user),
             'verify', 'reopen' => $record->canVerify($user),
             'cancel' => $record->isOpen() && ($record->handledBy($user) || ((int) $record->requester_user_id === (int) $user->id && $record->status !== 'in_progress')),
-            'note' => ! in_array($record->status, ['closed', 'rejected', 'cancelled'], true),
+            'note' => $record->canNote($user),
+            'link' => $record->canLink($user),
             default => false,
         };
         abort_unless($allowed, 403, 'You cannot do that on this record now.');
@@ -169,6 +173,8 @@ class OperationsRecordController extends Controller
             'owner_user_id' => [in_array($action, ['approve', 'assign'], true) ? 'required' : 'nullable', 'integer', Rule::in($staff)],
             'due_date' => [$action === 'reschedule' ? 'required' : 'nullable', 'date', 'after_or_equal:today'],
             'actual_cost' => ['nullable', 'numeric', 'min:0', 'max:9999999999'],
+            'decision' => ['nullable', 'string', 'max:5000'],
+            'activity_id' => ['nullable', 'integer', Rule::in($action === 'link' ? self::deliverables($user, $record->activity_id)->modelKeys() : [])],
             'evidence' => self::FILE_RULES,
         ], ['note.required' => 'Write a short note or reason.'], ['owner_user_id' => 'owner', 'due_date' => 'new due date']);
         $file = $request->file('evidence');
@@ -188,6 +194,7 @@ class OperationsRecordController extends Controller
             'reopen' => [['status' => 'in_progress', 'completed_by' => null, 'completed_at' => null], 'Sent back'],
             'cancel' => [['status' => 'cancelled', 'closed_by' => $user->id, 'closed_at' => now()], 'Cancelled'],
             'note' => [[], 'Note'],
+            'link' => [['decision' => $data['decision'] ?? null, 'activity_id' => $data['activity_id'] ?? null], 'Decision and work plan link updated'],
         };
 
         $next = DB::transaction(function () use ($record, $changes, $label, $data, $file, $user, $action) {
@@ -204,7 +211,7 @@ class OperationsRecordController extends Controller
         match ($action) {
             'approve', 'assign' => $this->tell([$record->owner_user_id], $record, $user, 'Assigned to you', 'Due '.$record->due_date->format('d M Y').'.'.$note),
             'complete' => $this->tell([$record->requester_user_id, ...$this->deciders($record)], $record, $user, 'Ready to check', "{$user->name} completed this. Check it and close it.".$note),
-            'note' => null,
+            'note', 'link' => null,
             default => $this->tell([$record->requester_user_id, $record->owner_user_id], $record, $user, $label, "By {$user->name}.".$note),
         };
         if ($action === 'approve') {
@@ -232,8 +239,19 @@ class OperationsRecordController extends Controller
             'branches' => Branch::where('is_active', true)->orderBy('name')->get(['id', 'name']),
             'departments' => Department::where('is_active', true)->orderBy('name')->get(['id', 'name']),
             'staff' => OperationsAccess::staff()->get(['id', 'name']),
+            'deliverables' => in_array('action', $kinds, true) || StaffMeeting::where('secretary_user_id', $user->id)->orWhere('chair_user_id', $user->id)->exists() ? self::deliverables($user) : collect(),
             'mayAssign' => OperationsAccess::manages($user) || OperationsAccess::handlesIt($user) || OperationsAccess::headedDepartments($user) !== [],
         ];
+    }
+
+    /** Deliverables of approved work plans, and the one already chosen. */
+    public static function deliverables(User $user, ?int $chosen = null)
+    {
+        if (! PlanningAccess::opensWorkplans($user)) {
+            return $chosen ? Activity::with('workplan.department:id,name')->whereKey($chosen)->get() : (new Activity)->newCollection();
+        }
+
+        return Activity::linkable()->when($chosen, fn ($q) => $q->orWhere('id', $chosen))->with('workplan.department:id,name')->orderBy('activity_code')->orderBy('title')->get();
     }
 
     public static function canCreate(User $user, string $kind, ?StaffMeeting $meeting = null): bool
@@ -261,6 +279,8 @@ class OperationsRecordController extends Controller
             'description' => ['nullable', 'string', 'max:10000'],
             'priority' => ['required', Rule::in(array_keys(OperationsRecord::PRIORITIES))],
             'source' => ['nullable', 'string', 'max:255'],
+            'decision' => [$kind === 'action' ? 'nullable' : 'prohibited', 'nullable', 'string', 'max:5000'],
+            'activity_id' => [$kind === 'action' ? 'nullable' : 'prohibited', 'nullable', 'integer', Rule::in($kind === 'action' ? self::deliverables(request()->user())->modelKeys() : [])],
             'branch_id' => ['nullable', 'integer', Rule::exists('branches', 'id')],
             'department_id' => ['nullable', 'integer', Rule::exists('departments', 'id')],
             'owner_user_id' => [in_array($kind, ['obligation', 'action'], true) ? 'required' : 'nullable', 'integer', Rule::in(OperationsAccess::staff()->pluck('id')->all())],

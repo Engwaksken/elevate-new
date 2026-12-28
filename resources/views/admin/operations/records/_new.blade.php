@@ -36,8 +36,11 @@
     @elseif($kind === 'obligation')
     <div class="form-group"><label for="{{ $id }}-s">Who requires it</label><input id="{{ $id }}-s" name="source" value="{{ $o('source') }}" maxlength="255" placeholder="e.g. URSB, URA, NGO Bureau, a donor"></div>
     <div class="form-group"><label for="{{ $id }}-r">Repeats</label><select id="{{ $id }}-r" name="recurrence"><option value="">Once</option>@foreach(array_keys(OperationsRecord::RECURRENCE) as $r)<option value="{{ $r }}" @selected($o('recurrence') === $r)>{{ ucfirst($r) }}</option>@endforeach</select><small class="form-hint">The next one is created when this one is closed.</small></div>
-    @elseif($kind === 'action' && ! $meeting)
+    @elseif($kind === 'action')
+    @include('admin.operations.records._plan-fields', ['id' => $id, 'decision' => $o('decision'), 'chosen' => $o('activity_id'), 'deliverables' => $deliverables ?? collect()])
+    @if(! $meeting)
     <div class="form-group full"><label for="{{ $id }}-s">Where it comes from</label><input id="{{ $id }}-s" name="source" value="{{ $o('source') }}" maxlength="255" placeholder="e.g. Board meeting, audit report, RISK-2026-001"></div>
+    @endif
     @elseif($it)
     <div class="form-group"><label for="{{ $id }}-cr">Result</label><select id="{{ $id }}-cr" name="check_result"><option value="">Not a check (outage)</option><option value="passed" @selected($o('check_result') === 'passed')>Passed</option><option value="failed" @selected($o('check_result') === 'failed')>Failed</option></select></div>
     <div class="form-group"><label for="{{ $id }}-dm">Minutes of downtime</label><input id="{{ $id }}-dm" type="number" min="0" name="downtime_minutes" value="{{ $o('downtime_minutes') }}"><small class="form-hint">Outages only.</small></div>

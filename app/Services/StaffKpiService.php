@@ -195,7 +195,7 @@ class StaffKpiService
 
     /**
      * Add approved contract KPIs that are not yet in the appraisal, grouped into KRAs.
-     * Existing rows (and any scores on them) are never changed.
+     * Ratings and comments on existing rows are never changed.
      */
     public function importInto(Appraisal $appraisal, ?EmploymentContract $contract): int
     {
@@ -232,40 +232,13 @@ class StaffKpiService
                     ]);
                 }
 
-                $this->rebalance($kra);
                 $appraisal->setRelation('kras', $appraisal->kras()->with('kpis')->get());
             }
+            // Targets, weights and results come from the approved KPIs and the accepted weekly reports.
+            app(HR\AppraisalResultsService::class)->refresh($appraisal);
         });
 
         return $toAdd->count();
-    }
-
-    /**
-     * Contract weights are shares of the whole plan; appraisals need KRA weights that total 100
-     * and KPI weights that total 100 inside each KRA. For a KRA made only of contract KPIs,
-     * the KRA takes the sum of its KPIs' plan weights and each KPI its share of that sum.
-     * KRAs mixing typed-in KPIs are left for the employee to balance.
-     */
-    private function rebalance(\App\Models\AppraisalKra $kra): void
-    {
-        $rows = $kra->kpis()->with('staffKpi')->orderBy('position')->get();
-
-        if ($rows->isEmpty() || $rows->contains(fn ($row) => ! $row->staffKpi)) {
-            return;
-        }
-
-        $total = (float) $rows->sum(fn ($row) => (float) $row->staffKpi->weight);
-        $assigned = 0.0;
-
-        foreach ($rows->values() as $index => $row) {
-            $share = $index === $rows->count() - 1
-                ? round(100 - $assigned, 2)
-                : ($total > 0 ? round((float) $row->staffKpi->weight / $total * 100, 2) : round(100 / $rows->count(), 2));
-            $assigned += $share;
-            $row->update(['weight' => $share]);
-        }
-
-        $kra->update(['weight' => round($total, 2)]);
     }
 
     public function pendingTeamReviews(User $supervisor): Collection

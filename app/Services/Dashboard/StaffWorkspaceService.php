@@ -90,6 +90,8 @@ final class StaffWorkspaceService
     {
         $employeeId = $this->safe(fn () => (int) DB::table('employees')->where('user_id', $user->id)->value('id'));
 
+        $planning = app(\App\Services\Planning\PlanningWorkItems::class);
+
         return $this->clean(['items' => [
             $this->item('My leave awaiting approval', $employeeId ? $this->safe(fn () => DB::table('leave_requests')->where('employee_id', $employeeId)->whereIn('status', ['pending', 'submitted', 'supervisor_approved'])->count()) : 0, 'fa-calendar-minus', 'staff.hr.index'),
             $this->item('My team\'s leave to approve', $this->safe(fn () => DB::table('leave_requests')->join('employees', 'employees.id', '=', 'leave_requests.employee_id')->where('employees.supervisor_user_id', $user->id)->whereIn('leave_requests.status', ['pending', 'submitted'])->count()), 'fa-user-clock', 'admin.hr.leave.index', 'warning'),
@@ -97,6 +99,16 @@ final class StaffWorkspaceService
             $this->item('Exit clearances to sign', $this->safe(fn () => $this->exitClearancesFor($user)), 'fa-door-open', 'staff.exit-clearances.index', 'warning'),
             $this->item('Complaints to respond to', $this->safe(fn () => ($r = \App\Support\ComplaintAccess::recipientsFor($user)) ? DB::table('staff_complaints')->whereIn('recipient', $r)->where('status', 'submitted')->count() : 0), 'fa-inbox', 'staff.complaints.inbox', 'warning'),
             $this->item('Appraisals to review', $this->safe(fn () => DB::table('appraisals')->where('manager_user_id', $user->id)->whereNull('manager_submitted_at')->whereNotNull('employee_submitted_at')->count()), 'fa-clipboard-check', 'staff.appraisals.team', 'warning'),
+            $this->item('My weekly report late or returned', $this->safe(fn () => $planning->myWeeklyReports($user)), 'fa-calendar-week', 'staff.weekly.index', 'warning'),
+            $this->item('Weekly reports to review', $this->safe(fn () => $planning->weeklyReportsToReview($user)), 'fa-user-check', 'staff.weekly.team', 'warning'),
+            $this->item('Team weekly reports missing', $this->safe(fn () => $planning->teamReportsMissing($user)), 'fa-calendar-xmark', 'staff.weekly.team', 'warning'),
+            $this->item('Team KPIs to approve', $this->safe(fn () => $planning->kpisToApprove($user)), 'fa-bullseye', 'staff.kpis.index', 'warning'),
+            $this->item('Plan changes to decide', $this->safe(fn () => $planning->planChangesToDecide($user)), 'fa-code-compare', 'admin.planning.changes.index', 'warning'),
+            $this->item('KPI changes to decide', $this->safe(fn () => $planning->kpiChangesToDecide($user)), 'fa-code-compare', 'staff.kpis.index', 'warning'),
+            $this->item('Work plan deliverables late or due this week', $this->safe(fn () => $planning->deliverablesDue($user)), 'fa-list-check', 'admin.planning.workplans.index', 'warning'),
+            $this->item('My appraisals to complete or confirm', $this->safe(fn () => $planning->myAppraisals($user)), 'fa-clipboard-user', 'staff.performance.index', 'warning'),
+            $this->item('Appraisal meetings and confirmations to do', $this->safe(fn () => $planning->appraisalsToFinish($user)), 'fa-handshake', 'staff.performance.index', 'warning'),
+            $this->item('Staff appraisals past their due date', $this->safe(fn () => $planning->appraisalsOverdue($user)), 'fa-hourglass-end', 'admin.hr.appraisals.index', 'warning'),
             $this->item('Meeting minutes to write', $this->count('staff_meetings', fn ($q) => $q->where('secretary_user_id', $user->id)->whereNull('cancelled_at')->whereNull('minutes_shared_at')->where('starts_at', '<=', now())), 'fa-pen-to-square', 'admin.meetings.index', 'warning'),
             $this->item('Operations work due or overdue', $this->count('operations_records', fn ($q) => $q->where('owner_user_id', $user->id)->where('status', 'in_progress')->whereDate('due_date', '<=', today())), 'fa-gears', 'admin.operations.index', 'warning'),
             $this->item('Risks I own due for review', $this->count('risk_register', fn ($q) => $q->where('owner_user_id', $user->id)->where('status', '!=', 'closed')->whereDate('review_date', '<=', today())), 'fa-shield-halved', 'admin.risks.index', 'warning'),

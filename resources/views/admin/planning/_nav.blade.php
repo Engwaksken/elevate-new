@@ -2,6 +2,7 @@
     $planTabs = [
         'admin.planning.strategy' => ['admin.planning.strategy.index', 'Strategic Plan', 'fa-compass', true],
         'admin.planning.workplans' => ['admin.planning.workplans.index', 'Work Plans', 'fa-list-check', \App\Support\PlanningAccess::opensWorkplans(auth()->user())],
+        'admin.planning.actions' => ['admin.planning.actions.index', 'Action Tracker', 'fa-clipboard-list', ! \App\Support\OperationsAccess::boardOnly(auth()->user())],
         'admin.planning.changes' => ['admin.planning.changes.index', 'Plan Changes', 'fa-code-compare', \App\Support\PlanningAccess::opensWorkplans(auth()->user())],
     ];
 @endphp

@@ -13,13 +13,28 @@ use Illuminate\Support\Collection;
 /** Results of a KPI, worked out from accepted weekly reports and never typed in a second time. */
 final class KpiProgressService
 {
-    /** Accepted results of the KPI, oldest week first. @return Collection<int, array{month: string, value: float}> */
+    /** Accepted results of the KPI, oldest week first. @return Collection<int, array{date: string, month: string, value: float}> */
     private function results(StaffKpi $kpi): Collection
     {
         return WeeklyReportItem::query()->where('staff_kpi_id', $kpi->id)->where('left_out', false)->whereNotNull('achieved_value')
             ->whereHas('report', fn ($q) => $q->where('status', 'accepted'))->with('report:id,week_start')->get()
             ->sortBy(fn ($item) => [$item->report->week_start->timestamp, $item->id])
-            ->map(fn ($item) => ['month' => WeeklyReport::friday($item->report->week_start)->format('Y-m'), 'value' => (float) $item->achieved_value])->values();
+            ->map(fn ($item) => ['date' => WeeklyReport::friday($item->report->week_start)->toDateString(), 'month' => WeeklyReport::friday($item->report->week_start)->format('Y-m'), 'value' => (float) $item->achieved_value])->values();
+    }
+
+    /**
+     * Target and accepted result of one period, such as an appraisal's quarter. Null where there is none.
+     *
+     * @return array{target: ?float, achieved: ?float}
+     */
+    public function forPeriod(StaffKpi $kpi, Carbon $from, Carbon $to): array
+    {
+        $level = $kpi->target_type === 'level';
+        $targets = collect($kpi->milestones ?? [])->filter(fn ($v, $month) => $month >= $from->format('Y-m') && $month <= $to->format('Y-m'));
+        $results = $this->results($kpi)->filter(fn ($r) => $r['date'] >= $from->toDateString() && $r['date'] <= $to->toDateString())->pluck('value');
+        $figure = fn (Collection $values) => $values->isEmpty() ? null : (float) ($level ? $values->last() : $values->sum());
+
+        return ['target' => $figure($targets), 'achieved' => $figure($results)];
     }
 
     /** Sets the KPI's result again from all accepted reports, so nothing is ever counted twice. */

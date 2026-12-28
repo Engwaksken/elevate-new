@@ -10,12 +10,15 @@ use App\Models\AppraisalKpi;
 use App\Models\AppraisalKra;
 use App\Models\AppraisalMeeting;
 use App\Models\Employee;
+use App\Services\HR\AppraisalResultsService;
 use App\Services\HR\AppraisalScoreService;
 use App\Services\StaffKpiService;
+use App\Services\WeeklyReportService;
 use App\Services\HR\AppraisalWorkflowService;
 use App\Support\ExecutiveKpis;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class AppraisalWorkspaceController extends Controller
 {
@@ -54,12 +57,14 @@ class AppraisalWorkspaceController extends Controller
     {
         $this->authorise($appraisal);
 
+        $results = app(AppraisalResultsService::class);
+        $results->refresh($appraisal);
         $appraisal = $scores->refresh($appraisal);
         $appraisal->load([
             'employee.user',
             'manager',
             'cycle',
-            'kras.kpis',
+            'kras.kpis.staffKpi',
             'competencies',
             'meeting',
             'statusHistory',
@@ -77,7 +82,11 @@ class AppraisalWorkspaceController extends Controller
             ->whereNotIn('id', $appraisal->kras->flatMap->kpis->pluck('staff_kpi_id')->filter())
             ->count();
 
-        return view('hr.appraisals.workflow', compact('appraisal', 'competencyPercent', 'kpiTasks', 'missingContractKpis'));
+        return view('hr.appraisals.workflow', compact('appraisal', 'competencyPercent', 'kpiTasks', 'missingContractKpis') + [
+            // Weekly reports are read by the person and their current supervisor only.
+            'weekly' => $this->employee($appraisal) || app(WeeklyReportService::class)->reviewedUserIds(auth()->user())->contains((int) $appraisal->employee?->user_id)
+                ? $results->evidence($appraisal) : collect(),
+        ]);
     }
 
     /**
@@ -197,7 +206,13 @@ class AppraisalWorkspaceController extends Controller
                 $employeeKraFields['position'] = $position;
 
                 if ($kraId) {
-                    $kra = $appraisal->kras()->whereKey($kraId)->firstOrFail();
+                    $kra = $appraisal->kras()->with('kpis.staffKpi')->whereKey($kraId)->firstOrFail();
+                    $fromPlan = $kra->kpis->contains(fn ($row) => AppraisalResultsService::locked($row));
+                    $lockedKra = AppraisalResultsService::lockedKra($kra);
+                    $employeeKraFields = collect($employeeKraFields)->except([...($fromPlan ? ['title'] : []), ...($lockedKra ? ['weight'] : [])])->all();
+                    if ($lockedKra && collect($kpiRows)->contains(fn ($row) => empty($row['id']))) {
+                        throw ValidationException::withMessages(['kras' => "{$kra->title} holds your approved KPIs. Add a new KPI on My KPIs and get it approved first."]);
+                    }
                     $kra->update($employeeKraFields);
                 } else {
                     $kra = $appraisal->kras()->create($employeeKraFields);
@@ -227,7 +242,13 @@ class AppraisalWorkspaceController extends Controller
                     $employeeKpiFields['position'] = $kpiPosition;
 
                     if ($kpiId) {
-                        $kpi = $kra->kpis()->whereKey($kpiId)->firstOrFail();
+                        $kpi = $kra->kpis()->with('staffKpi')->whereKey($kpiId)->firstOrFail();
+                        if (AppraisalResultsService::locked($kpi)) {
+                            $employeeKpiFields = collect($employeeKpiFields)->only(['employee_score', 'evidence', 'employee_comment', 'actual_achievement', 'position'])->all();
+                        }
+                        if ($kpi->achieved_value !== null) {
+                            unset($employeeKpiFields['actual_achievement']); // counted from accepted weekly reports
+                        }
                         $kpi->update($employeeKpiFields);
                     } else {
                         $kpi = $kra->kpis()->create($employeeKpiFields);
@@ -236,6 +257,7 @@ class AppraisalWorkspaceController extends Controller
                     $keptKpiIds[] = $kpi->id;
                 }
 
+                $keptKpiIds = array_merge($keptKpiIds, $this->plannedKpis($kra->kpis()));
                 $deleteKpis = $kra->kpis();
                 if ($keptKpiIds !== []) {
                     $deleteKpis->whereNotIn('id', $keptKpiIds);
@@ -243,6 +265,12 @@ class AppraisalWorkspaceController extends Controller
                 $deleteKpis->delete();
             }
 
+            // Approved KPIs stay in the appraisal, with the area they belong to.
+            foreach ($appraisal->kras()->get() as $existing) {
+                if ($this->plannedKpis($existing->kpis()) !== []) {
+                    $keptKraIds[] = $existing->id;
+                }
+            }
             $deleteKras = $appraisal->kras();
             if ($keptKraIds !== []) {
                 $deleteKras->whereNotIn('id', $keptKraIds);
@@ -284,6 +312,7 @@ class AppraisalWorkspaceController extends Controller
             $workflow->transition($appraisal->fresh(), 'in_progress', 'Employee saved appraisal draft.');
         }
 
+        app(AppraisalResultsService::class)->refresh($appraisal->refresh());
         $scores->refresh($appraisal->fresh());
 
         return back()->with('success', 'Appraisal draft saved.');
@@ -309,7 +338,8 @@ class AppraisalWorkspaceController extends Controller
             'This appraisal cannot be submitted from its current status.'
         );
 
-        $errors = $scores->weightErrors($appraisal);
+        app(AppraisalResultsService::class)->refresh($appraisal);
+        $errors = $scores->weightErrors($appraisal->load('kras.kpis'));
 
         if ($errors !== []) {
             return back()->with('error', implode(' ', $errors));
@@ -440,6 +470,8 @@ class AppraisalWorkspaceController extends Controller
             'The review cannot be completed from its current status.'
         );
 
+        // The last time results are taken in; from here the appraisal keeps its own copy.
+        app(AppraisalResultsService::class)->refresh($appraisal);
         $appraisal->update(['manager_submitted_at' => now()]);
 
         $workflow->transition(
@@ -591,6 +623,12 @@ class AppraisalWorkspaceController extends Controller
         );
 
         return back()->with('success', 'Appraisal completed.');
+    }
+
+    /** @return list<int> rows that come from an approved KPI */
+    private function plannedKpis($rows): array
+    {
+        return $rows->with('staffKpi')->get()->filter(fn ($row) => AppraisalResultsService::locked($row))->modelKeys();
     }
 
     private function authorise(Appraisal $appraisal): void

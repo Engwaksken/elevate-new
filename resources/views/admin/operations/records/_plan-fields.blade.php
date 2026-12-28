@@ -1,0 +1,4 @@
+{{-- The decision behind an action and the deliverable it serves. Expects $id, $decision, $chosen, $deliverables. --}}
+<div class="form-group full"><label for="{{ $id }}-decision">Decision behind it</label><textarea id="{{ $id }}-decision" name="decision" rows="2" maxlength="5000" placeholder="What was decided, and by whom">{{ $decision }}</textarea></div>
+@if($deliverables->isNotEmpty())<div class="form-group full"><label for="{{ $id }}-activity">Work plan deliverable it serves</label><select id="{{ $id }}-activity" name="activity_id"><option value="">Not linked</option>
+@foreach($deliverables->groupBy(fn ($a) => ($a->workplan->department?->name ?? 'Organizational work plan').' '.$a->workplan->financial_year) as $group => $items)<optgroup label="{{ $group }}">@foreach($items as $item)<option value="{{ $item->id }}" @selected((int) $chosen === $item->id)>{{ $item->label() }}</option>@endforeach</optgroup>@endforeach</select></div>@endif

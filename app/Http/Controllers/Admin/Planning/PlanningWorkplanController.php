@@ -116,6 +116,7 @@ class PlanningWorkplanController extends Controller
             'reportable' => $workplan->isRunning() ? $workplan->activities->filter(fn ($a) => $a->status !== 'cancelled' && PlanningAccess::canReport($user, $a->setRelation('workplan', $workplan)))->pluck('id') : collect(),
             'calculated' => $workplan->activities->filter(fn ($a) => $this->counts($a)->isNotEmpty())->pluck('id'),
             'fromKpis' => $workplan->activities->mapWithKeys(fn ($a) => [$a->id => app(\App\Services\Planning\KpiProgressService::class)->sumFor($a)])->filter(),
+            'actions' => \App\Models\OperationsRecord::visibleTo($user)->open()->where('kind', 'action')->whereIn('activity_id', $workplan->activities->modelKeys())->pluck('activity_id')->countBy(),
             'late' => $this->late($workplan)->pluck('id'),
             'approvers' => PlanningAccess::approversOf($workplan)->pluck('name')->join(', '),
             'positions' => $money ? $balance->lines($workplan->activities->flatMap->budgetLines) : [],

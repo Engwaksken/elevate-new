@@ -69,6 +69,12 @@ class SendDailyStaffReminders extends Command
         return self::SUCCESS;
     }
 
+    /** Lower case inside a sentence, but KPI, IT and HR stay as they are. */
+    private function label(string $label): string
+    {
+        return preg_replace_callback('/\b[A-Z][a-z]\w*/', fn ($m) => Str::lower($m[0]), $label);
+    }
+
     /**
      * @return array{title: string, message: string, task_count: int, request_count: int}|null
      */
@@ -103,10 +109,10 @@ class SendDailyStaffReminders extends Command
             $lines[] = ($openCount - $top->count()).' more '.Str::plural('task', $openCount - $top->count()).' on your list.';
         }
         if ($requests->isNotEmpty()) {
-            $lines[] = 'Waiting on you: '.$requests->map(fn ($item) => $item['value'].' × '.Str::lower($item['label']))->join(', ').'.';
+            $lines[] = 'Waiting on you: '.$requests->map(fn ($item) => $item['value'].' × '.$this->label($item['label']))->join(', ').'.';
         }
         if ($priorities->isNotEmpty()) {
-            $lines[] = 'Priorities: '.$priorities->map(fn ($item) => $item['value'].' × '.Str::lower($item['label']))->join(', ').'.';
+            $lines[] = 'Priorities: '.$priorities->map(fn ($item) => $item['value'].' × '.$this->label($item['label']))->join(', ').'.';
         }
 
         $requestCount = (int) $requests->sum('value');

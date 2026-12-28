@@ -279,6 +279,8 @@
                     'visible' => \App\Support\PlanningAccess::opens($sidebarUser), 'keywords' => 'strategy goals objectives outcomes indicators targets framework 2027'],
                 ['route' => 'admin.planning.workplans.index', 'label' => 'Work Plans', 'icon' => 'fa-list-check', 'permissions' => [], 'active' => ['admin.planning.workplans.*'],
                     'visible' => $planningWorkplans, 'keywords' => 'organizational departmental annual work plan deliverables'],
+                ['route' => 'admin.planning.actions.index', 'label' => 'Action Tracker', 'icon' => 'fa-clipboard-list', 'permissions' => [], 'active' => ['admin.planning.actions.*'],
+                    'visible' => \App\Support\PlanningAccess::opens($sidebarUser) && ! \App\Support\OperationsAccess::boardOnly($sidebarUser), 'keywords' => 'management decisions follow up actions'],
                 ['route' => 'admin.planning.changes.index', 'label' => 'Plan Changes', 'icon' => 'fa-code-compare', 'permissions' => [], 'active' => ['admin.planning.changes.*'],
                     'visible' => $planningWorkplans, 'badge' => $planChangesPending, 'keywords' => 'change request approve history'],
             ],

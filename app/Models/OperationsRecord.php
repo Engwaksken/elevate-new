@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Support\OperationsAccess;
+use App\Support\PlanningAccess;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -21,7 +22,7 @@ class OperationsRecord extends Model
     public const KINDS = [
         'admin' => ['Administration request', 'ADM', ['Facilities', 'Utilities', 'Security', 'Maintenance', 'Travel', 'Logistics', 'Other']],
         'obligation' => ['Compliance obligation', 'CMP', ['Permit or licence', 'Statutory return', 'Donor report', 'Contract or agreement', 'Insurance', 'Policy review', 'Audit action', 'Other']],
-        'action' => ['Follow-up action', 'ACT', ['Meeting action', 'Board decision', 'Corrective action', 'Other']],
+        'action' => ['Management action', 'ACT', ['Management decision', 'Meeting action', 'Board decision', 'Corrective action', 'Audit action', 'Other']],
         'it' => ['IT check', 'ITC', ['Backup check', 'Restore test', 'Outage', 'Security check']],
     ];
 
@@ -45,6 +46,8 @@ class OperationsRecord extends Model
     public function branch(): BelongsTo { return $this->belongsTo(Branch::class); }
     public function department(): BelongsTo { return $this->belongsTo(Department::class); }
     public function meeting(): BelongsTo { return $this->belongsTo(StaffMeeting::class, 'staff_meeting_id'); }
+    /** The work plan deliverable an action serves. */
+    public function deliverable(): BelongsTo { return $this->belongsTo(Activity::class, 'activity_id'); }
     public function events(): HasMany { return $this->hasMany(OperationsRecordEvent::class)->latest('id'); }
 
     public function kindLabel(): string { return self::KINDS[$this->kind][0] ?? $this->kind; }
@@ -59,7 +62,7 @@ class OperationsRecord extends Model
 
     public function scopeOverdue(Builder $query): Builder { return $query->whereIn('status', self::OPEN)->whereDate('due_date', '<', today()); }
 
-    /** Managers see everything, the IT lead all IT checks, department leads their department, everyone else their own. */
+    /** Managers see everything, the IT lead all IT checks, department leads their department, plan monitors the actions linked to a plan, everyone else their own. */
     public function scopeVisibleTo(Builder $query, User $user): Builder
     {
         if (OperationsAccess::manages($user)) {
@@ -71,6 +74,10 @@ class OperationsRecord extends Model
                 ->orWhereIn('department_id', OperationsAccess::headedDepartments($user));
             if (OperationsAccess::handlesIt($user)) {
                 $q->orWhere('kind', 'it');
+            }
+            // People who follow the plans read the actions that serve them.
+            if (PlanningAccess::monitors($user) && ! OperationsAccess::boardOnly($user)) {
+                $q->orWhere(fn ($w) => $w->where('kind', 'action')->whereNotNull('activity_id'));
             }
         });
     }
@@ -99,6 +106,18 @@ class OperationsRecord extends Model
     public function canWork(User $user): bool
     {
         return $this->status === 'in_progress' && ((int) $this->owner_user_id === (int) $user->id || $this->handledBy($user));
+    }
+
+    /** Reading a record is not enough to write on it. */
+    public function canNote(User $user): bool
+    {
+        return ! in_array($this->status, ['closed', 'rejected', 'cancelled'], true)
+            && ($this->handledBy($user) || in_array((int) $user->id, [(int) $this->owner_user_id, (int) $this->requester_user_id], true));
+    }
+
+    public function canLink(User $user): bool
+    {
+        return $this->kind === 'action' && $this->canNote($user) && ($this->handledBy($user) || (int) $this->requester_user_id === (int) $user->id);
     }
 
     public static function nextReference(string $kind): string

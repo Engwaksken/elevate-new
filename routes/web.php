@@ -1320,6 +1320,8 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff'])->group(fun
             Route::delete('/deliverables/{activity}', 'destroyDeliverable')->name('deliverables.destroy');
             Route::put('/deliverables/{activity}/report', 'report')->name('deliverables.report');
         });
+        // New actions and their steps use the operations records routes.
+        Route::get('/actions', [\App\Http\Controllers\Admin\Planning\ActionTrackerController::class, 'index'])->name('actions.index');
         Route::controller(\App\Http\Controllers\Admin\Planning\PlanChangeController::class)->prefix('changes')->name('changes.')->group(function () {
             Route::get('/', 'index')->name('index');
             Route::post('/{change}/decide', 'decide')->name('decide');

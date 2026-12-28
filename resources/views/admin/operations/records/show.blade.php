@@ -18,7 +18,7 @@
         'reopen' => $record->canVerify($me) ? ['Send back', false, false, 'What is missing', true, false] : null,
         'assign' => $record->status === 'in_progress' && $handles ? ['Change owner', true, false, 'Note', false, false] : null,
         'reschedule' => $record->isOpen() && ($handles || $owns) ? ['Reschedule', false, true, 'Reason', true, false] : null,
-        'note' => ! in_array($record->status, ['closed', 'rejected', 'cancelled'], true) ? ['Add note or file', false, false, 'Note', true, true] : null,
+        'note' => $record->canNote($me) ? ['Add note or file', false, false, 'Note', true, true] : null,
         'cancel' => $record->isOpen() && ($handles || ($asked && $record->status !== 'in_progress')) ? ['Cancel record', false, false, 'Reason', true, false] : null,
     ]);
     $openAction = $errors->any() ? old('action') : null;
@@ -26,6 +26,7 @@
 <div class="admin-page-header"><div><span class="admin-eyebrow">{{ $record->kindLabel() }} · {{ $record->reference }}</span><h1>{{ $record->title }}</h1><p>@include('admin.operations.records._status', ['label' => $record->statusLabel()]) Due {{ $record->due_date->format('D d M Y') }}</p></div>
 <div class="admin-page-actions">
     @if($asked && in_array($record->status, ['submitted', 'returned'], true))<button type="button" class="btn {{ $record->status === 'returned' ? 'btn-primary' : 'btn-outline' }}" data-modal-open="record-edit">{{ $record->status === 'returned' ? 'Correct and send again' : 'Edit request' }}</button>@endif
+    @if($record->canLink($me))<button type="button" class="btn btn-outline" data-modal-open="act-link">Decision and work plan</button>@endif
     @foreach($actions as $key => $a)<button type="button" class="btn {{ $loop->first && ! in_array($key, ['note', 'cancel', 'reschedule'], true) ? 'btn-primary' : 'btn-outline' }}" data-modal-open="act-{{ $key }}">{{ $a[0] }}</button>@endforeach
 </div></div>
 @if($record->status === 'submitted' && $asked && $record->needs_approval && $handles)<div class="alert alert-info" role="status">Somebody else has to approve this, because you asked for it.</div>@endif
@@ -44,6 +45,8 @@
             ]) as $label => $value)<li><span>{{ $label }}</span><strong>{{ $value }}</strong></li>@endforeach
             @if($record->meeting && \App\Models\StaffMeeting::visibleTo($me)->whereKey($record->meeting->id)->exists())<li><span>Meeting</span><strong><a href="{{ route('admin.meetings.show', $record->meeting) }}">{{ $record->meeting->title }}</a></strong></li>@endif
         </ul>
+        @if($record->deliverable)<p><strong>Work plan deliverable:</strong> @if(\App\Support\PlanningAccess::canViewPlan($me, $record->deliverable->workplan))<a href="{{ route('admin.planning.workplans.show', $record->deliverable->workplan) }}">{{ $record->deliverable->label() }}</a>@else{{ $record->deliverable->label() }}@endif</p>@endif
+        @if($record->decision)<p style="white-space:pre-line"><strong>Decision:</strong> {{ $record->decision }}</p>@endif
         @if($record->description)<p style="white-space:pre-line">{{ $record->description }}</p>@endif
     </section>
     <section class="admin-panel">
@@ -68,6 +71,17 @@
 <div class="eh-modal-footer"><button type="button" class="btn btn-outline" data-modal-close>Back</button><button class="btn btn-primary">{{ $label }}</button></div>
 </form></div></div>
 @endforeach
+
+@if($record->canLink($me))
+@php $again = $openAction === 'link'; @endphp
+<div class="eh-modal" id="act-link" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="act-link-h" @if($again) data-modal-autoopen @endif><div class="eh-modal-dialog">
+<div class="eh-modal-header"><div><h2 id="act-link-h">Decision and work plan</h2><p>{{ $record->reference }}</p></div><button type="button" class="eh-modal-close" data-modal-close aria-label="Close"><i class="fas fa-xmark" aria-hidden="true"></i></button></div>
+<form method="POST" action="{{ route('admin.operations.records.act', $record) }}">@csrf<input type="hidden" name="action" value="link">
+<div class="eh-modal-body">@if($again)<div class="icm-notice" role="alert"><span>{{ $errors->first() }}</span></div>@endif
+@include('admin.operations.records._plan-fields', ['id' => 'link', 'decision' => $again ? old('decision') : $record->decision, 'chosen' => $again ? old('activity_id') : $record->activity_id])</div>
+<div class="eh-modal-footer"><button type="button" class="btn btn-outline" data-modal-close>Back</button><button class="btn btn-primary">Save</button></div>
+</form></div></div>
+@endif
 
 @if($asked && in_array($record->status, ['submitted', 'returned'], true))
 @php $again = $errors->any() && old('_modal') === 'record-edit'; $v = fn ($f, $d) => $again ? old($f) : $d; @endphp

@@ -3,7 +3,7 @@
 @section('content')
 @include('admin.operations._nav')
 @php use App\Models\OperationsRecord; $kind = (string) request('kind'); @endphp
-<div class="admin-page-header"><div><span class="admin-eyebrow">Operations</span><h1>Operations records</h1><p>Administration requests, compliance obligations, follow-up actions and IT checks.</p></div>
+<div class="admin-page-header"><div><span class="admin-eyebrow">Operations</span><h1>Operations records</h1><p>Administration requests, compliance obligations, management actions and IT checks.</p></div>
     <div class="admin-page-actions"><x-export-buttons />@include('admin.operations.records._buttons')</div></div>
 <div class="admin-panel">
 <form method="GET" class="admin-toolbar" role="search" data-auto-filter>
