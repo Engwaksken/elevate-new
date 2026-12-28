@@ -62,6 +62,7 @@ class StaffAppraisalController extends Controller
     public function team(Request $request)
     {
         $query=Appraisal::with(['employee.user','cycle','kpiTemplate'])
+            ->visibleTo(auth()->user())
             ->where('manager_user_id',auth()->id());
 
         if($status=$request->get('status')){
@@ -296,6 +297,7 @@ class StaffAppraisalController extends Controller
         abort_unless(
             $this->isEmployee($appraisal)
             || $this->isManager($appraisal)
+            || (\App\Support\ExecutiveKpis::isPrivate($appraisal->employee) && \App\Support\ExecutiveKpis::isChair(auth()->user()))
             || auth()->user()?->isSuperAdmin()
             || auth()->user()?->hasAnyRole(['hr','HR']),
             403

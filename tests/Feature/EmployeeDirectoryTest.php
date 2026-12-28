@@ -319,7 +319,7 @@ class EmployeeDirectoryTest extends TestCase
         $admin = $this->user('staff', 'super-administrator');
 
         $this->actingAs($admin)->get(route('admin.users.index'))->assertOk()
-            ->assertSeeInOrder(['Leadership &amp; administration', 'Programmes &amp; learning', 'Monitoring &amp; evaluation', 'Operations, HR &amp; finance', 'Communications &amp; IT', 'Participants &amp; partners'], false)
+            ->assertSeeInOrder(['Communications &amp; IT', 'Leadership &amp; administration', 'Monitoring &amp; evaluation', 'Operations, HR &amp; finance', 'Programmes &amp; learning', 'Participants &amp; partners'], false)
             ->assertSee('data-role-audience="partner"', false);
     }
 }

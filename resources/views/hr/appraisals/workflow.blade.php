@@ -8,7 +8,9 @@
 @section('content')
 @php
     $isEmployee = (int) $appraisal->employee?->user_id === (int) auth()->id();
-    $isSupervisor = (int) $appraisal->manager_user_id === (int) auth()->id();
+    $isSupervisor = \App\Support\ExecutiveKpis::isPrivate($appraisal->employee)
+        ? \App\Support\ExecutiveKpis::canReview(auth()->user(), $appraisal->employee)
+        : (int) $appraisal->manager_user_id === (int) auth()->id();
 
     $employeeEditableStatuses = [
         'draft',

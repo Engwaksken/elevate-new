@@ -34,7 +34,7 @@ final class OperationsAccess
     /** A Board member: reads approved snapshots and nothing else in Operations. */
     public static function boardOnly(User $user): bool
     {
-        return $user->hasRole('board-member') && ! self::manages($user);
+        return $user->hasRole(['board-member', 'board-chair']) && ! self::manages($user);
     }
 
     public static function canApproveSnapshot(User $user, OperationsSnapshot $snapshot): bool

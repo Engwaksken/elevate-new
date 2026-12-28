@@ -3,6 +3,7 @@
     $hrNav = [
         ['admin.hr.dashboard', 'Overview', 'fa-gauge', ['admin.hr.dashboard']],
         ['admin.hr.employees.index', 'Employee Directory', 'fa-id-badge', ['admin.hr.employees.*']],
+        ['staff.org-chart', 'Org Chart', 'fa-sitemap', ['staff.org-chart']],
         ['admin.hr.recruitment.index', 'Recruitment', 'fa-user-plus', ['admin.hr.recruitment.*']],
         ['admin.hr.policies.index', 'Policies', 'fa-scale-balanced', ['admin.hr.policies.*']],
         ['admin.hr.compliance.index', 'Documents & Compliance', 'fa-folder-open', ['admin.hr.compliance.*']],
@@ -19,7 +20,7 @@
     @foreach($hrNav as $navItem)
         @php([$route, $label, $icon, $active] = $navItem)
         {{-- Leads with directory access only (employees.view / employees.manage) see just the directory. --}}
-        @continue(! $hrNavFull && $route !== 'admin.hr.employees.index')
+        @continue(! $hrNavFull && ! in_array($route, ['admin.hr.employees.index', 'staff.org-chart'], true))
         @continue($route === 'admin.payroll.index' && ! \App\Support\PayrollAccess::canPrepare(auth()->user()))
         @if(Route::has($route) && (empty($navItem[4]) || \App\Support\LeaveApprovalAccess::isHr(auth()->user())))
             <a href="{{ route($route) }}" class="admin-tab-button {{ request()->routeIs(...$active) ? 'active' : '' }}" @if(request()->routeIs(...$active)) aria-current="page" @endif style="text-decoration:none;display:inline-flex;align-items:center;gap:6px;white-space:nowrap">

@@ -143,7 +143,7 @@ class OperationsHubController extends Controller
             return back()->withErrors(['snapshot' => 'These figures were worked out before the quarter ended. Prepare it again after '.$to->format('d M Y').', then approve.']);
         }
         $snapshot->update(['approved_by' => $request->user()->id, 'approved_at' => now()]);
-        $notifications->notifyMany(OperationsAccess::withRoles(['board-member']), 'operations_snapshot', 'Operations snapshot: '.$snapshot->label(), 'The approved operations figures for the quarter are ready to read.', route('admin.operations.board', ['snapshot' => $snapshot->id], false));
+        $notifications->notifyMany(OperationsAccess::withRoles(['board-member', 'board-chair']), 'operations_snapshot', 'Operations snapshot: '.$snapshot->label(), 'The approved operations figures for the quarter are ready to read.', route('admin.operations.board', ['snapshot' => $snapshot->id], false));
 
         return back()->with('success', 'Snapshot approved and shared with the Board.');
     }

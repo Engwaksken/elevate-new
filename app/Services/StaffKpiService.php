@@ -10,6 +10,7 @@ use App\Models\StaffKpi;
 use App\Models\Task;
 use App\Models\User;
 use App\Services\HR\AppraisalWorkflowService;
+use App\Support\ExecutiveKpis;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Database\Eloquent\Builder;
@@ -18,6 +19,7 @@ use Illuminate\Validation\ValidationException;
 /**
  * Contract KPIs: staff set KPIs for their employment contract, supervisors approve them,
  * tasks are linked to them, and each quarterly appraisal is filled from the approved set.
+ * The Executive Director's KPIs go to the Board Chair instead (see ExecutiveKpis).
  */
 class StaffKpiService
 {
@@ -107,9 +109,20 @@ class StaffKpiService
             throw ValidationException::withMessages(['kpis' => 'There are no draft or returned KPIs to submit.']);
         }
 
+        $private = ExecutiveKpis::isPrivate($employee);
+        $chairs = $private ? ExecutiveKpis::chairs($employee) : collect();
+        if ($private && $chairs->isEmpty()) {
+            throw ValidationException::withMessages(['kpis' => 'Nobody has the Board Chair role yet, so there is no one to approve these KPIs. Ask an administrator to give the Board Chair a staff account with that role, then submit again.']);
+        }
+
         StaffKpi::whereKey($kpis->pluck('id'))->update(['status' => 'submitted', 'review_comment' => null]);
 
-        if ($employee->supervisor_user_id && $supervisor = User::find($employee->supervisor_user_id)) {
+        foreach ($chairs as $chair) {
+            $this->notifySafely($chair, 'KPIs awaiting your approval',
+                ($employee->user?->name ?? 'The Executive Director').' submitted '.$kpis->count().' '.str('KPI')->plural($kpis->count()).' for your approval.', route('staff.kpis.executive'));
+        }
+
+        if (! $private && $employee->supervisor_user_id && $supervisor = User::find($employee->supervisor_user_id)) {
             $this->notifySafely($supervisor, 'KPIs awaiting your approval',
                 ($employee->user?->name ?? 'A team member').' submitted '.$kpis->count().' contract '.str('KPI')->plural($kpis->count()).' for approval.');
         }
@@ -122,7 +135,9 @@ class StaffKpiService
      */
     public function review(User $reviewer, Employee $employee, array $kpiIds, string $decision, ?string $comment): int
     {
-        abort_unless($this->tasks->teamMemberIds($reviewer)->contains((int) $employee->user_id) || $reviewer->isSuperAdmin(), 403);
+        abort_unless(ExecutiveKpis::isPrivate($employee)
+            ? ExecutiveKpis::canReview($reviewer, $employee)
+            : ($this->tasks->teamMemberIds($reviewer)->contains((int) $employee->user_id) || $reviewer->isSuperAdmin()), 403);
 
         if ($decision === 'return' && blank($comment)) {
             throw ValidationException::withMessages(['review_comment' => 'Say what should change when returning KPIs.']);
@@ -157,7 +172,9 @@ class StaffKpiService
         $appraisal = DB::transaction(function () use ($employee, $cycle) {
             $appraisal = Appraisal::firstOrCreate(
                 ['appraisal_cycle_id' => $cycle->id, 'employee_id' => $employee->id],
-                ['manager_user_id' => $employee->supervisor_user_id, 'status' => 'draft']
+                ['manager_user_id' => ExecutiveKpis::isPrivate($employee)
+                    ? ExecutiveKpis::chairs($employee)->first()?->id
+                    : $employee->supervisor_user_id, 'status' => 'draft']
             );
 
             if ($appraisal->wasRecentlyCreated) {
@@ -253,7 +270,10 @@ class StaffKpiService
 
         return StaffKpi::with(['employee.user', 'contract'])
             ->where('status', 'submitted')
-            ->whereHas('employee', fn ($query) => $query->whereIn('user_id', $teamIds))
+            ->where(fn ($query) => $query
+                ->whereHas('employee', fn ($team) => ExecutiveKpis::withoutPrivate($team->whereIn('user_id', $teamIds)))
+                ->when(ExecutiveKpis::isChair($supervisor), fn ($q) => $q->orWhereHas('employee',
+                    fn ($executive) => ExecutiveKpis::onlyPrivate($executive->where('user_id', '!=', $supervisor->id)))))
             ->orderBy('employee_id')
             ->orderBy('position')
             ->get()
@@ -268,7 +288,8 @@ class StaffKpiService
 
     public function manageableStaffKpisQuery(User $user): Builder
     {
-        $query = StaffKpi::query()->with(['employee.user', 'contract'])->orderBy('employee_id')->orderBy('position');
+        $query = StaffKpi::query()->with(['employee.user', 'contract'])->orderBy('employee_id')->orderBy('position')
+            ->whereHas('employee', fn ($employee) => ExecutiveKpis::withoutPrivate($employee));
 
         if ($this->managesAllStaff($user)) {
             return $query;
@@ -280,6 +301,7 @@ class StaffKpiService
     public function setStaffKpiTarget(User $actor, StaffKpi $kpi, ?string $target, ?string $unit): void
     {
         $employeeUserId = (int) $kpi->employee?->user_id;
+        abort_if(ExecutiveKpis::isPrivate($kpi->employee), 403);
         abort_unless($this->managesAllStaff($actor) || $this->tasks->teamMemberIds($actor)->contains($employeeUserId), 403);
 
         $kpi->update(['target' => $target, 'unit' => $unit]);
@@ -293,11 +315,12 @@ class StaffKpiService
 
     /**
      * Staff whose KPIs the user may set: everyone for HR and administrators, their own team for
-     * supervisors. Never themselves, as KPIs set this way need no further approval.
+     * supervisors. Never themselves, as KPIs set this way need no further approval, and never
+     * the Executive Director, whose KPIs only the Board Chair sees.
      */
     public function manageableEmployeesQuery(User $user): Builder
     {
-        return Employee::query()
+        return ExecutiveKpis::withoutPrivate(Employee::query())
             ->whereHas('user', fn ($query) => $query->where('user_type', 'staff'))
             ->where('user_id', '!=', $user->id)
             ->when(! $this->managesAllStaff($user), fn ($query) => $query->whereIn('user_id', $this->tasks->teamMemberIds($user)));
@@ -340,10 +363,10 @@ class StaffKpiService
         }
     }
 
-    private function notifySafely(User $user, string $title, string $message): void
+    private function notifySafely(User $user, string $title, string $message, ?string $url = null): void
     {
         try {
-            $this->notifications->send($user, 'performance', $title, $message, route('staff.kpis.index'));
+            $this->notifications->send($user, 'performance', $title, $message, $url ?? route('staff.kpis.index'));
         } catch (\Throwable $e) {
             report($e);
         }

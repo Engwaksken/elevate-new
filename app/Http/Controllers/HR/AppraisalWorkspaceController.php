@@ -13,6 +13,7 @@ use App\Models\Employee;
 use App\Services\HR\AppraisalScoreService;
 use App\Services\StaffKpiService;
 use App\Services\HR\AppraisalWorkflowService;
+use App\Support\ExecutiveKpis;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -30,6 +31,7 @@ class AppraisalWorkspaceController extends Controller
             : collect();
 
         $team = Appraisal::with(['cycle', 'employee.user'])
+            ->visibleTo(auth()->user())
             ->where('manager_user_id', auth()->id())
             ->latest()
             ->get();
@@ -596,6 +598,7 @@ class AppraisalWorkspaceController extends Controller
         $user = auth()->user();
 
         $allowed = $this->employee($appraisal)
+            || (ExecutiveKpis::isPrivate($appraisal->employee) && ExecutiveKpis::isChair($user))
             || $this->supervisor($appraisal)
             || ($user && method_exists($user, 'isSuperAdmin') && $user->isSuperAdmin())
             || ($user && method_exists($user, 'hasAnyRole') && $user->hasAnyRole(['hr', 'HR', 'administrator']))
@@ -611,6 +614,11 @@ class AppraisalWorkspaceController extends Controller
 
     private function supervisor(Appraisal $appraisal): bool
     {
+        // The Board Chair reviews the Executive Director, whoever the record named as manager.
+        if (ExecutiveKpis::isPrivate($appraisal->employee)) {
+            return ExecutiveKpis::canReview(auth()->user(), $appraisal->employee);
+        }
+
         return (int) $appraisal->manager_user_id === (int) auth()->id();
     }
 }

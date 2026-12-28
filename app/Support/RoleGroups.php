@@ -6,13 +6,14 @@ use App\Http\Controllers\Admin\UserController;
 use Illuminate\Support\Collection;
 
 /**
- * Groups the long role list by area so the user form is easy to scan.
+ * Groups the long role list by area so the user form is easy to scan. Areas and the
+ * roles in them are listed A to Z.
  * Roles not listed here (for example custom ones) appear under "Other".
  */
 final class RoleGroups
 {
     public const STAFF_GROUPS = [
-        'Leadership & administration' => ['super-administrator', 'administrator', 'executive-director', 'board-member', 'viewer'],
+        'Leadership & administration' => ['super-administrator', 'administrator', 'executive-director', 'board-chair', 'board-member', 'viewer'],
         'Programmes & learning' => ['programs-lead', 'program-manager', 'program-officer', 'instructor', 'mentorship-coordinator', 'career-coach', 'placement-officer', 'library-administrator'],
         'Monitoring & evaluation' => ['meal-lead', 'me-officer'],
         'Operations, HR & finance' => ['operations-lead', 'operations-officer', 'hr', 'finance', 'accountant', 'procurement-officer', 'asset-stores-officer', 'office-assistant', 'consultant'],
@@ -27,6 +28,7 @@ final class RoleGroups
         'super-administrator' => 'Full access to everything',
         'administrator' => 'Full access to everything',
         'executive-director' => 'Organisation-wide overview and approvals',
+        'board-chair' => 'Approves the Executive Director\'s KPIs, which only they can see',
         'board-member' => 'Reads the approved quarterly operations snapshots',
         'viewer' => 'Read-only access to every area',
         'programs-lead' => 'Runs all programmes and branches',
@@ -58,12 +60,12 @@ final class RoleGroups
      */
     public static function group(Collection $roles): array
     {
-        $bySlug = $roles->keyBy('slug');
+        $roles = $roles->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE)->values();
         $groups = [];
         $placed = [];
 
-        foreach (self::STAFF_GROUPS as $label => $slugs) {
-            $members = collect($slugs)->map(fn ($slug) => $bySlug->get($slug))->filter()->values();
+        foreach (collect(self::STAFF_GROUPS)->sortKeys() as $label => $slugs) {
+            $members = $roles->whereIn('slug', $slugs)->values();
             if ($members->isNotEmpty()) {
                 $groups[$label] = ['audience' => 'staff', 'roles' => $members];
                 array_push($placed, ...$slugs);

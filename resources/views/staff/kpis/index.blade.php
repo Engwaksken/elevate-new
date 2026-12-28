@@ -10,7 +10,7 @@
 <div>
     <span class="admin-eyebrow">People &amp; Performance</span>
     <h1>My KPIs</h1>
-    <p>Set the KPIs for your contract, get them approved by your supervisor, link your tasks to them, and carry them into each quarterly appraisal.</p>
+    <p>Set the KPIs for your contract, get them approved by {{ $approver }}, link your tasks to them, and carry them into each quarterly appraisal.</p>
 </div>
 <div class="admin-page-actions">
     <x-export-buttons />
@@ -19,6 +19,11 @@
     @if($employee)<button type="button" class="btn btn-primary" data-modal-open="kpi-new"><i class="fas fa-plus"></i> Add KPI</button>@endif
 </div>
 </div>
+
+@if($approver === 'the Board Chair')
+<div class="admin-panel" style="margin-bottom:18px;padding:12px 18px"><span><i class="fas fa-lock" aria-hidden="true"></i> Your KPIs are private. Only you and the Board Chair can see them, and only the Board Chair can approve them.</span></div>
+@endif
+@error('kpis')<div class="admin-panel" style="margin-bottom:18px;padding:12px 18px;color:#b42318" role="alert"><span><i class="fas fa-triangle-exclamation" aria-hidden="true"></i> {{ $message }}</span></div>@enderror
 
 @if(! $employee)
 <div class="admin-panel"><div class="admin-empty"><i class="fas fa-id-badge"></i><strong>No employee record yet</strong><span>Ask HR to set up your employee record and contract, then set your KPIs here.</span></div></div>
@@ -136,7 +141,7 @@ details[open] summary .fa-chevron-down{transform:rotate(180deg)}
             <form method="POST" action="{{ route('staff.kpis.submit') }}" class="kpi-submit">
                 @csrf
                 <input type="hidden" name="contract_id" value="{{ $contract?->id }}">
-                <span>Draft or returned KPIs need your supervisor’s approval before they go into quarterly appraisals.</span>
+                <span>Draft or returned KPIs need approval from {{ $approver }} before they go into quarterly appraisals.</span>
                 <button class="btn btn-primary"><i class="fas fa-paper-plane"></i> Submit for approval</button>
             </form>
         @endif
@@ -190,7 +195,7 @@ details[open] summary .fa-chevron-down{transform:rotate(180deg)}
     @foreach($kpis->pluck('kra')->unique() as $kra)<option value="{{ $kra }}">@endforeach
 </datalist>
 
-<div class="eh-modal" id="kpi-new" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="kpi-new-title" @if($errors->any() && ! old('kpi_id')) data-modal-autoopen @endif>
+<div class="eh-modal" id="kpi-new" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="kpi-new-title" @if($errors->any() && ! $errors->has('kpis') && ! old('kpi_id')) data-modal-autoopen @endif>
 <div class="eh-modal-dialog">
 <form method="POST" action="{{ route('staff.kpis.store') }}">
     @csrf

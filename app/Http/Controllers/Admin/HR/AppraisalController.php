@@ -13,6 +13,7 @@ use App\Models\HrKpiTemplate;
 use App\Models\User;
 use App\Services\AppraisalScoreService;
 use App\Services\HR\AppraisalProgressService;
+use App\Support\ExecutiveKpis;
 use Illuminate\Http\Request;
 
 class AppraisalController extends Controller
@@ -25,6 +26,12 @@ class AppraisalController extends Controller
         return Appraisal::class;
     }
 
+    /** The Executive Director's appraisals are not HR's to remove. */
+    protected function bulkDeleteExcludedIds(array $ids): array
+    {
+        return Appraisal::whereKey($ids)->whereNotIn('id',Appraisal::visibleTo(auth()->user())->select('id'))->pluck('id')->all();
+    }
+
     public function index(Request $request, AppraisalProgressService $progressService)
     {
         $query=Appraisal::with([
@@ -34,6 +41,7 @@ class AppraisalController extends Controller
                 'kpiTemplate',
             ])
             ->withCount('kras')
+            ->visibleTo($request->user())
             ->latest();
 
         if($format=$this->exportFormat($request)){
@@ -93,6 +101,9 @@ class AppraisalController extends Controller
         ]);
 
         $employee=Employee::findOrFail($data['employee_id']);
+        if(ExecutiveKpis::isPrivate($employee)){
+            throw \Illuminate\Validation\ValidationException::withMessages(['employee_id'=>'The Executive Director\'s appraisal is between them and the Board Chair. They start it from My KPIs.']);
+        }
 
         $appraisal=Appraisal::firstOrCreate([
             'appraisal_cycle_id'=>$data['appraisal_cycle_id'],

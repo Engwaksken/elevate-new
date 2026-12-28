@@ -57,6 +57,7 @@ class AppraisalExportController extends Controller
         abort_unless(
             (int)$appraisal->employee?->user_id===(int)$user->id
             || (int)$appraisal->manager_user_id===(int)$user->id
+            || (\App\Support\ExecutiveKpis::isPrivate($appraisal->employee) && \App\Support\ExecutiveKpis::isChair($user))
             || ($user->user_type==='staff' && $user->hasPermission('appraisals.view')),
             403
         );

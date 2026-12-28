@@ -63,7 +63,8 @@ class StaffTaskService
      */
     public function linkableKpis(iterable $userIds): Collection
     {
-        $userIds = collect($userIds)->map(fn ($id) => (int) $id)->unique();
+        $userIds = collect($userIds)->map(fn ($id) => (int) $id)->unique()
+            ->filter(fn (int $id) => \App\Support\ExecutiveKpis::visibleTo(auth()->user(), $id));
         $employees = Employee::whereIn('user_id', $userIds)->pluck('user_id', 'id');
 
         $contractKpis = StaffKpi::with('contract')

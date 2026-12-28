@@ -75,10 +75,18 @@ class Task extends Model
     }
 
     /**
-     * Title of whichever KPI the task is linked to (contract KPI first).
+     * Title of whichever KPI the task is linked to (contract KPI first). Hidden when the
+     * KPI is the Executive Director's and the viewer may not see it.
      */
     public function kpiTitle(): ?string
     {
+        if (! $this->staff_kpi_id && ! $this->appraisal_kpi_id) {
+            return null;
+        }
+        if (! \App\Support\ExecutiveKpis::visibleTo(auth()->user(), (int) $this->assigned_to)) {
+            return null;
+        }
+
         return $this->staffKpi?->title ?? $this->kpi?->title;
     }
 

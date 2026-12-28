@@ -40,6 +40,13 @@ class AuditableObserver
             return;
         }
 
+        // The log says that the Executive Director's appraisal changed, not what it says.
+        if ($model instanceof \App\Models\Appraisal && \App\Support\ExecutiveKpis::isPrivate($model->employee)) {
+            $keep=array_flip(['id','appraisal_cycle_id','employee_id','manager_user_id','status','locked_at','created_at','updated_at']);
+            $old=array_intersect_key($old,$keep);
+            $new=array_intersect_key($new,$keep);
+        }
+
         $request=request();
 
         AuditLog::create([

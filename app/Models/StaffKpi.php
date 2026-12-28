@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\ExecutiveKpis;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -48,6 +49,15 @@ class StaffKpi extends Model
             'unit' => ['nullable', 'string', 'max:100'],
             'weight' => ['required', 'numeric', 'min:0', 'max:100'],
         ];
+    }
+
+    /** Opened by address (website and app): the Executive Director's stay between them and the Board Chair. */
+    public function resolveRouteBinding($value, $field = null)
+    {
+        $kpi = parent::resolveRouteBinding($value, $field);
+        abort_if($kpi && ! ExecutiveKpis::visibleTo(auth()->user(), (int) $kpi->employee?->user_id), 403);
+
+        return $kpi;
     }
 
     public function employee(): BelongsTo

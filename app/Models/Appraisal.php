@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\ExecutiveKpis;
 use Illuminate\Database\Eloquent\Model;
 
 class Appraisal extends Model
@@ -60,6 +61,22 @@ class Appraisal extends Model
         'locked_at'=>'datetime',
         'reopened_at'=>'datetime',
     ];
+
+    /** Opened by address (website and app): the Executive Director's stay between them and the Board Chair. */
+    public function resolveRouteBinding($value, $field = null)
+    {
+        $appraisal = parent::resolveRouteBinding($value, $field);
+        abort_if($appraisal && ! ExecutiveKpis::visibleTo(auth()->user(), (int) $appraisal->employee?->user_id), 403);
+
+        return $appraisal;
+    }
+
+    /** Leaves out the Executive Director's appraisals for everyone but the Board Chair and themselves. */
+    public function scopeVisibleTo($query, \App\Models\User $viewer)
+    {
+        return ExecutiveKpis::isChair($viewer) ? $query : $query->whereHas('employee', fn ($employee) => $employee
+            ->where(fn ($q) => ExecutiveKpis::withoutPrivate($q)->orWhere('user_id', $viewer->id)));
+    }
 
     public function employee(){ return $this->belongsTo(Employee::class); }
     public function cycle(){ return $this->belongsTo(AppraisalCycle::class,'appraisal_cycle_id'); }

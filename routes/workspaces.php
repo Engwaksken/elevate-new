@@ -97,6 +97,8 @@ Route::middleware(['auth', 'staff'])
         Route::post('/', [\App\Http\Controllers\Staff\StaffKpiController::class, 'store'])->name('store');
         Route::post('/submit', [\App\Http\Controllers\Staff\StaffKpiController::class, 'submit'])->name('submit');
         Route::post('/review/{employee}', [\App\Http\Controllers\Staff\StaffKpiController::class, 'review'])->name('review');
+        // The Board Chair reads and approves the Executive Director's KPIs.
+        Route::get('/executive', \App\Http\Controllers\Staff\ExecutiveKpiController::class)->name('executive');
         // Supervisors (their team), HR and administrators (all staff) set KPIs for others.
         Route::get('/staff', [\App\Http\Controllers\Staff\StaffKpiManagementController::class, 'index'])->name('staff.index');
         Route::get('/staff/{employee}', [\App\Http\Controllers\Staff\StaffKpiManagementController::class, 'show'])->whereNumber('employee')->name('staff.show');
@@ -109,6 +111,9 @@ Route::middleware(['auth', 'staff'])
         Route::put('/{kpi}', [\App\Http\Controllers\Staff\StaffKpiController::class, 'update'])->name('update');
         Route::delete('/{kpi}', [\App\Http\Controllers\Staff\StaffKpiController::class, 'destroy'])->name('destroy');
     });
+
+// Who reports to whom, for all staff.
+Route::middleware(['auth', 'staff'])->get('/staff/org-chart', \App\Http\Controllers\Staff\OrgChartController::class)->name('staff.org-chart');
 
 // Staff self-service purchase requests: any staff member raises and tracks their own.
 Route::middleware(['auth', 'staff'])

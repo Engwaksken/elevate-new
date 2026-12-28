@@ -10,6 +10,7 @@ use App\Models\Employee;
 use App\Models\EmploymentContract;
 use App\Models\StaffKpi;
 use App\Services\StaffKpiService;
+use App\Support\ExecutiveKpis;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -56,6 +57,7 @@ class StaffKpiController extends Controller
             'pendingReviews' => $this->kpis->pendingTeamReviews($user),
             'canSubmit' => $kpis->contains(fn (StaffKpi $kpi) => $kpi->isEditableByOwner()),
             'canManageTargets' => $canManageTargets,
+            'approver' => $this->approver($employee),
             'staffTargetKpis' => $canManageTargets
                 ? $this->kpis->manageableStaffKpisQuery($user)->paginate(30, ['*'], 'staff_targets_page')->withQueryString()
                 : null,
@@ -86,7 +88,7 @@ class StaffKpiController extends Controller
             'position' => $employee->kpis()->where('employment_contract_id', $contract?->id)->count(),
         ]);
 
-        return $this->back($contract, 'KPI added. Submit your KPIs to your supervisor when the set is ready.');
+        return $this->back($contract, 'KPI added. Submit your KPIs to '.$this->approver($employee).' when the set is ready.');
     }
 
     public function update(Request $request, StaffKpi $kpi): RedirectResponse
@@ -118,7 +120,7 @@ class StaffKpiController extends Controller
 
         $count = $this->kpis->submit($employee, $contract);
 
-        return $this->back($contract, $count.' '.Str::plural('KPI', $count).' sent to your supervisor for approval.');
+        return $this->back($contract, $count.' '.Str::plural('KPI', $count).' sent to '.$this->approver($employee).' for approval.');
     }
 
     public function review(Request $request, Employee $employee): RedirectResponse
@@ -156,6 +158,12 @@ class StaffKpiController extends Controller
         return back()->with('success', $added
             ? $added.' contract '.Str::plural('KPI', $added).' added to this appraisal.'
             : 'All approved contract KPIs are already in this appraisal.');
+    }
+
+    /** Who approves this person's KPIs, in words. */
+    private function approver(?Employee $employee): string
+    {
+        return ExecutiveKpis::isPrivate($employee) ? 'the Board Chair' : 'your supervisor';
     }
 
     private function validated(Request $request): array

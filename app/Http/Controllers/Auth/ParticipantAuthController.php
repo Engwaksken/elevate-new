@@ -316,6 +316,7 @@ class ParticipantAuthController extends Controller
             'me-officer',
 
             'board-member',
+            'board-chair',
             'operations-lead',
             'operations-officer',
 

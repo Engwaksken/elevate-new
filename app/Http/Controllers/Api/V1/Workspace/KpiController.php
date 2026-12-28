@@ -8,6 +8,7 @@ use App\Models\EmploymentContract;
 use App\Models\StaffKpi;
 use App\Models\User;
 use App\Services\StaffKpiService;
+use App\Support\ExecutiveKpis;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -87,7 +88,7 @@ class KpiController extends Controller
         $employee = $this->employee($request);
         $count = $this->kpis->submit($employee, $this->kpis->contractFor($employee));
 
-        return response()->json(['message' => $count.' '.Str::plural('KPI', $count).' sent to your supervisor for approval.']);
+        return response()->json(['message' => $count.' '.Str::plural('KPI', $count).' sent to '.(ExecutiveKpis::isPrivate($employee) ? 'the Board Chair' : 'your supervisor').' for approval.']);
     }
 
     public function review(Request $request, Employee $employee): JsonResponse
