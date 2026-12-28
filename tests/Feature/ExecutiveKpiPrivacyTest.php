@@ -85,7 +85,8 @@ class ExecutiveKpiPrivacyTest extends TestCase
             $this->actingAs($other)->put(route('staff.kpis.target.update', $kpi), ['target' => '1'])->assertForbidden();
             $this->actingAs($other)->delete(route('staff.kpis.staff.destroy', $kpi))->assertForbidden();
         }
-        $this->actingAs($this->admin)->get(route('staff.kpis.staff.index'))->assertOk()->assertDontSee('Dora Director');
+        // Supervising only the Executive Director gives nobody to set KPIs for.
+        $this->actingAs($this->supervisor)->get(route('staff.kpis.staff.index'))->assertForbidden();
 
         // A linked task is still visible to the supervisor, without the KPI's title.
         $task = Task::create(['title' => 'Meet donors', 'assigned_to' => $this->director->id, 'created_by' => $this->director->id, 'staff_kpi_id' => $kpi->id, 'priority' => 'medium', 'status' => 'pending', 'due_date' => today()]);

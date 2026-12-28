@@ -151,7 +151,7 @@
      *   then one group per area of the organisation, and System Administration last.
      * 'keywords' feed the "Find a page" box, so people can search by the words they use.
      */
-    // Supervisors, HR and administrators set KPIs for staff.
+    // Only people who supervise staff set KPIs, and only for those staff.
     $staffKpisVisible = false;
     try {
         $staffKpisVisible = $sidebarUser && app(\App\Services\StaffKpiService::class)->canManageStaffTargets($sidebarUser);

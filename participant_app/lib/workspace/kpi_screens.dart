@@ -449,7 +449,7 @@ class _ReviewCardState extends State<_ReviewCard> {
 
 /* ================================================================ staff KPIs */
 
-/// Supervisors see their team; HR and administrators see all staff.
+/// The staff this person supervises, whatever their role.
 class StaffKpisScreen extends StatefulWidget {
   const StaffKpisScreen({super.key});
 

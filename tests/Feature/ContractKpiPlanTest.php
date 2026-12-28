@@ -224,9 +224,10 @@ class ContractKpiPlanTest extends TestCase
         return $user;
     }
 
-    public function test_supervisor_hr_and_administrator_set_kpis_for_staff_already_approved(): void
+    public function test_whoever_supervises_the_person_sets_kpis_already_approved(): void
     {
         foreach ([$this->supervisor, $this->withRole('hr'), $this->withRole('administrator')] as $i => $manager) {
+            $this->employee->update(['supervisor_user_id' => $manager->id]);
             $this->actingAs($manager)->get(route('staff.kpis.staff.index'))->assertOk()->assertSee('Olivia Officer');
             $this->actingAs($manager)->post(route('staff.kpis.staff.store', $this->employee), $this->kpiData(['title' => "KPI $i", 'contract_id' => $this->contract->id]))
                 ->assertSessionHasNoErrors()->assertRedirect();
@@ -243,6 +244,37 @@ class ContractKpiPlanTest extends TestCase
         }
 
         $this->assertTrue(UserNotification::where('user_id', $this->staff->id)->where('title', 'A KPI was set for you')->exists());
+    }
+
+    public function test_no_role_gives_access_to_staff_the_person_does_not_supervise(): void
+    {
+        $this->addKpi('Reporting', 'Private monthly reports', 100);
+        $this->actingAs($this->staff)->post(route('staff.kpis.submit'));
+        $kpi = StaffKpi::sole();
+
+        // Somebody who supervised Olivia before: named on an old appraisal, no longer on her record.
+        $former = User::factory()->create(['user_type' => 'staff', 'status' => 'active']);
+        Appraisal::create(['appraisal_cycle_id' => $this->q3->id, 'employee_id' => $this->employee->id, 'manager_user_id' => $former->id, 'status' => 'draft']);
+
+        $decision = ['kpi_ids' => [$kpi->id], 'decision' => 'approve'];
+        foreach ([$this->withRole('hr'), $this->withRole('administrator'), $this->withRole('super-administrator'), $former] as $other) {
+            $this->actingAs($other)->get(route('staff.kpis.index'))->assertOk()->assertDontSee('Private monthly reports')->assertDontSee('Set staff KPIs');
+            $this->get(route('staff.kpis.staff.index'))->assertForbidden();
+
+            // With a team of their own, they reach that team and nobody else.
+            $member = User::factory()->create(['user_type' => 'staff', 'status' => 'active', 'name' => 'Own Teammate']);
+            Employee::updateOrCreate(['user_id' => $member->id], ['employee_number' => 'T-'.$other->id, 'supervisor_user_id' => $other->id]);
+            $this->get(route('staff.kpis.staff.index'))->assertOk()->assertSee('Own Teammate')->assertDontSee('Olivia Officer');
+            $this->get(route('staff.kpis.index'))->assertOk()->assertSee('Set staff KPIs')->assertDontSee('Private monthly reports');
+
+            $this->get(route('staff.kpis.staff.show', $this->employee))->assertForbidden();
+            $this->post(route('staff.kpis.staff.store', $this->employee), $this->kpiData())->assertForbidden();
+            $this->put(route('staff.kpis.staff.update', $kpi), $this->kpiData())->assertForbidden();
+            $this->put(route('staff.kpis.target.update', $kpi), ['target' => '1'])->assertForbidden();
+            $this->delete(route('staff.kpis.staff.destroy', $kpi))->assertForbidden();
+            $this->post(route('staff.kpis.review', $this->employee), $decision)->assertForbidden();
+        }
+        $this->assertSame(['submitted', '40'], [$kpi->fresh()->status, $kpi->fresh()->target]);
     }
 
     public function test_saving_a_submitted_kpi_for_staff_approves_it(): void

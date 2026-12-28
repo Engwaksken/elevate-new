@@ -89,9 +89,10 @@ class MobileKpiAndGuidesApiTest extends TestCase
         $this->assertSame(0, StaffKpi::count());
     }
 
-    public function test_supervisor_hr_and_administrator_set_kpis_for_staff(): void
+    public function test_whoever_supervises_the_person_sets_their_kpis(): void
     {
         foreach ([$this->supervisor, $this->staffUser('Hana', 'hr'), $this->staffUser('Ada', 'administrator')] as $manager) {
+            $this->employee->update(['supervisor_user_id' => $manager->id]);
             Sanctum::actingAs($manager);
             $this->getJson(self::API.'/home')->assertOk()->assertJsonPath('access.staff_kpis', true);
             $this->getJson(self::API.'/staff-kpis?search=Olivia')->assertOk()->assertJsonPath('data.0.name', 'Olivia Officer');
@@ -106,7 +107,7 @@ class MobileKpiAndGuidesApiTest extends TestCase
     public function test_nobody_else_can_set_kpis_for_staff(): void
     {
         $kpi = StaffKpi::create($this->kpiData(['employee_id' => $this->employee->id, 'employment_contract_id' => $this->contract->id, 'status' => 'draft']));
-        foreach ([$this->staff, $this->staffUser('Colleague')] as $user) {
+        foreach ([$this->staff, $this->staffUser('Colleague'), $this->staffUser('Hana', 'hr'), $this->staffUser('Ada', 'administrator'), $this->staffUser('Sue', 'super-administrator')] as $user) {
             Sanctum::actingAs($user);
             $this->getJson(self::API.'/home')->assertJsonPath('access.staff_kpis', false);
             $this->getJson(self::API.'/staff-kpis')->assertForbidden();

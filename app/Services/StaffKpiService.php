@@ -27,7 +27,6 @@ class StaffKpiService
     public const EMPLOYEE_EDITABLE = ['draft', 'in_progress', 'returned_for_revision', 'goal_setting', 'self_assessment'];
 
     public function __construct(
-        private StaffTaskService $tasks,
         private UserNotificationService $notifications,
         private AppraisalWorkflowService $workflow,
     ) {
@@ -137,7 +136,7 @@ class StaffKpiService
     {
         abort_unless(ExecutiveKpis::isPrivate($employee)
             ? ExecutiveKpis::canReview($reviewer, $employee)
-            : ($this->tasks->teamMemberIds($reviewer)->contains((int) $employee->user_id) || $reviewer->isSuperAdmin()), 403);
+            : $this->canSetKpisFor($reviewer, $employee), 403);
 
         if ($decision === 'return' && blank($comment)) {
             throw ValidationException::withMessages(['review_comment' => 'Say what should change when returning KPIs.']);
@@ -266,12 +265,10 @@ class StaffKpiService
 
     public function pendingTeamReviews(User $supervisor): Collection
     {
-        $teamIds = $this->tasks->teamMemberIds($supervisor);
-
         return StaffKpi::with(['employee.user', 'contract'])
             ->where('status', 'submitted')
             ->where(fn ($query) => $query
-                ->whereHas('employee', fn ($team) => ExecutiveKpis::withoutPrivate($team->whereIn('user_id', $teamIds)))
+                ->whereHas('employee', fn ($team) => $this->supervisedBy($team, $supervisor))
                 ->when(ExecutiveKpis::isChair($supervisor), fn ($q) => $q->orWhereHas('employee',
                     fn ($executive) => ExecutiveKpis::onlyPrivate($executive->where('user_id', '!=', $supervisor->id)))))
             ->orderBy('employee_id')
@@ -280,50 +277,46 @@ class StaffKpiService
             ->groupBy('employee_id');
     }
 
+    /** Whether the user has any staff to set KPIs for. */
     public function canManageStaffTargets(User $user): bool
     {
-        return $this->managesAllStaff($user)
-            || $this->tasks->teamMemberIds($user)->isNotEmpty();
+        return $this->manageableEmployeesQuery($user)->exists();
     }
 
     public function manageableStaffKpisQuery(User $user): Builder
     {
-        $query = StaffKpi::query()->with(['employee.user', 'contract'])->orderBy('employee_id')->orderBy('position')
-            ->whereHas('employee', fn ($employee) => ExecutiveKpis::withoutPrivate($employee));
-
-        if ($this->managesAllStaff($user)) {
-            return $query;
-        }
-
-        return $query->whereHas('employee', fn ($employee) => $employee->whereIn('user_id', $this->tasks->teamMemberIds($user)));
+        return StaffKpi::query()->with(['employee.user', 'contract'])->orderBy('employee_id')->orderBy('position')
+            ->whereHas('employee', fn ($employee) => $this->supervisedBy($employee, $user));
     }
 
     public function setStaffKpiTarget(User $actor, StaffKpi $kpi, ?string $target, ?string $unit): void
     {
-        $employeeUserId = (int) $kpi->employee?->user_id;
-        abort_if(ExecutiveKpis::isPrivate($kpi->employee), 403);
-        abort_unless($this->managesAllStaff($actor) || $this->tasks->teamMemberIds($actor)->contains($employeeUserId), 403);
+        abort_unless($kpi->employee && $this->canSetKpisFor($actor, $kpi->employee), 403);
 
         $kpi->update(['target' => $target, 'unit' => $unit]);
     }
 
-    private function managesAllStaff(User $user): bool
-    {
-        return $user->hasPermission('appraisals.manage')
-            || $user->hasRole(['hr', 'administrator', 'super-administrator', 'super-admin']);
-    }
-
     /**
-     * Staff whose KPIs the user may set: everyone for HR and administrators, their own team for
-     * supervisors. Never themselves, as KPIs set this way need no further approval, and never
-     * the Executive Director, whose KPIs only the Board Chair sees.
+     * Staff whose KPIs the user may see and set: only those they supervise now, whatever their
+     * role. HR and administrators get no wider access. Never the user themselves, as KPIs set
+     * this way need no further approval.
      */
     public function manageableEmployeesQuery(User $user): Builder
     {
-        return ExecutiveKpis::withoutPrivate(Employee::query())
-            ->whereHas('user', fn ($query) => $query->where('user_type', 'staff'))
-            ->where('user_id', '!=', $user->id)
-            ->when(! $this->managesAllStaff($user), fn ($query) => $query->whereIn('user_id', $this->tasks->teamMemberIds($user)));
+        return $this->supervisedBy(Employee::query(), $user);
+    }
+
+    /**
+     * The supervisor on the employee record decides. StaffTaskService::teamMemberIds is wider
+     * (it adds everyone whose appraisal the user ever managed), so it is not used here.
+     * The Executive Director is left out: only the Board Chair sees those KPIs.
+     */
+    private function supervisedBy(Builder $employees, User $supervisor): Builder
+    {
+        return ExecutiveKpis::withoutPrivate($employees)
+            ->where('supervisor_user_id', $supervisor->id)
+            ->where('user_id', '!=', $supervisor->id)
+            ->whereHas('user', fn ($user) => $user->where('user_type', 'staff'));
     }
 
     public function canSetKpisFor(User $user, Employee $employee): bool

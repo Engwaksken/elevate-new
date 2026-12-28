@@ -12,7 +12,7 @@ use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 /**
- * Supervisors set KPIs for their team; HR and administrators for any staff member.
+ * Supervisors set KPIs for the staff they supervise. No role gives access to anybody else's.
  * Nobody uses these pages for their own KPIs: those go through My KPIs for approval.
  */
 class StaffKpiManagementController extends Controller

@@ -5,7 +5,7 @@
 <div>
     <span class="admin-eyebrow">People &amp; Performance</span>
     <h1>Staff KPIs</h1>
-    <p>Set and change KPIs for staff. Supervisors see their team; HR and administrators see all staff.</p>
+    <p>Set and change KPIs for the staff you supervise.</p>
 </div>
 <div class="admin-page-actions"><a href="{{ route('staff.kpis.index') }}" class="btn btn-outline"><i class="fas fa-bullseye"></i> My KPIs</a></div>
 </div>
