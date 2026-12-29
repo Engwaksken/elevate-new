@@ -32,8 +32,8 @@
 :root .ml-stats{
     display:grid;
     grid-template-columns:repeat(auto-fit,minmax(200px,1fr));
-    gap:16px;
-    margin:0 0 22px;
+    gap:12px;
+    margin:0 0 18px;
 }
 
 /* ---------------------------------------------------------------- card */
@@ -51,13 +51,13 @@
     flex-direction:row-reverse;
     align-items:flex-start;
     justify-content:space-between;
-    gap:12px;
+    gap:10px;
     min-width:0;
-    min-height:112px;
-    padding:18px 18px 16px;
+    min-height:76px;
+    padding:12px 14px 11px;
     overflow:hidden;
     border:1px solid #edf0f3;
-    border-radius:16px;
+    border-radius:13px;
     background:
         radial-gradient(circle at 100% 0,var(--stat-tint) 0,var(--stat-tint) 22%,rgba(255,255,255,0) 62%),
         #fff;
@@ -99,16 +99,16 @@
 :root .eh-track-card > i,
 :root .appt-stat > i,
 :root .ml-stat > i{
-    flex:0 0 44px;
-    width:44px;
-    height:44px;
+    flex:0 0 32px;
+    width:32px;
+    height:32px;
     display:grid;
     place-items:center;
-    border-radius:13px;
+    border-radius:10px;
     background:linear-gradient(135deg,var(--stat-accent),var(--stat-accent-2));
     color:#fff;
-    font-size:1.05rem;
-    box-shadow:0 6px 14px -6px var(--stat-accent);
+    font-size:.8rem;
+    box-shadow:0 4px 10px -5px var(--stat-accent);
 }
 :root .admin-stat-icon i{color:#fff}
 
@@ -129,9 +129,9 @@
     display:block;
     margin:0;
     color:#475467;
-    font-size:.78rem;
+    font-size:.75rem;
     font-weight:600;
-    line-height:1.35;
+    line-height:1.3;
     letter-spacing:.01em;
     text-transform:none;
 }
@@ -144,11 +144,11 @@
 :root .ml-stat strong,
 :root .eh-stat .eh-stat-value{
     display:block;
-    margin-top:6px;
+    margin-top:2px;
     color:#101828;
-    font-size:1.85rem;
+    font-size:1.3rem;
     font-weight:800;
-    line-height:1.1;
+    line-height:1.2;
     letter-spacing:-.02em;
     font-variant-numeric:tabular-nums;
     overflow-wrap:anywhere;
@@ -157,14 +157,14 @@
 /* Optional line under the value: a small coloured chip. */
 :root .admin-stat .admin-stat-hint{
     display:inline-block;
-    margin-top:9px;
-    padding:2px 9px;
-    border-radius:8px;
+    margin-top:5px;
+    padding:1px 8px;
+    border-radius:7px;
     background:var(--stat-tint);
     color:var(--stat-accent);
-    font-size:.72rem;
+    font-size:.7rem;
     font-weight:600;
-    line-height:1.45;
+    line-height:1.4;
 }
 
 /* The participant summary cards have no icon: stack label over value. */
@@ -185,19 +185,19 @@
 /* ---------------------------------------------------------------- link cards */
 /* <a class="admin-stat"> and cards made clickable by resources/js/stat-card-links.js (.is-clickable,
    with the action in data-stat-action, e.g. "Show issued"). */
-:root :is(a.admin-stat,.is-clickable){cursor:pointer;padding-bottom:28px}
+:root :is(a.admin-stat,.is-clickable){cursor:pointer;padding-bottom:25px}
 :root a.admin-stat::after,
 :root .is-clickable::after{
     content:"View \2192";
     position:absolute;
-    left:18px;
-    bottom:9px;
-    max-width:calc(100% - 36px);
+    left:14px;
+    bottom:7px;
+    max-width:calc(100% - 28px);
     overflow:hidden;
     white-space:nowrap;
     text-overflow:ellipsis;
     color:var(--stat-accent);
-    font-size:.72rem;
+    font-size:.7rem;
     font-weight:700;
     opacity:.6;
     transition:opacity .18s ease,transform .18s ease;
@@ -216,17 +216,18 @@
     border-color:var(--stat-accent);
     box-shadow:0 0 0 3px var(--stat-tint),0 6px 16px -8px rgba(16,24,40,.14);
 }
-:root .eh-stat.is-clickable{padding-bottom:30px}
+:root .eh-stat.is-clickable{padding-bottom:26px}
 
 /* The list a card scrolls to blinks once. */
 @keyframes eh-stat-flash{0%{box-shadow:0 0 0 0 rgba(128,0,0,.35)}100%{box-shadow:0 0 0 14px rgba(128,0,0,0)}}
 :root .eh-stat-flash{animation:eh-stat-flash .9s ease-out 1;scroll-margin-top:90px}
 
 /* Smaller "compact" row (key figures under priorities). */
-:root .admin-stats-grid.compact .admin-stat{min-height:96px;padding:14px 16px 13px}
-:root .admin-stats-grid.compact :is(a.admin-stat,.is-clickable){padding-bottom:26px}
-:root .admin-stats-grid.compact .admin-stat strong{font-size:1.5rem}
-:root .admin-stats-grid.compact .admin-stat-icon{flex-basis:38px;width:38px;height:38px;border-radius:11px;font-size:.92rem}
+:root .admin-stats-grid.compact .admin-stat{min-height:66px;padding:10px 12px 9px}
+:root .admin-stats-grid.compact :is(a.admin-stat,.is-clickable){padding-bottom:24px}
+:root .admin-stats-grid.compact :is(a.admin-stat,.is-clickable)::after{left:12px}
+:root .admin-stats-grid.compact .admin-stat strong{font-size:1.15rem}
+:root .admin-stats-grid.compact .admin-stat-icon{flex-basis:28px;width:28px;height:28px;border-radius:9px;font-size:.72rem}
 
 @media (prefers-reduced-motion:reduce){
 :root .admin-stat,:root a.admin-stat::after,:root .is-clickable::after{transition:none}
@@ -247,20 +248,20 @@
 :root .eh-stat,
 :root .eh-track-card,
 :root .appt-stat,
-:root .ml-stat{gap:8px;min-height:96px;padding:14px 12px 12px;border-radius:14px}
-:root :is(a.admin-stat,.is-clickable){padding-bottom:26px}
-:root :is(a.admin-stat,.is-clickable)::after{left:12px}
+:root .ml-stat{gap:8px;min-height:68px;padding:10px 11px 9px;border-radius:12px}
+:root :is(a.admin-stat,.is-clickable){padding-bottom:24px}
+:root :is(a.admin-stat,.is-clickable)::after{left:11px}
 :root .admin-stat-icon,
 :root .admin-auto-stat > i,
 :root .eh-track-card > i,
 :root .appt-stat > i,
-:root .ml-stat > i{flex-basis:32px;width:32px;height:32px;border-radius:10px;font-size:.8rem}
+:root .ml-stat > i{flex-basis:26px;width:26px;height:26px;border-radius:8px;font-size:.68rem}
 :root .admin-stat strong,
 :root .admin-auto-stat strong,
 :root .eh-track-card strong,
 :root .appt-stat strong,
 :root .ml-stat strong,
-:root .eh-stat .eh-stat-value{font-size:1.35rem}
+:root .eh-stat .eh-stat-value{font-size:1.1rem}
 }
 @media (max-width:340px){
 :root .admin-stats-grid,

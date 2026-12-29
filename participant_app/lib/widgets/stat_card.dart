@@ -154,7 +154,7 @@ class _CornerPainter extends CustomPainter {
 /// Rounded icon tile. A semantic [tone] adds a small tick or warning sign, so
 /// the state never depends on colour alone.
 class StatIcon extends StatelessWidget {
-  const StatIcon({super.key, required this.icon, required this.colors, this.tone, this.size = 36});
+  const StatIcon({super.key, required this.icon, required this.colors, this.tone, this.size = 28});
 
   final IconData icon;
   final StatColors colors;
@@ -186,12 +186,12 @@ class StatIcon extends StatelessWidget {
       children: [
         tile,
         Positioned(
-          right: -5,
-          bottom: -5,
+          right: -4,
+          bottom: -4,
           child: Container(
             padding: const EdgeInsets.all(1),
             decoration: BoxDecoration(color: scheme.surfaceContainerLowest, shape: BoxShape.circle),
-            child: Icon(sign, size: 15, color: colors.fill),
+            child: Icon(sign, size: 12, color: colors.fill),
           ),
         ),
       ],
@@ -257,7 +257,7 @@ class StatCard extends StatelessWidget {
 
     final long = value.length > _longValue;
     final figureStyle = theme.textTheme.headlineSmall?.copyWith(
-      fontSize: long ? 20 : 26,
+      fontSize: long ? 16 : 20,
       height: 1.15,
       fontWeight: FontWeight.w700,
       letterSpacing: -0.3,
@@ -273,7 +273,7 @@ class StatCard extends StatelessWidget {
           );
 
     final content = Padding(
-      padding: const EdgeInsets.all(AppSpacing.md),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
@@ -282,32 +282,32 @@ class StatCard extends StatelessWidget {
             Row(
               children: [
                 tile,
-                const SizedBox(width: 10),
+                const SizedBox(width: AppSpacing.sm),
                 Expanded(child: figure),
               ],
             )
           else ...[
             tile,
-            const SizedBox(height: AppSpacing.sm),
+            const SizedBox(height: 6),
             figure,
           ],
-          const SizedBox(height: AppSpacing.sm),
+          const SizedBox(height: AppSpacing.xs),
           Text(
             label,
-            style: theme.textTheme.titleSmall?.copyWith(color: scheme.onSurface, height: 1.25),
+            style: theme.textTheme.titleSmall?.copyWith(fontSize: 13, color: scheme.onSurface, height: 1.2),
           ),
           if (caption != null) ...[
             const SizedBox(height: AppSpacing.xxs),
             Text(
               caption!,
-              style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+              style: theme.textTheme.bodySmall?.copyWith(fontSize: 11.5, height: 1.25, color: scheme.onSurfaceVariant),
             ),
           ],
           if (progress != null) ...[
-            const SizedBox(height: AppSpacing.sm),
+            const SizedBox(height: 6),
             ProgressBar(
               value: progress!,
-              height: 6,
+              height: 5,
               color: colors.fill,
               trackColor: colors.fill.withValues(alpha: 0.2),
             ),
@@ -360,11 +360,11 @@ class StatStrip extends StatelessWidget {
 
     Widget cell(StatStripItem item) {
       final colors = StatColors.of(context, accent: item.accent, tone: item.tone);
-      final tile = StatIcon(icon: item.icon, colors: colors, tone: item.tone, size: 32);
+      final tile = StatIcon(icon: item.icon, colors: colors, tone: item.tone, size: 26);
       final figure = Text(
         item.value,
         maxLines: 1,
-        style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700, height: 1.15, color: colors.ink),
+        style: theme.textTheme.titleLarge?.copyWith(fontSize: 18, fontWeight: FontWeight.w700, height: 1.15, color: colors.ink),
       );
       final label = Text(
         item.label,
@@ -386,7 +386,7 @@ class StatStrip extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
           child: Column(children: [
             tile,
-            const SizedBox(height: AppSpacing.sm),
+            const SizedBox(height: 6),
             FittedBox(fit: BoxFit.scaleDown, child: figure),
             const SizedBox(height: AppSpacing.xxs),
             label,
@@ -404,7 +404,7 @@ class StatStrip extends StatelessWidget {
         colors: StatColors.of(context),
         corner: false,
         child: Padding(
-          padding: EdgeInsets.symmetric(vertical: stacked ? AppSpacing.sm : 14),
+          padding: EdgeInsets.symmetric(vertical: stacked ? AppSpacing.sm : 10),
           child: stacked
               ? Column(children: cells)
               : IntrinsicHeight(
