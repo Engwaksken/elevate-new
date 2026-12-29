@@ -1,21 +1,7 @@
 @extends(auth()->user()->isStaff() ? 'layouts.admin' : 'layouts.app')
 @section('title', 'Calendar | ElevateHer360')
 @section('content')
-<style>
-    .schedule-grid{display:grid;grid-template-columns:repeat(7,minmax(120px,1fr));min-width:850px;border:1px solid #ddd}
-    .schedule-day{padding:10px;min-height:140px;border:1px solid #eee;background:#fff}
-    .schedule-day.outside{background:#f6f6f6}
-    .schedule-item{display:block;padding:6px;margin:6px 0;border-left:3px solid #800000;background:#fff4e3;font-size:.85rem;overflow-wrap:anywhere}
-    .schedule-item.cancelled{opacity:.65;border-left-color:#777}
-    .schedule-scroll{overflow:auto}
-    .schedule-weekday{padding:10px;text-align:center;font-weight:700}
-    .schedule-toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
-    .calendar-view-tabs{display:flex;gap:8px;margin:18px 0 12px;border-bottom:1px solid #ddd}
-    .calendar-view-tab{padding:10px 14px;border:0;border-bottom:3px solid transparent;background:transparent;color:#555;font:inherit;font-weight:700;cursor:pointer}
-    .calendar-view-tab[aria-selected="true"]{border-bottom-color:#800000;color:#800000}
-    .calendar-view-tab:focus-visible{outline:2px solid #800000;outline-offset:2px}
-    [data-calendar-panel][hidden]{display:none!important}
-</style>
+@include('calendar.partials.styles')
 <div class="admin-page-header"><div><span class="admin-eyebrow">Schedule</span><h1>Calendar</h1><p>{{ auth()->user()->isStaff() ? 'Course timetables and platform activities across all courses.' : 'Timetable sessions for your enrolled courses and other available activities.' }} Times shown in {{ $zone }}.</p></div></div>
 <div class="admin-panel"><form method="GET" class="schedule-toolbar">
 <a class="btn btn-outline btn-sm" href="{{ route('calendar.index', array_merge(request()->except(['month','page']), ['month'=>$start->subMonth()->format('Y-m')])) }}">Previous month</a>
@@ -55,41 +41,4 @@
 </section>
 @endsection
 
-@push('scripts')
-<script>
-document.addEventListener('DOMContentLoaded', () => {
-    const tabs = [...document.querySelectorAll('[data-calendar-tab]')];
-    const panels = [...document.querySelectorAll('[data-calendar-panel]')];
-    const activate = (view, updateUrl = true) => {
-        tabs.forEach((tab) => {
-            const selected = tab.dataset.calendarTab === view;
-            tab.setAttribute('aria-selected', selected ? 'true' : 'false');
-            tab.tabIndex = selected ? 0 : -1;
-        });
-        panels.forEach((panel) => { panel.hidden = panel.dataset.calendarPanel !== view; });
-        if (updateUrl) {
-            const url = new URL(window.location.href);
-            url.searchParams.set('view', view);
-            window.history.replaceState({}, '', url);
-            const field = document.querySelector('input[name="view"]');
-            if (field) field.value = view;
-        }
-    };
-    tabs.forEach((tab, index) => {
-        tab.addEventListener('click', () => activate(tab.dataset.calendarTab));
-        tab.addEventListener('keydown', (event) => {
-            let target = null;
-            if (event.key === 'ArrowRight') target = tabs[(index + 1) % tabs.length];
-            if (event.key === 'ArrowLeft') target = tabs[(index - 1 + tabs.length) % tabs.length];
-            if (event.key === 'Home') target = tabs[0];
-            if (event.key === 'End') target = tabs[tabs.length - 1];
-            if (target) {
-                event.preventDefault();
-                target.focus();
-                activate(target.dataset.calendarTab);
-            }
-        });
-    });
-});
-</script>
-@endpush
+@include('calendar.partials.view-tabs-script')

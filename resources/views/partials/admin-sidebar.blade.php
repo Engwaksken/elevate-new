@@ -233,6 +233,8 @@
 
     $selfServiceItems = [
         ['route' => 'hr.leave.index', 'label' => 'My Leave', 'icon' => 'fa-umbrella-beach', 'permissions' => [], 'active' => ['hr.leave.*'], 'keywords' => 'holiday time off annual sick absence'],
+        ['route' => 'hr.leave-calendar', 'label' => 'Leave Calendar', 'icon' => 'fa-calendar-week', 'permissions' => [], 'active' => ['hr.leave-calendar'],
+            'visible' => $sidebarUser && ! \App\Support\OperationsAccess::boardOnly($sidebarUser), 'keywords' => 'who is away on leave approved time off absence'],
         ['route' => 'staff.hr.index', 'label' => 'My HR', 'icon' => 'fa-file-shield', 'permissions' => [], 'active' => ['staff.hr.*'], 'badge' => $hrPolicyPending, 'keywords' => 'policies acknowledge my documents national id certificates upload'],
         ['route' => 'staff.purchase-requests.index', 'label' => 'My Purchase Requests', 'icon' => 'fa-cart-plus', 'permissions' => [], 'active' => ['staff.purchase-requests.*'], 'keywords' => 'procurement buy requisition order'],
         ['route' => 'staff.requisitions.index', 'label' => 'My Requisitions', 'icon' => 'fa-money-check-dollar', 'permissions' => [], 'active' => ['staff.requisitions.*'], 'keywords' => 'finance cash advance reimbursement payment request money'],

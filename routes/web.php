@@ -1054,6 +1054,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff'])->group(fun
 });
 
 Route::middleware(['auth', 'verified'])->group(function () {
+    Route::get('/hr/leave-calendar', \App\Http\Controllers\HR\LeaveCalendarController::class)->middleware('staff')->name('hr.leave-calendar');
     Route::get('/hr/leave',[LeaveRequestController::class,'index'])->name('hr.leave.index');
     Route::post('/hr/leave',[LeaveRequestController::class,'store'])->name('hr.leave.store');
     Route::put('/hr/leave/{leave}',[LeaveRequestController::class,'update'])->name('hr.leave.update');

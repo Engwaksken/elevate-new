@@ -12,6 +12,7 @@
     <p>Request time off and follow each request through supervisor and HR approval.</p>
 </div>
 <div class="admin-page-actions">
+    @if(auth()->user()->isStaff() && ! \App\Support\OperationsAccess::boardOnly(auth()->user()))<a href="{{ route('hr.leave-calendar') }}" class="btn btn-outline"><i class="fas fa-calendar-week"></i> Leave calendar</a>@endif
     @if($employee)<x-export-buttons />@endif
     @if($employee)<button type="button" class="btn btn-primary" data-modal-open="leave-new"><i class="fas fa-plus"></i> Request leave</button>@endif
 </div>
