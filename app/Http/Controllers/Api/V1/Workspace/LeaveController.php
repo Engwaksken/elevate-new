@@ -4,9 +4,11 @@ namespace App\Http\Controllers\Api\V1\Workspace;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\HR\StoreLeaveRequest;
+use App\Models\Department;
 use App\Models\Employee;
 use App\Models\LeaveRequest;
 use App\Models\LeaveType;
+use App\Services\LeaveCalendarService;
 use App\Services\LeaveService;
 use App\Services\NotificationDispatcher;
 use App\Support\LeaveApprovalAccess;
@@ -31,6 +33,7 @@ class LeaveController extends Controller
 
         return response()->json([
             'has_staff_record' => (bool) $employee,
+            'can_see_calendar' => LeaveCalendarService::opens($request->user()),
             'notice' => $employee ? $service->genderNotice($employee) : null,
             'types' => $types->map(fn (LeaveType $t) => [
                 'id' => $t->id,
@@ -43,6 +46,40 @@ class LeaveController extends Controller
             'requests' => $employee
                 ? $employee->leaveRequests()->with('leaveType')->latest()->limit(50)->get()->map(fn ($l) => $this->leave($l))->values()
                 : [],
+        ]);
+    }
+
+    /** Who is on approved leave in a month, with the same privacy rules as the website. */
+    public function calendar(Request $request, LeaveCalendarService $calendar)
+    {
+        abort_unless(LeaveCalendarService::opens($request->user()), 403, 'The leave calendar is for staff.');
+        $filters = $request->validate([
+            'month' => ['nullable', 'date_format:Y-m'],
+            'department_id' => ['nullable', 'integer', 'exists:departments,id'],
+        ]);
+        $data = $calendar->month($request->user(), $filters['month'] ?? null, isset($filters['department_id']) ? (int) $filters['department_id'] : null);
+
+        $days = [];
+        for ($date = $data['start']; $date->lte($data['end']); $date = $date->addDay()) {
+            $key = $date->toDateString();
+            $days[] = ['date' => $key, 'holiday' => $data['holidays'][$key] ?? null, 'away' => array_column($data['days'][$key] ?? [], 'id')];
+        }
+
+        return response()->json([
+            'month' => $data['start']->format('Y-m'),
+            'title' => $data['start']->format('F Y'),
+            'today' => today()->toDateString(),
+            'days' => $days,
+            'entries' => $data['entries']->map(fn (array $e) => [
+                'id' => $e['id'],
+                'name' => $e['name'],
+                'department' => $e['department'],
+                'type' => $e['type'],
+                'start_date' => $e['start']->toDateString(),
+                'end_date' => $e['end']->toDateString(),
+                'days' => $e['days'],
+            ]),
+            'departments' => Department::orderBy('name')->get(['id', 'name']),
         ]);
     }
 

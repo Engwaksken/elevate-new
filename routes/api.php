@@ -98,6 +98,7 @@ Route::prefix('v1')->group(function () {
 
                 $leave = \App\Http\Controllers\Api\V1\Workspace\LeaveController::class;
                 Route::get('/leave', [$leave, 'index']);
+                Route::get('/leave-calendar', [$leave, 'calendar']);
                 Route::post('/leave', [$leave, 'store'])->middleware('throttle:20,1');
                 Route::post('/leave/{leave}/withdraw', [$leave, 'withdraw']);
                 Route::get('/approvals/leave', [$leave, 'approvals']);

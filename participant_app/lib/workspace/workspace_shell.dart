@@ -19,6 +19,7 @@ import '../widgets/progress_widgets.dart';
 import '../widgets/state_views.dart';
 import 'home_folds.dart';
 import 'kpi_screens.dart';
+import 'leave_calendar_screen.dart';
 import 'meal_screens.dart';
 import 'org_chart_screen.dart';
 import 'partner_screens.dart';
@@ -37,6 +38,7 @@ enum WorkspacePlace {
   staffKpis('Staff KPIs', 'Staff KPIs', Icons.groups_outlined, Icons.groups),
   orgChart('Org Chart', 'Org Chart', Icons.account_tree_outlined, Icons.account_tree),
   leave('My leave', 'Leave', Icons.beach_access_outlined, Icons.beach_access),
+  leaveCalendar('Leave calendar', 'Away', Icons.calendar_month_outlined, Icons.calendar_month),
   mentoring('Mentoring', 'Mentees', Icons.diversity_3_outlined, Icons.diversity_3),
   jobs('My jobs', 'Jobs', Icons.work_outline, Icons.work),
   applicants('Applicants', 'Applicants', Icons.person_search_outlined, Icons.person_search),
@@ -259,6 +261,7 @@ Widget? screenForPlace(WorkspacePlace place) {
     WorkspacePlace.home => null,
     WorkspacePlace.tasks => titled(const TasksScreen()),
     WorkspacePlace.leave => titled(const LeaveScreen()),
+    WorkspacePlace.leaveCalendar => const LeaveCalendarScreen(),
     WorkspacePlace.mentoring => titled(const MentoringScreen()),
     WorkspacePlace.jobs => titled(const EmployerJobsScreen()),
     WorkspacePlace.applicants => titled(const ApplicationsScreen()),
@@ -283,6 +286,7 @@ Widget? screenForPlace(WorkspacePlace place) {
 /// the website has it.
 WorkspacePlace? placeForWork(String path) => switch (Uri.tryParse(path)?.path) {
       '/admin/hr/leave' => WorkspacePlace.approvals,
+      '/hr/leave-calendar' => WorkspacePlace.leaveCalendar,
       '/staff/hr' => WorkspacePlace.leave,
       '/staff/exit-clearances' => WorkspacePlace.clearances,
       '/staff/signatures' => WorkspacePlace.signatures,
@@ -530,6 +534,7 @@ class _WorkspaceDrawer extends StatelessWidget {
           if (access['kpis'] == true) item(WorkspacePlace.kpis),
           if (access['staff_kpis'] == true) item(WorkspacePlace.staffKpis),
           if (access['org_chart'] == true) item(WorkspacePlace.orgChart),
+          if (access['leave_calendar'] == true) item(WorkspacePlace.leaveCalendar),
           item(WorkspacePlace.approvals),
           item(WorkspacePlace.clearances),
           item(WorkspacePlace.signatures),

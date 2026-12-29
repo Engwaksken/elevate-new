@@ -179,6 +179,10 @@ class WorkspaceApi {
 
   Future<Map<String, dynamic>> leave() => _get('leave');
 
+  /// Staff on approved leave in [month] ("2026-12"; this month when null).
+  Future<Map<String, dynamic>> leaveCalendar({String? month, int? departmentId}) =>
+      _get('leave-calendar', {if (month != null) 'month': month, if (departmentId != null) 'department_id': departmentId});
+
   Future<Map<String, dynamic>> applyForLeave({
     required int typeId,
     required String startDate,

@@ -100,6 +100,7 @@ class HomeController extends Controller
             'access' => [
                 'kpis' => $staff,
                 'org_chart' => $staff,
+                'leave_calendar' => $staff && \App\Services\LeaveCalendarService::opens($user),
                 'weekly_reports' => $staff && WeeklyReportService::ready(),
                 'team_weekly_reports' => $staff && WeeklyReportService::ready() && (bool) $this->safe(fn () => $weekly->reviewedUserIds($user)->isNotEmpty(), false),
                 'staff_kpis' => $staff && (bool) $this->safe(fn () => $kpis->canManageStaffTargets($user), false),

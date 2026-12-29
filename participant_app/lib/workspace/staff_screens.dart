@@ -6,6 +6,7 @@ import '../services/workspace_api.dart';
 import '../widgets/feedback.dart';
 import '../widgets/progress_widgets.dart';
 import '../widgets/state_views.dart';
+import 'leave_calendar_screen.dart';
 import 'workspace_widgets.dart';
 
 WorkspaceApi get _api => WorkspaceApi.instance;
@@ -300,6 +301,14 @@ class _LeaveScreenState extends State<LeaveScreen> {
           final requests = listOf(data['requests']);
           final stats = data['stats'];
           return RefreshableList(children: [
+            if (data['can_see_calendar'] == true) ...[
+              OutlinedButton.icon(
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LeaveCalendarScreen())),
+                icon: const Icon(Icons.calendar_month_outlined),
+                label: const Text('See who is on leave'),
+              ),
+              const SizedBox(height: AppSpacing.md),
+            ],
             if (stats is Map) ...[
               _LeaveStats(Map<String, dynamic>.from(stats)),
               const SizedBox(height: AppSpacing.lg),

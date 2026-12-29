@@ -10,6 +10,7 @@ use App\Models\Role;
 use App\Models\User;
 use App\Services\LeaveSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
 /** The leave calendar shows approved leave only, to staff only, and keeps the leave type private. */
@@ -113,5 +114,34 @@ class LeaveCalendarTest extends TestCase
         $this->actingAs(User::factory()->create(['user_type' => 'participant', 'status' => 'active']))
             ->get(route('hr.leave-calendar'))->assertForbidden();
         $this->actingAs($this->staff('Board Person', ['board-member']))->get(route('hr.leave-calendar'))->assertForbidden();
+    }
+
+    public function test_the_app_gets_the_same_calendar_with_the_same_privacy(): void
+    {
+        app(LeaveSettings::class)->addHoliday('2026-12-01', 'Test Holiday');
+        $leave = $this->leave($this->amina, '2026-11-27', '2026-12-02');
+        $this->leave($this->employee('Not Yet'), '2026-12-02', '2026-12-02', 'supervisor_approved');
+        $url = '/api/v1/workspace/leave-calendar?month=2026-12';
+
+        $this->getJson($url)->assertUnauthorized();
+        Sanctum::actingAs($this->supervisor);
+        $data = $this->getJson($url)->assertOk()->assertJsonCount(1, 'entries')->assertJsonCount(31, 'days')
+            ->assertJsonPath('title', 'December 2026')
+            ->assertJsonPath('entries.0.type', 'Convalescence Leave')->assertJsonPath('entries.0.start_date', '2026-11-27')
+            ->assertJsonPath('days.0', ['date' => '2026-12-01', 'holiday' => 'Test Holiday', 'away' => []])
+            ->assertJsonPath('days.1.away', [$leave->id])->assertJsonPath('days.2.away', []);
+        $this->assertStringNotContainsString('Private reason', $data->getContent());
+        $this->getJson('/api/v1/workspace/leave')->assertOk()->assertJsonPath('can_see_calendar', true);
+        $this->getJson('/api/v1/workspace/home')->assertOk()->assertJsonPath('access.leave_calendar', true);
+        $this->getJson('/api/v1/workspace/leave-calendar?month=December')->assertUnprocessable();
+
+        Sanctum::actingAs($this->staff('Colleague'));
+        $this->getJson($url)->assertOk()->assertJsonPath('entries.0.type', 'On leave');
+
+        $finance = Department::create(['name' => 'Test Finance', 'code' => 'TFIN']);
+        $this->getJson($url.'&department_id='.$finance->id)->assertOk()->assertJsonCount(0, 'entries');
+
+        Sanctum::actingAs($this->staff('Board Person', ['board-member']));
+        $this->getJson($url)->assertForbidden();
     }
 }
