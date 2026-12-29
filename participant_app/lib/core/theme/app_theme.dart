@@ -274,7 +274,10 @@ abstract final class AppTheme {
     );
     const stadium = StadiumBorder();
 
-    const buttonMinSize = Size(64, AppSpacing.minTouchTarget);
+    // Drawn 40 high; Material still pads the area that takes the tap to 48.
+    const buttonMinSize = Size(56, 40);
+    const buttonPadding = EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.xs);
+    final buttonText = text.labelLarge?.copyWith(fontSize: 13);
     final dark = scheme.brightness == Brightness.dark;
 
     return base.copyWith(
@@ -344,19 +347,27 @@ abstract final class AppTheme {
         style: FilledButton.styleFrom(
           minimumSize: buttonMinSize,
           shape: stadium,
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
-          textStyle: text.labelLarge,
+          padding: buttonPadding,
+          textStyle: buttonText,
+          tapTargetSize: MaterialTapTargetSize.padded,
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           minimumSize: buttonMinSize,
           shape: stadium,
+          padding: buttonPadding,
+          textStyle: buttonText,
+          tapTargetSize: MaterialTapTargetSize.padded,
           side: BorderSide(color: scheme.outline),
         ),
       ),
       textButtonTheme: TextButtonThemeData(
-        style: TextButton.styleFrom(minimumSize: buttonMinSize),
+        style: TextButton.styleFrom(
+          minimumSize: buttonMinSize,
+          textStyle: buttonText,
+          tapTargetSize: MaterialTapTargetSize.padded,
+        ),
       ),
       iconButtonTheme: IconButtonThemeData(
         style: IconButton.styleFrom(

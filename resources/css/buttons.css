@@ -1,0 +1,53 @@
+/*
+ * Buttons: one compact size for every page and screen width.
+ *
+ * .btn (normal), .btn-sm (tables, toolbars), .btn-lg (public call to action), .btn-icon (icon only).
+ * Sizes are in rem, so they follow the text size people choose. Screens used by touch get a little
+ * more height. Labels wrap instead of running off a narrow screen.
+ *
+ * Selectors start with :root so these rules win over earlier imports and app.css's own rules.
+ * Change button sizes here, not in other files.
+ */
+:root{
+    --btn-height:2.125rem;
+    --btn-height-sm:1.75rem;
+    --btn-height-lg:2.625rem;
+}
+@media (pointer:coarse){
+:root{
+    --btn-height:2.25rem;
+    --btn-height-sm:2rem;
+    --btn-height-lg:2.75rem;
+}
+}
+
+:root .btn{
+    min-height:var(--btn-height);
+    max-width:100%;
+    padding:.35rem .85rem;
+    gap:.4rem;
+    font-size:.8rem;
+    line-height:1.25;
+    text-align:center;
+}
+:root .btn i{font-size:.9em}
+:root .btn-sm{min-height:var(--btn-height-sm);padding:.25rem .65rem;font-size:.75rem}
+:root .btn-lg{min-height:var(--btn-height-lg);padding:.5rem 1.15rem;font-size:.9rem}
+:root .btn-icon{width:var(--btn-height-sm);height:var(--btn-height-sm);font-size:.8rem}
+
+/* Tablets and phones: buttons keep their own width instead of filling the row. */
+@media (max-width:780px){
+:root .admin-toolbar .btn{width:auto}
+}
+@media (max-width:640px){
+:root .btn{padding:.35rem .75rem}
+:root .btn-sm{padding:.25rem .6rem}
+:root .btn-lg{min-height:var(--btn-height);padding:.4rem 1rem;font-size:.85rem}
+:root .admin-page-actions .btn{width:auto}
+:root .mc-has-more > .mc-keep,
+:root .mc-has-more > .mc-keep .btn{flex:0 1 auto}
+
+/* Pop-up forms: the buttons share one row, and wrap only when they do not fit. */
+:root :is(.eh-modal-footer,.admin-modal-footer) :is(.btn,form){flex:1 1 auto;width:auto!important}
+:root :is(.eh-modal-footer,.admin-modal-footer) form .btn{width:100%!important}
+}

@@ -33,17 +33,7 @@
 }
 
 @media (max-width: 640px) {
-    /* ---------- Buttons: compact, icons kept ---------- */
-    :root .btn {
-        min-height: 36px;
-        padding: 7px 12px;
-        font-size: .85rem;
-        gap: 6px;
-    }
-
-    :root .btn i {
-        font-size: .85em;
-    }
+    /* Buttons: see buttons.css. */
 
     /* ---------- Filters behind a toggle ---------- */
     :root .mc-filter-toggle {

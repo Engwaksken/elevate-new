@@ -71,6 +71,7 @@
 @import './ai-thinking.css';
 @import './row-actions.css';
 @import './org-chart.css';
+@import './buttons.css';
 
 .eh-admin-topbar__icon-btn,
 .role-topbar__link,
