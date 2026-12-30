@@ -13,6 +13,7 @@ class Certificate extends Model
         'user_id',
         'certificate_template_id',
         'certificate_number',
+        'recipient_name',
         'issued_on',
         'period_start',
         'period_end',
