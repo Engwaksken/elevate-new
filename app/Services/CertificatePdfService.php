@@ -76,7 +76,7 @@ class CertificatePdfService
         // says "Certificate of Completion"; the heading is printed only on a plain page.
         $fields = [
             'heading' => $template?->backgroundFilePath() ? '' : 'Certificate of Completion',
-            'name' => $certificate->user?->name ?? '',
+            'name' => $certificate->recipient_name ?: ($certificate->user?->name ?? ''),
             'course' => $certificate->course?->title ?? $certificate->event?->title ?? 'Programme Activity',
             'start_period' => $certificate->period_start ? $certificate->period_start->format('d M Y') : '',
             'end_period' => $certificate->period_end ? $certificate->period_end->format('d M Y') : '',

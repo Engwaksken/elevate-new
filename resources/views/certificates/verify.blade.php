@@ -4,7 +4,7 @@
 @if($certificate)
 <h1>Certificate Verified</h1>
 <p><strong>Certificate:</strong> {{ $certificate->certificate_number }}</p>
-<p><strong>Learner:</strong> {{ $certificate->user->name }}</p>
+<p><strong>Learner:</strong> {{ $certificate->recipient_name ?: $certificate->user->name }}</p>
 <p><strong>Course:</strong> {{ $certificate->course->title }}</p>
 <p><strong>Issued:</strong> {{ $certificate->issued_on->format('d M Y') }}</p>
 @else
