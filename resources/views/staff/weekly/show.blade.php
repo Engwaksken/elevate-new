@@ -4,7 +4,7 @@
 @include('admin.planning._style')
 <style>.eh-admin-content>.admin-panel{margin-bottom:18px}</style>
 <div class="admin-page-header"><div><span class="admin-eyebrow">Weekly report</span><h1>{{ $report->user->name }}</h1><p>{{ $report->range() }} · <span class="status-chip {{ ['accepted' => 'approved', 'submitted' => 'pending', 'returned' => 'cancelled'][$report->status] ?? 'draft' }}">{{ \App\Models\WeeklyReport::STATUSES[$report->status] }}</span>@if($report->submitted_at) Submitted {{ $report->submitted_at->format('d M Y H:i') }}{{ $report->isLate() ? ', late' : '' }}@endif</p></div>
-<div class="admin-page-actions"><a class="btn btn-outline" href="{{ route('staff.weekly.pdf', $report) }}"><i class="fas fa-file-pdf" aria-hidden="true"></i> PDF</a></div></div>
+<div class="admin-page-actions"><x-export-buttons :formats="[]"><a href="{{ route('staff.weekly.pdf', $report) }}"><i class="fas fa-file-pdf" aria-hidden="true"></i> Export PDF</a></x-export-buttons></div></div>
 @if($report->reviewed_at)<div class="admin-panel"><strong>{{ $report->status === 'accepted' ? 'Accepted' : 'Returned' }} by {{ $report->reviewer?->name ?? 'a former user' }}</strong> on {{ $report->reviewed_at->format('d M Y') }}@if($report->review_comment)<p class="pl-text">{{ $report->review_comment }}</p>@endif</div>@endif
 @include('staff.weekly._items')
 @if($canReview && in_array($report->status, ['submitted', 'accepted'], true))

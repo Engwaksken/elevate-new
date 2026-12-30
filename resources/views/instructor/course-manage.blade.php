@@ -837,7 +837,7 @@ document.addEventListener('DOMContentLoaded', function () {
     <div class="icm-panel-head">
         <div><h2>Participant Progress</h2><p class="icm-muted">Lesson completion, modules, assessments, attendance and overall progress.</p></div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
-            <a class="btn btn-outline" href="{{ route('instructor.courses.progress.export',$course) }}"><i class="fas fa-file-csv"></i> Export CSV</a>
+            <x-export-buttons :formats="[]"><a href="{{ route('instructor.courses.progress.export',$course) }}"><i class="fas fa-file-csv"></i> Export CSV</a></x-export-buttons>
             <a class="btn btn-primary" href="{{ route('certificates.recommendations.create', ['course_id' => $course->id]) }}"><i class="fas fa-award"></i> Recommend certificates</a>
         </div>
     </div>

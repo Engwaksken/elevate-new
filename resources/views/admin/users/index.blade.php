@@ -17,12 +17,11 @@
     <p>{{ $isParticipantsView ? 'All participant accounts and their status.' : 'Manage participant, staff, mentor and employer accounts, access status and assigned roles.' }}</p>
 </div>
 <div class="admin-page-actions">
-    <x-export-buttons />
+    <x-export-buttons>@if($canEditUsers)<button type="button" data-modal-open="importUsersModal"><i class="fas fa-file-arrow-up" aria-hidden="true"></i> Bulk upload</button>@endif</x-export-buttons>
     @unless($isParticipantsView)
         <a href="{{ route('admin.participants.index') }}" class="btn btn-outline"><i class="fas fa-user-graduate"></i> Participants</a>
     @endunless
     @if($canEditUsers)
-        <button type="button" class="btn btn-outline" data-modal-open="importUsersModal"><i class="fas fa-file-arrow-up" aria-hidden="true"></i> Bulk upload</button>
         <button type="button" class="btn btn-primary" data-modal-open="createUserModal">
             <i class="fas fa-user-plus"></i> Add User
         </button>

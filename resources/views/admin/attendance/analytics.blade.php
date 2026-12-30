@@ -3,7 +3,7 @@
 @section('content')
 <div class="admin-page-header">
 <div><span class="admin-eyebrow">Monitoring & Attendance</span><h1>Attendance Analytics</h1><p>Combined reporting across course training sessions and events.</p></div>
-<div class="admin-page-actions"><a href="{{ route('admin.attendance-analytics.csv',request()->query()) }}" class="btn btn-outline"><i class="fas fa-file-csv"></i> Export CSV</a></div>
+<div class="admin-page-actions"><x-export-buttons :formats="[]"><a href="{{ route('admin.attendance-analytics.csv',request()->query()) }}"><i class="fas fa-file-csv"></i> Export CSV</a></x-export-buttons></div>
 </div>
 
 <div class="admin-panel">

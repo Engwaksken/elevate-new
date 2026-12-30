@@ -266,15 +266,9 @@
     }
 
     :root .mc-has-more.is-open > .mc-secondary > *,
-    :root .mc-has-more.is-open > .mc-secondary .btn,
-    :root .mc-has-more.is-open > .mc-secondary .eh-export-buttons {
+    :root .mc-has-more.is-open > .mc-secondary .btn {
         width: 100% !important;
         justify-content: flex-start;
-    }
-
-    :root .mc-has-more.is-open > .mc-secondary .eh-export-buttons {
-        display: flex !important;
-        flex-direction: column;
     }
 }
 

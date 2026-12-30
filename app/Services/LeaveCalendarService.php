@@ -49,6 +49,7 @@ class LeaveCalendarService
             ->get()
             ->map(fn (LeaveRequest $leave) => [
                 'id' => $leave->id,
+                'employee_id' => $leave->employee_id,
                 'name' => $leave->employee?->user?->name ?? 'Former staff member',
                 'department' => $leave->employee?->department?->name,
                 'type' => $isHr || (int) $leave->employee?->user_id === (int) $user->id || LeaveApprovalAccess::supervises($user, $leave)

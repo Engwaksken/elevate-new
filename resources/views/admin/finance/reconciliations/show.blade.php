@@ -13,8 +13,8 @@
 <div class="admin-page-header">
     <div><span class="admin-eyebrow"><a href="{{ route('admin.finance.reconciliations.index') }}">Monthly reconciliation</a></span><h1>{{ $recon->account_name }}, {{ $recon->periodLabel() }}</h1><p>{{ $recon->currency }} · {{ $recon->isCompleted() ? 'Signed off' : 'Draft' }}</p></div>
     <div class="admin-page-actions">
-        <a class="btn btn-outline" href="{{ route('admin.finance.reconciliations.show', [$recon, 'format' => 'csv']) }}"><i class="fas fa-file-csv" aria-hidden="true"></i> CSV</a>
-        <a class="btn btn-outline" href="{{ route('admin.finance.reconciliations.show', [$recon, 'format' => 'pdf']) }}"><i class="fas fa-file-pdf" aria-hidden="true"></i> PDF</a>
+        <x-export-buttons :formats="[]"><a href="{{ route('admin.finance.reconciliations.show', [$recon, 'format' => 'csv']) }}"><i class="fas fa-file-csv" aria-hidden="true"></i> Export CSV</a>
+        <a href="{{ route('admin.finance.reconciliations.show', [$recon, 'format' => 'pdf']) }}"><i class="fas fa-file-pdf" aria-hidden="true"></i> Export PDF</a></x-export-buttons>
         @if($canEdit)<form method="POST" action="{{ route('admin.finance.reconciliations.destroy', $recon) }}" onsubmit="return confirm('Delete this draft reconciliation?')">@csrf @method('DELETE')<button class="btn btn-outline">Delete draft</button></form>@endif
         @if($canComplete)<form method="POST" action="{{ route('admin.finance.reconciliations.complete', $recon) }}">@csrf<button class="btn btn-primary"><i class="fas fa-check" aria-hidden="true"></i> Sign off</button></form>@endif
     </div>

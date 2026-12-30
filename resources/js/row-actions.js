@@ -6,8 +6,9 @@
 // sticky columns cannot cut it off. Without popover support the buttons stay as they were.
 // Opt out with data-no-row-menu on the table or cell.
 
+import { MENU_FIELD, wireMenu } from './popover-menu';
+
 const CONTROL = 'a[href], button, form, details';
-const FIELD = 'input:not([type="hidden"]), select, textarea';
 let menuCount = 0;
 
 const clean = (value) => (value || '').replace(/\s+/g, ' ').trim();
@@ -76,7 +77,7 @@ function buildMenu(cell) {
         [control, ...control.querySelectorAll('a[href], button, summary')].forEach((item) => {
             if (!item.matches('form, details')) label(item);
         });
-        if (control.matches('form') && control.querySelector(FIELD)) control.classList.add('row-menu-form');
+        if (control.matches('form') && control.querySelector(MENU_FIELD)) control.classList.add('row-menu-form');
         menu.append(control);
     });
     // Separators and wrappers that only held the buttons.
@@ -90,52 +91,7 @@ function buildMenu(cell) {
     host.append(toggle, menu);
     cell.classList.add('has-row-menu');
 
-    const place = () => {
-        const button = toggle.getBoundingClientRect();
-        const gap = 4;
-        const below = window.innerHeight - button.bottom - gap - 8;
-        const above = button.top - gap - 8;
-        const height = menu.scrollHeight + 2;
-        const up = height > below && above > below;
-        menu.style.maxHeight = `${Math.max(120, up ? above : below)}px`;
-        const shown = menu.getBoundingClientRect();
-        menu.style.left = `${Math.max(8, Math.min(button.right - shown.width, window.innerWidth - shown.width - 8))}px`;
-        menu.style.top = `${up ? button.top - gap - shown.height : button.bottom + gap}px`;
-    };
-    const close = () => { if (menu.matches(':popover-open')) menu.hidePopover(); };
-    // A phone keyboard opening for a field in the menu also counts as a resize: stay open then.
-    const onResize = () => { if (menu.contains(document.activeElement) && document.activeElement.matches(FIELD)) place(); else close(); };
-    const closeOnScroll = (event) => { if (!menu.contains(event.target)) close(); };
-
-    menu.addEventListener('toggle', (event) => {
-        const open = event.newState === 'open';
-        toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-        if (open) {
-            place();
-            window.addEventListener('scroll', closeOnScroll, true);
-            window.addEventListener('resize', onResize);
-            menu.querySelector('a[href], button:not([disabled]), summary')?.focus({ preventScroll: true });
-        } else {
-            window.removeEventListener('scroll', closeOnScroll, true);
-            window.removeEventListener('resize', onResize);
-        }
-    });
-    // Opening "Edit" or "Replace" inside the menu changes its size.
-    menu.addEventListener('toggle', (event) => { if (event.target !== menu && menu.matches(':popover-open')) place(); }, true);
-    menu.addEventListener('click', (event) => {
-        const item = event.target.closest('a[href], button');
-        // A form with fields stays open until it is really sent, so the browser can point at a missing field.
-        if (item && !item.closest('form')?.querySelector(FIELD)) close();
-    });
-    menu.addEventListener('submit', close);
-    menu.addEventListener('keydown', (event) => {
-        if (!['ArrowDown', 'ArrowUp'].includes(event.key) || event.target.matches(FIELD)) return;
-        const items = [...menu.querySelectorAll('a[href], button:not([disabled]), summary')].filter((item) => item.offsetParent !== null);
-        if (!items.length) return;
-        event.preventDefault();
-        const step = event.key === 'ArrowDown' ? 1 : -1;
-        items[(items.indexOf(document.activeElement) + step + items.length) % items.length].focus();
-    });
+    wireMenu(toggle, menu);
 }
 
 function enhance(table) {

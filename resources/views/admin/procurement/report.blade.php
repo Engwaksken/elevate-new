@@ -12,7 +12,7 @@
 </style>
 <div class="admin-page-header">
     <div><span class="admin-eyebrow"><a href="{{ route('admin.procurement.quotations.index', $pr) }}">Sourcing {{ $pr->request_number }}</a></span><h1>Procurement process report</h1><p>From request to payment for {{ $pr->request_number }}.</p></div>
-    <div class="admin-page-actions"><button type="button" class="btn btn-outline" onclick="window.print()"><i class="fas fa-print" aria-hidden="true"></i> Print</button><a class="btn btn-primary" href="{{ route('admin.procurement.report', [$pr, 'format' => 'pdf']) }}"><i class="fas fa-file-pdf" aria-hidden="true"></i> Download PDF</a></div>
+    <div class="admin-page-actions"><x-export-buttons :formats="[]"><button type="button" onclick="window.print()"><i class="fas fa-print" aria-hidden="true"></i> Print</button><a href="{{ route('admin.procurement.report', [$pr, 'format' => 'pdf']) }}"><i class="fas fa-file-pdf" aria-hidden="true"></i> Download PDF</a></x-export-buttons></div>
 </div>
 <div class="admin-panel">@include('admin.procurement.partials.report-body')</div>
 @endsection

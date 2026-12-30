@@ -17,7 +17,7 @@
     @if($eventTemplate)
         <p><i class="fas fa-image"></i> <strong>{{ $eventTemplate->name }}</strong> · {{ ucfirst($eventTemplate->orientation) }} · uploaded {{ $eventTemplate->created_at?->format('d M Y') }}</p>
     @elseif($certificateTemplate)
-        <p class="form-hint">No template for this event yet: the organisation's default template "{{ $certificateTemplate->name }}" is used.</p>
+        <p class="form-hint">No template for this event alone: "{{ $certificateTemplate->name }}" is used, the design for {{ $certificateTemplate->scopeLabel() }}.</p>
     @else
         <p class="form-hint">No template uploaded: a plain bordered certificate is used.</p>
     @endif
@@ -62,7 +62,7 @@
     <div class="admin-panel-head">
         <div><h2>Send certificates to attendees</h2><p>Each attendee (present or late) gets an email with their certificate attached as a PDF and a download link, plus an in-app notice. It also appears under My Certificates.</p></div>
         <div class="event-operation-actions">
-            <a class="btn btn-outline btn-sm" href="{{ route('admin.events.certificates.export', [$event, 'export' => 'csv']) }}"><i class="fas fa-file-csv"></i> Export</a>
+            <x-export-buttons :formats="[]"><a href="{{ route('admin.events.certificates.export', [$event, 'export' => 'csv']) }}"><i class="fas fa-file-csv"></i> Export CSV</a></x-export-buttons>
             <form method="POST" action="{{ route('admin.events.certificates.send', $event) }}" onsubmit="return confirm('Send certificates to the {{ $s['pending'] }} attendee(s) who have not received one?')">@csrf<input type="hidden" name="mode" value="unsent"><button class="btn btn-primary btn-sm" @disabled($s['pending'] === 0)><i class="fas fa-paper-plane"></i> Send to all not yet sent ({{ $s['pending'] }})</button></form>
         </div>
     </div>

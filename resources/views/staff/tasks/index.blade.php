@@ -23,10 +23,8 @@
     <p>Plan daily and weekly work, link each task to a KPI in your appraisal, and keep a record of what was done.</p>
 </div>
 <div class="admin-page-actions">
-    <x-export-buttons />
+    <x-export-buttons><button type="button" data-modal-open="task-export"><i class="fas fa-file-export" aria-hidden="true"></i> Weekly / monthly export</button><button type="button" data-modal-open="monday-import"><i class="fas fa-file-import" aria-hidden="true"></i> Import from monday.com</button></x-export-buttons>
     <a href="{{ route('staff.kpis.index') }}" class="btn btn-outline"><i class="fas fa-bullseye"></i> My KPIs</a>
-    <button type="button" class="btn btn-outline" data-modal-open="task-export"><i class="fas fa-file-export"></i> Weekly / monthly export</button>
-    <button type="button" class="btn btn-outline" data-modal-open="monday-import"><i class="fas fa-file-import"></i> Import from monday.com</button>
     <button type="button" class="btn btn-primary" data-modal-open="task-new"><i class="fas fa-plus"></i> New tasks</button>
 </div>
 </div>

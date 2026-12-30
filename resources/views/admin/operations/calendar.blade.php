@@ -3,6 +3,12 @@
 @section('content')
 @include('admin.operations._nav')
 <div class="admin-page-header"><div><span class="admin-eyebrow">Operations</span><h1>Operations calendar</h1><p>Everything due in the next {{ $days }} days that you may see, and what is already late.</p></div></div>
+<div class="admin-stats-grid compact">
+    <x-stat-card label="Items due" :value="$stats['total']" icon="fa-list-check" :hint="'Next '.$days.' days and late items'" data-no-link />
+    <x-stat-card label="Overdue" :value="$stats['overdue']" icon="fa-triangle-exclamation" :tone="$stats['overdue'] ? 'danger' : 'success'" data-no-link />
+    <x-stat-card label="Due in 7 days" :value="$stats['week']" icon="fa-calendar-day" data-no-link />
+    <x-stat-card label="Areas involved" :value="$stats['modules']" icon="fa-layer-group" data-no-link />
+</div>
 <section class="admin-panel">
 <form method="GET" class="admin-toolbar" data-auto-filter>
     <select name="days" aria-label="Period">@foreach([30, 60, 90] as $d)<option value="{{ $d }}" @selected($days === $d)>Next {{ $d }} days</option>@endforeach</select>

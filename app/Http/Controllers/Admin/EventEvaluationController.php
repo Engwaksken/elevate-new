@@ -108,10 +108,11 @@ class EventEvaluationController extends Controller
         $gridEnd=$end->copy()->endOfWeek(\Carbon\CarbonInterface::SUNDAY);
 
         $events=app(\App\Services\CalendarFeedService::class)->entries($request->user(), $gridStart->copy()->startOfDay(), $gridEnd->copy()->addDay()->startOfDay())
-            ->filter(fn ($entry) => str_starts_with($entry['id'], 'event-') || $entry['event_type'] === 'course_timetable')
-            ->groupBy(fn($entry)=>$entry['starts_at']->format('Y-m-d'));
+            ->filter(fn ($entry) => str_starts_with($entry['id'], 'event-') || $entry['event_type'] === 'course_timetable');
+        $stats=\App\Services\CalendarFeedService::monthStats($events, $start);
+        $events=$events->groupBy(fn($entry)=>$entry['starts_at']->format('Y-m-d'));
 
-        return view('admin.events.calendar',compact('month','start','end','gridStart','gridEnd','events'));
+        return view('admin.events.calendar',compact('month','start','end','gridStart','gridEnd','events','stats'));
     }
 
     public function reminderLogs(Request $request,Event $event)

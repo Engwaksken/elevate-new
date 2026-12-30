@@ -18,7 +18,7 @@
            <span class="status-chip {{ $report->status }}">{{ ucfirst($report->status) }}</span>
            @if($report->isApproved()) Approved by {{ $report->approver?->name ?? '—' }} on {{ $report->approved_at?->format('d M Y') }}.@endif</p></div>
     <div class="admin-page-actions">
-        <a href="{{ route('admin.meal.reports.pdf', $report) }}" class="btn btn-outline"><i class="fas fa-file-pdf"></i> Download PDF</a>
+        <x-export-buttons :formats="[]"><a href="{{ route('admin.meal.reports.pdf', $report) }}"><i class="fas fa-file-pdf"></i> Export PDF</a></x-export-buttons>
         @unless($report->isApproved())
             <form method="POST" action="{{ route('admin.meal.reports.regenerate', $report) }}">@csrf<button class="btn btn-outline"><i class="fas fa-rotate"></i> Refresh figures</button></form>
             @if($canManage)<form method="POST" action="{{ route('admin.meal.reports.approve', $report) }}">@csrf<button class="btn btn-primary"><i class="fas fa-check"></i> Approve</button></form>@endif

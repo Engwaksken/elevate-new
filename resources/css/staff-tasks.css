@@ -55,7 +55,6 @@
 /* Page header: keep action buttons on one line. */
 .st-page-header .admin-page-actions{flex-wrap:wrap;align-items:center;justify-content:flex-end}
 .st-page-header .admin-page-actions .btn,.st-page-header .admin-page-actions a{white-space:nowrap}
-.st-page-header .eh-export-buttons{flex-wrap:nowrap !important}
 /* Past filters: wrap inside the panel instead of overflowing it. */
 .st-filters{display:flex !important;flex-wrap:wrap !important;align-items:center;gap:8px !important;margin-bottom:12px}
 .st-filters select,.st-filters input[type=date]{flex:1 1 150px;width:auto !important;min-width:0;max-width:100%;min-height:36px !important;font-size:.8rem}

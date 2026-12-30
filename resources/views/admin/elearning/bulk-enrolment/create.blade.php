@@ -10,13 +10,7 @@
     </div>
 
     <div class="admin-page-actions">
-        <a
-            href="{{ route('admin.elearning.bulk-enrolment.template') }}"
-            class="btn btn-outline"
-        >
-            <i class="fas fa-file-csv"></i>
-            Download Full CSV Template
-        </a>
+        <x-export-buttons :formats="[]"><a href="{{ route('admin.elearning.bulk-enrolment.template') }}"><i class="fas fa-file-csv" aria-hidden="true"></i> Download full CSV template</a></x-export-buttons>
     </div>
 </div>
 

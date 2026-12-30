@@ -36,7 +36,7 @@
 </style>
 <div class="admin-page-header">
     <div><span class="admin-eyebrow"><a href="{{ route('staff.concept-notes.index') }}">My Concept Notes</a></span><h1>{{ $note->exists ? $note->reference_number : 'New concept note' }}</h1><p>Written in the WITU concept note format. Empty sections are left out of the printed note and the rest are numbered in order.</p></div>
-    @if($note->exists)<div class="admin-page-actions"><a class="btn btn-outline" href="{{ route('staff.concept-notes.pdf', $note) }}"><i class="fas fa-file-pdf" aria-hidden="true"></i> Preview PDF</a></div>@endif
+    @if($note->exists)<div class="admin-page-actions"><x-export-buttons :formats="[]"><a href="{{ route('staff.concept-notes.pdf', $note) }}"><i class="fas fa-file-pdf" aria-hidden="true"></i> Export PDF</a></x-export-buttons></div>@endif
 </div>
 @if($errors->any())<div class="alert alert-danger" role="alert">@foreach($errors->all() as $e)<div>{{ $e }}</div>@endforeach</div>@endif
 @if($note->status === 'returned' && $note->review_notes)<div class="alert alert-warning" role="status"><strong>Returned by {{ $note->reviewer?->name }}:</strong> {{ $note->review_notes }}</div>@endif

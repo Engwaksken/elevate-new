@@ -18,7 +18,7 @@
 </style>
 <div class="admin-page-header">
     <div><span class="admin-eyebrow">Finance</span><h1>Budget lines</h1><p>Cost every activity line by line. Requisitions, purchase requests and vouchers are charged to a budget line, so you always see what is committed, spent and still available.</p></div>
-    <div class="admin-page-actions"><x-export-buttons />@if($canManage)<button type="button" class="btn btn-outline" data-modal-open="importBudgetLinesModal"><i class="fas fa-file-arrow-up" aria-hidden="true"></i> Bulk upload</button> <button type="button" class="btn btn-primary" data-modal-open="addLinesModal"><i class="fas fa-plus" aria-hidden="true"></i> Add budget lines</button>@endif</div>
+    <div class="admin-page-actions"><x-export-buttons>@if($canManage)<button type="button" data-modal-open="importBudgetLinesModal"><i class="fas fa-file-arrow-up" aria-hidden="true"></i> Bulk upload</button>@endif</x-export-buttons>@if($canManage)<button type="button" class="btn btn-primary" data-modal-open="addLinesModal"><i class="fas fa-plus" aria-hidden="true"></i> Add budget lines</button>@endif</div>
 </div>
 @include('admin.finance.partials.nav')
 @include('partials.import-errors')

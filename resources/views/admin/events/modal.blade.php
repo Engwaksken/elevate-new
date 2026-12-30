@@ -5,7 +5,7 @@
 $eventFormTabs = [
     'details' => ['label' => 'Details', 'icon' => 'fa-circle-info', 'fields' => ['title', 'event_type', 'delivery_mode', 'description']],
     'schedule' => ['label' => 'Schedule & Venue', 'icon' => 'fa-calendar-days', 'fields' => ['starts_at', 'ends_at', 'venue', 'district', 'meeting_url', 'capacity']],
-    'audience' => ['label' => 'Audience & Publishing', 'icon' => 'fa-users', 'fields' => ['cohort_id', 'course_id', 'registration_required', 'is_published']],
+    'audience' => ['label' => 'Audience & Publishing', 'icon' => 'fa-users', 'fields' => ['programme_id', 'project_id', 'cohort_id', 'course_id', 'registration_required', 'is_published']],
 ];
 if ($method === 'POST') {
     $eventFormTabs['invite'] = ['label' => 'Invite People', 'icon' => 'fa-envelope-open-text', 'fields' => ['invitee_ids', 'invitee_ids.*', 'invitation_note']];
@@ -28,6 +28,8 @@ if ($method === 'POST') {
 <div class="form-group"><label>Capacity</label><input type="number" min="1" name="capacity" value="{{ $event->capacity }}" placeholder="e.g. 100"></div>
 </div></x-form-tab>
 <x-form-tab name="audience"><div class="modal-grid">
+<div class="form-group"><label>Programme</label><select name="programme_id" data-programme-select><option value="">From the cohort or course</option>@foreach($programmes as $x)<option value="{{ $x->id }}" @selected((string)$event->programme_id===(string)$x->id)>{{ $x->name }}</option>@endforeach</select><small class="form-hint">Decides which certificate design is used.</small></div>
+<div class="form-group"><label>Project</label><select name="project_id" data-project-select><option value="">None</option>@foreach($projects as $x)<option value="{{ $x->id }}" data-programme="{{ $x->programme_id }}" @selected((string)$event->project_id===(string)$x->id)>{{ $x->name }}</option>@endforeach</select></div>
 <div class="form-group"><label>Cohort</label><select name="cohort_id"><option value="">All / None</option>@foreach($cohorts as $cohort)<option value="{{ $cohort->id }}" @selected((string)$event->cohort_id===(string)$cohort->id)>{{ $cohort->name }}</option>@endforeach</select></div>
 <div class="form-group"><label>Course</label><select name="course_id"><option value="">None</option>@foreach($courses as $course)<option value="{{ $course->id }}" @selected((string)$event->course_id===(string)$course->id)>{{ $course->title }}</option>@endforeach</select></div>
 <div class="form-group full"><div class="eh-choice-grid"><label class="eh-choice-card"><input type="checkbox" name="registration_required" value="1" @checked($event->exists ? $event->registration_required : true)><span class="eh-choice-card__text">Registration required</span></label><label class="eh-choice-card"><input type="checkbox" name="is_published" value="1" @checked($event->is_published)><span class="eh-choice-card__text">Publish event</span></label></div></div>

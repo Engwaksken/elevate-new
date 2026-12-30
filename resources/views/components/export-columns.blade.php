@@ -1,13 +1,13 @@
 @props([
     // The CSV export address; asked for its column names the first time the list is expanded.
     'url',
-    // Classes of the toggle when it sits beside the CSV and PDF buttons.
+    // Classes of the toggle when it is not inside a menu.
     'button' => 'btn btn-outline btn-sm',
     // Inside a form: a full-width section whose ticks are sent with the form.
     'inline' => false,
 ])
 {{-- "Columns": expand to tick what an export includes, collapse when done. Works with the export links or form in the same [data-export-group]. --}}
-<details {{ $attributes->merge(['class' => 'eh-cols'.($inline ? ' eh-cols-inline' : '')]) }} data-export-columns="{{ $url }}" onclick="event.stopPropagation()">{{-- keeps the phone "More" menu open while ticking --}}
+<details {{ $attributes->merge(['class' => 'eh-cols'.($inline ? ' eh-cols-inline' : '')]) }} data-export-columns="{{ $url }}" onclick="event.stopPropagation()">{{-- keeps the three-dots menu open while ticking --}}
     <summary class="{{ $inline ? '' : $button }}"><i class="fas fa-table-columns" aria-hidden="true"></i> <span data-cols-label>{{ $inline ? 'Columns: all' : 'Columns' }}</span> <i class="fas fa-chevron-down eh-cols-arrow" aria-hidden="true"></i></summary>
     <div class="eh-cols-panel">
         <div class="eh-cols-head"><strong>Columns to export</strong><span><button type="button" data-cols-set="1">All</button><button type="button" data-cols-set="">None</button></span></div>
@@ -31,8 +31,9 @@
 .eh-cols-list input{flex:none;width:16px;height:16px;min-height:0;margin:2px 0 0;accent-color:#800000}
 .eh-cols-list p,.eh-cols-error{margin:4px 0}
 .eh-cols-error{color:#b42318;font-weight:700}
-.mc-secondary .eh-cols{display:block}
-.mc-secondary .eh-cols-panel{position:static;width:100%;margin-top:6px;padding:8px;box-shadow:none}
+.row-menu .eh-cols{display:block}
+.row-menu .eh-cols-arrow{margin-left:auto;flex:none!important;width:auto!important}
+.row-menu .eh-cols-panel{position:static;width:auto;border:0;border-radius:0;box-shadow:none}
 .eh-cols-inline{display:block;margin:14px 0;border:1px solid #e4e7ec;border-radius:10px}
 .eh-cols-inline>summary{display:flex;align-items:center;gap:8px;padding:10px 12px;font-weight:700;color:#800000}
 .eh-cols-inline>summary .eh-cols-arrow{margin-left:auto}

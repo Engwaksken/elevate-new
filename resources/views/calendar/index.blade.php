@@ -3,14 +3,20 @@
 @section('content')
 @include('calendar.partials.styles')
 <div class="admin-page-header"><div><span class="admin-eyebrow">Schedule</span><h1>Calendar</h1><p>{{ auth()->user()->isStaff() ? 'Course timetables and platform activities across all courses.' : 'Timetable sessions for your enrolled courses and other available activities.' }} Times shown in {{ $zone }}.</p></div></div>
-<div class="admin-panel"><form method="GET" class="schedule-toolbar">
-<a class="btn btn-outline btn-sm" href="{{ route('calendar.index', array_merge(request()->except(['month','page']), ['month'=>$start->subMonth()->format('Y-m')])) }}">Previous month</a>
-<label>Month <input type="month" name="month" value="{{ $start->format('Y-m') }}"></label>
-<select name="event_type"><option value="">All activities</option><option value="course_timetable" @selected(request('event_type')==='course_timetable')>Course timetable</option>@foreach(array_merge(['event','workshop','training','mentorship','appointment','programme_activity','career_action'], auth()->user()->isStaff() ? ['staff_meeting'] : []) as $type)<option value="{{ $type }}" @selected(request('event_type')===$type)>{{ ucfirst(str_replace('_',' ',$type)) }}</option>@endforeach</select>
+<div class="admin-stats-grid compact">
+    <x-stat-card label="Activities" :value="$stats['total']" icon="fa-calendar-days" :hint="'In '.$start->format('F Y')" data-no-link />
+    <x-stat-card label="Still to come" :value="$stats['upcoming']" icon="fa-hourglass-half" :hint="$stats['today'].' today'" data-no-link />
+    <x-stat-card label="Course sessions" :value="$stats['sessions']" icon="fa-graduation-cap" data-no-link />
+    <x-stat-card label="Events and other" :value="$stats['other']" icon="fa-people-group" :hint="$stats['cancelled'] ? $stats['cancelled'].' cancelled' : null" data-no-link />
+</div>
+<div class="admin-panel"><form method="GET" class="schedule-toolbar" data-auto-filter>
+<a class="cal-step" href="{{ route('calendar.index', array_merge(request()->except(['month','page']), ['month'=>$start->subMonth()->format('Y-m')])) }}" title="Previous month" aria-label="Previous month"><i class="fas fa-chevron-left" aria-hidden="true"></i></a>
+<input type="month" name="month" value="{{ $start->format('Y-m') }}" aria-label="Month">
+<select name="event_type" aria-label="Activity type"><option value="">All activities</option><option value="course_timetable" @selected(request('event_type')==='course_timetable')>Course timetable</option>@foreach(array_merge(['event','workshop','training','mentorship','appointment','programme_activity','career_action'], auth()->user()->isStaff() ? ['staff_meeting'] : []) as $type)<option value="{{ $type }}" @selected(request('event_type')===$type)>{{ ucfirst(str_replace('_',' ',$type)) }}</option>@endforeach</select>
 @if(request('programme_id'))<input type="hidden" name="programme_id" value="{{ request('programme_id') }}">@endif
 <input type="hidden" name="view" value="{{ $activeView }}">
-<button class="btn btn-primary btn-sm">Show calendar</button>
-<a class="btn btn-outline btn-sm" href="{{ route('calendar.index', array_merge(request()->except(['month','page']), ['month'=>$start->addMonth()->format('Y-m')])) }}">Next month</a>
+<a class="cal-step" href="{{ route('calendar.index', array_merge(request()->except(['month','page']), ['month'=>$start->addMonth()->format('Y-m')])) }}" title="Next month" aria-label="Next month"><i class="fas fa-chevron-right" aria-hidden="true"></i></a>
+<button class="btn btn-primary btn-sm">Show</button>
 </form></div>
 <div class="calendar-view-tabs" role="tablist" aria-label="Calendar views">
     <button type="button" class="calendar-view-tab" id="calendarViewTab" role="tab" aria-controls="calendarViewPanel" aria-selected="{{ $activeView === 'calendar' ? 'true' : 'false' }}" tabindex="{{ $activeView === 'calendar' ? '0' : '-1' }}" data-calendar-tab="calendar">Calendar</button>

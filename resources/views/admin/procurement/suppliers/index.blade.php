@@ -12,7 +12,7 @@
 @endphp
 <div class="admin-page-header">
 <div><span class="admin-eyebrow">Procurement</span><h1>Suppliers</h1><p>Add suppliers, then pre-qualify them. Only pre-qualified suppliers (approved and not expired) can submit quotations.</p></div>
-<div class="admin-page-actions"><x-export-buttons />@if($canEdit)<button type="button" class="btn btn-outline" data-modal-open="importSuppliersModal"><i class="fas fa-file-arrow-up" aria-hidden="true"></i> Bulk upload</button> <button type="button" class="btn btn-primary" data-modal-open="createSupplierModal"><i class="fas fa-plus" aria-hidden="true"></i> New Supplier</button>@endif</div>
+<div class="admin-page-actions"><x-export-buttons>@if($canEdit)<button type="button" data-modal-open="importSuppliersModal"><i class="fas fa-file-arrow-up" aria-hidden="true"></i> Bulk upload</button>@endif</x-export-buttons>@if($canEdit)<button type="button" class="btn btn-primary" data-modal-open="createSupplierModal"><i class="fas fa-plus" aria-hidden="true"></i> New Supplier</button>@endif</div>
 </div>
 @include('admin.procurement.partials.nav')
 @include('partials.import-errors')

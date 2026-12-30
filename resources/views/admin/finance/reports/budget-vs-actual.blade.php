@@ -16,8 +16,8 @@
 <div class="admin-page-header">
     <div><span class="admin-eyebrow">Finance reports</span><h1>Budget vs actual</h1><p>Per activity: what was budgeted, what has been paid, what is waiting for payment or committed, and what is left.</p></div>
     <div class="admin-page-actions">
-        <a class="btn btn-outline" href="{{ route('admin.finance.reports.budget-vs-actual', $query + ['format' => 'csv']) }}"><i class="fas fa-file-csv" aria-hidden="true"></i> CSV</a>
-        <a class="btn btn-primary" href="{{ route('admin.finance.reports.budget-vs-actual', $query + ['format' => 'pdf']) }}"><i class="fas fa-file-pdf" aria-hidden="true"></i> PDF</a>
+        <x-export-buttons :formats="[]"><a href="{{ route('admin.finance.reports.budget-vs-actual', $query + ['format' => 'csv']) }}"><i class="fas fa-file-csv" aria-hidden="true"></i> Export CSV</a>
+        <a href="{{ route('admin.finance.reports.budget-vs-actual', $query + ['format' => 'pdf']) }}"><i class="fas fa-file-pdf" aria-hidden="true"></i> Export PDF</a></x-export-buttons>
     </div>
 </div>
 @include('admin.finance.partials.nav')

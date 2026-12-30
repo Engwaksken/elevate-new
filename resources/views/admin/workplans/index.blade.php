@@ -9,8 +9,7 @@
         <p>Project and programme workplans with their milestones and activities.@if(\App\Support\PlanningAccess::opensWorkplans(auth()->user())) <a href="{{ route('admin.planning.workplans.index') }}">Organizational and departmental work plans</a>@endif</p>
     </div>
     <div class="admin-page-actions">
-        <x-export-buttons />
-        <a href="{{ route('admin.workplans.template') }}" class="btn btn-outline"><i class="fas fa-download"></i> Download CSV template</a>
+        <x-export-buttons><a href="{{ route('admin.workplans.template') }}"><i class="fas fa-download" aria-hidden="true"></i> Download CSV template</a></x-export-buttons>
         <button type="button" class="btn btn-primary" data-modal-open="createWorkplanModal">
             <i class="fas fa-plus"></i> New Workplan
         </button>
