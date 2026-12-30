@@ -125,6 +125,23 @@ class CalendarFeedService
         return $entries->sortBy(fn ($entry) => $entry['starts_at']->getTimestamp())->values();
     }
 
+    /** Statistics cards for one month; days shown from the months around it are left out. */
+    public static function monthStats(Collection $entries, CarbonInterface $month): array
+    {
+        $month = $entries->filter(fn ($entry) => $entry['starts_at']->isSameMonth($month, true));
+        $on = $month->where('status', '!=', 'cancelled');
+        $sessions = $on->where('event_type', 'course_timetable')->count();
+
+        return [
+            'total' => $on->count(),
+            'upcoming' => $on->filter(fn ($entry) => $entry['starts_at']->isFuture())->count(),
+            'today' => $on->filter(fn ($entry) => $entry['starts_at']->isToday())->count(),
+            'sessions' => $sessions,
+            'other' => $on->count() - $sessions,
+            'cancelled' => $month->count() - $on->count(),
+        ];
+    }
+
     private function entry(string $id, string $title, string $type, CarbonInterface $start, ?CarbonInterface $end, string $zone, array $extra): array
     {
         return $extra + ['id'=>$id, 'title'=>$title, 'event_type'=>$type, 'course_title'=>null,

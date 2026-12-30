@@ -58,7 +58,7 @@
         <p>{{ \Illuminate\Support\Str::limit($purchaseRequest->justification ?: 'No justification given.', 160) }} · Estimate {{ $purchaseRequest->currency }} {{ number_format((float) $purchaseRequest->estimated_total, 2) }} · <span class="status-chip {{ $purchaseRequest->status }}">{{ ucfirst(str_replace('_', ' ', $purchaseRequest->status)) }}</span></p></div>
     <div class="admin-page-actions">
         <a href="{{ route('admin.procurement.report', $purchaseRequest) }}" class="btn btn-outline"><i class="fas fa-file-lines" aria-hidden="true"></i> Process report</a>
-        <a href="{{ route('admin.procurement.report', [$purchaseRequest, 'format' => 'pdf']) }}" class="btn btn-outline"><i class="fas fa-file-pdf" aria-hidden="true"></i> Report PDF</a>
+        <x-export-buttons :formats="[]"><a href="{{ route('admin.procurement.report', [$purchaseRequest, 'format' => 'pdf']) }}"><i class="fas fa-file-pdf" aria-hidden="true"></i> Export report (PDF)</a></x-export-buttons>
     </div>
 </div>
 @include('admin.procurement.partials.nav')

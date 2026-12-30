@@ -3,7 +3,7 @@
 @section('content')
 <div class="admin-page-header">
 <div><span class="admin-eyebrow">Monitoring & Attendance</span><h1>Course Attendance Report</h1><p>Filter and export daily course attendance across courses and cohorts.</p></div>
-<div class="admin-page-actions"><x-export-buttons size="md" /></div>
+<div class="admin-page-actions"><x-export-buttons /></div>
 </div>
 
 <div class="admin-stats-grid compact">

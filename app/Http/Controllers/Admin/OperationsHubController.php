@@ -166,10 +166,17 @@ class OperationsHubController extends Controller
         $days = (int) ($data['days'] ?? 30);
         $entries = $calendar->entries($request->user(), $days);
         $modules = $entries->countBy('module');
+        $shown = $entries->when($data['module'] ?? null, fn ($c, $m) => $c->where('module', $m));
 
         return view('admin.operations.calendar', [
             'days' => $days, 'module' => $data['module'] ?? null, 'modules' => $modules,
-            'entries' => $entries->when($data['module'] ?? null, fn ($c, $m) => $c->where('module', $m)),
+            'entries' => $shown,
+            'stats' => [
+                'total' => $shown->count(),
+                'overdue' => $shown->where('overdue', true)->count(),
+                'week' => $shown->where('overdue', false)->filter(fn ($e) => $e['date']->lte(today()->addDays(7)->endOfDay()))->count(),
+                'modules' => $shown->pluck('module')->unique()->count(),
+            ],
         ]);
     }
 

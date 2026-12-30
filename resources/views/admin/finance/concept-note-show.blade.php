@@ -22,7 +22,7 @@
     <div><span class="admin-eyebrow">@if(\App\Http\Controllers\Admin\Finance\ConceptNoteController::seesAll($user))<a href="{{ route('admin.finance.concept-notes.index') }}">Concept notes</a>@else<a href="{{ route('admin.procurement.dashboard') }}">Procurement dashboard</a>@endif</span><h1>{{ $note->reference_number }}</h1>
         <p>By {{ $note->author?->name }} · {{ \App\Models\ConceptNote::STATUS_LABELS[$note->status] ?? $note->status }}@if($note->reviewer) · {{ $note->status === 'approved' ? 'approved' : 'reviewed' }} by {{ $note->reviewer->name }}@endif</p></div>
     <div class="admin-page-actions">
-        <a class="btn btn-outline" href="{{ route('admin.finance.concept-notes.pdf', $note) }}"><i class="fas fa-file-pdf" aria-hidden="true"></i> Download PDF</a>
+        <x-export-buttons :formats="[]"><a href="{{ route('admin.finance.concept-notes.pdf', $note) }}"><i class="fas fa-file-pdf" aria-hidden="true"></i> Export PDF</a></x-export-buttons>
         @if($note->status === 'approved' && $note->activity_id && ! $inBudget && \App\Support\FinanceAccess::canManage($user) && $note->budgetItems->isNotEmpty())
             <form method="POST" action="{{ route('admin.finance.concept-notes.add-to-budget', $note) }}" onsubmit="return confirm('Add {{ $note->budgetItems->count() }} budget line(s) to {{ addslashes($note->activity?->title) }}?')">@csrf<button class="btn btn-primary"><i class="fas fa-scale-unbalanced" aria-hidden="true"></i> Add to activity budget</button></form>
         @elseif($inBudget)<span class="status-chip active">In activity budget</span>@endif

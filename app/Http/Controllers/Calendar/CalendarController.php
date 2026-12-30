@@ -20,6 +20,6 @@ class CalendarController extends Controller
         $entries = $feed->entries($request->user(), $gridStart, $gridEnd->addDay()->startOfDay(), $filters);
         $page = LengthAwarePaginator::resolveCurrentPage();
         $events = new LengthAwarePaginator($entries->forPage($page, 50)->values(), $entries->count(), 50, $page, ['path'=>$request->url(), 'query'=>$request->query()]);
-        return view('calendar.index', ['start'=>$start,'gridStart'=>$gridStart,'gridEnd'=>$gridEnd,'zone'=>$zone,'days'=>$entries->groupBy(fn ($entry) => $entry['starts_at']->format('Y-m-d')), 'events'=>$events,'activeView'=>$filters['view'] ?? 'calendar']);
+        return view('calendar.index', ['start'=>$start,'gridStart'=>$gridStart,'gridEnd'=>$gridEnd,'zone'=>$zone,'days'=>$entries->groupBy(fn ($entry) => $entry['starts_at']->format('Y-m-d')), 'events'=>$events,'stats'=>CalendarFeedService::monthStats($entries, $start),'activeView'=>$filters['view'] ?? 'calendar']);
     }
 }

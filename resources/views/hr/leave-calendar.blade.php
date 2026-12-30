@@ -12,17 +12,22 @@
     .leave-holiday{display:block;margin-top:4px;font-size:.78rem;color:#555}
     .leave-meta{display:block;font-size:.78rem;color:#555}
     .leave-meta b{font-weight:inherit;white-space:nowrap}
-    .schedule-toolbar select{width:auto!important;max-width:100%}
 </style>
 <div class="admin-page-header"><div><span class="admin-eyebrow">Schedule</span><h1>Leave Calendar</h1><p>Staff with approved leave. Weekends and public holidays are not counted as leave days.</p></div>
 <div class="admin-page-actions"><x-export-buttons /><a class="btn btn-outline" href="{{ route('hr.leave.index') }}"><i class="fas fa-umbrella-beach"></i> My Leave</a></div></div>
-<div class="admin-panel"><form method="GET" action="{{ route('hr.leave-calendar') }}" class="schedule-toolbar">
-<a class="btn btn-outline btn-sm" href="{{ $monthUrl($start->subMonth()) }}">Previous month</a>
-<label>Month <input type="month" name="month" value="{{ $start->format('Y-m') }}"></label>
+<div class="admin-stats-grid compact">
+    <x-stat-card label="Staff on leave" :value="$stats['people']" icon="fa-user-clock" :hint="'In '.$start->format('F Y')" data-no-link />
+    <x-stat-card label="Approved requests" :value="$stats['periods']" icon="fa-circle-check" data-no-link />
+    <x-stat-card label="Working days away" :value="$stats['days']" icon="fa-calendar-minus" :hint="$stats['busiest'] ? 'Up to '.$stats['busiest'].' away on one day' : null" data-no-link />
+    <x-stat-card label="Public holidays" :value="$stats['holidays']" icon="fa-flag" data-no-link />
+</div>
+<div class="admin-panel"><form method="GET" action="{{ route('hr.leave-calendar') }}" class="schedule-toolbar" data-auto-filter>
+<a class="cal-step" href="{{ $monthUrl($start->subMonth()) }}" title="Previous month" aria-label="Previous month"><i class="fas fa-chevron-left" aria-hidden="true"></i></a>
+<input type="month" name="month" value="{{ $start->format('Y-m') }}" aria-label="Month">
 <select name="department_id" aria-label="Department"><option value="">All departments</option>@foreach($departments as $department)<option value="{{ $department->id }}" @selected((int) request('department_id') === $department->id)>{{ $department->name }}</option>@endforeach</select>
 <input type="hidden" name="view" value="{{ $activeView }}">
-<button class="btn btn-primary btn-sm">Show calendar</button>
-<a class="btn btn-outline btn-sm" href="{{ $monthUrl($start->addMonth()) }}">Next month</a>
+<a class="cal-step" href="{{ $monthUrl($start->addMonth()) }}" title="Next month" aria-label="Next month"><i class="fas fa-chevron-right" aria-hidden="true"></i></a>
+<button class="btn btn-primary btn-sm">Show</button>
 </form></div>
 <div class="calendar-view-tabs" role="tablist" aria-label="Leave calendar views">
     <button type="button" class="calendar-view-tab" id="calendarViewTab" role="tab" aria-controls="calendarViewPanel" aria-selected="{{ $activeView === 'calendar' ? 'true' : 'false' }}" tabindex="{{ $activeView === 'calendar' ? '0' : '-1' }}" data-calendar-tab="calendar">Calendar</button>

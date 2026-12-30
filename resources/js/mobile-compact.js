@@ -106,7 +106,8 @@ function compactTable(table) {
 }
 
 function compactHeaderActions(container) {
-    const children = [...container.children].filter((child) => !child.matches('script, style, [hidden]'));
+    // The export / import menu is already one small button, so it stays beside the main one.
+    const children = [...container.children].filter((child) => !child.matches('script, style, [hidden], .eh-export-buttons'));
     if (children.length < 2) return;
 
     const keep = children.filter((child) => child.matches('.btn-primary') || child.querySelector(':scope > .btn-primary'));
@@ -124,7 +125,7 @@ function compactHeaderActions(container) {
     toggle.className = 'btn btn-outline mc-more-toggle';
     toggle.setAttribute('aria-expanded', 'false');
     toggle.setAttribute('aria-label', 'More actions');
-    toggle.innerHTML = '<i class="fas fa-ellipsis-vertical" aria-hidden="true"></i> More';
+    toggle.innerHTML = 'More <i class="fas fa-chevron-down" aria-hidden="true"></i>';
     toggle.addEventListener('click', (event) => {
         event.stopPropagation();
         const open = container.classList.toggle('is-open');

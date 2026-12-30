@@ -10,10 +10,7 @@
         <p>Register, assign, return, maintain and dispose organisational assets.</p>
     </div>
     <div class="admin-page-actions">
-        <x-export-buttons />
-        @if(auth()->user()->hasPermission('assets.manage'))
-        <button type="button" class="btn btn-outline" data-modal-open="importAssetsModal"><i class="fas fa-file-arrow-up" aria-hidden="true"></i> Bulk upload</button>
-        @endif
+        <x-export-buttons>@if(auth()->user()->hasPermission('assets.manage'))<button type="button" data-modal-open="importAssetsModal"><i class="fas fa-file-arrow-up" aria-hidden="true"></i> Bulk upload</button>@endif</x-export-buttons>
         <button type="button" class="btn btn-primary" data-modal-open="createAssetModal">
             <i class="fas fa-plus"></i> Register Asset
         </button>

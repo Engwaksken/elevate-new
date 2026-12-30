@@ -3,7 +3,7 @@
 @section('content')
 @include('admin.operations._nav')
 <div class="admin-page-header"><div><span class="admin-eyebrow">Operations</span><h1>Management dashboard</h1><p>{{ $label }}{{ $branch ? ' · '.$branch->name : '' }}{{ $department ? ' · '.$department->name : '' }}. Worked out from live records on {{ $refreshed->format('d M Y, H:i') }}, not yet approved.</p></div>
-    <div class="admin-page-actions"><a href="{{ request()->fullUrlWithQuery(['export' => 'pdf']) }}" class="btn btn-outline"><i class="fas fa-file-pdf" aria-hidden="true"></i> Management pack</a></div></div>
+    <div class="admin-page-actions"><x-export-buttons :formats="[]"><a href="{{ request()->fullUrlWithQuery(['export' => 'pdf']) }}"><i class="fas fa-file-pdf" aria-hidden="true"></i> Management pack (PDF)</a></x-export-buttons></div></div>
 <section class="admin-panel executive-section">
 <form method="GET" class="admin-toolbar" data-auto-filter>
     <select name="period" aria-label="Period"><option value="month">Month</option><option value="quarter" @selected($period === 'quarter')>Quarter</option></select>

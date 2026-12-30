@@ -27,4 +27,8 @@
 :root .row-menu>details>:not(summary){margin:0!important;padding:6px 14px 10px!important;min-width:0!important}
 :root .row-menu :is(input:not([type=checkbox]),select,textarea){max-width:100%}
 
+/* Export and import on page headers: <x-export-buttons>. Same menu, with a bordered button to match its neighbours. */
+:root .eh-export-buttons{display:inline-flex;align-items:center;flex:none}
+:root .tools-menu-toggle{border-color:#d0d5dd;background:#fff}
+
 @media print{.row-menu-toggle{display:none!important}}

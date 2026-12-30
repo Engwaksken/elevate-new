@@ -9,7 +9,7 @@
     </div>
     <div class="admin-page-actions">
         @if(auth()->user()->isSuperAdmin() || auth()->user()->hasPermission('survey_responses.export'))
-            <x-export-buttons size="md" />
+            <x-export-buttons />
         @endif
         <a href="{{route('admin.surveys.builder',$survey)}}" class="btn btn-outline">Builder</a>
     </div>

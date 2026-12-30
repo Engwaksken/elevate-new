@@ -4,8 +4,8 @@
 <div class="admin-page-header">
     <div><span class="admin-eyebrow">Finance reports</span><h1>{{ $title }}</h1><p>{{ $intro }} <strong>{{ $subtitle }}</strong></p></div>
     <div class="admin-page-actions">
-        <a class="btn btn-outline" href="{{ route('admin.finance.reports.monthly', ['report' => $key, 'format' => 'csv'] + $filters) }}"><i class="fas fa-file-csv" aria-hidden="true"></i> CSV</a>
-        <a class="btn btn-primary" href="{{ route('admin.finance.reports.monthly', ['report' => $key, 'format' => 'pdf'] + $filters) }}"><i class="fas fa-file-pdf" aria-hidden="true"></i> PDF</a>
+        <x-export-buttons :formats="[]"><a href="{{ route('admin.finance.reports.monthly', ['report' => $key, 'format' => 'csv'] + $filters) }}"><i class="fas fa-file-csv" aria-hidden="true"></i> Export CSV</a>
+        <a href="{{ route('admin.finance.reports.monthly', ['report' => $key, 'format' => 'pdf'] + $filters) }}"><i class="fas fa-file-pdf" aria-hidden="true"></i> Export PDF</a></x-export-buttons>
     </div>
 </div>
 @include('admin.finance.partials.nav')

@@ -10,7 +10,7 @@
 <div class="admin-page-header"><div><span class="admin-eyebrow">Staff meeting · {{ $meeting->type }}</span><h1>{{ $meeting->title }}</h1><p>{{ $meeting->starts_at->format('l d F Y, H:i') }}@if($meeting->ends_at) to {{ $meeting->ends_at->format($meeting->ends_at->isSameDay($meeting->starts_at) ? 'H:i' : 'd F Y, H:i') }}@endif <span class="status-chip" style="{{ $style }}">{{ $state }}</span></p></div>
 <div class="admin-page-actions">
     <a href="{{ route('admin.meetings.index') }}" class="btn btn-outline">All meetings</a>
-    @if($canRead && filled($meeting->minutes))<a href="{{ route('admin.meetings.pdf', $meeting) }}" class="btn btn-outline"><i class="fas fa-file-pdf" aria-hidden="true"></i> Minutes PDF</a>@endif
+    @if($canRead && filled($meeting->minutes))<x-export-buttons :formats="[]"><a href="{{ route('admin.meetings.pdf', $meeting) }}"><i class="fas fa-file-pdf" aria-hidden="true"></i> Export minutes (PDF)</a></x-export-buttons>@endif
     @if($canManage && ! $meeting->cancelled_at)
         @unless($meeting->hasMinutes())
             <form method="POST" action="{{ route('admin.meetings.cancel', $meeting) }}" onsubmit="return confirm('Cancel this meeting? Everyone invited is told if it has not started.')">@csrf<button class="btn btn-outline">Cancel meeting</button></form>

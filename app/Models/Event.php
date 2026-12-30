@@ -11,7 +11,7 @@ class Event extends Model
     protected $fillable=[
         'title','event_type','description','starts_at','ends_at','venue','district',
         'delivery_mode','meeting_url','capacity','registration_required','is_published',
-        'cohort_id','course_id','created_by','checkin_token','feedback_enabled',
+        'cohort_id','course_id','programme_id','project_id','created_by','checkin_token','feedback_enabled',
         'certificate_enabled','certificate_requires_feedback','certificate_title',
         'certificate_signatory_name','certificate_signatory_title','certificate_signatory_user_id'
     ];
@@ -30,6 +30,9 @@ class Event extends Model
             $event->registration_token ??= (string) \Illuminate\Support\Str::uuid();
         });
     }
+
+    public function programme(){ return $this->belongsTo(Programme::class); }
+    public function project(){ return $this->belongsTo(Project::class); }
 
     /** Fill in missing link tokens (events created before tokens were set automatically). */
     public function ensureLinkTokens(): void

@@ -40,7 +40,17 @@ class LeaveCalendarController extends Controller
             ]));
         }
 
+        $inMonth = fn ($rows, string $date) => str_starts_with($date, $data['start']->format('Y-m'));
+        $away = array_filter($data['days'], $inMonth, ARRAY_FILTER_USE_BOTH);
+
         return view('hr.leave-calendar', $data + [
+            'stats' => [
+                'people' => $data['entries']->unique('employee_id')->count(),
+                'periods' => $data['entries']->count(),
+                'days' => array_sum(array_map('count', $away)),
+                'busiest' => $away ? max(array_map('count', $away)) : 0,
+                'holidays' => count(array_filter($data['holidays'], $inMonth, ARRAY_FILTER_USE_BOTH)),
+            ],
             'departments' => Department::orderBy('name')->get(['id', 'name']),
             'activeView' => $filters['view'] ?? 'calendar',
         ]);

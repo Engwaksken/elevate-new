@@ -1792,6 +1792,9 @@ Route::prefix('admin/elearning/certificates/templates')
         Route::post('/', [\App\Http\Controllers\Admin\Elearning\CertificateAdminController::class,'storeTemplate'])
             ->name('store');
 
+        Route::put('/{template}', [\App\Http\Controllers\Admin\Elearning\CertificateAdminController::class,'updateTemplate'])
+            ->name('update');
+
         Route::get('/{template}/design', [\App\Http\Controllers\Admin\Elearning\CertificateAdminController::class,'designTemplate'])
             ->name('design');
 

@@ -59,7 +59,7 @@ class CertificatePdfService
 
         $template = $certificate->template;
 
-        $template ??= CertificateTemplate::resolveFor($certificate->course_id, $certificate->event_id);
+        $template ??= CertificateTemplate::resolveFor($certificate->course_id, $certificate->event_id, $certificate->user_id);
 
         [$participantId, $periodStart, $periodEnd] = $this->resolveMeta($certificate);
 

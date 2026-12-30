@@ -7,7 +7,7 @@
 @endphp
 <div class="admin-page-header">
     <div><span class="admin-eyebrow">Finance</span><h1>GL Codes</h1><p>General ledger codes staff pick from on requisitions. Upload your chart of accounts or add codes one by one.</p></div>
-    <div class="admin-page-actions"><x-export-buttons /><button type="button" class="btn btn-outline" data-modal-open="importGlModal"><i class="fas fa-file-arrow-up" aria-hidden="true"></i> Bulk upload</button><button type="button" class="btn btn-primary" data-modal-open="glCreate"><i class="fas fa-plus" aria-hidden="true"></i> Add GL Code</button></div>
+    <div class="admin-page-actions"><x-export-buttons><button type="button" data-modal-open="importGlModal"><i class="fas fa-file-arrow-up" aria-hidden="true"></i> Bulk upload</button></x-export-buttons><button type="button" class="btn btn-primary" data-modal-open="glCreate"><i class="fas fa-plus" aria-hidden="true"></i> Add GL Code</button></div>
 </div>
 @include('partials.import-errors')
 

@@ -6,7 +6,7 @@
 <div class="admin-page-header"><div><span class="admin-eyebrow">Operations</span><h1>Board dashboard</h1><p>Approved quarterly figures on strategy, outcomes, money, fundraising and risks. No names of staff or individual scores.</p></div>
     <div class="admin-page-actions">
         @if($available->count() > 1)<form method="GET" data-auto-filter><select name="snapshot" aria-label="Quarter">@foreach($available as $s)<option value="{{ $s->id }}" @selected($snapshot?->id === $s->id)>{{ $s->label() }}{{ $s->approved_at ? '' : ' (draft)' }}</option>@endforeach</select><button class="btn btn-outline btn-sm">Open</button></form>@endif
-        @if($snapshot)<a class="btn btn-outline" href="{{ route('admin.operations.board', ['snapshot' => $snapshot->id, 'export' => 'pdf']) }}"><i class="fas fa-file-pdf" aria-hidden="true"></i> PDF</a><a class="btn btn-outline" href="{{ route('admin.operations.board', ['snapshot' => $snapshot->id, 'export' => 'xlsx']) }}"><i class="fas fa-file-excel" aria-hidden="true"></i> Excel</a>@endif
+        @if($snapshot)<x-export-buttons :formats="[]"><a href="{{ route('admin.operations.board', ['snapshot' => $snapshot->id, 'export' => 'pdf']) }}"><i class="fas fa-file-pdf" aria-hidden="true"></i> Export PDF</a><a href="{{ route('admin.operations.board', ['snapshot' => $snapshot->id, 'export' => 'xlsx']) }}"><i class="fas fa-file-excel" aria-hidden="true"></i> Export Excel</a></x-export-buttons>@endif
         @if($manages)<button type="button" class="btn btn-primary" data-modal-open="prepareSnapshot">Prepare a quarter</button>@endif
     </div></div>
 @error('snapshot')<div class="alert alert-danger" role="alert">{{ $message }}</div>@enderror

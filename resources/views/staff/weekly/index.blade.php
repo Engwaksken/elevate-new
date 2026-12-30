@@ -9,7 +9,7 @@
     $f = fn ($name) => old('week') === $monday->toDateString() ? old($name) : $report->$name;
 @endphp
 <div class="admin-page-header"><div><span class="admin-eyebrow">People &amp; Performance</span><h1>My weekly report</h1><p>Your week's tasks are listed for you. Plan the hours and deliverables at the start of the week, add what was achieved, and submit by the end of Friday.</p></div>
-<div class="admin-page-actions">@if($report->exists && ! $report->isEditable())<a class="btn btn-outline" href="{{ route('staff.weekly.pdf', $report) }}"><i class="fas fa-file-pdf" aria-hidden="true"></i> PDF</a>@endif @if($report->isEditable())<button type="button" class="btn btn-primary" data-modal-open="addActivity"><i class="fas fa-plus" aria-hidden="true"></i> Add activity</button>@endif</div></div>
+<div class="admin-page-actions">@if($report->exists && ! $report->isEditable())<x-export-buttons :formats="[]"><a href="{{ route('staff.weekly.pdf', $report) }}"><i class="fas fa-file-pdf" aria-hidden="true"></i> Export PDF</a></x-export-buttons>@endif @if($report->isEditable())<button type="button" class="btn btn-primary" data-modal-open="addActivity"><i class="fas fa-plus" aria-hidden="true"></i> Add activity</button>@endif</div></div>
 @include('staff.weekly._nav')
 <div class="admin-panel pl-head"><div><span class="status-chip {{ ['accepted' => 'approved', 'submitted' => 'pending', 'returned' => 'cancelled'][$report->status] ?? 'draft' }}">{{ \App\Models\WeeklyReport::STATUSES[$report->status] }}</span> Due {{ $friday->format('l d M') }} · Reviewed by {{ $reviewers ?: 'nobody yet. Ask HR to set your supervisor.' }}
 @if($report->review_comment)<p class="pl-text"><strong>{{ $report->reviewer?->name }}:</strong> {{ $report->review_comment }}</p>@endif</div>

@@ -11,7 +11,7 @@
 <div class="admin-page-actions">
 @if($overview)
 @if(count($planYears) > 1)<form method="GET" data-auto-filter><select name="plan_year" aria-label="Year">@foreach($planYears as $y)<option value="{{ $y }}" @selected($y === $planYear)>{{ $y }}</option>@endforeach</select><button class="btn btn-outline btn-sm">Show</button></form>@endif
-@foreach(['pdf' => ['PDF', 'fa-file-pdf'], 'xlsx' => ['Excel', 'fa-file-excel']] as $format => [$label, $icon])<a class="btn btn-outline" rel="nofollow" href="{{ route('admin.executive-dashboard', ['report' => 'performance', 'plan_year' => $planYear, 'export' => $format]) }}"><i class="fas {{ $icon }}" aria-hidden="true"></i> {{ $label }}</a>@endforeach
+<x-export-buttons :formats="[]">@foreach(['pdf' => ['PDF', 'fa-file-pdf'], 'xlsx' => ['Excel', 'fa-file-excel']] as $format => [$label, $icon])<a rel="nofollow" href="{{ route('admin.executive-dashboard', ['report' => 'performance', 'plan_year' => $planYear, 'export' => $format]) }}"><i class="fas {{ $icon }}" aria-hidden="true"></i> Export {{ $label }}</a>@endforeach</x-export-buttons>
 @endif
 <a class="btn btn-primary" href="#donors"><i class="fas fa-hand-holding-dollar" aria-hidden="true"></i> Donor reporting</a></div>
 </div>

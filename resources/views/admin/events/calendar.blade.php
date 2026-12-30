@@ -28,24 +28,19 @@
     </div>
 </div>
 
-<div class="admin-panel">
-    <form method="GET" class="admin-toolbar" data-auto-filter>
-        <div class="form-group">
-            <label for="event-calendar-month">Month</label>
-            <input
-                id="event-calendar-month"
-                type="month"
-                name="month"
-                value="{{ $calendarStart->format('Y-m') }}"
-            >
-        </div>
-
-        <button type="submit" class="btn btn-primary btn-sm">
-            <i class="fas fa-calendar-days"></i>
-            Go
-        </button>
-    </form>
+@include('calendar.partials.styles')
+<div class="admin-stats-grid compact">
+    <x-stat-card label="Events" :value="$stats['other']" icon="fa-calendar-days" :hint="'In '.$calendarStart->format('F Y')" data-no-link />
+    <x-stat-card label="Course sessions" :value="$stats['sessions']" icon="fa-graduation-cap" data-no-link />
+    <x-stat-card label="Still to come" :value="$stats['upcoming']" icon="fa-hourglass-half" :hint="$stats['today'].' today'" data-no-link />
+    <x-stat-card label="Cancelled" :value="$stats['cancelled']" icon="fa-ban" data-no-link />
 </div>
+<div class="admin-panel"><form method="GET" class="schedule-toolbar" data-auto-filter>
+<a class="cal-step" href="{{ route('admin.events.calendar', ['month' => $calendarStart->copy()->subMonth()->format('Y-m')]) }}" title="Previous month" aria-label="Previous month"><i class="fas fa-chevron-left" aria-hidden="true"></i></a>
+<input type="month" name="month" value="{{ $calendarStart->format('Y-m') }}" aria-label="Month">
+<a class="cal-step" href="{{ route('admin.events.calendar', ['month' => $calendarStart->copy()->addMonth()->format('Y-m')]) }}" title="Next month" aria-label="Next month"><i class="fas fa-chevron-right" aria-hidden="true"></i></a>
+<button class="btn btn-primary btn-sm">Show</button>
+</form></div>
 
 <div class="event-calendar-grid">
     @foreach(['Mon','Tue','Wed','Thu','Fri','Sat','Sun'] as $day)
