@@ -348,10 +348,12 @@ class StaffAttendanceTest extends TestCase
         $pat = $this->employee('Pat Half');
         $pat->update(['employment_type' => 'Part-time']);
         $this->ann->update(['employment_type' => 'Full-time']);
-        $file = $this->timecard('Ann Example (1001)', ['MON,06/15/2026,8:00 am,5:00 pm,,,', 'TUE,06/16/2026,8:10 am,5:00 pm,,,']).$this->timecard('Pat Half (7)', ['MON,06/15/2026,9:00 am,1:00 pm,,,']);
+        $file = $this->timecard('Ann Example (1001)', ['MON,06/15/2026,8:00 am,5:00 pm,,,', 'TUE,06/16/2026,8:15 am,5:00 pm,,,', 'WED,06/17/2026,8:16 am,5:00 pm,,,']).$this->timecard('Pat Half (7)', ['MON,06/15/2026,9:00 am,1:00 pm,,,']);
         $this->actingAs($this->hr)->post(route('admin.hr.attendance.imports.store'), ['file' => UploadedFile::fake()->createWithContent('june.csv', $file)])->assertSessionHasNoErrors();
         $this->assertSame(['attended', 480, 0], [$this->day('2026-06-15')['status'], $this->day('2026-06-15')['worked'], $this->day('2026-06-15')['late']]);
-        $this->assertSame(['short', 470, 10], [$this->day('2026-06-16')['status'], $this->day('2026-06-16')['worked'], $this->day('2026-06-16')['late']]);
+        // Fifteen minutes late is allowed, sixteen is not.
+        $this->assertSame(['attended', 465, 0], [$this->day('2026-06-16')['status'], $this->day('2026-06-16')['worked'], $this->day('2026-06-16')['late']]);
+        $this->assertSame(['short', 464, 16], [$this->day('2026-06-17')['status'], $this->day('2026-06-17')['worked'], $this->day('2026-06-17')['late']]);
         $date = CarbonImmutable::parse('2026-06-15');
         $half = app(\App\Services\Attendance\AttendanceCalculator::class)->days(Employee::whereKey($pat->id)->get(), $date, $date)[$pat->id]['2026-06-15'];
         $this->assertSame(['attended', 0, 0], [$half['status'], $half['late'], $half['early']]);
@@ -359,9 +361,10 @@ class StaffAttendanceTest extends TestCase
         $this->assertSame(['Ann Example' => [1, 0], 'Pat Half' => [0, 0]], $totals());
         $this->get(route('admin.hr.attendance.settings'))->assertOk()->assertSee('Part-time staff without their own hours: Pat Half');
 
-        // With ten minutes allowed, arriving at 08:10 is neither late nor too short.
-        $this->post(route('admin.hr.attendance.settings.schedule'), ['name' => 'Full time', 'on' => range(1, 5), 'start' => array_fill_keys(range(1, 5), '08:00'), 'end' => array_fill_keys(range(1, 5), '17:00'), 'grace_minutes' => 10, 'break_minutes' => 60, 'daily_hours' => 8, 'is_default' => 1])->assertSessionHasNoErrors();
-        $this->assertSame(['attended', 0], [$this->day('2026-06-16')['status'], $this->day('2026-06-16')['late']]);
+        // HR can allow more or less.
+        $this->get(route('admin.hr.attendance.settings'))->assertSee('Up to 15 minutes late or early is allowed');
+        $this->post(route('admin.hr.attendance.settings.schedule'), ['name' => 'Full time', 'on' => range(1, 5), 'start' => array_fill_keys(range(1, 5), '08:00'), 'end' => array_fill_keys(range(1, 5), '17:00'), 'grace_minutes' => 20, 'break_minutes' => 60, 'daily_hours' => 8, 'is_default' => 1])->assertSessionHasNoErrors();
+        $this->assertSame(['attended', 0], [$this->day('2026-06-17')['status'], $this->day('2026-06-17')['late']]);
         $this->assertSame([0, 0], $totals()['Ann Example']);
     }
 
@@ -404,14 +407,14 @@ class StaffAttendanceTest extends TestCase
         $line = fn ($at, $way) => "1001,Ann,2026-06-$at,$way";
         $this->import([
             $line('15 06:00:00', 'In'), $line('15 23:00:00', 'Out'), $line('16 08:00:00', 'In'), $line('16 17:00:00', 'Out'),
-            $line('17 08:00:00', 'In'), $line('17 16:59:00', 'Out'), $line('18 08:00:00', 'In'),
+            $line('17 08:00:00', 'In'), $line('17 16:44:00', 'Out'), $line('18 08:00:00', 'In'),
         ]);
         $this->assertSame(['attended', 'attended', 'short', 'missing_punch'], array_map(fn ($d) => $this->day("2026-06-$d")['status'], [15, 16, 17, 18]));
-        $ann = $this->actingAs($this->hr)->get(route('admin.hr.attendance.weekly', ['month' => '2026-06']))->assertOk()->assertSee('1 under 8 hours')->assertSee('8:00 extra')->assertSee('0:01 too few')->viewData('people')->sole();
+        $ann = $this->actingAs($this->hr)->get(route('admin.hr.attendance.weekly', ['month' => '2026-06']))->assertOk()->assertSee('1 under 8 hours')->assertSee('8:00 extra')->assertSee('0:16 too few')->viewData('people')->sole();
         $this->assertSame([4, 1, 480], [$ann['total']['attended'], $ann['total']['short'], $ann['total']['extra']]);
         $parts = $this->get(route('admin.hr.attendance.summary', ['month' => '2026-06']))->assertOk()->assertSee('Attended, under 8 hours')->viewData('summary')['parts'];
         $this->assertSame([2, 1, 1], [$parts['complete'], $parts['short'], $parts['missing']]);
-        $this->actingAs($this->ann->user)->get(route('staff.attendance.index', ['month' => '2026-06']))->assertOk()->assertSee('8:00 above the daily hours')->assertSee('0:01 too few')->assertSee('Too few hours');
+        $this->actingAs($this->ann->user)->get(route('staff.attendance.index', ['month' => '2026-06']))->assertOk()->assertSee('8:00 above the daily hours')->assertSee('0:16 too few')->assertSee('Too few hours');
     }
 
     public function test_a_timecard_uploaded_earlier_is_imported_with_one_button(): void

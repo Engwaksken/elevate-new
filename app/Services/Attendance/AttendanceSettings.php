@@ -17,6 +17,9 @@ class AttendanceSettings
 
     public const LUNCH_MINUTES = 60;
 
+    /** Arriving or leaving this many minutes off the hours is allowed. */
+    public const GRACE_MINUTES = 15;
+
     public const PAIRING = ['first_last' => 'First clock-in to last clock-out', 'pairs' => 'Every in and out, one after the other'];
 
     public const FIELDWORK = ['exclude' => 'Leave the day out', 'credit' => 'Count the day as attended'];
@@ -70,7 +73,7 @@ class AttendanceSettings
     {
         return AttendanceSchedule::where('is_default', true)->first() ?? new AttendanceSchedule([
             'name' => 'Office hours', 'days' => array_fill_keys($this->leave->workingWeekdays(), ['start' => '08:00', 'end' => '17:00']),
-            'grace_minutes' => 0, 'break_minutes' => self::LUNCH_MINUTES, 'minimum_minutes' => self::DAILY_MINUTES, 'flexible' => false, 'is_default' => true,
+            'grace_minutes' => self::GRACE_MINUTES, 'break_minutes' => self::LUNCH_MINUTES, 'minimum_minutes' => self::DAILY_MINUTES, 'flexible' => false, 'is_default' => true,
         ]);
     }
 }
