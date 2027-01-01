@@ -2,6 +2,7 @@ import 'dart:async';
 
 import '../core/logger.dart';
 import 'api_service.dart';
+import 'biometric_auth_service.dart';
 import 'download_service.dart';
 import 'goal_gate.dart';
 import 'local_database.dart';
@@ -47,6 +48,8 @@ abstract final class AuthFlow {
     }
 
     if (remote) {
+      // The next person to sign in on a shared phone chooses for themselves.
+      await BiometricAuthService.instance.disable();
       await ApiService.instance.logout();
     } else {
       await ApiService.instance.clearSession();

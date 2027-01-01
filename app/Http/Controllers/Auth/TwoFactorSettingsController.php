@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Auth;
 
+use App\Http\Controllers\Auth\Concerns\ConfirmsPassword;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Services\AccountSessions;
@@ -10,14 +11,14 @@ use App\Services\TwoFactor;
 use App\Support\Totp;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
-use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 /** Each person turns two-step sign-in on or off for their own account. */
 class TwoFactorSettingsController extends Controller
 {
+    use ConfirmsPassword;
+
     private const SETUP = 'two_factor_setup';
 
     public function __construct(private TwoFactor $twoFactor, private AuditService $audit) {}
@@ -81,7 +82,7 @@ class TwoFactorSettingsController extends Controller
         $request->session()->forget(self::SETUP);
         $request->session()->regenerate();
         $this->twoFactor->markPassed($request, $user);
-        app(AccountSessions::class)->endOthers($user, $request->session()->getId());
+        app(AccountSessions::class)->endOthers($user, $request->session()->getId(), keepPasskeys: true);
 
         return redirect()->route('two-factor.settings')->with('recovery_codes', $codes)
             ->with('success', 'Two-step sign-in is on. Your other devices were signed out.');
@@ -117,17 +118,5 @@ class TwoFactorSettingsController extends Controller
         $request->session()->forget(self::SETUP);
 
         return redirect()->route('two-factor.settings')->with('success', 'Two-step sign-in is off.');
-    }
-
-    private function checkPassword(User $user, string $password): void
-    {
-        $key = 'two-factor-password:'.$user->id;
-        if (RateLimiter::hit($key, 900) > 5) {
-            throw ValidationException::withMessages(['current_password' => 'Too many tries. Wait 15 minutes and try again.']);
-        }
-        if (! Hash::check($password, $user->password)) {
-            throw ValidationException::withMessages(['current_password' => 'The password is incorrect.']);
-        }
-        RateLimiter::clear($key);
     }
 }

@@ -225,6 +225,7 @@ class HomeController extends Controller
         $user->forceFill(['password' => Hash::make($data['password']), 'must_change_password' => false])->save();
 
         // Sign out other devices; keep this one.
+        app(\App\Services\AccountSessions::class)->forgetPasskeys($user);
         $user->tokens()->where('id', '!=', $user->currentAccessToken()?->id)->delete();
 
         return response()->json(['message' => 'Password changed.']);

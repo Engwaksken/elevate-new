@@ -166,7 +166,8 @@
             <button class="btn btn-primary"><i class="fas fa-key"></i> Change Password</button>
         </div>
     </form>
-    @include('partials.two-step-link')
+    @include('partials.fingerprint-link')
+@include('partials.two-step-link')
 </section>
 @endsection
 

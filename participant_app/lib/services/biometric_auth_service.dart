@@ -1,7 +1,7 @@
 import 'package:local_auth/local_auth.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Device-local biometric preference and authentication for the participant app.
+/// Device-local fingerprint / face preference, for every kind of account.
 class BiometricAuthService {
   BiometricAuthService._();
 
@@ -12,6 +12,15 @@ class BiometricAuthService {
 
   Future<bool> get isEnabled async =>
       (await SharedPreferences.getInstance()).getBool(_enabledKey) ?? false;
+
+  /// The phone has a fingerprint or face reader, whether or not one is set up.
+  Future<bool> get isSupported async {
+    try {
+      return await _auth.isDeviceSupported() && await _auth.canCheckBiometrics;
+    } catch (_) {
+      return false;
+    }
+  }
 
   Future<bool> get canEnable async {
     try {
@@ -46,7 +55,7 @@ class BiometricAuthService {
   Future<bool> _authenticate() async {
     try {
       return await _auth.authenticate(
-        localizedReason: 'Unlock your ElevateHer360 participant account',
+        localizedReason: 'Sign in to ElevateHer360',
         options: const AuthenticationOptions(
           biometricOnly: true,
           stickyAuth: true,

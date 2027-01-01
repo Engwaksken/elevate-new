@@ -159,6 +159,7 @@ class ProfileController extends Controller
         }
 
         $user->forceFill(['password' => Hash::make($data['password'])])->save();
+        app(\App\Services\AccountSessions::class)->forgetPasskeys($user);
 
         // Sign out the participant's other devices; keep the token used for this request.
         $current = $user->currentAccessToken();

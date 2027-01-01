@@ -1,0 +1,17 @@
+{
+    "registerChallenge": "cmVnaXN0cmF0aW9uLWNoYWxsZW5nZS0wMTIzNDU2Nzg5",
+    "loginChallenge": "c2lnbi1pbi1jaGFsbGVuZ2UtMDEyMzQ1Njc4OWFiY2Q",
+    "register": {
+        "id": "jjDGrdkO2bC1GerdHZDw3s0HWIcAqR40zNj9IODJWOE",
+        "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uY3JlYXRlIiwiY2hhbGxlbmdlIjoiY21WbmFYTjBjbUYwYVc5dUxXTm9ZV3hzWlc1blpTMHdNVEl6TkRVMk56ZzUiLCJvcmlnaW4iOiJodHRwOi8vbG9jYWxob3N0OjgxMjMiLCJjcm9zc09yaWdpbiI6ZmFsc2V9",
+        "authenticatorData": "SZYN5YgOjGh0NBcPZHZgW4_krrmihjLHmVzzuoMdl2NFAAAAAQECAwQFBgcIAQIDBAUGBwgAII4wxq3ZDtmwtRnq3R2Q8N7NB1iHAKkeNMzY_SDgyVjhpQECAyYgASFYILLjF8CHh5Ek3Th05KaPW9a2iuk8iPCax0CgV6nCpq-PIlgg9R2xRrFqPc8hCgK3sOoq9BMqZaReqRQcz0roQCZBUjc",
+        "publicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEsuMXwIeHkSTdOHTkpo9b1raK6TyI8JrHQKBXqcKmr4_1HbFGsWo9zyEKArew6ir0EyplpF6pFBzPSuhAJkFSNw",
+        "name": "My Windows computer"
+    },
+    "login": {
+        "id": "jjDGrdkO2bC1GerdHZDw3s0HWIcAqR40zNj9IODJWOE",
+        "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoiYzJsbmJpMXBiaTFqYUdGc2JHVnVaMlV0TURFeU16UTFOamM0T1dGaVkyUSIsIm9yaWdpbiI6Imh0dHA6Ly9sb2NhbGhvc3Q6ODEyMyIsImNyb3NzT3JpZ2luIjpmYWxzZX0",
+        "authenticatorData": "SZYN5YgOjGh0NBcPZHZgW4_krrmihjLHmVzzuoMdl2MFAAAAAg",
+        "signature": "MEUCIFLkJpzm4Ugj2PRuNcREnobfgZcsxvxQCUtxVhJvtA_xAiEA7VzKRYccJtdcNzf3_DjbuweoCBjRrWy0jaH0CZEE5uY"
+    }
+}

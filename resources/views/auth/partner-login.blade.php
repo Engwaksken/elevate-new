@@ -104,6 +104,7 @@
                         <span>Sign In</span>
                     </button>
                 </form>
+                @include('partials.passkey-login')
 
                 <div class="eh-login-divider"><span>New to ElevateHer360?</span></div>
 

@@ -234,6 +234,14 @@ Route::middleware('auth')->name('two-factor.')->group(function () {
     });
 });
 
+// Fingerprint sign-in (passkeys): each person's own devices.
+Route::middleware(['auth', 'verified'])->prefix('account/fingerprint')->name('passkeys.')->group(function () {
+    Route::get('/', [\App\Http\Controllers\Auth\PasskeyController::class, 'index'])->name('index');
+    Route::post('/options', [\App\Http\Controllers\Auth\PasskeyController::class, 'registerOptions'])->middleware('throttle:10,1,passkey-options')->name('register.options');
+    Route::post('/', [\App\Http\Controllers\Auth\PasskeyController::class, 'store'])->middleware('throttle:10,1,passkey-store')->name('store');
+    Route::delete('/{passkey}', [\App\Http\Controllers\Auth\PasskeyController::class, 'destroy'])->whereNumber('passkey')->name('destroy');
+});
+
 // Users given a temporary password by an administrator must choose their own first.
 Route::middleware('auth')->group(function () {
     Route::get('/password/change', [\App\Http\Controllers\Auth\ForcedPasswordChangeController::class, 'show'])->name('password.change');
@@ -262,6 +270,9 @@ Route::middleware('guest')->group(function () {
     Route::post('/register', [ParticipantAuthController::class, 'store'])->middleware('throttle:30,1,register')->name('register.store');
     Route::get('/login', [ParticipantAuthController::class, 'showLogin'])->name('login');
     Route::post('/login', [ParticipantAuthController::class, 'login'])->middleware('throttle:60,1,sign-in')->name('login.attempt');
+
+    Route::post('/fingerprint/options', [\App\Http\Controllers\Auth\PasskeyController::class, 'loginOptions'])->middleware('throttle:30,1,passkey-login-options')->name('passkeys.login.options');
+    Route::post('/fingerprint/login', [\App\Http\Controllers\Auth\PasskeyController::class, 'login'])->middleware('throttle:30,1,passkey-login')->name('passkeys.login');
 
     Route::get('/admin/login', [StaffAuthController::class, 'showLogin'])->name('admin.login');
     Route::post('/admin/login', [StaffAuthController::class, 'login'])->middleware('throttle:60,1,sign-in')->name('admin.login.attempt');

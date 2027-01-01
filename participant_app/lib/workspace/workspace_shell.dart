@@ -15,6 +15,7 @@ import '../services/notification_service.dart';
 import '../services/workspace_api.dart';
 import '../widgets/adaptive_navigation.dart';
 import '../widgets/feedback.dart';
+import '../widgets/fingerprint_tile.dart';
 import '../widgets/progress_widgets.dart';
 import '../widgets/state_views.dart';
 import 'home_folds.dart';
@@ -549,6 +550,7 @@ class _WorkspaceDrawer extends StatelessWidget {
         item(WorkspacePlace.notifications),
         ListTile(leading: const Icon(Icons.open_in_browser), title: const Text('Open the website'), onTap: onWebsite),
         ListTile(leading: const Icon(Icons.lock_outline), title: const Text('Change password'), onTap: onPassword),
+        const FingerprintTile(),
         ListTile(leading: const Icon(Icons.info_outline), title: const Text('About'), onTap: onAbout),
         const Divider(),
         ListTile(leading: Icon(Icons.logout, color: scheme.error), title: Text('Sign out', style: TextStyle(color: scheme.error)), onTap: onSignOut),

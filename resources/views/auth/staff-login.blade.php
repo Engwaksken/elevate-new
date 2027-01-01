@@ -87,6 +87,7 @@
 
                 <button class="btn btn-primary eh-staff-login-submit"><i class="fas fa-shield-halved"></i> Sign In</button>
             </form>
+            @include('partials.passkey-login')
             @if(\App\Services\Auth\CloudSignIn::anyEnabled())
                 <div class="eh-cloud-signin">
                     <span class="eh-cloud-signin-or">or</span>

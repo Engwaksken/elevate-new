@@ -149,6 +149,7 @@ $profileFormTabs = [
 
 <x-form-tab name="security">
 <div class="eh-tab-section">
+@include('partials.fingerprint-link')
 @include('partials.two-step-link')
 <p class="eh-section-note">Leave the password fields blank if you do not want to change your password.</p>
 <div class="eh-form-grid">

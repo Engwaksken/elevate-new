@@ -24,7 +24,7 @@ class AccountDeletionService
         'career_action_items', 'career_mentor_messages', 'library_bookmarks', 'library_reading_progress',
         'library_download_requests', 'user_notifications', 'participant_device_tokens', 'participant_devices',
         'saved_jobs', 'participant_goals', 'cover_letters', 'cover_letter_uploads', 'resume_uploads', 'resumes',
-        'mentee_profiles', 'profiles',
+        'mentee_profiles', 'profiles', 'passkeys',
     ];
 
     /** Tables whose rows point at stored files (path column) to delete from the local disk first. */

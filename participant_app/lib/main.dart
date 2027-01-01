@@ -13,6 +13,7 @@ import 'screens/login_screen.dart';
 import 'services/api_service.dart';
 import 'services/auth_flow.dart';
 import 'services/notification_service.dart';
+import 'widgets/app_lock.dart';
 
 final GlobalKey<NavigatorState> appNavigatorKey = GlobalKey<NavigatorState>();
 
@@ -174,16 +175,19 @@ class ElevateHer360App extends StatefulWidget {
 
 class _ElevateHer360AppState extends State<ElevateHer360App> {
   StreamSubscription<String>? _sessionSub;
+  late final AppLock _lock;
 
   @override
   void initState() {
     super.initState();
+    _lock = AppLock(signedIn: widget.signedIn);
     _sessionSub = SessionEvents.instance.sessionExpired.listen(_onExpired);
   }
 
   @override
   void dispose() {
     _sessionSub?.cancel();
+    _lock.dispose();
     super.dispose();
   }
 
@@ -198,9 +202,24 @@ class _ElevateHer360AppState extends State<ElevateHer360App> {
     );
   }
 
+  /// The fingerprint did not work: sign out and start again with a password.
+  Future<void> _usePassword() async {
+    await AuthFlow.signOut();
+    appNavigatorKey.currentState?.pushAndRemoveUntil(
+      MaterialPageRoute(builder: (_) => const LoginScreen()),
+      (_) => false,
+    );
+    _lock.release();
+  }
+
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      builder: (context, child) => AppLockCover(
+        lock: _lock,
+        onUsePassword: _usePassword,
+        child: child ?? const SizedBox.shrink(),
+      ),
       navigatorKey: appNavigatorKey,
       debugShowCheckedModeBanner: false,
       title: AppConfig.appName,

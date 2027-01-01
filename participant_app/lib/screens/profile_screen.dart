@@ -7,10 +7,10 @@ import '../core/network/app_exception.dart';
 import '../core/profile_fields.dart';
 import '../core/theme/app_theme.dart';
 import '../services/participant_data_service.dart';
-import '../services/biometric_auth_service.dart';
 import '../services/sync_service.dart';
 import '../widgets/decorations.dart';
 import '../widgets/feedback.dart';
+import '../widgets/fingerprint_tile.dart';
 import '../widgets/progress_widgets.dart';
 import '../widgets/state_views.dart';
 import '../widgets/user_avatar.dart';
@@ -33,8 +33,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
   bool _loading = true;
   bool _online = true;
   bool _photoBusy = false;
-  bool _biometricEnabled = false;
-  bool _biometricBusy = false;
   Object? _error;
 
   static const _maxPhotoBytes = 5 * 1024 * 1024;
@@ -44,7 +42,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
   void initState() {
     super.initState();
     ParticipantDataService.instance.profileVersion.addListener(_readCache);
-    _loadBiometricPreference();
     _load();
   }
 
@@ -69,52 +66,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
       if (cached != null) _data = cached;
       _loading = false;
     });
-  }
-
-  Future<void> _loadBiometricPreference() async {
-    final enabled = await BiometricAuthService.instance.isEnabled;
-    if (mounted) setState(() => _biometricEnabled = enabled);
-  }
-
-  Future<void> _setBiometric(bool enabled) async {
-    if (_biometricBusy) return;
-    setState(() => _biometricBusy = true);
-    try {
-      if (enabled) {
-        if (!await BiometricAuthService.instance.canEnable) {
-          if (mounted) {
-            showAppSnackBar(
-              context,
-              'Set up fingerprint or face unlock in your device settings first.',
-              error: true,
-            );
-          }
-          return;
-        }
-        final enabledNow = await BiometricAuthService.instance.enable();
-        if (!enabledNow) {
-          if (mounted) {
-            showAppSnackBar(context, 'Biometric verification was cancelled.');
-          }
-          return;
-        }
-      } else {
-        await BiometricAuthService.instance.disable();
-      }
-      if (mounted) {
-        setState(() => _biometricEnabled = enabled);
-        showAppSnackBar(
-          context,
-          enabled
-              ? 'Biometric unlock is enabled on this device.'
-              : 'Biometric unlock is turned off.',
-        );
-      }
-    } catch (error) {
-      if (mounted) showErrorSnackBar(context, error);
-    } finally {
-      if (mounted) setState(() => _biometricBusy = false);
-    }
   }
 
   Future<void> _load() async {
@@ -517,16 +468,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   trailing: const Icon(Icons.chevron_right),
                   onTap: _changePassword,
                 ),
-                const Divider(indent: AppSpacing.lg, endIndent: AppSpacing.lg),
-                SwitchListTile(
-                  secondary: const Icon(Icons.fingerprint),
-                  title: const Text('Biometric unlock'),
-                  subtitle: const Text(
-                    'Use fingerprint or face recognition to unlock this device.',
-                  ),
-                  value: _biometricEnabled,
-                  onChanged: _biometricBusy ? null : _setBiometric,
-                ),
+                const FingerprintTile(divider: true),
               ],
             ),
           ),
