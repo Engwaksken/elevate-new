@@ -1,8 +1,8 @@
 @extends('layouts.admin')
-@section('title','Attendance in the clock file | ElevateHer360 Administration')
+@section('title','Staff Attendance in the clock file | ElevateHer360 Administration')
 @section('content')
 @php $unmatched = $people->whereNull('employee_id')->count(); @endphp
-<div class="admin-page-header"><div><span class="admin-eyebrow"><a href="{{ route('admin.hr.attendance.imports') }}">Clock files</a></span><h1>Staff attendance</h1><p>{{ $import->file_name }}{{ $import->period_start ? ', '.$import->period_start->format('d M').' to '.$import->period_end->format('d M Y') : '' }}</p></div>
+<div class="admin-page-header"><div><span class="admin-eyebrow"><a href="{{ route('admin.hr.attendance.imports') }}">Clock files</a></span><h1>Staff Attendance</h1><p>{{ $import->file_name }}{{ $import->period_start ? ', '.$import->period_start->format('d M').' to '.$import->period_end->format('d M Y') : '' }}</p></div>
 <div class="admin-page-actions"><a class="btn btn-outline" href="{{ route('admin.hr.attendance.imports.show', ['import' => $import, 'rows' => 'all']) }}">Rows of the file</a><x-export-buttons /></div></div>
 @include('admin.hr.attendance._nav')
 @if($unmatched)<div class="alert alert-warning" role="status">{{ $unmatched }} of {{ $people->count() }} people are not linked to a staff record yet, so this attendance does not count for them. <a href="{{ route('admin.hr.attendance.numbers') }}">Link them now</a>.</div>@endif

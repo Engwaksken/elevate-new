@@ -1,9 +1,9 @@
 @extends('layouts.admin')
-@section('title','Attendance '.$report->period().' | ElevateHer360 Administration')
+@section('title','Staff Attendance '.$report->period().' | ElevateHer360 Administration')
 @section('content')
 @php $chip = ['met' => 'approved', 'below' => 'rejected', 'provisional' => 'pending', 'not_applicable' => 'draft']; $aChip = ['sent' => 'approved', 'failed' => 'rejected', 'queued' => 'pending']; $target = rtrim(rtrim($report->target, '0'), '.'); @endphp
 <div class="admin-page-header">
-    <div><span class="admin-eyebrow"><a href="{{ route('admin.hr.attendance.index') }}">Attendance</a></span><h1>{{ $report->period() }}</h1>
+    <div><span class="admin-eyebrow"><a href="{{ route('admin.hr.attendance.index') }}">Staff Attendance</a></span><h1>{{ $report->period() }}</h1>
     <p>{{ \App\Models\AttendanceReport::STATUS_LABELS[$report->status] }}{{ $report->version > 1 ? ', version '.$report->version.' ('.$report->revision_reason.')' : '' }}. Target {{ $target }}%.@if($report->verified_at) Verified by {{ $report->verifier?->name }} on {{ $report->verified_at->format('d M Y') }}.@endif</p></div>
     <div class="admin-page-actions"><x-export-buttons />
         @if($manages && $report->status === 'draft' && ! $outOfDate)<form method="POST" action="{{ route('admin.hr.attendance.reports.verify', $report) }}">@csrf<button class="btn btn-primary">Verify</button></form>@endif

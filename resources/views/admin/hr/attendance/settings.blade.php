@@ -1,9 +1,9 @@
 @extends('layouts.admin')
-@section('title','Attendance settings | ElevateHer360 Administration')
+@section('title','Staff Attendance settings | ElevateHer360 Administration')
 @section('content')
 @php $weekdays = [1 => 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 $summary = fn ($s) => $s->days ? collect($s->days)->map(fn ($h, $d) => substr($weekdays[$d], 0, 3).' '.$h['start'].'-'.$h['end'])->implode(', ') : 'Not measured'; @endphp
-<div class="admin-page-header"><div><span class="admin-eyebrow">Attendance</span><h1>Settings</h1><p>Public holidays and approved leave come from <a href="{{ route('admin.hr.leave-settings.index') }}">Leave settings</a>.</p></div></div>
+<div class="admin-page-header"><div><span class="admin-eyebrow">Staff Attendance</span><h1>Settings</h1><p>Public holidays and approved leave come from <a href="{{ route('admin.hr.leave-settings.index') }}">Leave settings</a>.</p></div></div>
 @include('admin.hr.attendance._nav')
 @if(! $settings->confirmed())<div class="alert alert-warning" role="status">These rules are proposals. Reports can be verified after you check and save them.</div>@endif
 <section class="admin-panel" style="margin-bottom:16px"><div class="admin-panel-head"><div><h2>Rules</h2></div></div><form method="POST" action="{{ route('admin.hr.attendance.settings.rules') }}">@csrf<div class="modal-grid">

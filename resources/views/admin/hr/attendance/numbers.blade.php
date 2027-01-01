@@ -1,7 +1,7 @@
 @extends('layouts.admin')
 @section('title','Device numbers | ElevateHer360 Administration')
 @section('content')
-<div class="admin-page-header"><div><span class="admin-eyebrow">Attendance</span><h1>Device numbers</h1><p>Whose number is whose on the clocking device. Names in the file are only a hint, so check them.</p></div>
+<div class="admin-page-header"><div><span class="admin-eyebrow">Staff Attendance</span><h1>Device numbers</h1><p>Whose number is whose on the clocking device. Names in the file are only a hint, so check them.</p></div>
 <div class="admin-page-actions"><button type="button" class="btn btn-primary" data-modal-open="match-number" onclick="document.getElementById('match-id').value=''"><i class="fas fa-plus" aria-hidden="true"></i> Match a number</button></div></div>
 @include('admin.hr.attendance._nav')
 @if($errors->any())<div class="alert alert-danger" role="alert">@foreach(array_unique($errors->all()) as $e)<div>{{ $e }}</div>@endforeach</div>@endif

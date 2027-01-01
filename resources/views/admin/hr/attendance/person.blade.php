@@ -2,7 +2,7 @@
 @section('title',($employee->user?->name ?? 'Staff').' attendance | ElevateHer360 Administration')
 @section('content')
 @php $canCorrect = $manages && (int) $employee->user_id !== (int) auth()->id(); @endphp
-<div class="admin-page-header"><div><span class="admin-eyebrow"><a href="{{ route('admin.hr.attendance.index') }}">Attendance</a></span><h1>{{ $employee->user?->name }}</h1><p>{{ $employee->department?->name }} {{ $employee->employee_number }}</p></div></div>
+<div class="admin-page-header"><div><span class="admin-eyebrow"><a href="{{ route('admin.hr.attendance.index') }}">Staff Attendance</a></span><h1>{{ $employee->user?->name }}</h1><p>{{ $employee->department?->name }} {{ $employee->employee_number }}</p></div></div>
 @include('admin.hr.attendance._nav')
 <div class="admin-panel" style="margin-bottom:16px">
 <form method="GET" class="admin-toolbar" data-auto-filter><input type="month" name="month" value="{{ $month->format('Y-m') }}" max="{{ now()->format('Y-m') }}" aria-label="Month"><button class="btn btn-primary btn-sm">Show</button></form>

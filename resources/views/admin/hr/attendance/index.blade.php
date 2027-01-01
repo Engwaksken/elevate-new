@@ -1,9 +1,9 @@
 @extends('layouts.admin')
-@section('title','Attendance | ElevateHer360 Administration')
+@section('title','Staff Attendance | ElevateHer360 Administration')
 @section('content')
 @php $chip = ['draft' => 'draft', 'verified' => 'pending', 'released' => 'approved', 'superseded' => 'draft']; $can = \App\Support\AttendanceAccess::manages(auth()->user()); @endphp
 <div class="admin-page-header">
-    <div><span class="admin-eyebrow">Human resources</span><h1>Attendance</h1><p>{{ $works ? 'Weekly and monthly reports from the clocking device.' : 'Released attendance reports of your team.' }}</p></div>
+    <div><span class="admin-eyebrow">Human resources</span><h1>Staff Attendance</h1><p>{{ $works ? 'Weekly and monthly reports from the clocking device.' : 'Released attendance reports of your team.' }}</p></div>
     @if($works)<div class="admin-page-actions"><button type="button" class="btn btn-primary" data-modal-open="prepare-report"><i class="fas fa-plus" aria-hidden="true"></i> Prepare report</button></div>@endif
 </div>
 @include('admin.hr.attendance._nav')

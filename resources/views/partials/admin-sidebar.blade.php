@@ -419,7 +419,7 @@
                     'keywords' => 'policies compliance staff documents reminders appraisals exits'],
                 ['route' => 'admin.hr.employees.index', 'label' => 'Employee Directory', 'icon' => 'fa-id-badge', 'permissions' => ['hr.view', 'hr.manage', 'employees.view', 'employees.manage'], 'active' => ['admin.hr.employees.*'], 'keywords' => 'staff list contracts'],
                 ['route' => 'admin.payroll.index', 'label' => 'Payroll', 'icon' => 'fa-money-check-dollar', 'permissions' => \App\Support\PayrollAccess::VIEW, 'active' => ['admin.payroll.*'], 'keywords' => 'salaries paye nssf net pay wages'],
-                ['route' => 'admin.hr.attendance.index', 'label' => 'Attendance', 'icon' => 'fa-clock', 'permissions' => [], 'active' => ['admin.hr.attendance.*'],
+                ['route' => 'admin.hr.attendance.index', 'label' => 'Staff Attendance', 'icon' => 'fa-clock', 'permissions' => [], 'active' => ['admin.hr.attendance.*'],
                     'visible' => \App\Support\AttendanceAccess::opens($sidebarUser), 'keywords' => 'biometric ngteco clock import hours advisory late absent'],
                 ['route' => 'admin.hr.job-titles.index', 'label' => 'Job Titles', 'icon' => 'fa-user-tie', 'permissions' => ['hr.manage', 'employees.manage'], 'active' => ['admin.hr.job-titles.*'], 'keywords' => 'positions posts roles grades designations'],
                 ['route' => 'admin.hr.recruitment.index', 'label' => 'Recruitment', 'icon' => 'fa-user-plus', 'permissions' => ['hr.view', 'hr.manage'], 'active' => ['admin.hr.recruitment.*'], 'keywords' => 'vacancies hiring applicants shortlist interviews careers embed'],

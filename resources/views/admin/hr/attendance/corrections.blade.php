@@ -1,7 +1,7 @@
 @extends('layouts.admin')
-@section('title','Attendance corrections | ElevateHer360 Administration')
+@section('title','Staff Attendance corrections | ElevateHer360 Administration')
 @section('content')
-<div class="admin-page-header"><div><span class="admin-eyebrow">Attendance</span><h1>Corrections</h1><p>What staff asked to have corrected.</p></div></div>
+<div class="admin-page-header"><div><span class="admin-eyebrow">Staff Attendance</span><h1>Corrections</h1><p>What staff asked to have corrected.</p></div></div>
 @include('admin.hr.attendance._nav')
 <div class="admin-panel">
 <form method="GET" class="admin-toolbar" data-auto-filter><select name="status" aria-label="Status">@foreach(['pending' => 'To decide', 'accepted' => 'Accepted', 'declined' => 'Declined', 'all' => 'All'] as $k => $label)<option value="{{ $k }}" @selected($status === $k)>{{ $label }}</option>@endforeach</select><button class="btn btn-primary btn-sm">Apply</button></form>

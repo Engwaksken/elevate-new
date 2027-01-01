@@ -259,7 +259,7 @@ final class StaffWorkspaceService
                 ['admin.hr.leave.index', 'Leave', 'fa-calendar-minus'],
                 ['admin.hr.recruitment.index', 'Recruitment', 'fa-user-plus'],
                 ['admin.hr.appraisals.index', 'Appraisals', 'fa-clipboard-check'],
-                ['admin.hr.attendance.index', 'Attendance', 'fa-clock'],
+                ['admin.hr.attendance.index', 'Staff Attendance', 'fa-clock'],
                 ['admin.hr.compliance.index', 'Compliance', 'fa-shield-halved'],
                 ['admin.hr.policies.index', 'Policies', 'fa-scale-balanced'],
                 ['admin.hr.exits.index', 'Exits', 'fa-door-open'],
