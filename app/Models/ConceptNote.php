@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\NeedsAuthorization;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -9,6 +10,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 /** Concept note in the WITU format: numbered sections, a field-activity schedule and a budget. */
 class ConceptNote extends Model
 {
+    use NeedsAuthorization;
+
     /**
      * Sections in print order: key => [heading, hint, style].
      * style: text (paragraphs), list (numbered), bullets, schedule (table), budget (table).
@@ -28,13 +31,43 @@ class ConceptNote extends Model
         'considerations' => ['Key Considerations', 'One point per line.', 'bullets'],
     ];
 
-    public const STATUS_LABELS = ['draft' => 'Draft', 'submitted' => 'Awaiting approval', 'approved' => 'Approved', 'returned' => 'Returned for changes'];
+    public const STATUS_LABELS = ['draft' => 'Draft', 'submitted' => 'Awaiting approval', 'approved' => 'Approved', 'returned' => 'Returned for changes', 'reviewed' => 'Awaiting Accountant review', 'finance_reviewed' => 'Awaiting financial approval', 'finance_approved' => 'Awaiting authorization', 'rejected' => 'Rejected'];
 
     protected $fillable = ['reference_number', 'title', 'location', 'start_date', 'end_date', 'activity_id', 'author_user_id', 'sections', 'currency', 'total_amount', 'status', 'submitted_at', 'reviewed_by', 'reviewed_at', 'review_notes'];
 
     protected $attributes = ['status' => 'draft', 'currency' => 'UGX', 'total_amount' => 0];
 
     protected $casts = ['sections' => 'array', 'start_date' => 'date', 'end_date' => 'date', 'total_amount' => 'decimal:2', 'submitted_at' => 'datetime', 'reviewed_at' => 'datetime'];
+
+    /** Approved before the Executive Director's step existed, or authorized by them: the label says which. */
+    public function statusLabel(): string
+    {
+        return $this->usesAuthorization() && $this->status === 'approved' ? 'Authorized' : (self::STATUS_LABELS[$this->status] ?? $this->status);
+    }
+
+    public function authorizationKind(): string { return 'concept_note'; }
+    public function requesterId(): ?int { return $this->author_user_id; }
+    public function reference(): string { return (string) $this->reference_number; }
+    public function headline(): string { return (string) $this->title; }
+    public function terms(): array { return [self::decimalText($this->total_amount), (string) $this->currency]; }
+    public function reviewStatuses(): array { return ['reviewed']; }
+    public function authorizedStatus(): string { return 'approved'; }
+    public static function committedStatuses(): array { return ['approved']; }
+    public static function returnedStatus(): string { return 'returned'; }
+    public function requesterUrl(): string { return route('staff.concept-notes.index'); }
+    public function financeUrl(): string { return route('admin.finance.concept-notes.show', $this); }
+
+    protected function materialTerms(): array
+    {
+        $sections = array_filter((array) $this->sections, 'filled');
+        ksort($sections);
+
+        return [
+            (string) $this->title, (string) $this->location, $this->start_date?->toDateString(), $this->end_date?->toDateString(), $this->activity_id, $sections,
+            $this->budgetItems()->get()->map(fn ($b) => [$b->item, self::decimalText($b->days), self::decimalText($b->rate), self::decimalText($b->quantity), (string) $b->remarks])->all(),
+            $this->scheduleItems()->get()->map(fn ($s) => [(string) $s->date, $s->activity, (string) $s->location, (string) $s->focus])->all(),
+        ];
+    }
 
     public function author(): BelongsTo { return $this->belongsTo(User::class, 'author_user_id'); }
     public function reviewer(): BelongsTo { return $this->belongsTo(User::class, 'reviewed_by'); }

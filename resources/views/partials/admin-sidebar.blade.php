@@ -231,6 +231,14 @@
                 ->orWhere(fn ($o) => $o->whereNotNull('submitted_at')->whereNull('signed_at')))->count()
         : 0;
 
+    $authorizationsPending = 0;
+    if ($sidebarUser && \App\Support\FinanceRoles::isTeam($sidebarUser)) {
+        try {
+            $authorizationsPending = app(\App\Services\Finance\AuthorizationQueue::class)->counts($sidebarUser)['mine'];
+        } catch (\Throwable) {
+        }
+    }
+
     $selfServiceItems = [
         ['route' => 'hr.leave.index', 'label' => 'My Leave', 'icon' => 'fa-umbrella-beach', 'permissions' => [], 'active' => ['hr.leave.*'], 'keywords' => 'holiday time off annual sick absence'],
         ['route' => 'hr.leave-calendar', 'label' => 'Leave Calendar', 'icon' => 'fa-calendar-week', 'permissions' => [], 'active' => ['hr.leave-calendar'],
@@ -238,6 +246,8 @@
         ['route' => 'staff.hr.index', 'label' => 'My HR', 'icon' => 'fa-file-shield', 'permissions' => [], 'active' => ['staff.hr.*'], 'badge' => $hrPolicyPending, 'keywords' => 'policies acknowledge my documents national id certificates upload'],
         ['route' => 'staff.purchase-requests.index', 'label' => 'My Purchase Requests', 'icon' => 'fa-cart-plus', 'permissions' => [], 'active' => ['staff.purchase-requests.*'], 'keywords' => 'procurement buy requisition order'],
         ['route' => 'staff.requisitions.index', 'label' => 'My Requisitions', 'icon' => 'fa-money-check-dollar', 'permissions' => [], 'active' => ['staff.requisitions.*'], 'keywords' => 'finance cash advance reimbursement payment request money'],
+        ['route' => 'staff.refunds.index', 'label' => 'My Refunds', 'icon' => 'fa-receipt', 'permissions' => [], 'active' => ['staff.refunds.*'], 'keywords' => 'refund reimbursement claim receipts expenses money spent'],
+        ['route' => 'staff.attendance.index', 'label' => 'My Attendance', 'icon' => 'fa-clock', 'permissions' => [], 'active' => ['staff.attendance.*'], 'keywords' => 'biometric clock in out hours late absent'],
         ['route' => 'staff.concept-notes.index', 'label' => 'My Concept Notes', 'icon' => 'fa-file-lines', 'permissions' => [], 'active' => ['staff.concept-notes.*'], 'keywords' => 'concept note proposal activity plan budget'],
         ['route' => 'staff.evaluations.index', 'label' => 'My Evaluations', 'icon' => 'fa-scale-balanced', 'permissions' => [], 'active' => ['staff.evaluations.*'], 'badge' => $evaluationsPending, 'keywords' => 'quotation evaluation committee score procurement'],
         ['route' => 'admin.safeguarding.report', 'label' => 'Report a Safeguarding Concern', 'icon' => 'fa-shield-heart', 'permissions' => [], 'active' => ['admin.safeguarding.report'],
@@ -307,6 +317,9 @@
                 ['route' => 'admin.hr.leave.index', 'label' => 'Leave Approvals', 'icon' => 'fa-calendar-minus', 'permissions' => [],
                     // Supervisors (own team), HR and administrators only.
                     'visible' => \App\Support\LeaveApprovalAccess::canAccess($sidebarUser), 'keywords' => 'approve team leave requests'],
+                ['route' => 'admin.authorizations.index', 'label' => 'Authorizations', 'icon' => 'fa-stamp', 'permissions' => [], 'active' => ['admin.authorizations.*'],
+                    // Accountant, Head of Finance and Executive Director; administrators can look.
+                    'visible' => \App\Support\FinanceRoles::isTeam($sidebarUser) || $isSuperAdmin, 'badge' => $authorizationsPending, 'keywords' => 'executive director authorize approve refund procurement concept note'],
                 ['route' => 'admin.office-care.index', 'label' => 'Office Care', 'icon' => 'fa-broom', 'permissions' => [], 'active' => ['admin.office-care.*'],
                     'visible' => \App\Support\OfficeCareAccess::ready() && \App\Support\OfficeCareAccess::views($sidebarUser), 'keywords' => 'cleaning cleaners checklist office assistant rooms supplies'],
                 ['route' => 'staff.complaints.inbox', 'label' => 'Complaints Inbox', 'icon' => 'fa-inbox', 'permissions' => [], 'active' => ['staff.complaints.inbox'],
@@ -404,6 +417,8 @@
                     'keywords' => 'policies compliance staff documents reminders appraisals exits'],
                 ['route' => 'admin.hr.employees.index', 'label' => 'Employee Directory', 'icon' => 'fa-id-badge', 'permissions' => ['hr.view', 'hr.manage', 'employees.view', 'employees.manage'], 'active' => ['admin.hr.employees.*'], 'keywords' => 'staff list contracts'],
                 ['route' => 'admin.payroll.index', 'label' => 'Payroll', 'icon' => 'fa-money-check-dollar', 'permissions' => \App\Support\PayrollAccess::VIEW, 'active' => ['admin.payroll.*'], 'keywords' => 'salaries paye nssf net pay wages'],
+                ['route' => 'admin.hr.attendance.index', 'label' => 'Attendance', 'icon' => 'fa-clock', 'permissions' => [], 'active' => ['admin.hr.attendance.*'],
+                    'visible' => \App\Support\AttendanceAccess::opens($sidebarUser), 'keywords' => 'biometric ngteco clock import hours advisory late absent'],
                 ['route' => 'admin.hr.job-titles.index', 'label' => 'Job Titles', 'icon' => 'fa-user-tie', 'permissions' => ['hr.manage', 'employees.manage'], 'active' => ['admin.hr.job-titles.*'], 'keywords' => 'positions posts roles grades designations'],
                 ['route' => 'admin.hr.recruitment.index', 'label' => 'Recruitment', 'icon' => 'fa-user-plus', 'permissions' => ['hr.view', 'hr.manage'], 'active' => ['admin.hr.recruitment.*'], 'keywords' => 'vacancies hiring applicants shortlist interviews careers embed'],
                 ['route' => 'admin.hr.leave-settings.index', 'label' => 'Leave Settings', 'icon' => 'fa-sliders', 'permissions' => [],
@@ -431,6 +446,8 @@
             'items' => [
                 ['route' => 'admin.finance.budget-lines.index', 'label' => 'Budget Lines', 'icon' => 'fa-scale-unbalanced', 'permissions' => ['finance.view', 'finance.manage', 'finance.approve'], 'active' => ['admin.finance.budget-lines.*'], 'keywords' => 'activity budget workplan costing available spent committed'],
                 ['route' => 'admin.finance.requisitions.index', 'label' => 'Requisitions', 'icon' => 'fa-file-invoice-dollar', 'permissions' => ['finance.view', 'finance.manage', 'finance.approve'], 'active' => ['admin.finance.requisitions.*'], 'keywords' => 'finance cash advance reimbursement payment request approve'],
+                ['route' => 'admin.finance.refunds.index', 'label' => 'Staff Refunds', 'icon' => 'fa-hand-holding-dollar', 'permissions' => [], 'active' => ['admin.finance.refunds.*'],
+                    'visible' => \App\Support\FinanceRoles::isTeam($sidebarUser) || $isSuperAdmin, 'keywords' => 'refund reimbursement claims receipts pay'],
                 ['route' => 'admin.finance.vouchers.index', 'label' => 'Payment Vouchers', 'icon' => 'fa-receipt', 'permissions' => ['finance.view', 'finance.manage', 'finance.approve'], 'active' => ['admin.finance.vouchers.*'], 'keywords' => 'finance pay payment voucher pv cheque bank'],
                 ['route' => 'admin.finance.reports.budget-vs-actual', 'label' => 'Finance Reports', 'icon' => 'fa-chart-column', 'permissions' => ['finance.view', 'finance.manage', 'finance.approve'], 'active' => ['admin.finance.reports.*', 'admin.finance.acknowledgements.*'], 'keywords' => 'audit monthly finance budget monitoring budget vs actual variance burn rate expenditure acknowledgement'],
                 ['route' => 'admin.finance.reconciliations.index', 'label' => 'Reconciliation', 'icon' => 'fa-building-columns', 'permissions' => ['finance.view', 'finance.manage', 'finance.approve'], 'active' => ['admin.finance.reconciliations.*'], 'keywords' => 'bank statement monthly reconcile balance'],

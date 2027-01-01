@@ -22,12 +22,12 @@ class StaffPurchaseRequestController extends Controller
 {
     use ExportsTables;
 
-    public const STATUSES = ['draft','submitted','manager_approved','finance_approved','procurement_review','approved','rejected','ordered','received'];
+    public const STATUSES = ['draft','submitted','manager_approved','finance_reviewed','finance_approved','procurement_review','approved','sourcing','rejected','ordered','received'];
 
     public function index(Request $request)
     {
         $mine=PurchaseRequest::where('requester_user_id',auth()->id());
-        $query=(clone $mine)->with(['items','approvals.user:id,name'])->latest();
+        $query=(clone $mine)->with(['items','approvals.user:id,name','approvalActions'])->latest();
 
         if($search=trim((string)$request->get('search'))){
             $query->where(function($q) use($search){
@@ -46,7 +46,7 @@ class StaffPurchaseRequestController extends Controller
                 'Required Date'=>'required_date',
                 'Estimated Total'=>fn($r)=>number_format((float)$r->estimated_total,2),
                 'Currency'=>'currency',
-                'Status'=>fn($r)=>ucfirst(str_replace('_',' ',(string)$r->status)),
+                'Status'=>fn($r)=>$r->statusLabel(),
                 'Justification'=>'justification',
                 'Created'=>'created_at',
             ]);
@@ -64,7 +64,7 @@ class StaffPurchaseRequestController extends Controller
             'fundingSourceOptions'=>FundingSource::activeNames(),
             'stats'=>[
                 'draft'=>(clone $mine)->where('status','draft')->count(),
-                'pending'=>(clone $mine)->whereIn('status',['submitted','manager_approved','finance_approved','procurement_review'])->count(),
+                'pending'=>(clone $mine)->whereIn('status',['submitted','manager_approved','finance_reviewed','finance_approved','procurement_review'])->count(),
                 'approved'=>(clone $mine)->whereIn('status',['approved','ordered','received'])->count(),
                 'rejected'=>(clone $mine)->where('status','rejected')->count(),
             ],
@@ -85,10 +85,33 @@ class StaffPurchaseRequestController extends Controller
                 : "Purchase request {$purchaseRequest->request_number} saved as a draft.");
     }
 
-    public function submit(PurchaseRequest $purchaseRequest)
+    public function edit(PurchaseRequest $purchaseRequest)
     {
         $this->ensureOwnDraft($purchaseRequest);
-        $purchaseRequest->update(['status'=>'submitted']);
+
+        return view('staff.purchase-requests.edit',[
+            'purchaseRequest'=>$purchaseRequest->load('items'),
+            'programmes'=>Programme::orderBy('name')->get(['id','name']),
+            'projects'=>Project::orderBy('name')->get(['id','name']),
+            'departmentOptions'=>Department::activeNames(),
+            'fundingSourceOptions'=>FundingSource::activeNames(),
+        ]);
+    }
+
+    public function update(Request $request, PurchaseRequest $purchaseRequest, PurchaseRequestService $requests)
+    {
+        $this->ensureOwnDraft($purchaseRequest);
+        $data=$request->validate(PurchaseRequestService::rules($purchaseRequest)+['submit_now'=>['nullable','boolean']]);
+        $purchaseRequest=$requests->update($purchaseRequest,$data);
+        if($request->boolean('submit_now')) $requests->submit($purchaseRequest,$request->user());
+
+        return redirect()->route('staff.purchase-requests.index')->with('success',"Purchase request {$purchaseRequest->request_number} ".($request->boolean('submit_now') ? 'submitted for approval.' : 'saved.'));
+    }
+
+    public function submit(Request $request, PurchaseRequest $purchaseRequest, PurchaseRequestService $requests)
+    {
+        $this->ensureOwnDraft($purchaseRequest);
+        $requests->submit($purchaseRequest,$request->user());
 
         return back()->with('success',"Purchase request {$purchaseRequest->request_number} submitted for approval.");
     }
@@ -96,6 +119,7 @@ class StaffPurchaseRequestController extends Controller
     public function destroy(PurchaseRequest $purchaseRequest)
     {
         $this->ensureOwnDraft($purchaseRequest);
+        abort_if($purchaseRequest->approvalActions()->exists(),422,'This request was already reviewed, so its record is kept. Change it and submit it again.');
         $purchaseRequest->items()->delete();
         $purchaseRequest->delete();
 

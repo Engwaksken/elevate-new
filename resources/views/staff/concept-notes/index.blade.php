@@ -15,7 +15,8 @@
         <td><strong>{{ $note->title }}</strong><small class="admin-cell-hint">{{ $note->reference_number }}{{ $note->subtitle() ? ' · '.$note->subtitle() : '' }}</small></td>
         <td>{{ $note->activity ? trim(($note->activity->activity_code ? $note->activity->activity_code.' ' : '').$note->activity->title) : '-' }}</td>
         <td>{{ $note->currency }} {{ number_format((float) $note->total_amount, 0) }}</td>
-        <td><span class="status-chip {{ ['draft' => 'draft', 'submitted' => 'pending', 'approved' => 'approved', 'returned' => 'rejected'][$note->status] ?? $note->status }}">{{ \App\Models\ConceptNote::STATUS_LABELS[$note->status] ?? $note->status }}</span>
+        <td><span class="status-chip {{ ['draft' => 'draft', 'submitted' => 'pending', 'approved' => 'approved', 'returned' => 'rejected', 'rejected' => 'rejected', 'reviewed' => 'pending', 'finance_reviewed' => 'pending', 'finance_approved' => 'pending'][$note->status] ?? $note->status }}">{{ $note->statusLabel() }}</span>
+            @if(in_array($note->status, ['returned', 'rejected'], true) && ($answer = $note->approvalActions->whereIn('action', ['returned', 'rejected'])->where('stage', '!=', 'department')->last()))<small class="admin-cell-hint">{{ $answer->actor_name }}: {{ $answer->comments }}</small>@endif
             @if($note->review_notes)<small class="admin-cell-hint">{{ $note->review_notes }}</small>@endif
             @foreach($note->requisitions as $r)<small class="admin-cell-hint">{{ $r->requisition_number }} · {{ \App\Models\FinanceRequisition::STATUS_LABELS[$r->status] ?? $r->status }}</small>@endforeach</td>
         <td class="table-actions"><div class="action-group">

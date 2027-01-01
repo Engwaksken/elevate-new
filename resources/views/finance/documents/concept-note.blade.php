@@ -18,6 +18,6 @@ table.grid th{font-weight:bold}
 .approval{margin-top:24px;font-size:11px;color:#333;border-top:1px solid #999;padding-top:6px;font-family:DejaVu Sans,sans-serif}
 </style></head>
 <body>
-<div class="status">{{ $note->reference_number }} · {{ \App\Models\ConceptNote::STATUS_LABELS[$note->status] ?? $note->status }}</div>
+<div class="status">{{ $note->reference_number }} · {{ $note->statusLabel() }}</div>
 @include('finance.documents.concept-note-body')
 </body></html>

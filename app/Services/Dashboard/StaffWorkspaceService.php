@@ -95,6 +95,8 @@ final class StaffWorkspaceService
         return $this->clean(['items' => [
             $this->item('My leave awaiting approval', $employeeId ? $this->safe(fn () => DB::table('leave_requests')->where('employee_id', $employeeId)->whereIn('status', ['pending', 'submitted', 'supervisor_approved'])->count()) : 0, 'fa-calendar-minus', 'staff.hr.index'),
             $this->item('My team\'s leave to approve', $this->safe(fn () => DB::table('leave_requests')->join('employees', 'employees.id', '=', 'leave_requests.employee_id')->where('employees.supervisor_user_id', $user->id)->whereIn('leave_requests.status', ['pending', 'submitted'])->count()), 'fa-user-clock', 'admin.hr.leave.index', 'warning'),
+            $this->item('Requests waiting for my decision', $this->safe(fn () => \App\Support\FinanceRoles::isTeam($user) ? app(\App\Services\Finance\AuthorizationQueue::class)->counts($user)['mine'] : 0), 'fa-stamp', 'admin.authorizations.index', 'warning'),
+            $this->item('My refund claims to finish', $this->count('staff_refunds', fn ($q) => $q->where('user_id', $user->id)->whereIn('status', ['draft', 'returned'])), 'fa-receipt', 'staff.refunds.index', 'warning'),
             $this->item('Documents to sign', $this->safe(fn () => DB::table('signature_request_recipients')->join('signature_requests', 'signature_requests.id', '=', 'signature_request_recipients.signature_request_id')->where('signature_request_recipients.user_id', $user->id)->where('signature_request_recipients.status', 'pending')->where('signature_requests.status', 'in_progress')->count()), 'fa-file-signature', 'staff.signatures.index', 'warning'),
             $this->item('Exit clearances to sign', $this->safe(fn () => $this->exitClearancesFor($user)), 'fa-door-open', 'staff.exit-clearances.index', 'warning'),
             $this->item('Complaints to respond to', $this->safe(fn () => ($r = \App\Support\ComplaintAccess::recipientsFor($user)) ? DB::table('staff_complaints')->whereIn('recipient', $r)->where('status', 'submitted')->count() : 0), 'fa-inbox', 'staff.complaints.inbox', 'warning'),
@@ -235,6 +237,8 @@ final class StaffWorkspaceService
                 $this->item('On probation', $this->count('employees', fn ($q) => $q->where('status', 'probation')), 'fa-hourglass-half', 'admin.hr.employees.index'),
             ],
             'attention' => [
+                $this->item('Attendance corrections to decide', $this->count('attendance_corrections', fn ($q) => $q->where('status', 'pending')), 'fa-clock', 'admin.hr.attendance.index', 'warning'),
+                $this->item('Attendance reports to verify', $this->count('attendance_reports', fn ($q) => $q->where('status', 'draft')), 'fa-clipboard-list', 'admin.hr.attendance.index', 'warning'),
                 $this->item('Appraisals awaiting HR sign-off', $this->count('appraisals', fn ($q) => $q->whereNotNull('manager_submitted_at')->whereNull('hr_finalised_at')->whereNull('locked_at')), 'fa-clipboard-check', 'admin.hr.appraisals.index', 'warning'),
                 $this->item('Probation ending in 30 days', $this->count('employees', fn ($q) => $q->where('status', 'probation')->whereBetween('probation_end_date', [$today, today()->addDays(30)->toDateString()])), 'fa-user-check', 'admin.hr.employees.index'),
                 $this->item('Staff exits in progress', $this->count('staff_exits', fn ($q) => $q->whereIn('status', ['initiated', 'cleared'])), 'fa-door-open', 'admin.hr.exits.index'),
@@ -255,6 +259,7 @@ final class StaffWorkspaceService
                 ['admin.hr.leave.index', 'Leave', 'fa-calendar-minus'],
                 ['admin.hr.recruitment.index', 'Recruitment', 'fa-user-plus'],
                 ['admin.hr.appraisals.index', 'Appraisals', 'fa-clipboard-check'],
+                ['admin.hr.attendance.index', 'Attendance', 'fa-clock'],
                 ['admin.hr.compliance.index', 'Compliance', 'fa-shield-halved'],
                 ['admin.hr.policies.index', 'Policies', 'fa-scale-balanced'],
                 ['admin.hr.exits.index', 'Exits', 'fa-door-open'],
@@ -471,11 +476,14 @@ final class StaffWorkspaceService
                 $this->item('Supplier receipts awaited', $this->count('payment_vouchers', self::receiptsAwaited(...)), 'fa-receipt', 'admin.finance.vouchers.index'),
             ],
             'attention' => [
+                $this->item('Authorized staff refunds to pay', $this->count('staff_refunds', fn ($q) => $q->where('status', 'authorized')), 'fa-hand-holding-dollar', 'admin.finance.refunds.index', 'warning'),
                 $this->item('Approved requisitions without a voucher', $this->count('finance_requisitions', fn ($q) => $q->where('status', 'approved')->whereNotExists(fn ($v) => $v->from('payment_vouchers')->whereColumn('payment_vouchers.finance_requisition_id', 'finance_requisitions.id')->where('payment_vouchers.status', '!=', 'cancelled'))), 'fa-receipt', 'admin.finance.vouchers.index', 'warning'),
                 $this->item('Supplier payments without proof of payment', $this->count('payment_vouchers', fn ($q) => self::receiptsAwaited($q)->whereNull('proof_documents')), 'fa-paperclip', 'admin.finance.vouchers.index'),
             ],
             'links' => [
                 ['admin.finance.vouchers.index', 'Payment vouchers', 'fa-receipt'],
+                ['admin.authorizations.index', 'Authorizations', 'fa-stamp'],
+                ['admin.finance.refunds.index', 'Staff refunds', 'fa-hand-holding-dollar'],
                 ['admin.finance.requisitions.index', 'Requisitions', 'fa-file-invoice-dollar'],
                 ['admin.finance.budget-lines.index', 'Budget lines', 'fa-scale-unbalanced'],
                 ['admin.finance.reconciliations.index', 'Reconciliation', 'fa-building-columns'],

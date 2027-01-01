@@ -24,6 +24,16 @@ class AiIntegration extends Model {
         return static::query()->systemProviders()->where('enabled',true)->latest('updated_at')->first();
     }
 
+    /** Providers known to accept a PDF or image in the request. */
+    public function supportsFiles():bool {
+        return in_array(strtolower((string)$this->provider),['openai','anthropic','gemini'],true);
+    }
+
+    /** The provider and address requests go to. Changing either is a different destination. */
+    public function destination():string {
+        return strtolower((string)$this->provider).'|'.trim((string)$this->endpoint);
+    }
+
     public static function forProvider(string $provider):self {
         return static::firstOrNew(['feature'=>self::SYSTEM_FEATURE.':'.$provider],['provider'=>$provider]);
     }

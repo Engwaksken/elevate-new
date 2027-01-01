@@ -1201,6 +1201,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff'])->group(fun
             Route::post('/requests/{purchaseRequest}/evaluation/invite','invite')->middleware('permission:procurement.create')->name('evaluations.invite');
             Route::post('/requests/{purchaseRequest}/evaluation/close','close')->middleware('permission:procurement.create')->name('evaluations.close');
             Route::post('/requests/{purchaseRequest}/evaluation/award','award')->middleware('permission:procurement.approve')->name('evaluations.award');
+            Route::post('/requests/{purchaseRequest}/renew-authorization','renewAuthorization')->middleware('permission:procurement.create|procurement.approve')->name('evaluations.renew');
             Route::delete('/evaluators/{evaluator}','removeEvaluator')->middleware('permission:procurement.create')->name('evaluations.evaluators.destroy');
             Route::get('/requests/{purchaseRequest}/evaluation-report','evaluationReport')->middleware('permission:procurement.view')->name('evaluations.report');
             Route::get('/requests/{purchaseRequest}/report','report')->middleware('permission:procurement.view')->name('report');
@@ -2119,6 +2120,15 @@ Route::prefix('admin/finance')->name('admin.finance.')->middleware(['auth', 'sta
         Route::post('/{conceptNote}/decide', 'decide')->middleware('permission:concept_notes.approve')->name('decide');
         Route::post('/{conceptNote}/add-to-budget', 'addToBudget')->middleware('permission:finance.manage')->name('add-to-budget');
     });
+    // Staff refunds: Finance and the Executive Director (App\Support\FinanceRoles, checked in the controller).
+    Route::controller(\App\Http\Controllers\Admin\Finance\RefundController::class)->prefix('refunds')->name('refunds.')->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::get('/{refund}', 'show')->whereNumber('refund')->name('show');
+        Route::post('/receipts/{receipt}/verify', 'verify')->name('receipts.verify');
+        Route::post('/{refund}/justify', 'justify')->whereNumber('refund')->name('justify');
+        Route::post('/{refund}/pay', 'pay')->whereNumber('refund')->middleware('throttle:20,1,refund-pay')->name('pay');
+        Route::post('/payments/{voucher}/reverse', 'reverse')->name('reverse');
+    });
     // Acknowledgement forms: finance, or the staff member who received the advance (checked in the controller).
     Route::controller(\App\Http\Controllers\Admin\Finance\AcknowledgementController::class)->prefix('acknowledgements')->name('acknowledgements.')->group(function () {
         Route::get('/', 'index')->name('index');
@@ -2130,5 +2140,73 @@ Route::prefix('admin/finance')->name('admin.finance.')->middleware(['auth', 'sta
         Route::get('/{acknowledgement}/pdf', 'pdf')->name('pdf');
         Route::get('/{acknowledgement}/signed', 'document')->name('document');
         Route::delete('/{acknowledgement}', 'destroy')->name('destroy');
+    });
+});
+
+// Accountant, Head of Finance and Executive Director steps, and their confidential discussion.
+Route::prefix('admin/authorizations')->name('admin.authorizations.')->middleware(['auth', 'staff'])->controller(\App\Http\Controllers\Admin\AuthorizationController::class)->group(function () {
+    Route::get('/', 'index')->name('index');
+    Route::get('/settings', 'settings')->name('settings');
+    Route::post('/settings', 'saveSettings')->name('settings.save');
+    Route::get('/purchase-requests/{purchaseRequest}', 'purchase')->name('purchase');
+    Route::get('/discussion/{comment}/{file}', 'discussionFile')->whereNumber('file')->name('discussion.file');
+    Route::post('/{kind}/{id}/decide', 'decide')->whereNumber('id')->name('decide');
+    Route::post('/{kind}/{id}/discuss', 'discuss')->whereNumber('id')->middleware('throttle:30,1,finance-discussion')->name('discuss');
+});
+
+// Staff refunds: every staff member, own claims only.
+Route::prefix('staff/refunds')->name('staff.refunds.')->middleware(['auth', 'staff'])->controller(\App\Http\Controllers\Staff\StaffRefundController::class)->group(function () {
+    Route::get('/', 'index')->name('index');
+    Route::get('/new', 'create')->name('create');
+    Route::post('/', 'store')->name('store');
+    Route::get('/receipts/{receipt}', 'receipt')->name('receipts.file');
+    Route::delete('/receipts/{receipt}', 'detach')->name('receipts.destroy');
+    Route::get('/payments/{voucher}/proof/{file}', 'proof')->whereNumber('file')->name('proof');
+    Route::get('/{refund}', 'show')->whereNumber('refund')->name('show');
+    Route::get('/{refund}/edit', 'edit')->whereNumber('refund')->name('edit');
+    Route::put('/{refund}', 'update')->whereNumber('refund')->name('update');
+    Route::delete('/{refund}', 'destroy')->whereNumber('refund')->name('destroy');
+    Route::post('/{refund}/receipts', 'attach')->whereNumber('refund')->middleware('throttle:60,1,refund-receipts')->name('receipts.store');
+    Route::post('/{refund}/submit', 'submit')->whereNumber('refund')->name('submit');
+});
+
+// Staff attendance: own record for everyone, the rest by App\Support\AttendanceAccess (checked in the controllers).
+Route::prefix('staff/attendance')->name('staff.attendance.')->middleware(['auth', 'staff'])->controller(\App\Http\Controllers\Staff\StaffAttendanceController::class)->group(function () {
+    Route::get('/', 'index')->name('index');
+    Route::post('/corrections', 'store')->name('corrections.store')->middleware('throttle:20,1');
+});
+Route::prefix('admin/hr/attendance')->name('admin.hr.attendance.')->middleware(['auth', 'staff'])->group(function () {
+    Route::controller(\App\Http\Controllers\Admin\HR\AttendanceImportController::class)->group(function () {
+        Route::get('/imports', 'index')->name('imports');
+        Route::get('/imports/template', 'template')->name('imports.template');
+        Route::post('/imports', 'store')->name('imports.store')->middleware('throttle:20,1');
+        Route::get('/imports/{import}', 'show')->name('imports.show')->whereNumber('import');
+        Route::post('/imports/{import}/preview', 'preview')->name('imports.preview');
+        Route::post('/imports/{import}/commit', 'commit')->name('imports.commit');
+        Route::delete('/imports/{import}', 'destroy')->name('imports.destroy');
+        Route::get('/numbers', 'numbers')->name('numbers');
+        Route::post('/numbers', 'match')->name('numbers.match');
+        Route::delete('/numbers/{identity}', 'unmatch')->name('numbers.unmatch');
+    });
+    Route::controller(\App\Http\Controllers\Admin\HR\AttendanceSettingsController::class)->prefix('settings')->group(function () {
+        Route::get('/', 'index')->name('settings');
+        Route::post('/rules', 'rules')->name('settings.rules');
+        Route::post('/schedules/{schedule?}', 'schedule')->name('settings.schedule')->whereNumber('schedule');
+        Route::delete('/schedules/{schedule}', 'destroySchedule')->name('settings.schedule.destroy');
+        Route::post('/assignments', 'assign')->name('settings.assign');
+        Route::delete('/assignments/{assignment}', 'unassign')->name('settings.unassign');
+    });
+    Route::controller(\App\Http\Controllers\Admin\HR\AttendanceController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::post('/reports', 'prepare')->name('reports.prepare')->middleware('throttle:20,1');
+        Route::get('/reports/{report}', 'show')->name('reports.show');
+        Route::post('/reports/{report}/verify', 'verify')->name('reports.verify');
+        Route::post('/reports/{report}/release', 'release')->name('reports.release');
+        Route::get('/staff/{employee}', 'person')->name('person');
+        Route::post('/staff/{employee}/days', 'adjust')->name('person.adjust');
+        Route::delete('/days/{adjustment}', 'revoke')->name('person.revoke');
+        Route::get('/corrections', 'corrections')->name('corrections');
+        Route::post('/corrections/{correction}', 'decide')->name('corrections.decide');
+        Route::post('/messages/{advisory}', 'advisory')->name('messages.update');
     });
 });

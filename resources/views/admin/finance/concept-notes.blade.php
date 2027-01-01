@@ -1,7 +1,7 @@
 @extends('layouts.admin')
 @section('title','Concept notes | ElevateHer360 Administration')
 @section('content')
-@php $chip = ['draft' => 'draft', 'submitted' => 'pending', 'approved' => 'approved', 'returned' => 'rejected']; @endphp
+@php $chip = ['draft' => 'draft', 'submitted' => 'pending', 'approved' => 'approved', 'returned' => 'rejected', 'rejected' => 'rejected', 'reviewed' => 'pending', 'finance_reviewed' => 'pending', 'finance_approved' => 'pending']; @endphp
 <div class="admin-page-header">
     <div><span class="admin-eyebrow">Finance</span><h1>Concept notes</h1><p>Concept notes submitted by staff. Approvers approve them or return them with comments; approved notes can be turned into requisitions and activity budget lines.</p></div>
 </div>
@@ -27,7 +27,7 @@
         <td>{{ $note->author?->name }}<small class="admin-cell-hint">{{ $note->submitted_at?->format('d M Y') }}</small></td>
         <td>{{ $note->activity?->title ?? '-' }}</td>
         <td>{{ $note->currency }} {{ number_format((float) $note->total_amount, 0) }}</td>
-        <td><span class="status-chip {{ $chip[$note->status] ?? $note->status }}">{{ \App\Models\ConceptNote::STATUS_LABELS[$note->status] ?? $note->status }}</span>@if($note->reviewer)<small class="admin-cell-hint">by {{ $note->reviewer->name }}</small>@endif</td>
+        <td><span class="status-chip {{ $chip[$note->status] ?? $note->status }}">{{ $note->statusLabel() }}</span>@if($note->reviewer)<small class="admin-cell-hint">by {{ $note->reviewer->name }}</small>@endif</td>
         <td class="table-actions"><div class="action-group">
             <a class="btn-icon" href="{{ route('admin.finance.concept-notes.pdf', $note) }}" title="PDF" aria-label="PDF of {{ $note->reference_number }}"><i class="fas fa-file-pdf" aria-hidden="true"></i></a>
             <a class="btn {{ $note->status === 'submitted' ? 'btn-primary' : 'btn-outline' }} btn-sm" href="{{ route('admin.finance.concept-notes.show', $note) }}">{{ $note->status === 'submitted' && auth()->user()->hasPermission('concept_notes.approve') ? 'Review' : 'Open' }}</a>

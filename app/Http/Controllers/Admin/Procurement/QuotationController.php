@@ -60,8 +60,10 @@ class QuotationController extends Controller
     /** Email a request for quotation to the chosen pre-qualified suppliers, each on their own. */
     public function requestQuotations(Request $request, PurchaseRequest $purchaseRequest, QuotationRequestSender $sender)
     {
-        if (! in_array($purchaseRequest->status, PurchaseRequest::SOURCING_STATUSES, true)) {
-            return back()->with('error', 'The purchase request must be approved before suppliers are asked to quote.');
+        if (! $purchaseRequest->canBeSourced()) {
+            return back()->with('error', $purchaseRequest->usesAuthorization()
+                ? 'The Executive Director must authorize this request before suppliers are asked to quote.'
+                : 'The purchase request must be approved before suppliers are asked to quote.');
         }
         if ($purchaseRequest->evaluation && ! $purchaseRequest->evaluation->isEditable()) {
             return back()->with('error', 'The evaluation has started: no more quotations can be requested.');
@@ -166,6 +168,9 @@ class QuotationController extends Controller
 
     public function store(Request $request, PurchaseRequest $purchaseRequest)
     {
+        if ($purchaseRequest->usesAuthorization() && ! $purchaseRequest->canBeSourced()) {
+            return back()->with('error', 'The Executive Director must authorize this request before quotations are recorded.');
+        }
         if ($purchaseRequest->evaluation && ! $purchaseRequest->evaluation->isEditable()) {
             return back()->with('error', 'The evaluation has started: quotations can no longer be added.');
         }

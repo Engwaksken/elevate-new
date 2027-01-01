@@ -3,6 +3,7 @@
 namespace App\Services\Finance;
 
 use App\Models\BudgetLine;
+use App\Models\ConceptNote;
 use App\Models\FinanceRequisition;
 use App\Models\User;
 use App\Services\NotificationDispatcher;
@@ -38,6 +39,13 @@ class RequisitionService
     public function create(array $data, User $requester, bool $submit): FinanceRequisition
     {
         $line = BudgetLine::findOrFail($data['budget_line_id']);
+        if ($data['type'] === 'reimbursement' && app(AuthorizationPolicy::class)->enabled()) {
+            throw ValidationException::withMessages(['type' => 'Claim money you spent under Staff refunds, so the receipts are checked and the Executive Director authorizes it.']);
+        }
+        $note = isset($data['concept_note_id']) ? ConceptNote::find($data['concept_note_id']) : null;
+        if ($note?->usesAuthorization() && ! $note->isAuthorized()) {
+            throw ValidationException::withMessages(['concept_note_id' => "Concept note {$note->reference_number} needs the Executive Director's authorization first."]);
+        }
 
         $requisition = DB::transaction(function () use ($data, $requester, $line) {
             $requisition = FinanceRequisition::create([

@@ -42,7 +42,7 @@ class PurchaseRequestController extends Controller
                 'Items'=>fn($r)=>$r->items->count(),
                 'Estimated Total'=>fn($r)=>number_format((float)$r->estimated_total,2),
                 'Currency'=>'currency',
-                'Status'=>fn($r)=>str_replace('_',' ',(string)$r->status),
+                'Status'=>fn($r)=>$r->statusLabel(),
                 'Justification'=>'justification',
                 'Created'=>'created_at',
             ]);
@@ -75,10 +75,10 @@ class PurchaseRequestController extends Controller
         return back()->with('success','Purchase request created.');
     }
 
-    public function submit(PurchaseRequest $purchaseRequest)
+    public function submit(Request $request, PurchaseRequest $purchaseRequest, PurchaseRequestService $requests)
     {
         abort_unless($purchaseRequest->status==='draft',422,'Only draft requests can be submitted.');
-        $purchaseRequest->update(['status'=>'submitted']);
+        $requests->submit($purchaseRequest,$request->user());
 
         return back()->with('success','Purchase request submitted.');
     }
@@ -94,6 +94,16 @@ class PurchaseRequestController extends Controller
             'decision'=>['required','in:approved,rejected,returned'],
             'comments'=>['nullable','string'],
         ]);
+
+        // Finance and the Executive Director decide on their own page; only the department and procurement steps are here.
+        $authorization=$purchaseRequest->usesAuthorization();
+        if($authorization && in_array($stage['approval_stage'],['finance','final'],true)){
+            return back()->with('error','Finance and the Executive Director decide this request under Authorizations.');
+        }
+        if($authorization && $stage['decision']!=='approved' && blank($stage['comments'] ?? null)){
+            return back()->with('error','Give the reason, so the requester knows what to change.');
+        }
+        $from=$purchaseRequest->status;
 
         $purchaseRequest->approvals()->create([
             'user_id'=>auth()->id(),
@@ -118,6 +128,10 @@ class PurchaseRequestController extends Controller
             if($purchaseRequest->status!=='sourcing'){
                 $purchaseRequest->update(['status'=>$map[$stage['approval_stage']]]);
             }
+        }
+
+        if($authorization){
+            app(\App\Services\Finance\AuthorizationService::class)->departmentReviewed($purchaseRequest,$request->user(),$stage['decision'],$stage['comments'] ?? null,$from);
         }
 
         return back()->with('success','Approval action recorded.');

@@ -7,6 +7,7 @@ use App\Models\BudgetLine;
 use App\Models\ConceptNote;
 use App\Models\User;
 use App\Services\NotificationDispatcher;
+use App\Support\FinanceRoles;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -84,10 +85,15 @@ class ConceptNoteService
         if ($missing->isNotEmpty()) {
             throw ValidationException::withMessages(['sections' => 'Fill in '.$missing->join(' and ').' before submitting.']);
         }
-        $note->update(['status' => 'submitted', 'submitted_at' => now()]);
+        $from = $note->status;
+        $authorization = app(AuthorizationService::class);
+        $note->forceFill($authorization->restarted($note) + ['status' => 'submitted', 'submitted_at' => now()])->save();
+        if ($note->usesAuthorization() && $note->author) {
+            $authorization->submitted($note, $note->author, $from);
+        }
 
         $approvers = User::where('user_type', 'staff')->where('status', 'active')->whereKeyNot($note->author_user_id)
-            ->get()->filter(fn (User $u) => $u->hasPermission('concept_notes.approve'));
+            ->get()->filter(fn (User $u) => $u->hasPermission('concept_notes.approve') && ! ($note->usesAuthorization() && FinanceRoles::isExecutive($u)));
         $this->notifications->notifyMany($approvers, 'concept_note', 'Concept note awaiting approval', "{$note->reference_number}: {$note->title}",
             route('admin.finance.concept-notes.show', $note), ['concept_note_id' => $note->id, 'for_role' => 'Concept note approver']);
     }
@@ -103,6 +109,11 @@ class ConceptNoteService
         if ($decision === 'returned' && blank($notes)) {
             throw ValidationException::withMessages(['review_notes' => 'Say what needs to change.']);
         }
+        if ($note->usesAuthorization()) {
+            $this->departmentReview($note, $reviewer, $decision, $notes);
+
+            return;
+        }
         $note->update(['status' => $decision, 'reviewed_by' => $reviewer->id, 'reviewed_at' => now(), 'review_notes' => $notes]);
 
         if ($note->author) {
@@ -110,6 +121,20 @@ class ConceptNoteService
                 "Concept note {$note->reference_number} ".($decision === 'approved' ? 'approved' : 'returned for changes'), $notes,
                 route('staff.concept-notes.index'), ['concept_note_id' => $note->id]);
         }
+    }
+
+    /** The programme or operations lead's review, before Finance and the Executive Director. It approves nothing by itself. */
+    private function departmentReview(ConceptNote $note, User $reviewer, string $decision, ?string $notes): void
+    {
+        if (FinanceRoles::isExecutive($reviewer)) {
+            throw ValidationException::withMessages(['decision' => 'The department reviews this first. It comes to the Executive Director after Finance.']);
+        }
+        if ((int) $reviewer->id === (int) $note->author_user_id) {
+            throw ValidationException::withMessages(['decision' => 'You cannot review your own concept note.']);
+        }
+        $returned = $decision === 'returned';
+        $note->update(['status' => $returned ? 'returned' : 'reviewed', 'reviewed_by' => $reviewer->id, 'reviewed_at' => now(), 'review_notes' => $notes]);
+        app(AuthorizationService::class)->departmentReviewed($note, $reviewer, $decision, $notes);
     }
 
     /** Requisition lines from the budget table: quantity = days x quantity, unit cost = rate. */

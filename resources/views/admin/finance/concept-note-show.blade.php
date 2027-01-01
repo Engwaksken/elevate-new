@@ -3,7 +3,8 @@
 @section('content')
 @php
     $user = auth()->user();
-    $canDecide = $note->status === 'submitted' && $user->hasPermission('concept_notes.approve') && \App\Support\FinanceAccess::isIndependent($user, $note->author_user_id);
+    $canDecide = $note->status === 'submitted' && $user->hasPermission('concept_notes.approve') && \App\Support\FinanceAccess::isIndependent($user, $note->author_user_id)
+        && ! ($note->usesAuthorization() && (\App\Support\FinanceRoles::isExecutive($user) || (int) $note->author_user_id === (int) $user->id));
     $inBudget = $note->activity_id && \App\Models\BudgetLine::where('activity_id', $note->activity_id)->where('notes', 'like', 'From concept note '.$note->reference_number.'%')->exists();
 @endphp
 <style>
@@ -20,7 +21,7 @@
 </style>
 <div class="admin-page-header">
     <div><span class="admin-eyebrow">@if(\App\Http\Controllers\Admin\Finance\ConceptNoteController::seesAll($user))<a href="{{ route('admin.finance.concept-notes.index') }}">Concept notes</a>@else<a href="{{ route('admin.procurement.dashboard') }}">Procurement dashboard</a>@endif</span><h1>{{ $note->reference_number }}</h1>
-        <p>By {{ $note->author?->name }} · {{ \App\Models\ConceptNote::STATUS_LABELS[$note->status] ?? $note->status }}@if($note->reviewer) · {{ $note->status === 'approved' ? 'approved' : 'reviewed' }} by {{ $note->reviewer->name }}@endif</p></div>
+        <p>By {{ $note->author?->name }} · {{ $note->statusLabel() }}@if($note->reviewer) · {{ $note->status === 'approved' && ! $note->usesAuthorization() ? 'approved' : 'reviewed' }} by {{ $note->reviewer->name }}@endif</p></div>
     <div class="admin-page-actions">
         <x-export-buttons :formats="[]"><a href="{{ route('admin.finance.concept-notes.pdf', $note) }}"><i class="fas fa-file-pdf" aria-hidden="true"></i> Export PDF</a></x-export-buttons>
         @if($note->status === 'approved' && $note->activity_id && ! $inBudget && \App\Support\FinanceAccess::canManage($user) && $note->budgetItems->isNotEmpty())
@@ -34,7 +35,7 @@
 <div class="admin-panel" style="margin-bottom:16px">
     <form method="POST" action="{{ route('admin.finance.concept-notes.decide', $note) }}">@csrf
         <div class="form-group"><label for="cn-notes">Comments (required to return)</label><textarea id="cn-notes" name="review_notes" rows="2"></textarea></div>
-        <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn btn-outline" name="decision" value="returned">Return for changes</button><button class="btn btn-primary" name="decision" value="approved">Approve</button></div>
+        <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn btn-outline" name="decision" value="returned">Return for changes</button><button class="btn btn-primary" name="decision" value="approved">{{ $note->usesAuthorization() ? 'Recommend to Finance' : 'Approve' }}</button></div>
     </form>
 </div>
 @elseif($note->review_notes)
@@ -45,5 +46,8 @@
 <div class="admin-panel" style="margin-bottom:16px"><strong>Requisitions:</strong> @foreach($note->requisitions as $r)<a href="{{ route('admin.finance.requisitions.index', ['search' => $r->requisition_number]) }}">{{ $r->requisition_number }}</a> ({{ \App\Models\FinanceRequisition::STATUS_LABELS[$r->status] ?? $r->status }})@if(! $loop->last), @endif @endforeach</div>
 @endif
 
+@if($note->usesAuthorization() && $note->status !== 'submitted' && ($note->authorizationStage() || $note->isAuthorized()))@include('admin.authorizations.partials.decision', ['record' => $note])@elseif($note->status === 'approved' && ! $note->usesAuthorization())<div class="alert alert-info" role="status">Approved before the Executive Director's authorization was required.</div>@endif
+
 <div class="cn-doc">@include('finance.documents.concept-note-body')</div>
+@if($note->usesAuthorization())<div style="margin-top:16px">@include('admin.authorizations.partials.discussion', ['record' => $note])@include('admin.authorizations.partials.history', ['record' => $note])</div>@endif
 @endsection

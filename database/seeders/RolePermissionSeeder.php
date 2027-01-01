@@ -62,6 +62,13 @@ class RolePermissionSeeder extends Seeder {
         foreach (\App\Support\FundingAccess::ROLE_GRANTS as $slug=>$grants) {
             Role::where('slug',$slug)->first()?->permissions()->syncWithoutDetaching(Permission::whereIn('slug',$grants)->pluck('id'));
         }
+        // Staff attendance (see the 2026_12_31_000032 migration).
+        foreach (\App\Support\AttendanceAccess::PERMISSIONS as $slug=>$name) {
+            Permission::firstOrCreate(['slug'=>$slug],['name'=>$name,'module'=>'attendance']);
+        }
+        foreach (\App\Support\AttendanceAccess::ROLE_GRANTS as $slug=>$grants) {
+            Role::where('slug',$slug)->first()?->permissions()->syncWithoutDetaching(Permission::whereIn('slug',$grants)->pluck('id'));
+        }
         // Office administration registers and stores (see the 2026_12_31_000017 migration).
         Role::whereIn('slug',['executive-director','operations-lead','operations-officer'])->each(fn (Role $role) => $role->permissions()->syncWithoutDetaching(Permission::whereIn('slug',['administration.view','administration.manage'])->pluck('id')));
         // Procurement Admin access (see the 2026_10_07 grant migration).
