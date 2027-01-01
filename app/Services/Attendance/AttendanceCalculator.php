@@ -67,10 +67,12 @@ class AttendanceCalculator
         return [[...$before, $leaving], true];
     }
 
-    /** Minutes worked above the daily hours, or below them as a negative number. Zero when a clock time is missing or no hours are set. */
-    public static function balance(int $worked, int $required): int
+    /** Minutes worked above the daily hours, or below them as a negative number. Zero when a clock time is missing, no hours are set, or the difference is within the minutes HR allows. */
+    public static function balance(int $worked, int $required, int $grace = 0): int
     {
-        return $worked > 0 && $required > 0 ? $worked - $required : 0;
+        $balance = $worked > 0 && $required > 0 ? $worked - $required : 0;
+
+        return $balance < 0 && -$balance <= $grace ? 0 : $balance;
     }
 
     /** @return array totals, outcome and days, ready for a report line */
@@ -120,6 +122,7 @@ class AttendanceCalculator
 
     private function employeeDays(Employee $employee, CarbonImmutable $from, CarbonImmutable $to, Collection $punches, Collection $leave, Collection $adjustments, Collection $assignments, ?string $lastDay, AttendanceSchedule $default, array $holidays): array
     {
+        $default = AttendanceSettings::fallback($default, $employee);
         // One day more on each side, so a night shift takes the clock times that belong to it.
         $windows = [];
         for ($date = $from->subDay(); $date->lte($to->addDay()); $date = $date->addDay()) {
@@ -190,7 +193,8 @@ class AttendanceCalculator
         [$in, $out, $worked, $problem] = $this->pair($times);
         $schedule = $window['schedule'];
         if ($worked > 0) {
-            $worked = max(0, $worked - (int) $schedule->break_minutes);
+            // Lunch comes off the whole day. Somebody who clocked out for lunch has already lost that time.
+            $worked = min($worked, max(0, (int) floor($in->diffInMinutes($out)) - (int) $schedule->break_minutes));
         }
 
         $status = match (true) {
@@ -203,7 +207,7 @@ class AttendanceCalculator
             $window['start']->isFuture() || ($times !== [] && $problem && $window['end']->isFuture()) => 'future',
             $times === [] => 'no_record',
             $problem !== null => 'missing_punch',
-            $worked < (int) $schedule->minimum_minutes => 'short',
+            self::balance($worked, (int) $schedule->minimum_minutes, (int) $schedule->grace_minutes) < 0 || ($schedule->minimum_minutes > 0 && $worked === 0) => 'short',
             default => 'attended',
         };
         if ($problem !== null && $adjustment?->kind !== 'present' && in_array($status, ['missing_punch', 'off', 'holiday'], true)) {

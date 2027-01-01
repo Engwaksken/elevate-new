@@ -22,11 +22,15 @@ class AttendanceSettingsController extends Controller
     public function index(Request $request)
     {
         $this->authorise($request);
+        $search = trim((string) ($request->validate(['search' => ['nullable', 'string', 'max:100']])['search'] ?? ''));
+
+        $employees = Employee::working();
 
         return view('admin.hr.attendance.settings', [
+            'partTime' => $employees->filter(fn ($e) => AttendanceSettings::partTime($e))->whereNotIn('id', AttendanceScheduleAssignment::pluck('employee_id')),
             'settings' => $this->settings, 'default' => $this->settings->defaultSchedule(), 'schedules' => AttendanceSchedule::withCount('assignments')->orderByDesc('is_default')->orderBy('name')->get(),
-            'assignments' => AttendanceScheduleAssignment::with('employee.user:id,name', 'schedule')->orderBy(Employee::nameOf('attendance_schedule_assignments.employee_id'))->orderByDesc('starts_on')->paginate(30),
-            'employees' => Employee::with('user:id,name')->whereHas('user')->where(fn ($q) => $q->whereNull('status')->orWhere('status', '!=', 'exited'))->get()->sortBy('user.name', SORT_NATURAL | SORT_FLAG_CASE),
+            'assignments' => AttendanceScheduleAssignment::with('employee.user:id,name', 'schedule')->when($search, fn ($q) => $q->whereHas('employee', fn ($e) => $e->search($search)))->orderBy(Employee::nameOf('attendance_schedule_assignments.employee_id'))->orderByDesc('starts_on')->paginate(30)->withQueryString(), 'search' => $search,
+            'employees' => $employees,
         ]);
     }
 

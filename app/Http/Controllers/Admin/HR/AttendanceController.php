@@ -34,14 +34,16 @@ class AttendanceController extends Controller
         $user = $request->user();
         abort_unless(AttendanceAccess::opens($user), 403);
         $works = AttendanceAccess::imports($user);
-        $own = fn ($q) => AttendanceAccess::scope($q, $user);
+        $search = $this->search($request);
+        // Only lines this person may see, also when searching.
+        $own = fn ($q) => AttendanceAccess::scope($q, $user)->when($search !== '', fn ($q) => $q->search($search));
         $reports = AttendanceReport::when(! $works, fn ($q) => $q->where('status', 'released'))->when(in_array($request->query('type'), ['weekly', 'monthly'], true), fn ($q) => $q->where('type', $request->query('type')))
-            ->when($request->query('status') !== 'superseded', fn ($q) => $q->where('status', '!=', 'superseded'))
+            ->when($search !== '', fn ($q) => $q->whereHas('lines', $own))->when($request->query('status') !== 'superseded', fn ($q) => $q->where('status', '!=', 'superseded'))
             ->withCount(['lines' => $own, 'lines as met_count' => fn ($q) => $own($q)->where('outcome', 'met'), 'lines as below_count' => fn ($q) => $own($q)->where('outcome', 'below'), 'lines as provisional_count' => fn ($q) => $own($q)->where('outcome', 'provisional')])
             ->orderByDesc('period_start')->orderBy('type')->orderByDesc('version')->paginate(20)->withQueryString();
 
         return view('admin.hr.attendance.index', [
-            'reports' => $reports, 'works' => $works, 'latest' => $works ? AttendanceImport::where('status', '!=', 'discarded')->latest('id')->first() : null,
+            'reports' => $reports, 'search' => $search, 'works' => $works, 'latest' => $works ? AttendanceImport::where('status', '!=', 'discarded')->latest('id')->first() : null,
             'stats' => $works ? [
                 'Reports to verify' => AttendanceReport::where('status', 'draft')->count(), 'Reports to release' => AttendanceReport::where('status', 'verified')->count(),
                 'Corrections to decide' => AttendanceCorrection::where('status', 'pending')->count(), 'Numbers to match' => AttendancePunch::whereNull('employee_id')->distinct()->count('device_user_id'),
@@ -63,7 +65,7 @@ class AttendanceController extends Controller
     {
         $this->authoriseReport($request, $report);
         $base = fn () => AttendanceAccess::scope(AttendanceReportLine::where('attendance_report_id', $report->id), $request->user());
-        $lines = $base()->orderBy('name')->when(trim((string) $request->query('search')), fn ($q, $s) => $q->where(fn ($q) => $q->where('name', 'like', "%{$s}%")->orWhere('employee_number', 'like', "%{$s}%")))
+        $lines = $base()->orderBy('name')->when($this->search($request), fn ($q, $s) => $q->search($s))
             ->when($request->query('department'), fn ($q, $d) => $q->where('department', $d))->when(isset(AttendanceReportLine::OUTCOMES[$request->query('outcome')]), fn ($q) => $q->where('outcome', $request->query('outcome')));
         if ($format = $this->exportFormat($request)) {
             $no = 0;
@@ -136,12 +138,17 @@ class AttendanceController extends Controller
         return back()->with('success', 'The correction was taken back.');
     }
 
+    private function search(Request $request): string
+    {
+        return trim((string) ($request->validate(['search' => ['nullable', 'string', 'max:100']])['search'] ?? ''));
+    }
+
     public function corrections(Request $request)
     {
         $this->authoriseManager($request);
         $status = in_array($request->query('status'), ['accepted', 'declined', 'all'], true) ? $request->query('status') : 'pending';
 
-        return view('admin.hr.attendance.corrections', ['status' => $status, 'corrections' => AttendanceCorrection::with('employee.user:id,name', 'decider:id,name')->when($status !== 'all', fn ($q) => $q->where('status', $status))->orderBy(Employee::nameOf('attendance_corrections.employee_id'))->orderByDesc('date')->orderByDesc('id')->paginate(30)->withQueryString()]);
+        return view('admin.hr.attendance.corrections', ['status' => $status, 'corrections' => AttendanceCorrection::with('employee.user:id,name', 'decider:id,name')->when($status !== 'all', fn ($q) => $q->where('status', $status))->when($this->search($request), fn ($q, $s) => $q->whereHas('employee', fn ($e) => $e->search($s)))->orderBy(Employee::nameOf('attendance_corrections.employee_id'))->orderByDesc('date')->orderByDesc('id')->paginate(30)->withQueryString()]);
     }
 
     public function decide(Request $request, AttendanceCorrection $correction, AttendanceDays $days)

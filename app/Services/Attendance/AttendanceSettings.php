@@ -3,6 +3,7 @@
 namespace App\Services\Attendance;
 
 use App\Models\AttendanceSchedule;
+use App\Models\Employee;
 use App\Services\LeaveSettings;
 use App\Services\SettingsService;
 
@@ -11,8 +12,10 @@ class AttendanceSettings
 {
     public const DEFAULTS = ['target' => '80', 'week_starts' => '1', 'pairing' => 'first_last', 'fieldwork' => 'exclude', 'repeat_minutes' => '2'];
 
-    /** Everybody works eight hours a day, unless HR saves other working hours. */
+    /** Full-time staff work from 08:00 to 17:00: eight hours and an hour for lunch, unless HR saves other working hours. */
     public const DAILY_MINUTES = 480;
+
+    public const LUNCH_MINUTES = 60;
 
     public const PAIRING = ['first_last' => 'First clock-in to last clock-out', 'pairs' => 'Every in and out, one after the other'];
 
@@ -51,12 +54,23 @@ class AttendanceSettings
         return $this->leave->holidayMap();
     }
 
+    public static function partTime(?Employee $employee): bool
+    {
+        return preg_replace('/[^a-z]/', '', strtolower((string) $employee?->employment_type)) === 'parttime';
+    }
+
+    /** What somebody without their own hours follows. Full-time hours do not fit part-time staff, so for them no day is late or too short until HR gives them hours. */
+    public static function fallback(AttendanceSchedule $default, ?Employee $employee): AttendanceSchedule
+    {
+        return self::partTime($employee) ? $default->replicate()->fill(['minimum_minutes' => 0, 'flexible' => true]) : $default;
+    }
+
     /** The pattern for people without their own: the saved default, else 08:00 to 17:00 on the leave module's working days. */
     public function defaultSchedule(): AttendanceSchedule
     {
         return AttendanceSchedule::where('is_default', true)->first() ?? new AttendanceSchedule([
             'name' => 'Office hours', 'days' => array_fill_keys($this->leave->workingWeekdays(), ['start' => '08:00', 'end' => '17:00']),
-            'grace_minutes' => 0, 'break_minutes' => 0, 'minimum_minutes' => self::DAILY_MINUTES, 'flexible' => false, 'is_default' => true,
+            'grace_minutes' => 0, 'break_minutes' => self::LUNCH_MINUTES, 'minimum_minutes' => self::DAILY_MINUTES, 'flexible' => false, 'is_default' => true,
         ]);
     }
 }

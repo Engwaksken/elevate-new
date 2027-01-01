@@ -15,10 +15,12 @@
 @endif
 <div class="admin-panel">
 <form method="GET" class="admin-toolbar" data-auto-filter>
+    @include('admin.hr.attendance._search')
     <select name="type" aria-label="Period"><option value="">Weeks and months</option><option value="weekly" @selected(request('type') === 'weekly')>Weeks</option><option value="monthly" @selected(request('type') === 'monthly')>Months</option></select>
     @if($works)<select name="status" aria-label="Versions"><option value="">Current versions</option><option value="superseded" @selected(request('status') === 'superseded')>With replaced versions</option></select>@endif
     <button class="btn btn-primary btn-sm">Apply</button><a href="{{ route('admin.hr.attendance.index') }}" class="btn btn-outline btn-sm">Reset</a>
 </form>
+@if($search !== '')<p class="form-hint">The numbers count only the staff found by your search.</p>@endif
 <div class="admin-table-wrap"><table class="admin-table">
 <thead><tr><th>Period</th><th>Staff</th><th>Target met</th><th>Below target</th><th>Provisional</th><th>Status</th><th class="table-actions">Action</th></tr></thead>
 <tbody>
@@ -27,10 +29,10 @@
         <td><strong>{{ $report->period() }}</strong><small class="admin-cell-hint">{{ ucfirst($report->type) }}{{ $report->version > 1 ? ', version '.$report->version : '' }}</small></td>
         <td>{{ $report->lines_count }}</td><td>{{ $report->met_count }}</td><td>{{ $report->below_count }}</td><td>{{ $report->provisional_count }}</td>
         <td><span class="status-chip {{ $chip[$report->status] }}">{{ \App\Models\AttendanceReport::STATUS_LABELS[$report->status] }}</span></td>
-        <td class="table-actions">@if($can || $report->status === 'released')<a class="btn btn-outline btn-sm" href="{{ route('admin.hr.attendance.reports.show', $report) }}">Open</a>@endif</td>
+        <td class="table-actions">@if($can || $report->status === 'released')<a class="btn btn-outline btn-sm" href="{{ route('admin.hr.attendance.reports.show', ['report' => $report] + array_filter(['search' => $search])) }}">Open</a>@endif</td>
     </tr>
 @empty
-    <tr><td colspan="7"><div class="admin-empty">No reports yet.{{ $works ? ' Import a clock file, then prepare one.' : '' }}</div></td></tr>
+    <tr><td colspan="7"><div class="admin-empty">{{ $search !== '' ? 'No report with this staff member.' : 'No reports yet.' }}{{ $search === '' && $works ? ' Import a clock file, then prepare one.' : '' }}</div></td></tr>
 @endforelse
 </tbody></table></div>
 <div class="admin-pagination">{{ $reports->links() }}</div>

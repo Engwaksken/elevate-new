@@ -12,6 +12,16 @@ class AttendanceReportLine extends Model
 
     public $timestamps = false;
 
+    /** Name, its words in any order, or staff number. */
+    public function scopeSearch($query, string $text)
+    {
+        return $query->where(fn ($q) => $q->where('employee_number', 'like', "%{$text}%")->orWhere(function ($q) use ($text) {
+            foreach (preg_split('/\s+/u', $text, -1, PREG_SPLIT_NO_EMPTY) as $word) {
+                $q->where('name', 'like', "%{$word}%");
+            }
+        }));
+    }
+
     protected $fillable = ['attendance_report_id', 'employee_id', 'name', 'employee_number', 'department', 'scheduled_days', 'attended_days', 'absent_days', 'approved_days', 'unresolved_days', 'late_days', 'early_days', 'missing_punches', 'worked_minutes', 'outcome', 'days'];
 
     protected $casts = ['days' => 'array'];

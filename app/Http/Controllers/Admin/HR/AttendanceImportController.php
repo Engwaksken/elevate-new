@@ -167,21 +167,21 @@ class AttendanceImportController extends Controller
         $months = (int) ($request->validate(['months' => ['nullable', 'in:1,3']])['months'] ?? 1);
         $from = $month->subMonths($months - 1);
         $period = ($months > 1 ? $from->format('F Y').' to ' : '').$month->format('F Y');
-        $data = $weeks->between($from, $month->endOfMonth());
+        $data = $weeks->between($from, $month->endOfMonth(), null, $search = $this->search($request));
         $summary = $weeks->summary($data);
         if ($format = $this->exportFormat($request)) {
             $clock = fn (int $m) => sprintf('%d:%02d', intdiv($m, 60), $m % 60);
 
             return $this->exportTable($format, 'Attendance summary '.$period, $summary['people']->map(fn ($p, $i) => $p + ['no' => $i + 1])->values(), ['No.' => 'no', 'Name' => 'name', 'Days attended' => 'attended', 'Days under daily hours' => 'short', 'Missing a clock time' => fn ($p) => $p['parts']['missing'], 'Days absent' => fn ($p) => $p['parts']['absent'], 'Days on leave' => fn ($p) => $p['parts']['leave'],
-                'Days counted' => 'counted', 'Attendance' => fn ($p) => $p['percent'] === null ? '' : $p['percent'].'%', 'Hours' => fn ($p) => $clock($p['minutes']), 'Extra hours' => fn ($p) => $clock($p['extra'])], ['Period' => $period]);
+                'Days counted' => 'counted', 'Attendance' => fn ($p) => $p['percent'] === null ? '' : $p['percent'].'%', 'Hours' => fn ($p) => $clock($p['minutes']), 'Extra hours' => fn ($p) => $clock($p['extra'])], ['Period' => $period] + array_filter(['Search' => $search]));
         }
 
-        return view('admin.hr.attendance.summary', ['weeks' => $data['weeks'], 'all' => $data['all'], 'total' => $data['total'], 'summary' => $summary, 'month' => $month, 'months' => $months, 'period' => $period, 'daily' => app(AttendanceSettings::class)->defaultSchedule()->minimum_minutes, 'target' => app(AttendanceSettings::class)->targetHundredths() / 100]);
+        return view('admin.hr.attendance.summary', ['weeks' => $data['weeks'], 'all' => $data['all'], 'total' => $data['total'], 'summary' => $summary, 'search' => $search, 'month' => $month, 'months' => $months, 'period' => $period, 'daily' => app(AttendanceSettings::class)->defaultSchedule()->minimum_minutes, 'target' => app(AttendanceSettings::class)->targetHundredths() / 100]);
     }
 
     private function weeks(Request $request, CarbonImmutable $from, CarbonImmutable $to, ?AttendanceImport $import = null, ?array $numbers = null)
     {
-        $data = app(AttendanceWeeks::class)->between($from, $to, $numbers);
+        $data = app(AttendanceWeeks::class)->between($from, $to, $numbers, $search = $this->search($request));
         if ($format = $this->exportFormat($request)) {
             $lines = $data['people']->flatMap(fn ($p, $i) => collect($p['weeks'])->map(fn ($f, $key) => $f + ['no' => $i + 1, 'name' => $p['name'], 'week' => $data['weeks'][$key]['label']])->values());
             $day = fn (int $n) => function ($f) use ($n) {
@@ -191,10 +191,10 @@ class AttendanceImportController extends Controller
             };
 
             return $this->exportTable($format, 'Weekly attendance '.($import?->file_name ?? $from->format('F Y')), $lines, ['No.' => 'no', 'Name' => 'name', 'Week' => 'week', 'Mon' => $day(0), 'Tue' => $day(1), 'Wed' => $day(2), 'Thu' => $day(3), 'Fri' => $day(4),
-                'Days attended' => 'attended', 'Days counted' => 'counted', 'Attendance' => fn ($f) => $f['percent'] === null ? '' : $f['percent'].'%', 'Hours' => fn ($f) => sprintf('%d:%02d', intdiv($f['minutes'], 60), $f['minutes'] % 60), 'Days under daily hours' => 'short', 'Extra hours' => fn ($f) => sprintf('%d:%02d', intdiv($f['extra'], 60), $f['extra'] % 60)]);
+                'Days attended' => 'attended', 'Days counted' => 'counted', 'Days on leave' => 'leave', 'Attendance' => fn ($f) => $f['percent'] === null ? '' : $f['percent'].'%', 'Hours' => fn ($f) => sprintf('%d:%02d', intdiv($f['minutes'], 60), $f['minutes'] % 60), 'Days under daily hours' => 'short', 'Extra hours' => fn ($f) => sprintf('%d:%02d', intdiv($f['extra'], 60), $f['extra'] % 60)], array_filter(['Search' => $search]));
         }
 
-        return view('admin.hr.attendance.weekly', $data + ['import' => $import, 'month' => $from, 'manages' => AttendanceAccess::manages($request->user()), 'daily' => app(AttendanceSettings::class)->defaultSchedule()->minimum_minutes, 'target' => number_format(app(AttendanceSettings::class)->targetHundredths() / 100, 2, '.', '')]);
+        return view('admin.hr.attendance.weekly', $data + ['search' => $search, 'import' => $import, 'month' => $from, 'manages' => AttendanceAccess::manages($request->user()), 'daily' => app(AttendanceSettings::class)->defaultSchedule()->minimum_minutes, 'target' => number_format(app(AttendanceSettings::class)->targetHundredths() / 100, 2, '.', '')]);
     }
 
     public function destroy(Request $request, AttendanceImport $import)
@@ -301,6 +301,11 @@ class AttendanceImportController extends Controller
         $times = $removal->everything();
 
         return redirect()->route('admin.hr.attendance.imports')->with('success', 'All uploaded attendance was deleted: '.number_format($times).' clock time(s).');
+    }
+
+    private function search(Request $request): string
+    {
+        return trim((string) ($request->validate(['search' => ['nullable', 'string', 'max:100']])['search'] ?? ''));
     }
 
     private function authorise(Request $request): void

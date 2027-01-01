@@ -4,7 +4,9 @@
 <div class="admin-page-header"><div><span class="admin-eyebrow">Staff Attendance</span><h1>Corrections</h1><p>What staff asked to have corrected.</p></div></div>
 @include('admin.hr.attendance._nav')
 <div class="admin-panel">
-<form method="GET" class="admin-toolbar" data-auto-filter><select name="status" aria-label="Status">@foreach(['pending' => 'To decide', 'accepted' => 'Accepted', 'declined' => 'Declined', 'all' => 'All'] as $k => $label)<option value="{{ $k }}" @selected($status === $k)>{{ $label }}</option>@endforeach</select><button class="btn btn-primary btn-sm">Apply</button></form>
+<form method="GET" class="admin-toolbar" data-auto-filter>
+@include('admin.hr.attendance._search')
+<select name="status" aria-label="Status">@foreach(['pending' => 'To decide', 'accepted' => 'Accepted', 'declined' => 'Declined', 'all' => 'All'] as $k => $label)<option value="{{ $k }}" @selected($status === $k)>{{ $label }}</option>@endforeach</select><button class="btn btn-primary btn-sm">Apply</button><a href="{{ route('admin.hr.attendance.corrections') }}" class="btn btn-outline btn-sm">Reset</a></form>
 <div class="admin-table-wrap"><table class="admin-table"><thead><tr><th class="row-no">No.</th><th>Staff member</th><th>Day</th><th>Asked for</th><th>Reason</th><th>Status</th><th class="table-actions">Action</th></tr></thead><tbody>
 @forelse($corrections as $c)<tr>
     <td>{{ $corrections->firstItem() + $loop->index }}</td><td><a href="{{ route('admin.hr.attendance.person', ['employee' => $c->employee_id, 'month' => $c->date->format('Y-m')]) }}">{{ $c->employee?->user?->name }}</a></td><td>{{ $c->date->format('D d M Y') }}</td>
