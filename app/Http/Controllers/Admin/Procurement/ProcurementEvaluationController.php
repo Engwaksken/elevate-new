@@ -7,6 +7,7 @@ use App\Models\ProcurementEvaluation;
 use App\Models\ProcurementEvaluator;
 use App\Models\PurchaseRequest;
 use App\Services\AuditService;
+use App\Services\Finance\AuthorizationService;
 use App\Services\NotificationDispatcher;
 use App\Services\Procurement\EvaluationReport;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -156,6 +157,10 @@ class ProcurementEvaluationController extends Controller
             'quotation_id' => ['required', Rule::exists('quotations', 'id')->where('purchase_request_id', $purchaseRequest->id)],
             'award_justification' => ['required', 'string', 'max:5000'],
         ]);
+        $quotation = $purchaseRequest->quotations()->findOrFail($data['quotation_id']);
+        if ($refusal = $purchaseRequest->commitmentRefusal($quotation->total_amount, $quotation->currency)) {
+            return back()->with('error', $refusal);
+        }
 
         // A contract names the supplier: a signed one fixes the award, an unsigned one goes when the award moves.
         $contract = $purchaseRequest->contract;
@@ -191,6 +196,22 @@ class ProcurementEvaluationController extends Controller
 
         return back()->with('success', 'Contract awarded. You can now prepare the contract document and raise the purchase order.'
             .($moved ? " Contract {$contract->contract_number} was withdrawn".($contract->sent_at ? ': tell the first supplier not to sign it.' : '.') : ''));
+    }
+
+    /** The price is above what the Executive Director authorized: ask again for the higher amount. */
+    public function renewAuthorization(Request $request, PurchaseRequest $purchaseRequest, AuthorizationService $authorization)
+    {
+        $data = $request->validate([
+            'quotation_id' => ['required', Rule::exists('quotations', 'id')->where('purchase_request_id', $purchaseRequest->id)],
+            'reason' => ['required', 'string', 'max:2000'],
+        ]);
+        $quotation = $purchaseRequest->quotations()->findOrFail($data['quotation_id']);
+        if ($quotation->currency !== $purchaseRequest->authorized_currency) {
+            return back()->with('error', 'The quotation is in another currency. Raise a new purchase request in that currency.');
+        }
+        $authorization->renew($purchaseRequest, $request->user(), (string) $quotation->total_amount, $data['reason']);
+
+        return back()->with('success', 'Sent to the Accountant, the Head of Finance and the Executive Director with the new amount.');
     }
 
     /** Full procurement process report: request to payment. */

@@ -50,7 +50,7 @@ class PurchaseOrderController extends Controller
             'orders'=>$query->paginate($perPage)->withQueryString(),
             'requests'=>PurchaseRequest::with(['items','evaluation.awardedQuotation.supplier'])
                 ->whereIn('status',['approved','procurement_review','sourcing'])
-                ->latest()->get(),
+                ->latest()->get()->filter(fn($r)=>$r->canBeSourced())->values(),
             'suppliers'=>Supplier::prequalified()->orderBy('name')->get(),
             'canSend'=>$request->user()->hasPermission('procurement.approve'),
             'stats'=>[
@@ -87,7 +87,22 @@ class PurchaseOrderController extends Controller
             return back()->with('error','The purchase order must go to the awarded supplier.');
         }
 
+        if($pr->usesAuthorization()){
+            if($pr->purchaseOrders()->where('status','!=','cancelled')->exists()){
+                return back()->with('error','This request already has a purchase order.');
+            }
+            if(! $pr->canBeSourced()){
+                return back()->with('error',"{$pr->request_number} needs the Executive Director's authorization first.");
+            }
+            if($refusal=$pr->commitmentRefusal($awarded ? $awarded->total_amount : $pr->estimated_total,$data['currency'])){
+                return back()->with('error',$refusal);
+            }
+        }
+
         $order=DB::transaction(function() use($data,$pr,$numbers,$awarded){
+            if($pr->usesAuthorization() && PurchaseRequest::lockForUpdate()->findOrFail($pr->id)->purchaseOrders()->where('status','!=','cancelled')->exists()){
+                throw \Illuminate\Validation\ValidationException::withMessages(['purchase_request_id'=>'This request already has a purchase order.']);
+            }
             $po=PurchaseOrder::create([
                 ...$data,
                 'po_number'=>$numbers->next(),

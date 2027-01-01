@@ -23,6 +23,9 @@ class ProcurementContractController extends Controller
         if ($evaluation?->status !== 'awarded') {
             return back()->with('error', 'Award the contract before preparing the document.');
         }
+        if ($refusal = $purchaseRequest->commitmentRefusal($evaluation->awardedQuotation?->total_amount, $evaluation->awardedQuotation?->currency)) {
+            return back()->with('error', $refusal);
+        }
         $contract = $purchaseRequest->contract;
         if ($contract?->isSigned()) {
             return back()->with('error', 'A signed contract cannot be changed.');
@@ -59,6 +62,9 @@ class ProcurementContractController extends Controller
         if ($contract->isSigned()) {
             return back()->with('error', 'This contract is already signed.');
         }
+        if ($refusal = $this->refusal($contract)) {
+            return back()->with('error', $refusal);
+        }
         $email = $request->validate(['supplier_email' => ['required', 'email', 'max:190']])['supplier_email'];
         $supplier = $contract->quotation->supplier;
 
@@ -83,6 +89,9 @@ class ProcurementContractController extends Controller
         if ($contract->isSigned()) {
             return back()->with('error', 'The signed copy is already on file.');
         }
+        if ($refusal = $this->refusal($contract)) {
+            return back()->with('error', $refusal);
+        }
         $data = $request->validate([
             'signed_on' => ['required', 'date', 'before_or_equal:today'],
             'signed_document' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:10240'],
@@ -98,6 +107,11 @@ class ProcurementContractController extends Controller
         abort_unless($contract->isSigned() && Storage::disk('local')->exists($contract->signed_document_path), 404);
 
         return Storage::disk('local')->download($contract->signed_document_path, "Signed-{$contract->contract_number}.".pathinfo($contract->signed_document_path, PATHINFO_EXTENSION));
+    }
+
+    private function refusal(ProcurementContract $contract): ?string
+    {
+        return $contract->purchaseRequest->commitmentRefusal($contract->quotation?->total_amount, $contract->quotation?->currency);
     }
 
     private function document(ProcurementContract $contract)

@@ -17,7 +17,8 @@
     $requestBlock = match (true) {
         (bool) $po => 'The purchase order has already been raised.',
         ! $editable => 'The evaluation has started, so no more quotations can be requested.',
-        ! in_array($purchaseRequest->status, \App\Models\PurchaseRequest::SOURCING_STATUSES, true) => 'This purchase request is not approved yet. Approve it under Purchase requests, then ask suppliers to quote.',
+        $purchaseRequest->usesAuthorization() && ! $purchaseRequest->canBeSourced() => 'The Executive Director has to authorize this request before suppliers are asked to quote.',
+        ! $purchaseRequest->canBeSourced() => 'This purchase request is not approved yet. Approve it under Purchase requests, then ask suppliers to quote.',
         default => null,
     };
     $toAsk = $suppliers->whereNotIn('id', $purchaseRequest->quotations->pluck('supplier_id'));
@@ -55,7 +56,7 @@
 
 <div class="admin-page-header">
     <div><span class="admin-eyebrow">Procurement · Sourcing &amp; evaluation</span><h1>{{ $purchaseRequest->request_number }}</h1>
-        <p>{{ \Illuminate\Support\Str::limit($purchaseRequest->justification ?: 'No justification given.', 160) }} · Estimate {{ $purchaseRequest->currency }} {{ number_format((float) $purchaseRequest->estimated_total, 2) }} · <span class="status-chip {{ $purchaseRequest->status }}">{{ ucfirst(str_replace('_', ' ', $purchaseRequest->status)) }}</span></p></div>
+        <p>{{ \Illuminate\Support\Str::limit($purchaseRequest->justification ?: 'No justification given.', 160) }} · Estimate {{ $purchaseRequest->currency }} {{ number_format((float) $purchaseRequest->estimated_total, 2) }} · <span class="status-chip {{ $purchaseRequest->status }}">{{ $purchaseRequest->statusLabel() }}</span>@if($purchaseRequest->usesAuthorization()) · <a href="{{ route('admin.authorizations.purchase', $purchaseRequest) }}">Approvals</a>@endif</p></div>
     <div class="admin-page-actions">
         <a href="{{ route('admin.procurement.report', $purchaseRequest) }}" class="btn btn-outline"><i class="fas fa-file-lines" aria-hidden="true"></i> Process report</a>
         <x-export-buttons :formats="[]"><a href="{{ route('admin.procurement.report', [$purchaseRequest, 'format' => 'pdf']) }}"><i class="fas fa-file-pdf" aria-hidden="true"></i> Export report (PDF)</a></x-export-buttons>
@@ -235,6 +236,16 @@
             <div class="form-group full"><label for="award-why">Justification *</label><textarea id="award-why" name="award_justification" rows="2" required placeholder="Why this supplier, especially if it is not the top-ranked one.">{{ old('award_justification', $evaluation?->award_justification) }}</textarea></div>
         </div>
         <button class="btn btn-primary btn-sm"><i class="fas fa-award" aria-hidden="true"></i> {{ $awarded ? 'Change award' : 'Award contract' }}</button>
+    </form>
+    @endif
+    @php $tooHigh = $purchaseRequest->usesAuthorization() && ! $po && $purchaseRequest->canBeSourced() ? $purchaseRequest->quotations->filter(fn ($q) => $purchaseRequest->commitmentRefusal($q->total_amount, $q->currency) !== null && $q->currency === $purchaseRequest->authorized_currency) : collect(); @endphp
+    @if($tooHigh->isNotEmpty() && ($canCreate || $canApprove))
+    <form method="POST" action="{{ route('admin.procurement.evaluations.renew', $purchaseRequest) }}" style="margin-top:14px">@csrf
+        <h3 style="font-size:.95rem">Above the authorized amount</h3>
+        <p class="form-hint">The Executive Director authorized {{ \App\Support\Money::show($purchaseRequest->authorized_amount, $purchaseRequest->authorized_currency) }}. To choose one of these quotations, ask for a new authorization. Sourcing stops until it is given.</p>
+        <div class="modal-grid"><div class="form-group"><label for="renew-q">Quotation *</label><select id="renew-q" name="quotation_id" required>@foreach($tooHigh as $q)<option value="{{ $q->id }}">{{ $q->supplier?->name }} - {{ $money($q) }}</option>@endforeach</select></div>
+        <div class="form-group full"><label for="renew-why">Why is the higher price needed? *</label><textarea id="renew-why" name="reason" rows="2" required maxlength="2000"></textarea></div></div>
+        <button class="btn btn-outline btn-sm">Request new authorization</button>
     </form>
     @endif
     @if($awarded)@include('admin.procurement.partials.contract-panel')@endif

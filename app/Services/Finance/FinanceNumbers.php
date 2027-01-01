@@ -37,6 +37,11 @@ class FinanceNumbers
         return $this->next('procurement_contracts', 'contract_number', 'CON');
     }
 
+    public function refund(): string
+    {
+        return $this->next('staff_refunds', 'reference', 'RF');
+    }
+
     private function next(string $table, string $column, string $prefix): string
     {
         $stem = $prefix.'-'.now()->format('Y').'-';

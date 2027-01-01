@@ -29,10 +29,11 @@
 <td>{{ optional($pr->required_date)->format('d M Y') ?: '-' }}</td>
 <td>{{ $pr->items->count() }}</td>
 <td>{{ $pr->currency ?: 'UGX' }} {{ number_format((float)$pr->estimated_total,2) }}</td>
-<td><span class="status-chip {{ $pr->status }}">{{ ucfirst(str_replace('_',' ',$pr->status)) }}</span>@if($pr->evaluation)<small class="admin-cell-hint">Evaluation {{ $pr->evaluation->status }}</small>@endif</td>
+<td><span class="status-chip {{ $pr->status }}">{{ $pr->statusLabel() }}</span>@if($pr->evaluation)<small class="admin-cell-hint">Evaluation {{ $pr->evaluation->status }}</small>@endif</td>
 <td class="table-actions"><div class="action-group">
 @if($pr->status==='draft' && auth()->user()->hasPermission('procurement.create'))<button type="button" class="btn-icon" title="Submit" data-modal-open="submitPR{{ $pr->id }}"><i class="fas fa-paper-plane"></i></button>@endif
 @if($pr->canBeDecidedBy(auth()->user()))<button type="button" class="btn-icon" title="Approval action" data-modal-open="approvePR{{ $pr->id }}"><i class="fas fa-check-double"></i></button>@endif
+@if($pr->usesAuthorization() && $pr->status!=='draft')<a class="btn btn-outline btn-sm" href="{{ route('admin.authorizations.purchase',$pr) }}">Approvals</a>@endif
 @if(auth()->user()->hasPermission('procurement.view'))<a class="btn btn-outline btn-sm" href="{{ route('admin.procurement.quotations.index',$pr) }}"><i class="fas fa-scale-balanced" aria-hidden="true"></i> Sourcing &amp; evaluation</a><a class="btn-icon" title="Process report" aria-label="Process report for {{ $pr->request_number }}" href="{{ route('admin.procurement.report',$pr) }}"><i class="fas fa-file-lines" aria-hidden="true"></i></a>@endif
 </div></td>
 </tr>
@@ -102,7 +103,7 @@
 <div class="eh-modal-header"><div><h2>Approval Action</h2><p>{{ $pr->request_number }}</p></div><button type="button" class="eh-modal-close" data-modal-close><i class="fas fa-xmark"></i></button></div>
 <form method="POST" action="{{ route('admin.procurement.requests.approve',$pr) }}">@csrf
 <div class="eh-modal-body"><div class="modal-grid">
-<div class="form-group"><label>Approval Stage *</label><select name="approval_stage">@foreach(['manager','finance','procurement','final'] as $x)<option value="{{ $x }}" @selected($x==='final' && auth()->user()->isSuperAdmin())>{{ $x==='final' ? 'Final (approves the whole request)' : ucfirst($x) }}</option>@endforeach</select></div>
+<div class="form-group"><label>Approval Stage *</label><select name="approval_stage">@foreach($pr->usesAuthorization() ? ['manager','procurement'] : ['manager','finance','procurement','final'] as $x)<option value="{{ $x }}" @selected($x==='final' && auth()->user()->isSuperAdmin())>{{ $x==='final' ? 'Final (approves the whole request)' : ucfirst($x) }}</option>@endforeach</select></div>
 <div class="form-group"><label>Decision *</label><select name="decision"><option value="approved">Approve</option><option value="returned">Return</option><option value="rejected">Reject</option></select></div>
 <div class="form-group full"><label>Comments</label><textarea name="comments"></textarea></div>
 </div></div><div class="eh-modal-footer"><button type="button" class="btn btn-outline" data-modal-close>Cancel</button><button class="btn btn-primary">Record Decision</button></div>

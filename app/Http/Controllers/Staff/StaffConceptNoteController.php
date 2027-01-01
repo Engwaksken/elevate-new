@@ -20,7 +20,7 @@ class StaffConceptNoteController extends Controller
     public function index(Request $request)
     {
         return view('staff.concept-notes.index', [
-            'notes' => ConceptNote::where('author_user_id', $request->user()->id)->with('activity:id,title,activity_code', 'reviewer:id,name', 'requisitions:id,concept_note_id,requisition_number,status')
+            'notes' => ConceptNote::where('author_user_id', $request->user()->id)->with('activity:id,title,activity_code', 'reviewer:id,name', 'approvalActions', 'requisitions:id,concept_note_id,requisition_number,status')
                 ->latest()->paginate(15),
         ]);
     }

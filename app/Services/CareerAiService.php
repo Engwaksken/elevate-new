@@ -10,7 +10,7 @@ class CareerAiService {
     /**
      * @param  array<int,array{role:string,content:string}>  $history  earlier user/assistant turns, oldest first
      */
-    public function generate(string $feature,string $system,string $user,?int $userId=null,array $history=[]):array {
+    public function generate(string $feature,string $system,string|array $user,?int $userId=null,array $history=[]):array {
         $history=$this->normaliseHistory($history);
         $cfg=AiIntegration::activeSystem();
         if(!$cfg || !$cfg->apiKey() || !$cfg->model) throw new \RuntimeException('AI_UNAVAILABLE');
@@ -43,6 +43,27 @@ class CareerAiService {
                 'metadata'=>['error'=>mb_substr($this->errorMessage($e,$cfg,$provider??[]),0,500)]]);
             throw new \RuntimeException('AI_UNAVAILABLE');
         }
+    }
+
+    /**
+     * Ask about one PDF or image. The file goes only to the active provider; nothing about its
+     * content is written to the usage log.
+     */
+    public function readFile(string $feature, string $system, string $question, string $contents, string $mime): array
+    {
+        $cfg = AiIntegration::activeSystem();
+        if (! $cfg || ! $cfg->supportsFiles()) throw new \RuntimeException('AI_UNAVAILABLE');
+        $data = base64_encode($contents);
+        $pdf = $mime === 'application/pdf';
+        $parts = match (AiProviderRegistry::resolve(strtolower($cfg->provider))['api']) {
+            'gemini' => [['inline_data' => ['mime_type' => $mime, 'data' => $data]], ['text' => $question]],
+            'anthropic' => [['type' => $pdf ? 'document' : 'image', 'source' => ['type' => 'base64', 'media_type' => $mime, 'data' => $data]], ['type' => 'text', 'text' => $question]],
+            default => [$pdf
+                ? ['type' => 'file', 'file' => ['filename' => 'receipt.pdf', 'file_data' => "data:{$mime};base64,{$data}"]]
+                : ['type' => 'image_url', 'image_url' => ['url' => "data:{$mime};base64,{$data}"]], ['type' => 'text', 'text' => $question]],
+        };
+
+        return $this->generate($feature, $system, $parts);
     }
 
     /**
@@ -190,7 +211,7 @@ class CareerAiService {
         return $turns;
     }
 
-    private function openAi(AiIntegration $c,array $provider,string $system,string $user,array $history=[]):array {
+    private function openAi(AiIntegration $c,array $provider,string $system,string|array $user,array $history=[]):array {
         $endpoint=$this->endpointFor($c,$provider);
         $payload=[
             'model'=>$c->model,
@@ -205,7 +226,7 @@ class CareerAiService {
         return $this->requireText(['text'=>(string)data_get($r,'choices.0.message.content',''),'input_tokens'=>(int)data_get($r,'usage.prompt_tokens',0),'output_tokens'=>(int)data_get($r,'usage.completion_tokens',0)], data_get($r,'choices.0.finish_reason'));
     }
 
-    private function anthropic(AiIntegration $c,array $provider,string $system,string $user,array $history=[]):array {
+    private function anthropic(AiIntegration $c,array $provider,string $system,string|array $user,array $history=[]):array {
         $endpoint=$this->endpointFor($c,$provider);
         // Current Claude models reject sampling parameters such as temperature (HTTP 400).
         $sendTemperature=isset($c->settings['temperature']) && !str_starts_with(strtolower((string)$c->model),'claude-');
@@ -223,13 +244,13 @@ class CareerAiService {
         return $this->requireText(['text'=>$text,'input_tokens'=>(int)data_get($r,'usage.input_tokens',0),'output_tokens'=>(int)data_get($r,'usage.output_tokens',0)], data_get($r,'stop_reason'));
     }
 
-    private function gemini(AiIntegration $c,array $provider,string $system,string $user,array $history=[]):array {
+    private function gemini(AiIntegration $c,array $provider,string $system,string|array $user,array $history=[]):array {
         $endpoint=$this->endpointFor($c,$provider);
         $r=$this->http()->withHeaders(['x-goog-api-key' => $c->apiKey()])->post($endpoint,[
             'system_instruction'=>['parts'=>[['text'=>$system]]],
             'contents'=>[
                 ...array_map(fn($t)=>['role'=>$t['role']==='assistant'?'model':'user','parts'=>[['text'=>$t['content']]]],$history),
-                ['role'=>'user','parts'=>[['text'=>$user]]],
+                ['role'=>'user','parts'=>is_array($user)?$user:[['text'=>$user]]],
             ],
         ])->throw()->json();
         if ($block = data_get($r,'promptFeedback.blockReason')) {

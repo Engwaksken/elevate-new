@@ -88,6 +88,9 @@ class PaymentVoucherController extends Controller
             if ($po->vouchers()->where('status', '!=', 'cancelled')->exists()) {
                 throw ValidationException::withMessages(['purchase_order_id' => 'This purchase order already has a voucher.']);
             }
+            if ($refusal = $po->purchaseRequest?->commitmentRefusal($po->total_amount, $po->currency)) {
+                throw ValidationException::withMessages(['purchase_order_id' => $refusal]);
+            }
             $voucher += [
                 'payee_type' => 'supplier', 'supplier_id' => $po->supplier_id, 'payee_name' => $po->supplier?->name, 'purchase_order_id' => $po->id,
                 'activity_id' => $po->purchaseRequest?->activity_id, 'budget_line_id' => $po->purchaseRequest?->budget_line_id,
@@ -129,6 +132,9 @@ class PaymentVoucherController extends Controller
         if ($voucher->payroll_run_id && ! FinanceAccess::isIndependent($request->user(), $voucher->payrollRun()->value('prepared_by'))) {
             return back()->with('error', 'The person who prepared a payroll cannot approve its voucher.');
         }
+        if ($refusal = $this->notAuthorized($voucher)) {
+            return back()->with('error', $refusal);
+        }
         $old = $voucher->toArray();
         $voucher->update(['status' => 'approved', 'approved_by' => $request->user()->id, 'approved_at' => now()]);
         $audit->log('payment_vouchers', 'approved', $voucher, $old, $voucher->fresh()->toArray());
@@ -143,6 +149,9 @@ class PaymentVoucherController extends Controller
     public function pay(Request $request, PaymentVoucher $voucher, AuditService $audit, SupplierPaymentService $payments)
     {
         abort_unless($voucher->status === 'approved', 422, 'Only approved vouchers can be marked paid.');
+        if ($refusal = $this->notAuthorized($voucher)) {
+            return back()->with('error', $refusal);
+        }
         $data = $request->validate(['payment_reference' => ['required', 'string', 'max:190'], 'paid_on' => ['nullable', 'date'], 'paid_from_account' => ['nullable', 'string', 'max:120'],
             'proof' => [$voucher->isSupplierPayment() ? 'required' : 'nullable', 'array', 'max:'.PaymentVoucher::MAX_FILES], 'proof.*' => PaymentVoucher::FILE_RULES,
             'supplier_email' => ['nullable', 'email', 'max:190'],
@@ -202,6 +211,12 @@ class PaymentVoucherController extends Controller
         app(PayrollService::class)->voucherCancelled($voucher, $data['reason']);
 
         return back()->with('success', "Voucher {$voucher->voucher_number} cancelled.");
+    }
+
+    /** An order from a request that needs the Executive Director is only paid while that authorization stands. */
+    private function notAuthorized(PaymentVoucher $voucher): ?string
+    {
+        return $voucher->purchaseOrder?->purchaseRequest?->commitmentRefusal($voucher->amount, $voucher->currency);
     }
 
     /** Printable voucher with signature blocks. */

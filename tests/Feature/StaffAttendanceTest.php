@@ -1,0 +1,541 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Mail\SystemMail;
+use App\Models\AttendanceAdjustment;
+use App\Models\AttendanceAdvisory;
+use App\Models\AttendanceCorrection;
+use App\Models\AttendanceIdentity;
+use App\Models\AttendanceImport;
+use App\Models\AttendancePunch;
+use App\Models\AttendanceReport;
+use App\Models\AttendanceSchedule;
+use App\Models\AttendanceScheduleAssignment;
+use App\Models\Employee;
+use App\Models\LeaveRequest;
+use App\Models\LeaveType;
+use App\Models\Role;
+use App\Models\StaffExit;
+use App\Models\User;
+use App\Services\Attendance\AdvisoryService;
+use App\Services\Attendance\AttendanceCalculator;
+use App\Services\Attendance\AttendanceImporter;
+use App\Services\Attendance\AttendanceReports;
+use App\Services\Attendance\AttendanceSettings;
+use App\Services\LeaveSettings;
+use Carbon\CarbonImmutable;
+use Database\Seeders\RolePermissionSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Storage;
+use Tests\TestCase;
+
+/** Attendance from the clock file to the message. June 2026: Monday 1 June to Sunday 7 June is the week used. */
+class StaffAttendanceTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private User $hr;
+    private User $it;
+    private Employee $ann;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Storage::fake('local');
+        Mail::fake();
+        $this->travelTo('2026-07-15 10:00:00');
+        $this->seed(RolePermissionSeeder::class);
+        [$this->hr, $this->it] = [$this->person('hr'), $this->person('it-lead')];
+        $this->ann = $this->employee('Ann Example', '1001');
+    }
+
+    private function person(?string $role = null, array $attributes = []): User
+    {
+        $user = User::factory()->create($attributes + ['user_type' => 'staff', 'status' => 'active']);
+        if ($role) {
+            $user->roles()->attach(Role::where('slug', $role)->firstOrFail());
+        }
+
+        return $user;
+    }
+
+    private function employee(string $name, ?string $number = null, array $attributes = []): Employee
+    {
+        $employee = Employee::create($attributes + ['user_id' => $this->person(null, ['name' => $name])->id, 'employee_number' => 'E'.fake()->unique()->numberBetween(100, 99999), 'status' => 'active', 'start_date' => '2025-01-01']);
+        if ($number) {
+            AttendanceIdentity::create(['device_user_id' => $number, 'employee_id' => $employee->id]);
+        }
+
+        return $employee;
+    }
+
+    private function csv(array $rows, string $header = 'Person ID,Name,Date Time,Event'): string
+    {
+        return $header."\n".implode("\n", $rows)."\n";
+    }
+
+    /** Clock in and out for each day given. */
+    private function rows(string $number, array $dates, string $in = '08:00', string $out = '17:00'): array
+    {
+        return array_merge(...array_map(fn ($d) => ["$number,Someone,$d $in:00,In", "$number,Someone,$d $out:00,Out"], $dates));
+    }
+
+    private function dates(string $from, int $days): array
+    {
+        return array_map(fn ($i) => CarbonImmutable::parse($from)->addDays($i)->toDateString(), range(0, $days - 1));
+    }
+
+    private function upload(string $content, string $name = 'clock.csv'): AttendanceImport
+    {
+        $this->actingAs($this->it)->post(route('admin.hr.attendance.imports.store'), ['file' => UploadedFile::fake()->createWithContent($name, $content)])->assertSessionHasNoErrors();
+
+        return AttendanceImport::latest('id')->first();
+    }
+
+    private function preview(string $content, array $mapping = ['device_user_id' => 0, 'person_name' => 1, 'datetime' => 2, 'event' => 3], string $format = 'Y-m-d'): AttendanceImport
+    {
+        $import = $this->upload($content);
+        $this->post(route('admin.hr.attendance.imports.preview', $import), ['mapping' => $mapping, 'date_format' => $format, 'timezone' => config('app.timezone')])->assertSessionHasNoErrors();
+
+        return $import->fresh();
+    }
+
+    private function import(array $rows): AttendanceImport
+    {
+        $import = $this->preview($this->csv($rows));
+        $this->post(route('admin.hr.attendance.imports.commit', $import))->assertSessionHasNoErrors();
+
+        return $import->fresh();
+    }
+
+    private function day(string $date, ?Employee $employee = null): array
+    {
+        $d = CarbonImmutable::parse($date);
+
+        return app(AttendanceCalculator::class)->days(Employee::whereKey(($employee ?? $this->ann)->id)->get(), $d, $d)[($employee ?? $this->ann)->id][$date];
+    }
+
+    private function confirmRules(array $extra = []): void
+    {
+        $this->actingAs($this->hr)->post(route('admin.hr.attendance.settings.rules'), $extra + ['target' => '80', 'week_starts' => 1, 'pairing' => 'first_last', 'fieldwork' => 'exclude', 'repeat_minutes' => 2, 'confirm' => 1])->assertSessionHasNoErrors();
+    }
+
+    private function correct(string $date, string $kind, array $extra = []): void
+    {
+        $this->actingAs($this->hr)->post(route('admin.hr.attendance.person.adjust', $this->ann), $extra + ['date' => $date, 'kind' => $kind, 'reason' => 'Checked with the supervisor'])->assertSessionHasNoErrors();
+    }
+
+    private function prepare(string $type = 'weekly', string $date = '2026-06-03', array $extra = []): AttendanceReport
+    {
+        $this->actingAs($this->hr)->post(route('admin.hr.attendance.reports.prepare'), $extra + ['type' => $type, 'date' => $date])->assertSessionHasNoErrors();
+
+        return AttendanceReport::latest('id')->first();
+    }
+
+    private function line(AttendanceReport $report, ?Employee $employee = null)
+    {
+        return $report->lines()->where('employee_id', ($employee ?? $this->ann)->id)->firstOrFail();
+    }
+
+    /** A verified and released week in which Ann attended three of five days. */
+    private function belowWeek(): AttendanceReport
+    {
+        $this->confirmRules();
+        $this->import($this->rows('1001', $this->dates('2026-06-01', 3)));
+        $this->correct('2026-06-04', 'absent');
+        $this->correct('2026-06-05', 'absent');
+
+        return $this->prepare();
+    }
+
+    private function verifyAndRelease(AttendanceReport $report): AttendanceReport
+    {
+        $this->actingAs($this->hr)->post(route('admin.hr.attendance.reports.verify', $report))->assertSessionHasNoErrors();
+        $this->post(route('admin.hr.attendance.reports.release', $report))->assertSessionHasNoErrors();
+
+        return $report->fresh();
+    }
+
+    public function test_a_file_is_checked_before_anything_is_imported(): void
+    {
+        $import = $this->preview($this->csv(['1001,Ann,2026-06-01 08:02:00,In', '1001,Ann,2026-06-01 08:02:00,In', '1001,Ann,2026-13-45 08:00:00,In', ',Ann,2026-06-01 09:00:00,In', '9999,Stranger,2026-06-01 08:00:00,In', '1001,Ann,2026-06-01 17:00:00,Lunch', '1001,Ann,2027-06-01 17:00:00,Out']));
+
+        $this->assertSame([7, 2, 1, 4, 1], [$import->rows_total, $import->rows_accepted, $import->rows_duplicate, $import->rows_rejected, $import->rows_unmatched]);
+        $this->assertSame(['Y-m-d'], app(AttendanceImporter::class)->outline($import)['formats']);
+        $this->assertSame(0, AttendancePunch::count());
+        $this->get(route('admin.hr.attendance.imports.show', $import))->assertOk()->assertSee('is not a valid date and time')->assertSee('No person number')->assertSee('Not matched yet');
+        $this->post(route('admin.hr.attendance.imports.commit', $import))->assertRedirect(route('admin.hr.attendance.numbers'));
+        $this->assertSame(2, AttendancePunch::count());
+        $this->assertSame([], Storage::disk('local')->allFiles('attendance'));
+        $this->post(route('admin.hr.attendance.imports.commit', $import))->assertSessionHasErrors('import');
+        $this->assertSame(2, AttendancePunch::count());
+    }
+
+    public function test_importing_the_same_times_again_adds_nothing(): void
+    {
+        $rows = $this->rows('1001', $this->dates('2026-06-01', 2));
+        $this->import($rows);
+        $this->post(route('admin.hr.attendance.imports.store'), ['file' => UploadedFile::fake()->createWithContent('again.csv', $this->csv($rows))])->assertSessionHasErrors('file');
+
+        $second = $this->import([...$rows, ...$this->rows('1001', ['2026-06-03'])]);
+        $this->assertSame([2, 4], [$second->rows_accepted, $second->rows_duplicate]);
+        $this->assertSame(6, AttendancePunch::count());
+        $this->assertSame(540, $this->day('2026-06-01')['worked']);
+    }
+
+    public function test_two_files_checked_at_the_same_time_do_not_double_the_times(): void
+    {
+        $a = $this->preview($this->csv($this->rows('1001', ['2026-06-01'])));
+        $b = $this->preview($this->csv([...$this->rows('1001', ['2026-06-01']), ...$this->rows('1001', ['2026-06-02'])]));
+        $this->post(route('admin.hr.attendance.imports.commit', $a));
+        $this->post(route('admin.hr.attendance.imports.commit', $b))->assertSessionHasNoErrors();
+        $this->assertSame(4, AttendancePunch::count());
+    }
+
+    public function test_other_file_layouts_are_read(): void
+    {
+        // Title row, semicolons, day/month dates, one row per day, a night shift, and a fingerprint column that must not be kept.
+        $text = "Attendance export;;;;\nEmployee ID;Date;Clock In;Clock Out;Fingerprint\n1001;01/06/2026;8:05 AM;5:10 PM;SECRETTEMPLATE\n1001;02/06/2026;22:00;06:00;SECRETTEMPLATE\n";
+        $import = $this->upload(mb_convert_encoding("\u{FEFF}".$text, 'UTF-16LE', 'UTF-8'));
+        $outline = app(AttendanceImporter::class)->outline($import);
+        $this->assertSame(['device_user_id' => 0, 'date' => 1, 'clock_in' => 2, 'clock_out' => 3], $outline['suggested']);
+        $this->assertContains('d/m/Y', $outline['formats']);
+        $this->assertContains('m/d/Y', $outline['formats']);
+        $this->get(route('admin.hr.attendance.imports.show', $import))->assertOk()->assertSee('can be read in more than one way')->assertDontSee('SECRETTEMPLATE');
+
+        $this->post(route('admin.hr.attendance.imports.preview', $import), ['mapping' => $outline['suggested'], 'date_format' => 'd/m/Y', 'timezone' => config('app.timezone')])->assertSessionHasNoErrors();
+        $this->post(route('admin.hr.attendance.imports.commit', $import))->assertSessionHasNoErrors();
+        $this->assertSame(['2026-06-01 08:05:00', '2026-06-01 17:10:00', '2026-06-02 22:00:00', '2026-06-03 06:00:00'], AttendancePunch::orderBy('punched_at')->get()->map(fn ($p) => $p->punched_at->format('Y-m-d H:i:s'))->all());
+        $this->assertStringNotContainsString('SECRETTEMPLATE', json_encode($import->fresh()->rows()->get()).json_encode($import->fresh()->mapping));
+    }
+
+    public function test_files_that_are_not_csv_are_refused(): void
+    {
+        $this->actingAs($this->it);
+        foreach (['clock.xlsx' => 'PK'.str_repeat('x', 50), 'clock.csv' => "PK\x03\x04\0\0binary\nmore", 'empty.csv' => ''] as $name => $content) {
+            $this->post(route('admin.hr.attendance.imports.store'), ['file' => UploadedFile::fake()->createWithContent($name, $content)])->assertSessionHasErrors('file');
+        }
+        $this->assertSame(0, AttendanceImport::count());
+        $import = $this->upload($this->csv(['1001,Ann,2026-06-01 08:00:00,In']));
+        $this->post(route('admin.hr.attendance.imports.preview', $import), ['mapping' => ['person_name' => 1, 'datetime' => 2], 'date_format' => 'Y-m-d', 'timezone' => 'UTC'])->assertSessionHasErrors('mapping');
+        $this->post(route('admin.hr.attendance.imports.preview', $import), ['mapping' => ['device_user_id' => 0], 'date_format' => 'Y-m-d', 'timezone' => 'UTC'])->assertSessionHasErrors('mapping');
+    }
+
+    public function test_error_exports_cannot_run_formulas(): void
+    {
+        $import = $this->preview($this->csv(['1001,"=HYPERLINK(""http://x"")",nonsense,In']));
+        $csv = $this->get(route('admin.hr.attendance.imports.show', ['import' => $import, 'export' => 'csv', 'rows' => 'rejected']))->assertOk()->streamedContent();
+        $this->assertStringContainsString("'=HYPERLINK", $csv);
+        $this->assertStringNotContainsString(',"=HYPERLINK', $csv);
+    }
+
+    public function test_numbers_are_matched_by_hand_and_past_times_follow(): void
+    {
+        $bea = $this->employee('Bea Example');
+        $this->import($this->rows('2002', ['2026-06-01']));
+        $this->assertSame(2, AttendancePunch::whereNull('employee_id')->count());
+        $this->get(route('admin.hr.attendance.numbers'))->assertOk()->assertSee('2002');
+
+        $this->post(route('admin.hr.attendance.numbers.match'), ['device_user_id' => '2002', 'employee_id' => $bea->id])->assertSessionHasNoErrors();
+        $this->assertSame('attended', $this->day('2026-06-01', $bea)['status']);
+        $this->post(route('admin.hr.attendance.numbers.match'), ['device_user_id' => '2002', 'employee_id' => $this->ann->id])->assertSessionHasErrors('device_user_id');
+
+        // The number goes to somebody else from a date on.
+        $identity = AttendanceIdentity::where('device_user_id', '2002')->first();
+        $this->delete(route('admin.hr.attendance.numbers.unmatch', $identity), ['last_day' => '2026-06-01'])->assertSessionHasNoErrors();
+        $this->post(route('admin.hr.attendance.numbers.match'), ['device_user_id' => '2002', 'employee_id' => $this->ann->id, 'starts_on' => '2026-06-02'])->assertSessionHasNoErrors();
+        $this->import($this->rows('2002', ['2026-06-02']));
+        $this->assertSame('attended', $this->day('2026-06-02')['status']);
+        $this->assertSame('no_record', $this->day('2026-06-02', $bea)['status']);
+        $this->assertSame('attended', $this->day('2026-06-01', $bea)['status']);
+    }
+
+    public function test_each_kind_of_day_is_recognised(): void
+    {
+        app(LeaveSettings::class)->addHoliday('2026-06-03', 'Martyrs Day');
+        $type = LeaveType::create(['name' => 'Annual', 'code' => 'AN', 'days_allowed' => 21, 'is_active' => true]);
+        LeaveRequest::create(['employee_id' => $this->ann->id, 'leave_type_id' => $type->id, 'start_date' => '2026-06-04', 'end_date' => '2026-06-04', 'days_requested' => 1, 'reason' => 'Rest', 'status' => 'hr_approved']);
+        LeaveRequest::create(['employee_id' => $this->ann->id, 'leave_type_id' => $type->id, 'start_date' => '2026-06-05', 'end_date' => '2026-06-05', 'days_requested' => 1, 'reason' => 'Rest', 'status' => 'pending']);
+        $this->import(['1001,Ann,2026-06-01 08:20:00,In', '1001,Ann,2026-06-01 08:21:00,In', '1001,Ann,2026-06-01 16:30:00,Out', '1001,Ann,2026-06-02 08:00:00,In']);
+
+        $monday = $this->day('2026-06-01');
+        $this->assertSame(['attended', 20, 30, 490], [$monday['status'], $monday['late'], $monday['early'], $monday['worked']]);
+        $this->assertCount(2, $monday['times']);
+        foreach (['2026-06-02' => 'missing_punch', '2026-06-03' => 'holiday', '2026-06-04' => 'leave', '2026-06-05' => 'no_record', '2026-06-06' => 'off'] as $date => $status) {
+            $this->assertSame($status, $this->day($date)['status'], $date);
+        }
+        $this->assertSame('No clock-out.', $this->day('2026-06-02')['note']);
+        $this->assertSame('future', $this->day('2026-07-16')['status']);
+
+        $new = $this->employee('New Person', null, ['start_date' => '2026-06-03']);
+        $this->assertSame('not_employed', $this->day('2026-06-02', $new)['status']);
+        StaffExit::create(['employee_id' => $new->id, 'exit_type' => 'resignation', 'last_working_date' => '2026-06-10', 'status' => 'initiated']);
+        $this->assertSame(['no_record', 'not_employed'], [$this->day('2026-06-10', $new)['status'], $this->day('2026-06-11', $new)['status']]);
+    }
+
+    public function test_night_and_flexible_shifts_and_least_hours(): void
+    {
+        $night = AttendanceSchedule::create(['name' => 'Night', 'days' => array_fill_keys(range(1, 5), ['start' => '22:00', 'end' => '06:00']), 'minimum_minutes' => 400]);
+        AttendanceScheduleAssignment::create(['employee_id' => $this->ann->id, 'attendance_schedule_id' => $night->id, 'starts_on' => '2026-06-01']);
+        $this->import(['1001,Ann,2026-06-01 21:55:00,In', '1001,Ann,2026-06-02 06:05:00,Out', '1001,Ann,2026-06-02 22:10:00,In', '1001,Ann,2026-06-03 01:00:00,Out']);
+        $this->assertSame(['attended', 490, 0], [$this->day('2026-06-01')['status'], $this->day('2026-06-01')['worked'], $this->day('2026-06-01')['late']]);
+        $this->assertSame(['short', 10], [$this->day('2026-06-02')['status'], $this->day('2026-06-02')['late']]);
+        $this->assertSame('no_record', $this->day('2026-06-03')['status']);
+
+        $night->update(['flexible' => true, 'minimum_minutes' => 0]);
+        $this->assertSame(['attended', 0, 0], [$this->day('2026-06-02')['status'], $this->day('2026-06-02')['late'], $this->day('2026-06-02')['early']]);
+    }
+
+    public function test_every_in_and_out_can_be_counted_separately(): void
+    {
+        $this->import(['1001,A,2026-06-01 08:00:00,In', '1001,A,2026-06-01 12:00:00,Out', '1001,A,2026-06-01 14:00:00,In', '1001,A,2026-06-01 17:00:00,Out', '1001,A,2026-06-02 08:00:00,In', '1001,A,2026-06-02 12:00:00,Out', '1001,A,2026-06-02 14:00:00,In']);
+        $this->assertSame(540, $this->day('2026-06-01')['worked']);
+        $this->confirmRules(['pairing' => 'pairs']);
+        $this->assertSame(420, $this->day('2026-06-01')['worked']);
+        $this->assertSame('missing_punch', $this->day('2026-06-02')['status']);
+    }
+
+    public function test_the_target_is_compared_exactly(): void
+    {
+        $this->assertFalse(AttendanceCalculator::below(4, 5, 8000));
+        $this->assertTrue(AttendanceCalculator::below(7999, 10000, 8000));
+        $this->assertTrue(AttendanceCalculator::below(79999, 100000, 8000));
+        $this->assertFalse(AttendanceCalculator::below(0, 0, 8000));
+        $this->assertFalse(AttendanceCalculator::below(2, 3, 6666));
+        $this->assertTrue(AttendanceCalculator::below(2, 3, 6667));
+    }
+
+    public function test_exactly_the_target_gets_no_message_and_undecided_days_neither(): void
+    {
+        $this->confirmRules();
+        $bea = $this->employee('Bea Example', '1002');
+        $this->import([...$this->rows('1001', $this->dates('2026-06-01', 4)), ...$this->rows('1002', $this->dates('2026-06-01', 2))]);
+        $this->correct('2026-06-05', 'absent');
+        $report = $this->prepare();
+        $this->assertSame(['met', '80.00%'], [$this->line($report)->outcome, $this->line($report)->percentage()]);
+        $this->assertSame(['provisional', 3], [$this->line($report, $bea)->outcome, $this->line($report, $bea)->unresolved_days]);
+        $this->get(route('admin.hr.attendance.reports.show', $report))->assertOk()->assertSee('Not final');
+        $this->verifyAndRelease($report);
+        $this->assertSame(0, AttendanceAdvisory::count());
+    }
+
+    public function test_a_person_without_scheduled_days_is_not_applicable(): void
+    {
+        $this->confirmRules();
+        foreach ($this->dates('2026-06-01', 5) as $date) {
+            $this->correct($date, 'fieldwork');
+        }
+        $report = $this->prepare();
+        $this->assertSame(['not_applicable', null, 5], [$this->line($report)->outcome, $this->line($report)->percentage(), $this->line($report)->approved_days]);
+        $this->verifyAndRelease($report);
+        $this->assertSame(0, AttendanceAdvisory::count());
+
+        $this->confirmRules(['fieldwork' => 'credit']);
+        $this->assertSame('met', $this->line($this->prepare('weekly', '2026-06-03', ['reason' => 'Rule changed']))->outcome);
+    }
+
+    public function test_a_month_is_counted_from_its_days_not_from_weeks(): void
+    {
+        $this->import($this->rows('1001', array_values(array_filter($this->dates('2026-06-01', 30), fn ($d) => CarbonImmutable::parse($d)->isWeekday() && $d <= '2026-06-19'))));
+        foreach (array_filter($this->dates('2026-06-20', 11), fn ($d) => CarbonImmutable::parse($d)->isWeekday()) as $date) {
+            $this->correct($date, 'absent');
+        }
+        $line = $this->line($this->prepare('monthly', '2026-06-10'));
+        $this->assertSame([22, 15, 7, '68.18%', 'below'], [$line->scheduled_days, $line->attended_days, $line->absent_days, $line->percentage(), $line->outcome]);
+        $this->assertCount(30, $line->days);
+    }
+
+    public function test_verifying_needs_confirmed_rules_a_finished_period_and_fresh_figures(): void
+    {
+        $this->import($this->rows('1001', $this->dates('2026-06-01', 3)));
+        $report = $this->prepare();
+        $this->post(route('admin.hr.attendance.reports.verify', $report))->assertSessionHasErrors('report');
+        $this->confirmRules();
+        $this->post(route('admin.hr.attendance.reports.release', $report))->assertSessionHasErrors('report');
+        $this->correct('2026-06-04', 'present');
+        $this->get(route('admin.hr.attendance.reports.show', $report))->assertOk()->assertSee('Records changed after');
+        $this->post(route('admin.hr.attendance.reports.verify', $report))->assertSessionHasErrors('report');
+        $report = $this->prepare();
+        $this->assertSame(1, AttendanceReport::count());
+        $this->post(route('admin.hr.attendance.reports.verify', $report))->assertSessionHasNoErrors();
+        $this->post(route('admin.hr.attendance.reports.verify', $report))->assertSessionHasErrors('report');
+        $current = $this->prepare('weekly', '2026-07-15');
+        $this->post(route('admin.hr.attendance.reports.verify', $current))->assertSessionHasErrors('report');
+    }
+
+    public function test_one_message_is_sent_on_release_and_a_new_version_replaces_it(): void
+    {
+        $report = $this->belowWeek();
+        $this->post(route('admin.hr.attendance.reports.verify', $report))->assertSessionHasNoErrors();
+        $advisory = AttendanceAdvisory::sole();
+        $this->assertSame('draft', $advisory->status);
+        $this->assertStringContainsString('60.00%', $advisory->body);
+        Mail::assertNothingSent();
+        $this->actingAs($this->ann->user)->get(route('staff.attendance.index'))->assertOk()->assertDontSee('Messages from HR');
+
+        $this->actingAs($this->hr)->post(route('admin.hr.attendance.reports.release', $report))->assertSessionHasNoErrors();
+        $this->post(route('admin.hr.attendance.reports.release', $report))->assertSessionHasErrors('report');
+        $this->artisan('attendance:send-advisories')->assertSuccessful();
+        Mail::assertSent(SystemMail::class, 1);
+        Mail::assertSent(SystemMail::class, fn ($m) => ! str_contains($m->subjectLine, '%'));
+        $this->assertSame(['sent', 1], [$advisory->fresh()->status, $advisory->fresh()->attempts]);
+        $this->actingAs($this->ann->user)->get(route('staff.attendance.index'))->assertOk()->assertSee('Messages from HR')->assertSee('60.00%');
+        $this->assertNotNull($advisory->fresh()->read_at);
+
+        // A day turns out to have been worked: 4 of 5 is exactly 80%, so there is no second message.
+        $this->correct('2026-06-04', 'present');
+        $this->post(route('admin.hr.attendance.reports.prepare'), ['type' => 'weekly', 'date' => '2026-06-03'])->assertSessionHasErrors('reason');
+        $second = $this->verifyAndRelease($this->prepare('weekly', '2026-06-03', ['reason' => 'Device fault confirmed']));
+        $this->assertSame([2, 'released', 'superseded', 'withdrawn'], [$second->version, $second->status, $report->fresh()->status, $advisory->fresh()->status]);
+        $this->assertSame(1, AttendanceAdvisory::count());
+        $this->assertSame('below', $this->line($report)->outcome);
+
+        // Below again in a third version: linked to the first message.
+        $this->correct('2026-06-04', 'absent');
+        $third = $this->verifyAndRelease($this->prepare('weekly', '2026-06-03', ['reason' => 'Correction was wrong']));
+        $this->assertSame([$advisory->id, 'sent'], [$third->advisories()->sole()->previous_id, $third->advisories()->sole()->status]);
+    }
+
+    public function test_failed_deliveries_are_recorded_and_can_be_repeated(): void
+    {
+        $report = $this->belowWeek();
+        $this->ann->user->forceFill(['email' => ''])->save();
+        $this->verifyAndRelease($report);
+        $advisory = AttendanceAdvisory::sole();
+        $this->assertSame(['failed', true, false, 'No email address.'], [$advisory->status, $advisory->sent_in_app, $advisory->sent_email, $advisory->note]);
+        $this->artisan('attendance:send-advisories');
+        $this->artisan('attendance:send-advisories');
+        $this->artisan('attendance:send-advisories');
+        $this->assertSame(AdvisoryService::MAX_ATTEMPTS, $advisory->fresh()->attempts);
+
+        $this->ann->user->forceFill(['email' => 'ann@example.test'])->save();
+        $this->post(route('admin.hr.attendance.messages.update', $advisory), ['action' => 'retry'])->assertSessionHasNoErrors();
+        $this->assertSame('sent', $advisory->fresh()->status);
+        $this->assertSame(1, $this->ann->user->fresh()->hasMany(\App\Models\UserNotification::class)->where('title', 'like', 'About your attendance%')->count());
+    }
+
+    public function test_hr_can_change_or_hold_back_a_message(): void
+    {
+        $report = $this->belowWeek();
+        $this->post(route('admin.hr.attendance.reports.verify', $report));
+        $advisory = AttendanceAdvisory::sole();
+        $this->post(route('admin.hr.attendance.messages.update', $advisory), ['action' => 'save', 'body' => 'Please come and see me.'])->assertSessionHasNoErrors();
+        $this->assertSame('Please come and see me.', $advisory->fresh()->body);
+        $this->post(route('admin.hr.attendance.messages.update', $advisory), ['action' => 'cancel'])->assertSessionHasErrors('reason');
+        $this->post(route('admin.hr.attendance.messages.update', $advisory), ['action' => 'cancel', 'reason' => 'Spoke in person'])->assertSessionHasNoErrors();
+        $this->post(route('admin.hr.attendance.reports.release', $report))->assertSessionHasNoErrors();
+        Mail::assertNothingSent();
+        $this->post(route('admin.hr.attendance.messages.update', $advisory), ['action' => 'save', 'body' => 'Late change'])->assertSessionHasErrors('body');
+    }
+
+    public function test_staff_ask_for_corrections_and_hr_decides(): void
+    {
+        $this->import(['1001,Ann,2026-06-01 08:00:00,In']);
+        $ask = ['date' => '2026-06-01', 'kind' => 'times', 'start_time' => '08:00', 'end_time' => '17:00', 'reason' => 'I forgot to clock out'];
+        $this->actingAs($this->ann->user)->post(route('staff.attendance.corrections.store'), $ask)->assertSessionHasNoErrors();
+        $this->post(route('staff.attendance.corrections.store'), $ask)->assertSessionHasErrors('date');
+        $this->post(route('staff.attendance.corrections.store'), ['date' => '2026-06-02', 'kind' => 'absent', 'reason' => 'Not allowed'])->assertSessionHasErrors('kind');
+        $correction = AttendanceCorrection::sole();
+        $this->post(route('admin.hr.attendance.corrections.decide', $correction), ['decision' => 'accept'])->assertForbidden();
+        $this->actingAs($this->it)->post(route('admin.hr.attendance.corrections.decide', $correction), ['decision' => 'accept'])->assertForbidden();
+
+        $this->actingAs($this->hr)->get(route('admin.hr.attendance.corrections'))->assertOk()->assertSee('I forgot to clock out');
+        $this->post(route('admin.hr.attendance.corrections.decide', $correction), ['decision' => 'decline'])->assertSessionHasErrors('note');
+        $this->post(route('admin.hr.attendance.corrections.decide', $correction), ['decision' => 'accept'])->assertSessionHasNoErrors();
+        $this->post(route('admin.hr.attendance.corrections.decide', $correction), ['decision' => 'accept'])->assertSessionHasErrors('decision');
+        $this->assertSame(['attended', 540], [$this->day('2026-06-01')['status'], $this->day('2026-06-01')['worked']]);
+        $adjustment = AttendanceAdjustment::sole();
+        $this->assertSame(['missing_punch', 1], [$adjustment->original['status'], AttendancePunch::count()]);
+
+        $this->delete(route('admin.hr.attendance.person.revoke', $adjustment))->assertSessionHasNoErrors();
+        $this->assertSame('missing_punch', $this->day('2026-06-01')['status']);
+    }
+
+    public function test_nobody_corrects_their_own_attendance(): void
+    {
+        $own = Employee::create(['user_id' => $this->hr->id, 'employee_number' => 'HR1', 'status' => 'active', 'start_date' => '2025-01-01']);
+        $this->actingAs($this->hr)->post(route('admin.hr.attendance.person.adjust', $own), ['date' => '2026-06-01', 'kind' => 'present', 'reason' => 'I was here'])->assertSessionHasErrors('decision');
+        $this->assertSame(0, AttendanceAdjustment::count());
+    }
+
+    public function test_clock_times_cannot_be_changed(): void
+    {
+        $this->import($this->rows('1001', ['2026-06-01']));
+        $this->expectException(\LogicException::class);
+        AttendancePunch::first()->update(['punched_at' => '2026-06-01 07:00:00']);
+    }
+
+    public function test_everyone_sees_only_what_they_may(): void
+    {
+        $supervisor = $this->person();
+        $this->ann->update(['supervisor_user_id' => $supervisor->id]);
+        $bea = $this->employee('Bea Example', '1002');
+        $report = $this->belowWeek();
+        $other = $this->person();
+
+        // A draft is for HR only.
+        foreach ([$supervisor, $this->it, $other] as $user) {
+            $this->actingAs($user)->get(route('admin.hr.attendance.reports.show', $report))->assertForbidden();
+        }
+        $this->verifyAndRelease($report);
+        $this->actingAs($supervisor)->get(route('admin.hr.attendance.index'))->assertOk()->assertDontSee('Prepare report');
+        $this->get(route('admin.hr.attendance.reports.show', $report))->assertOk()->assertSee('Ann Example')->assertDontSee('Bea Example')->assertDontSee('Being sent');
+        $csv = $this->get(route('admin.hr.attendance.reports.show', ['report' => $report, 'export' => 'csv']))->assertOk()->streamedContent();
+        $this->assertStringContainsString('Ann Example', $csv);
+        $this->assertStringNotContainsString('Bea Example', $csv);
+        $this->get(route('admin.hr.attendance.person', $this->ann))->assertOk();
+        $this->get(route('admin.hr.attendance.person', $bea))->assertForbidden();
+        foreach (['imports', 'numbers', 'corrections', 'settings'] as $page) {
+            $this->get(route('admin.hr.attendance.'.$page))->assertForbidden();
+            $this->actingAs($this->hr)->get(route('admin.hr.attendance.'.$page))->assertOk();
+            $this->actingAs($supervisor);
+        }
+        $this->post(route('admin.hr.attendance.person.adjust', $this->ann), ['date' => '2026-06-04', 'kind' => 'present', 'reason' => 'Trust me'])->assertForbidden();
+
+        $this->actingAs($other)->get(route('admin.hr.attendance.index'))->assertForbidden();
+        $this->get(route('admin.hr.attendance.person', $this->ann))->assertForbidden();
+        $this->get(route('staff.attendance.index'))->assertOk()->assertDontSee('60.00%');
+        $this->actingAs($this->it)->get(route('admin.hr.attendance.index'))->assertOk();
+        $this->get(route('admin.hr.attendance.settings'))->assertForbidden();
+        $this->get(route('admin.hr.attendance.corrections'))->assertForbidden();
+        $this->actingAs($this->hr)->get(route('admin.hr.attendance.person', ['employee' => $this->ann, 'month' => '2026-06']))->assertOk()->assertSee('Corrections this month');
+        auth()->logout();
+        $this->get(route('admin.hr.attendance.index'))->assertRedirect();
+    }
+
+    public function test_working_hours_can_be_saved_and_given_to_staff(): void
+    {
+        $this->actingAs($this->hr)->post(route('admin.hr.attendance.settings.schedule'), ['name' => 'Short days', 'on' => [1, 2], 'start' => [1 => '09:00', 2 => '09:00'], 'end' => [1 => '13:00', 2 => ''], 'grace_minutes' => 10, 'break_minutes' => 0, 'minimum_minutes' => 0])->assertSessionHasErrors('start');
+        $this->post(route('admin.hr.attendance.settings.schedule'), ['name' => 'Short days', 'on' => [1], 'start' => [1 => '09:00'], 'end' => [1 => '13:00'], 'grace_minutes' => 10, 'break_minutes' => 0, 'minimum_minutes' => 0])->assertSessionHasNoErrors();
+        $schedule = AttendanceSchedule::sole();
+        $this->post(route('admin.hr.attendance.settings.assign'), ['employee_ids' => [$this->ann->id], 'attendance_schedule_id' => $schedule->id, 'starts_on' => '2026-06-08'])->assertSessionHasNoErrors();
+        $this->import(['1001,A,2026-06-08 09:10:00,In', '1001,A,2026-06-08 13:00:00,Out', '1001,A,2026-06-15 09:11:00,In', '1001,A,2026-06-15 13:00:00,Out']);
+        $this->assertSame([0, 11, 'off', 'no_record'], [$this->day('2026-06-08')['late'], $this->day('2026-06-15')['late'], $this->day('2026-06-09')['status'], $this->day('2026-06-02')['status']]);
+        $this->actingAs($this->hr)->delete(route('admin.hr.attendance.settings.schedule.destroy', $schedule))->assertSessionHasErrors('schedule');
+        $this->get(route('admin.hr.attendance.settings'))->assertOk()->assertSee('Short days');
+    }
+
+    public function test_weeks_follow_the_chosen_first_day(): void
+    {
+        $period = fn ($date) => array_map(fn ($d) => $d->toDateString(), app(AttendanceReports::class)->period('weekly', $date));
+        $this->assertSame(['2026-06-01', '2026-06-07'], $period('2026-06-07'));
+        $this->confirmRules(['week_starts' => 7]);
+        $this->assertSame(['2026-06-07', '2026-06-13'], $period('2026-06-07'));
+        $this->assertSame(80, (int) app(AttendanceSettings::class)->get('target'));
+    }
+
+    public function test_a_large_file_is_imported_in_good_time(): void
+    {
+        $rows = [];
+        foreach (range(1, 100) as $n) {
+            array_push($rows, ...$this->rows((string) (5000 + $n), $this->dates('2026-05-01', 30)));
+        }
+        $start = microtime(true);
+        $this->assertSame(6000, $this->import($rows)->rows_accepted);
+        $this->assertSame(6000, AttendancePunch::count());
+        $this->assertLessThan(20, microtime(true) - $start);
+    }
+}

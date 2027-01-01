@@ -5,7 +5,11 @@ namespace App\Services;
 use App\Models\Department;
 use App\Models\FundingSource;
 use App\Models\PurchaseRequest;
+use App\Models\User;
+use App\Services\Finance\AuthorizationPolicy;
+use App\Services\Finance\AuthorizationService;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Creates purchase requests (header + line items) for both the procurement
@@ -46,6 +50,15 @@ class PurchaseRequestService
 
     public function create(array $data, int $requesterId, string $status = 'draft'): PurchaseRequest
     {
+        // Under authorization the request is submitted once its items are in, so the history starts with the real total.
+        if ($status === 'submitted' && app(AuthorizationPolicy::class)->enabled()) {
+            return DB::transaction(function () use ($data, $requesterId) {
+                $purchaseRequest = $this->create($data, $requesterId);
+
+                return $this->submit($purchaseRequest, User::findOrFail($requesterId));
+            });
+        }
+
         return DB::transaction(function () use ($data, $requesterId, $status) {
             $purchaseRequest=PurchaseRequest::create([
                 'request_number'=>$this->numbers->next(),
@@ -65,20 +78,69 @@ class PurchaseRequestService
                 'status'=>$status,
             ]);
 
-            $total=0;
-            foreach($data['items'] as $item){
-                $line=(float)$item['quantity']*(float)($item['estimated_unit_cost'] ?? 0);
-                $purchaseRequest->items()->create([
-                    ...$item,
-                    'estimated_total'=>$line,
-                    'is_asset'=>(bool)($item['is_asset'] ?? false),
-                ]);
-                $total+=$line;
-            }
-
-            $purchaseRequest->update(['estimated_total'=>$total]);
+            $this->addItems($purchaseRequest,$data['items']);
 
             return $purchaseRequest;
         });
+    }
+
+    /** Change a draft: what is needed, by when, how it is funded and the items. */
+    public function update(PurchaseRequest $purchaseRequest, array $data): PurchaseRequest
+    {
+        return DB::transaction(function () use ($purchaseRequest, $data) {
+            $purchaseRequest=PurchaseRequest::lockForUpdate()->findOrFail($purchaseRequest->id);
+            if ($purchaseRequest->status!=='draft') {
+                throw ValidationException::withMessages(['request'=>'Only draft requests can be changed.']);
+            }
+            $line=$data['budget_line_id'] ?? null;
+            $purchaseRequest->fill([
+                'programme_id'=>$data['programme_id'] ?? null, 'project_id'=>$data['project_id'] ?? null, 'budget_line_id'=>$line,
+                'department'=>$data['department'] ?? null, 'required_date'=>$data['required_date'] ?? null, 'funding_source'=>$data['funding_source'] ?? null,
+                'justification'=>$data['justification'] ?? null, 'currency'=>strtoupper($data['currency'] ?? '') ?: 'UGX',
+            ]);
+            if ($purchaseRequest->isDirty('budget_line_id') && $line) {
+                $purchaseRequest->activity_id=\App\Models\BudgetLine::whereKey($line)->value('activity_id');
+            }
+            // The new items carry their own amount, so an amount from an earlier renewal no longer applies.
+            $purchaseRequest->forceFill(['authorization_amount'=>null])->save();
+            $purchaseRequest->items()->delete();
+            $this->addItems($purchaseRequest,$data['items']);
+
+            return $purchaseRequest->fresh();
+        });
+    }
+
+    /** Send a draft for approval. When authorization is required it starts a new round of decisions. */
+    public function submit(PurchaseRequest $purchaseRequest, User $user): PurchaseRequest
+    {
+        $authorization=app(AuthorizationService::class);
+        $purchaseRequest=DB::transaction(function () use ($purchaseRequest, $authorization) {
+            $purchaseRequest=PurchaseRequest::lockForUpdate()->findOrFail($purchaseRequest->id);
+            if ($purchaseRequest->status!=='draft') {
+                throw ValidationException::withMessages(['request'=>'Only draft requests can be submitted.']);
+            }
+            $purchaseRequest->forceFill(($purchaseRequest->usesAuthorization() ? $authorization->restarted($purchaseRequest) : [])+['status'=>'submitted'])->save();
+
+            return $purchaseRequest;
+        });
+        $authorization->submitted($purchaseRequest,$user,'draft');
+
+        return $purchaseRequest;
+    }
+
+    private function addItems(PurchaseRequest $purchaseRequest, array $items): void
+    {
+        $total=0;
+        foreach($items as $item){
+            $line=(float)$item['quantity']*(float)($item['estimated_unit_cost'] ?? 0);
+            $purchaseRequest->items()->create([
+                ...$item,
+                'estimated_total'=>$line,
+                'is_asset'=>(bool)($item['is_asset'] ?? false),
+            ]);
+            $total+=$line;
+        }
+
+        $purchaseRequest->update(['estimated_total'=>$total]);
     }
 }

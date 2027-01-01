@@ -49,6 +49,7 @@
 
 <div class="approval">
     Prepared by {{ $note->author?->name }}@if($note->submitted_at) on {{ $note->submitted_at->format('d M Y') }}@endif.
-    @if($note->status === 'approved') Approved by {{ $note->reviewer?->name }} on {{ $note->reviewed_at?->format('d M Y') }}.@endif
+    @if($note->status === 'approved' && $note->usesAuthorization()) Reviewed by {{ $note->reviewer?->name }} on {{ $note->reviewed_at?->format('d M Y') }}. Authorized by {{ $note->authorizer?->name }}, Executive Director, on {{ $note->authorized_at?->format('d M Y') }}.
+    @elseif($note->status === 'approved') Approved by {{ $note->reviewer?->name }} on {{ $note->reviewed_at?->format('d M Y') }}.@endif
     @if($note->activity) Activity: {{ $note->activity->activity_code ? $note->activity->activity_code.' ' : '' }}{{ $note->activity->title }}.@endif
 </div>

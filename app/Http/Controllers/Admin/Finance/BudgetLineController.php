@@ -175,8 +175,9 @@ class BudgetLineController extends Controller
 
     public function destroy(BudgetLine $budgetLine, AuditService $audit)
     {
-        if ($budgetLine->requisitions()->exists() || $budgetLine->vouchers()->exists() || $budgetLine->purchaseRequests()->exists()) {
-            return back()->with('error', 'This budget line has requisitions, vouchers or purchase requests charged to it and cannot be deleted. Reduce it instead.');
+        if ($budgetLine->requisitions()->exists() || $budgetLine->vouchers()->exists() || $budgetLine->purchaseRequests()->exists()
+            || \App\Models\StaffRefund::where('budget_line_id', $budgetLine->id)->exists()) {
+            return back()->with('error', 'This budget line has requisitions, vouchers, refunds or purchase requests charged to it and cannot be deleted. Reduce it instead.');
         }
         $old = $budgetLine->toArray();
         $budgetLine->delete();

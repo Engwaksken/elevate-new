@@ -1,0 +1,16 @@
+@extends('layouts.admin')
+@section('title','Clock files | ElevateHer360 Administration')
+@section('content')
+<div class="admin-page-header"><div><span class="admin-eyebrow">Attendance</span><h1>Clock files</h1><p>Upload the CSV file exported from the clocking device. You check it before anything is imported.</p></div>
+<div class="admin-page-actions"><x-export-buttons :formats="[]"><a href="{{ route('admin.hr.attendance.imports.template') }}"><i class="fas fa-download" aria-hidden="true"></i> Example file</a></x-export-buttons></div></div>
+@include('admin.hr.attendance._nav')
+<section class="admin-panel" style="margin-bottom:16px"><form method="POST" action="{{ route('admin.hr.attendance.imports.store') }}" enctype="multipart/form-data">@csrf
+    <div class="form-group"><label for="clock-file">Clock file *</label><input id="clock-file" type="file" name="file" accept=".csv,.txt" required><small class="form-hint">CSV, up to 5 MB and {{ number_format(\App\Services\Attendance\AttendanceImporter::MAX_ROWS) }} rows. Do not include fingerprint or face data: only the columns you choose are kept.</small></div>
+    <button class="btn btn-primary">Upload</button></form></section>
+@if($unmatched)<div class="alert alert-warning" role="status">{{ $unmatched }} device number(s) belong to nobody yet. <a href="{{ route('admin.hr.attendance.numbers') }}">Match them</a>.</div>@endif
+<div class="admin-panel"><div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>File</th><th>Days</th><th>New</th><th>Duplicate</th><th>Not usable</th><th>Status</th><th class="table-actions">Action</th></tr></thead><tbody>
+@forelse($imports as $i)<tr><td><strong>{{ $i->file_name }}</strong><small class="admin-cell-hint">{{ $i->user?->name }}, {{ $i->created_at->format('d M Y H:i') }}</small></td><td>{{ $i->period_start ? $i->period_start->format('d M').' to '.$i->period_end->format('d M Y') : '-' }}</td><td>{{ $i->rows_accepted }}</td><td>{{ $i->rows_duplicate }}</td><td>{{ $i->rows_rejected }}</td>
+<td><span class="status-chip {{ $i->status === 'imported' ? 'approved' : 'pending' }}">{{ \App\Models\AttendanceImport::STATUS_LABELS[$i->status] }}</span></td><td class="table-actions"><a class="btn {{ $i->status === 'imported' ? 'btn-outline' : 'btn-primary' }} btn-sm" href="{{ route('admin.hr.attendance.imports.show', $i) }}">{{ $i->status === 'imported' ? 'Open' : 'Continue' }}</a></td></tr>
+@empty<tr><td colspan="7"><div class="admin-empty">No files yet.</div></td></tr>@endforelse
+</tbody></table></div><div class="admin-pagination">{{ $imports->links() }}</div></div>
+@endsection

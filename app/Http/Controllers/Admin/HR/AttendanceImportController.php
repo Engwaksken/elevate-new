@@ -1,0 +1,139 @@
+<?php
+
+namespace App\Http\Controllers\Admin\HR;
+
+use App\Http\Controllers\Concerns\ExportsTables;
+use App\Http\Controllers\Controller;
+use App\Models\AttendanceIdentity;
+use App\Models\AttendanceImport;
+use App\Models\AttendanceImportRow;
+use App\Models\AttendancePunch;
+use App\Models\Employee;
+use App\Services\Attendance\AttendanceImporter;
+use App\Support\AttendanceAccess;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+
+/** Bringing in the clocking device's file and saying whose number is whose. HR and the IT Lead. */
+class AttendanceImportController extends Controller
+{
+    use ExportsTables;
+
+    public function __construct(private AttendanceImporter $importer) {}
+
+    public function index(Request $request)
+    {
+        $this->authorise($request);
+
+        return view('admin.hr.attendance.imports', [
+            'imports' => AttendanceImport::with('user:id,name')->where('status', '!=', 'discarded')->latest('id')->paginate(15),
+            'unmatched' => AttendancePunch::whereNull('employee_id')->distinct()->count('device_user_id'),
+        ]);
+    }
+
+    public function template(Request $request)
+    {
+        $this->authorise($request);
+
+        return response("Person ID,Name,Date Time,Event,Device\r\n1001,Example Person,2026-01-05 08:02:00,In,Main entrance\r\n1001,Example Person,2026-01-05 17:05:00,Out,Main entrance\r\n", 200, ['Content-Type' => 'text/csv; charset=UTF-8', 'Content-Disposition' => 'attachment; filename="attendance-template.csv"']);
+    }
+
+    public function store(Request $request)
+    {
+        $this->authorise($request);
+        $request->validate(['file' => ['required', 'file', 'max:5120', 'extensions:csv,txt']], ['file.extensions' => 'Choose a CSV file. If the device gave you an Excel file, save it as CSV first.', 'file.max' => 'The file is larger than 5 MB. Export a shorter period.']);
+
+        return redirect()->route('admin.hr.attendance.imports.show', $this->importer->upload($request->file('file'), $request->user()));
+    }
+
+    public function show(Request $request, AttendanceImport $import)
+    {
+        $this->authorise($request);
+        abort_if($import->status === 'discarded', 404);
+        $matching = $import->status === 'uploaded' || ($import->status === 'preview' && $request->boolean('columns'));
+        $status = in_array($request->query('rows'), ['ready', 'duplicate', 'rejected'], true) ? $request->query('rows') : null;
+        $rows = $import->rows()->when($status, fn ($q) => $q->where('status', $status))->orderBy('row_number');
+
+        if (! $matching && $format = $this->exportFormat($request)) {
+            return $this->exportTable($format, 'Clock file '.$import->id.' rows', $rows, [
+                'Row' => 'row_number', 'Number' => 'device_user_id', 'Name' => 'person_name', 'Clock times' => fn (AttendanceImportRow $r) => implode(', ', array_column($r->punches ?? [], 'at')),
+                'Result' => fn ($r) => ['ready' => 'New', 'duplicate' => 'Duplicate', 'rejected' => 'Not usable'][$r->status], 'Problem' => 'message', 'As in the file' => fn ($r) => implode(' | ', $r->source),
+            ]);
+        }
+
+        return view('admin.hr.attendance.import', [
+            'import' => $import, 'matching' => $matching, 'outline' => $matching ? $this->importer->outline($import) : null,
+            'rows' => $matching ? null : $rows->paginate(50)->withQueryString(),
+            'known' => $matching ? [] : AttendanceIdentity::pluck('device_user_id')->all(),
+        ]);
+    }
+
+    public function preview(Request $request, AttendanceImport $import)
+    {
+        $this->authorise($request);
+        $data = $request->validate([
+            'mapping' => ['required', 'array:'.implode(',', array_keys(AttendanceImporter::FIELDS))], 'mapping.*' => ['nullable', 'integer', 'min:0', 'max:200'],
+            'date_format' => ['required', Rule::in(array_keys(AttendanceImporter::DATE_FORMATS))], 'timezone' => ['required', 'timezone'],
+        ]);
+        $this->importer->preview($import, $data['mapping'], $data['date_format'], $data['timezone']);
+
+        return redirect()->route('admin.hr.attendance.imports.show', $import);
+    }
+
+    public function commit(Request $request, AttendanceImport $import)
+    {
+        $this->authorise($request);
+        $import = $this->importer->commit($import, $request->user());
+
+        return redirect()->route($import->rows_unmatched ? 'admin.hr.attendance.numbers' : 'admin.hr.attendance.imports')->with('success', 'Imported '.$import->rows_accepted.' row(s).'.($import->rows_unmatched ? ' Now say whose numbers these are.' : ''));
+    }
+
+    public function destroy(Request $request, AttendanceImport $import)
+    {
+        $this->authorise($request);
+        $this->importer->discard($import);
+
+        return redirect()->route('admin.hr.attendance.imports')->with('success', 'The file was dropped. Nothing was imported from it.');
+    }
+
+    public function numbers(Request $request)
+    {
+        $this->authorise($request);
+        $unmatched = AttendancePunch::whereNull('employee_id')->selectRaw('device_user_id, count(*) as times, min(punched_at) as first_at, max(punched_at) as last_at')->groupBy('device_user_id')->orderBy('device_user_id')->get();
+        $names = AttendanceImportRow::whereIn('device_user_id', $unmatched->pluck('device_user_id'))->whereNotNull('person_name')->orderBy('id')->pluck('person_name', 'device_user_id');
+
+        return view('admin.hr.attendance.numbers', [
+            'unmatched' => $unmatched, 'names' => $names,
+            'identities' => AttendanceIdentity::with('employee.user:id,name')->when(trim((string) $request->query('search')), fn ($q, $s) => $q->where(fn ($q) => $q->where('device_user_id', 'like', "%{$s}%")->orWhereHas('employee.user', fn ($u) => $u->where('name', 'like', "%{$s}%"))))->orderBy('device_user_id')->paginate(30)->withQueryString(),
+            'employees' => $this->employees(),
+        ]);
+    }
+
+    public function match(Request $request)
+    {
+        $this->authorise($request);
+        $data = $request->validate(['device_user_id' => ['required', 'string', 'max:64'], 'employee_id' => ['required', 'integer', 'exists:employees,id'], 'starts_on' => ['nullable', 'date_format:Y-m-d']]);
+        $this->importer->match(trim($data['device_user_id']), (int) $data['employee_id'], $data['starts_on'] ?? null, $request->user());
+
+        return back()->with('success', 'Number '.$data['device_user_id'].' was matched.');
+    }
+
+    public function unmatch(Request $request, AttendanceIdentity $identity)
+    {
+        $this->authorise($request);
+        $data = $request->validate(['last_day' => ['nullable', 'date_format:Y-m-d']]);
+        $this->importer->unmatch($identity, $data['last_day'] ?? null);
+
+        return back()->with('success', ($data['last_day'] ?? null) ? 'The last day was saved.' : 'The match was removed.');
+    }
+
+    private function employees()
+    {
+        return Employee::with('user:id,name')->whereHas('user')->where(fn ($q) => $q->whereNull('status')->orWhere('status', '!=', 'exited'))->get()->sortBy('user.name', SORT_NATURAL | SORT_FLAG_CASE);
+    }
+
+    private function authorise(Request $request): void
+    {
+        abort_unless(AttendanceAccess::imports($request->user()), 403);
+    }
+}

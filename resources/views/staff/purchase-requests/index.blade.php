@@ -35,12 +35,17 @@
 
 <div class="spr-list">
 @forelse($requests as $pr)
-    @php $reached = array_search($pr->status, $stageKeys, true); @endphp
+    @php
+        // Requests that need the Executive Director go through different steps.
+        $prStages = $pr->usesAuthorization() ? ['submitted' => 'Submitted', 'finance_reviewed' => 'Accountant', 'finance_approved' => 'Finance', 'approved' => 'Executive Director'] : $stages;
+        $prStatus = $pr->usesAuthorization() ? (['manager_approved' => 'submitted', 'procurement_review' => 'submitted', 'sourcing' => 'approved'][$pr->status] ?? $pr->status) : $pr->status;
+        $reached = array_search($prStatus, array_keys($prStages), true);
+    @endphp
     <article class="spr-card spr-{{ $pr->status }}">
         <header class="spr-card-head">
             <div>
                 <strong>{{ $pr->request_number }}</strong>
-                <span class="status-chip {{ $pr->status }}">{{ ucfirst(str_replace('_',' ',$pr->status)) }}</span>
+                <span class="status-chip {{ $pr->status }}">{{ $pr->statusLabel() }}</span>
             </div>
             <div class="spr-total">{{ $pr->currency ?: 'UGX' }} {{ number_format((float)$pr->estimated_total,2) }}</div>
         </header>
@@ -53,7 +58,7 @@
 
         @if($pr->status !== 'draft' && $pr->status !== 'rejected')
         <ol class="spr-steps" aria-label="Approval progress">
-            @foreach($stages as $key => $label)
+            @foreach($prStages as $key => $label)
                 @php $i = $loop->index; $state = $reached === false ? (in_array($pr->status, ['ordered','received'], true) ? 'done' : '') : ($i < $reached ? 'done' : ($i === $reached ? 'current' : '')); @endphp
                 <li class="{{ $state }}">{{ $label }}</li>
             @endforeach
@@ -75,9 +80,14 @@
             @if($pr->justification)<p class="spr-justification"><strong>Justification:</strong> {{ $pr->justification }}</p>@endif
         </details>
 
+        @if($pr->approvalActions->isNotEmpty())
+        @php $answer = $pr->approvalActions->whereIn('action', ['returned', 'rejected'])->last(); @endphp
+        @if($answer && in_array($pr->status, ['draft', 'rejected'], true) && $answer->stage !== 'department')<p class="spr-note"><strong>{{ $answer->label() }}</strong> by {{ $answer->actor_name }}: {{ $answer->comments }}</p>@endif
+        @endif
         @if($pr->status === 'draft')
         <div class="spr-actions">
-            <form method="POST" action="{{ route('staff.purchase-requests.destroy', $pr) }}" data-delete-form data-confirm="Delete draft {{ $pr->request_number }}?">@csrf @method('DELETE')<button class="btn btn-outline btn-sm"><i class="fas fa-trash"></i> Delete</button></form>
+            @if($pr->approvalActions->isEmpty())<form method="POST" action="{{ route('staff.purchase-requests.destroy', $pr) }}" data-delete-form data-confirm="Delete draft {{ $pr->request_number }}?">@csrf @method('DELETE')<button class="btn btn-outline btn-sm"><i class="fas fa-trash"></i> Delete</button></form>@endif
+            <a class="btn btn-outline btn-sm" href="{{ route('staff.purchase-requests.edit', $pr) }}"><i class="fas fa-pen" aria-hidden="true"></i> Edit</a>
             <form method="POST" action="{{ route('staff.purchase-requests.submit', $pr) }}">@csrf<button class="btn btn-primary btn-sm"><i class="fas fa-paper-plane"></i> Submit for approval</button></form>
         </div>
         @endif

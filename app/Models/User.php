@@ -142,6 +142,22 @@ class User extends Authenticatable implements MustVerifyEmail
             });
     }
 
+    /**
+     * The permission through a working role or department. Unlike hasPermission(), being an
+     * administrator does not count, so finance steps stay with the people who hold them.
+     */
+    public function holdsPermission(string $permission): bool
+    {
+        if (! $this->isActive()) return false;
+
+        $roles = $this->effectiveRolesQuery()
+            ->whereNotIn('slug', ['super-administrator', 'super-admin', 'administrator'])
+            ->whereHas('permissions', fn ($permissions) => $permissions->where('slug', $permission));
+
+        return $roles->exists() || ($this->isStaff() && Permission::query()->where('slug', $permission)
+            ->whereHas('departments', $this->departmentAccessScope())->exists());
+    }
+
     public function hasPermission(string $permission): bool
     {
         if (! $this->isActive()) return false;
