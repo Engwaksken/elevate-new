@@ -276,6 +276,29 @@ class StaffAttendanceTest extends TestCase
         $this->actingAs($this->person())->get(route('admin.hr.attendance.weekly'))->assertForbidden();
     }
 
+    public function test_the_summary_adds_up_the_weeks_for_charts(): void
+    {
+        $this->actingAs($this->hr)->get(route('admin.hr.attendance.summary'))->assertOk()->assertSee('Nobody clocked in this period');
+        \App\Models\LeaveRequest::create(['employee_id' => $this->ann->id, 'leave_type_id' => \App\Models\LeaveType::create(['name' => 'Annual', 'code' => 'AN', 'days_allowed' => 20, 'is_active' => true])->id, 'start_date' => '2026-06-19', 'end_date' => '2026-06-19', 'days_requested' => 1, 'status' => 'hr_approved']);
+        $file = $this->timecard('Ann Example (1001)', ['MON,06/15/2026,8:00 am,4:30 pm,,,', 'TUE,06/16/2026,8:10 am,,,,'])
+            .$this->timecard('Zed Unknown (55)', ['MON,06/15/2026,8:00 am,4:30 pm,,,', 'FRI,06/19/2026,8:00 am,4:30 pm,,,']);
+        $this->post(route('admin.hr.attendance.imports.store'), ['file' => UploadedFile::fake()->createWithContent('june.csv', $file)])->assertSessionHasNoErrors();
+
+        $page = $this->get(route('admin.hr.attendance.summary'))->assertOk()->assertSee('June 2026')->assertSee('What happened to the working days')->assertSeeInOrder(['Ann Example', 'Zed Unknown']);
+        $summary = $page->viewData('summary');
+        // Ann: a full day, a day without clock-out, two absent, one on leave. Zed: two full days, three absent.
+        $this->assertSame(['complete' => 3, 'missing' => 1, 'absent' => 5, 'leave' => 1], $summary['parts']);
+        $this->assertSame([100, 50, 0, 0, 100], array_column($summary['weekdays'], 'percent'));
+        $this->assertSame([50, 40], $summary['people']->pluck('percent')->all());
+        $this->assertSame([4, 9], [$page->viewData('total')['attended'], $page->viewData('total')['counted']]);
+        $this->assertSame(4, substr_count($page->getContent(), '<path d="M100 100L'));
+
+        $this->get(route('admin.hr.attendance.summary', ['month' => '2026-07', 'months' => 3]))->assertOk()->assertSee('May 2026 to July 2026')->assertSee('Zed Unknown');
+        $this->get(route('admin.hr.attendance.summary', ['months' => 50]))->assertSessionHasErrors('months');
+        $this->assertStringContainsString('Zed Unknown', $this->get(route('admin.hr.attendance.summary', ['export' => 'csv']))->streamedContent());
+        $this->actingAs($this->person())->get(route('admin.hr.attendance.summary'))->assertForbidden();
+    }
+
     public function test_a_timecard_uploaded_earlier_is_imported_with_one_button(): void
     {
         $import = app(AttendanceImporter::class)->upload(UploadedFile::fake()->createWithContent('old.csv', $this->timecard('Ann (1001)', ['MON,06/15/2026,8:00 am,4:30 pm,,,'])), $this->hr);

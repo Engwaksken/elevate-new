@@ -2216,6 +2216,7 @@ Route::prefix('staff/attendance')->name('staff.attendance.')->middleware(['auth'
 });
 Route::prefix('admin/hr/attendance')->name('admin.hr.attendance.')->middleware(['auth', 'staff'])->group(function () {
     Route::controller(\App\Http\Controllers\Admin\HR\AttendanceImportController::class)->group(function () {
+        Route::get('/summary', 'summary')->name('summary');
         Route::get('/weekly', 'weekly')->name('weekly');
         Route::get('/imports', 'index')->name('imports');
         Route::get('/imports/template', 'template')->name('imports.template');

@@ -146,10 +146,35 @@ class AttendanceImportController extends Controller
     public function weekly(Request $request)
     {
         $this->authorise($request);
-        $data = $request->validate(['month' => ['nullable', 'date_format:Y-m']]);
-        $month = CarbonImmutable::parse(isset($data['month']) ? $data['month'].'-01' : (AttendanceImport::where('status', 'imported')->max('period_end') ?? now()))->startOfMonth();
+        $month = $this->month($request);
 
         return $this->weeks($request, $month, $month->endOfMonth());
+    }
+
+    /** The month asked for, else the newest month in the clock files. */
+    private function month(Request $request): CarbonImmutable
+    {
+        $data = $request->validate(['month' => ['nullable', 'date_format:Y-m']]);
+
+        return CarbonImmutable::parse(isset($data['month']) ? $data['month'].'-01' : (AttendanceImport::where('status', 'imported')->max('period_end') ?? now()))->startOfMonth();
+    }
+
+    /** The weeks of one month, or of three months up to it, in charts. */
+    public function summary(Request $request, AttendanceWeeks $weeks)
+    {
+        $this->authorise($request);
+        $month = $this->month($request);
+        $months = (int) ($request->validate(['months' => ['nullable', 'in:1,3']])['months'] ?? 1);
+        $from = $month->subMonths($months - 1);
+        $period = ($months > 1 ? $from->format('F Y').' to ' : '').$month->format('F Y');
+        $data = $weeks->between($from, $month->endOfMonth());
+        $summary = $weeks->summary($data);
+        if ($format = $this->exportFormat($request)) {
+            return $this->exportTable($format, 'Attendance summary '.$period, $summary['people']->map(fn ($p, $i) => $p + ['no' => $i + 1])->values(), ['No.' => 'no', 'Name' => 'name', 'Days attended' => 'attended', 'Missing a clock time' => fn ($p) => $p['parts']['missing'], 'Days absent' => fn ($p) => $p['parts']['absent'], 'Days on leave' => fn ($p) => $p['parts']['leave'],
+                'Days counted' => 'counted', 'Attendance' => fn ($p) => $p['percent'] === null ? '' : $p['percent'].'%'], ['Period' => $period]);
+        }
+
+        return view('admin.hr.attendance.summary', ['weeks' => $data['weeks'], 'all' => $data['all'], 'total' => $data['total'], 'summary' => $summary, 'month' => $month, 'months' => $months, 'period' => $period, 'target' => app(AttendanceSettings::class)->targetHundredths() / 100]);
     }
 
     private function weeks(Request $request, CarbonImmutable $from, CarbonImmutable $to, ?AttendanceImport $import = null, ?array $numbers = null)

@@ -60,6 +60,39 @@ class AttendanceWeeks
         ];
     }
 
+    /**
+     * The same weeks added up for charts: what happened to the working days, by weekday and by person.
+     *
+     * @param  array  $data  from between()
+     */
+    public function summary(array $data): array
+    {
+        $none = ['complete' => 0, 'missing' => 0, 'absent' => 0, 'leave' => 0];
+        $parts = $none;
+        $weekdays = array_fill(0, 5, ['attended' => 0, 'counted' => 0]);
+        $people = $data['people']->map(function ($person) use (&$parts, &$weekdays, $none) {
+            $mine = $none;
+            foreach ($person['weeks'] as $week) {
+                foreach (array_values($week['days']) as $n => $day) {
+                    $part = $day['state'] === 'attended' ? ($day['in'] && $day['out'] ? 'complete' : 'missing') : $day['state'];
+                    if (! isset($none[$part])) {
+                        continue; // a holiday, or a day that does not count for this person
+                    }
+                    $mine[$part]++;
+                    $parts[$part]++;
+                    if ($part !== 'leave') {
+                        $weekdays[$n]['counted']++;
+                        $weekdays[$n]['attended'] += $part === 'absent' ? 0 : 1;
+                    }
+                }
+            }
+
+            return ['name' => $person['name'], 'employee_id' => $person['employee_id'], 'parts' => $mine] + $person['total'];
+        });
+
+        return ['parts' => $parts, 'weekdays' => array_map(fn ($d) => $this->figures($d['attended'], $d['counted'], 0), $weekdays), 'people' => $people, 'below' => $people->where('below', true)->count()];
+    }
+
     private function week(array $person, array $week, array $facts): array
     {
         $id = $person['employee_id'];
