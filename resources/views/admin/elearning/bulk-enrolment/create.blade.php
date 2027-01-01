@@ -262,6 +262,7 @@
             <thead>
                 <tr>
                     <th style="width:34px"><input type="checkbox" data-select-all data-bulk-target="#enroll-bulk-bar" aria-label="Select all participants"></th>
+                    <th>No.</th>
                     <th>Participant</th>
                     <th>Email</th>
                     <th>Participant Code</th>
@@ -279,6 +280,7 @@
                                 aria-label="Select {{ $participant->name }}"
                             >
                         </td>
+                        <td>{{ $participants->firstItem() + $loop->index }}</td>
                         <td><strong>{{ $participant->name }}</strong></td>
                         <td>{{ $participant->email }}</td>
                         <td>{{ $participant->participant_code ?? '-' }}</td>
@@ -286,7 +288,7 @@
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="5">
+                        <td colspan="6">
                             <div class="admin-empty">
                                 <i class="fas fa-users"></i>
                                 <strong>No participants found</strong>

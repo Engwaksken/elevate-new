@@ -18,7 +18,7 @@
 <div class="admin-table-wrap">
 <table class="admin-table attendance-matrix">
 <thead>
-<tr><th>Participant</th>
+<tr><th>No.</th><th>Participant</th>
 @foreach($sessions as $session)<th>{{ $session->session_date->format('d M') }}</th>@endforeach
 <th>P</th><th>A</th><th>L</th><th>E</th>
 </tr>
@@ -26,6 +26,7 @@
 <tbody>
 @forelse($matrix as $row)
 <tr>
+<td>{{ $loop->iteration }}</td>
 <td><strong>{{ $row['user']?->name }}</strong><small class="admin-cell-hint">{{ $row['user']?->email }}</small></td>
 @foreach($sessions as $session)
 @php($status=$row['days'][$session->session_date->format('Y-m-d')] ?? null)
@@ -33,7 +34,7 @@
 @endforeach
 <td>{{ $row['present'] }}</td><td>{{ $row['absent'] }}</td><td>{{ $row['late'] }}</td><td>{{ $row['excused'] }}</td>
 </tr>
-@empty<tr><td colspan="{{ $sessions->count()+5 }}"><div class="admin-empty">No enrolled participants found.</div></td></tr>@endforelse
+@empty<tr><td colspan="{{ $sessions->count()+6 }}"><div class="admin-empty">No enrolled participants found.</div></td></tr>@endforelse
 </tbody>
 </table>
 </div>

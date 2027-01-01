@@ -49,10 +49,11 @@
     </div>
     @endif
     <div class="admin-table-wrap"><table class="admin-table">
-        <thead><tr><th>Staff member</th>@foreach($columns as $label)<th class="num">{{ $label }}</th>@endforeach @if($canEdit)<th class="table-actions">Actions</th>@endif</tr></thead>
+        <thead><tr><th>No.</th><th>Staff member</th>@foreach($columns as $label)<th class="num">{{ $label }}</th>@endforeach @if($canEdit)<th class="table-actions">Actions</th>@endif</tr></thead>
         <tbody>
         @forelse($run->items as $item)
             <tr>
+                <td>{{ $loop->iteration }}</td>
                 <td><strong>{{ $item->employee_name }}</strong><small class="admin-cell-hint">{{ implode(' · ', array_filter([$item->employee_number, $item->job_title, $item->statutory_auto ? null : 'PAYE/NSSF entered by hand'])) }}</small>@if($item->notes)<small class="admin-cell-hint">{{ $item->notes }}</small>@endif</td>
                 @foreach($columns as $column => $label)<td class="num">{{ $m($item->{$column}) }}</td>@endforeach
                 @if($canEdit)
@@ -63,11 +64,11 @@
                 @endif
             </tr>
         @empty
-            <tr><td colspan="9"><div class="admin-empty">No staff on this payroll. Add a gross salary to their active contracts, or use “Add staff” to choose several at once.</div></td></tr>
+            <tr><td colspan="{{ count($columns) + 3 }}"><div class="admin-empty">No staff on this payroll. Add a gross salary to their active contracts, or use “Add staff” to choose several at once.</div></td></tr>
         @endforelse
         </tbody>
         @if($run->items->isNotEmpty())
-        <tfoot><tr><td>Total ({{ $run->items->count() }})</td>@foreach($columns as $column => $label)<td class="num">{{ $m($run->items->sum($column)) }}</td>@endforeach @if($canEdit)<td></td>@endif</tr></tfoot>
+        <tfoot><tr><td></td><td>Total ({{ $run->items->count() }})</td>@foreach($columns as $column => $label)<td class="num">{{ $m($run->items->sum($column)) }}</td>@endforeach @if($canEdit)<td></td>@endif</tr></tfoot>
         @endif
     </table></div>
     <p class="form-hint">Total cost = gross pay + employer NSSF. Automatic PAYE and NSSF apply to employment contracts paid in UGX; for consultants and USD pay, enter any tax by hand.</p>

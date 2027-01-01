@@ -136,6 +136,7 @@ class CourseManagementController extends Controller
 
         // A branch instructor works with their own branches' participants only.
         $scope->scopeEnrolments($participantQuery, $user, $course);
+        $participantQuery->reorder()->orderBy(\App\Models\User::select('name')->whereColumn('users.id', 'enrolments.user_id')->limit(1))->orderBy('enrolments.id');
 
         // One row per participant per assessment: the latest attempt, with the
         // number of attempts. Earlier attempts are shown inside its review window.
@@ -191,7 +192,10 @@ class CourseManagementController extends Controller
                 ]);
             }
 
+            $no = 0;
+
             return $this->exportTable($format, 'Participants - '.$course->title, $participantQuery, [
+                'No.' => function () use (&$no) { return ++$no; },
                 'Participant' => 'user.name',
                 'Participant code' => 'user.participant_code',
                 'Email' => 'user.email',

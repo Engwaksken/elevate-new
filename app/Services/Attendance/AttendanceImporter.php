@@ -153,14 +153,8 @@ class AttendanceImporter
                 $this->fail('import', 'This file is not waiting to be imported.');
             }
             $identities = AttendanceIdentity::all()->groupBy('device_user_id');
-            $import->rows()->where('status', 'ready')->orderBy('id')->chunkById(300, function ($rows) use ($import, $identities) {
-                $punches = [];
-                foreach ($rows as $row) {
-                    foreach ($row->punches as $p) {
-                        $punches[] = ['attendance_import_id' => $import->id, 'device_user_id' => $row->device_user_id, 'employee_id' => self::owner($identities->get($row->device_user_id), $p['at']), 'punched_at' => $p['at'], 'direction' => $p['direction'], 'device' => $p['device'], 'created_at' => now()];
-                    }
-                }
-                AttendancePunch::insertOrIgnore($punches);
+            $import->rows()->where('status', 'ready')->orderBy('id')->chunkById(300, function ($rows) use ($identities) {
+                self::storeTimes($rows, $identities);
             });
             $import->update(['status' => 'imported', 'committed_at' => now()]);
             $this->audit->log('attendance', 'imported', $import, [], $import->only(['file_name', 'sha256', 'rows_total', 'rows_accepted', 'rows_duplicate', 'rows_rejected', 'rows_unmatched']) + ['user_id' => $user->id]);
@@ -170,6 +164,18 @@ class AttendanceImporter
         $this->deleteFile($import);
 
         return $import;
+    }
+
+    /** Times already stored are left as they are. */
+    public static function storeTimes(iterable $rows, Collection $identities): void
+    {
+        $punches = [];
+        foreach ($rows as $row) {
+            foreach ($row->punches ?? [] as $p) {
+                $punches[] = ['attendance_import_id' => $row->attendance_import_id, 'device_user_id' => $row->device_user_id, 'employee_id' => self::owner($identities->get($row->device_user_id), $p['at']), 'punched_at' => $p['at'], 'direction' => $p['direction'], 'device' => $p['device'], 'created_at' => now()];
+            }
+        }
+        AttendancePunch::insertOrIgnore($punches);
     }
 
     public function discard(AttendanceImport $import): void
@@ -186,22 +192,71 @@ class AttendanceImporter
         $this->audit->log('attendance', 'import_discarded', $import, [], ['file' => $import->file_name]);
     }
 
-    /** Say whose number it is. Clock times already imported for it are given to that person. */
-    public function match(string $deviceUserId, int $employeeId, ?string $startsOn, User $user): AttendanceIdentity
+    /**
+     * Say whose number it is. Clock times already imported for it are given to that person.
+     * When somebody else has the number: a first day ends their match the day before; $move takes the number and its times from them.
+     */
+    public function match(string $deviceUserId, int $employeeId, ?string $startsOn, User $user, bool $move = false): AttendanceIdentity
     {
-        return DB::transaction(function () use ($deviceUserId, $employeeId, $startsOn, $user) {
-            $clash = AttendanceIdentity::where('device_user_id', $deviceUserId)->lockForUpdate()->get()
-                ->first(fn ($i) => $i->ends_on === null || $startsOn === null || $i->ends_on->toDateString() >= $startsOn);
-            if ($clash) {
-                $this->fail('device_user_id', "Number {$deviceUserId} already belongs to ".($clash->employee?->user?->name ?? 'someone').'. Set the last day of that match first.');
-            }
-            $identity = AttendanceIdentity::create(['device_user_id' => $deviceUserId, 'employee_id' => $employeeId, 'starts_on' => $startsOn, 'created_by' => $user->id]);
-            Employee::whereKey($employeeId)->whereNotNull('attendance_removed_at')->update(['attendance_removed_at' => null]);
-            AttendancePunch::where('device_user_id', $deviceUserId)->whereNull('employee_id')->when($startsOn, fn ($q) => $q->where('punched_at', '>=', $startsOn.' 00:00:00'))->toBase()->update(['employee_id' => $employeeId]);
-            $this->audit->log('attendance', 'number_matched', $identity, [], $identity->toArray());
+        return DB::transaction(function () use ($deviceUserId, $employeeId, $startsOn, $user, $move) {
+            $all = AttendanceIdentity::where('device_user_id', $deviceUserId)->lockForUpdate()->orderByDesc('id')->get();
+            $current = $all->firstWhere('ends_on', null);
+            $lastEnd = $all->whereNotNull('ends_on')->max('ends_on')?->toDateString();
+            $after = $lastEnd ? CarbonImmutable::parse($lastEnd)->addDay()->toDateString() : null;
+            $times = fn () => AttendancePunch::where('device_user_id', $deviceUserId);
 
-            return $identity;
+            if ($current && (int) $current->employee_id === $employeeId) {
+                // Theirs already: make sure it covers the times nobody has.
+                $from = $startsOn ?? $after;
+                $start = $current->starts_on?->toDateString();
+                if ($start !== null && ($from === null || $from < $start) && ($lastEnd === null || ($from !== null && $from > $lastEnd))) {
+                    $current->update(['starts_on' => $from]);
+                }
+
+                return $this->giveTimes($current, $user);
+            }
+
+            $endsOn = null;
+            if ($current && $move) {
+                $start = $current->starts_on?->toDateString();
+                $times()->where('employee_id', $current->employee_id)->when($start, fn ($q) => $q->where('punched_at', '>=', $start.' 00:00:00'))->toBase()->update(['employee_id' => null]);
+                $this->audit->log('attendance', 'number_moved', null, $current->toArray(), ['employee_id' => $employeeId]);
+                $current->delete();
+                $startsOn = $start;
+            } elseif ($current) {
+                $start = $current->starts_on?->toDateString();
+                $firstFree = $times()->whereNull('employee_id')->min('punched_at');
+                if ($startsOn !== null && ($start === null || $start < $startsOn)) {
+                    $this->unmatch($current, CarbonImmutable::parse($startsOn)->subDay()->toDateString());
+                } elseif ($startsOn === null && $start !== null && $firstFree && substr($firstFree, 0, 10) < $start) {
+                    // The times nobody has are from before the present owner got the number.
+                    $endsOn = CarbonImmutable::parse($start)->subDay()->toDateString();
+                    $startsOn = $after;
+                } else {
+                    $this->fail('device_user_id', "Number {$deviceUserId} already belongs to ".($current->employee?->user?->name ?? 'someone').'. To give it to someone else, press "Match a number" and either fill in the first day it was theirs, or tick "Take it from the person who has it now".');
+                }
+            } else {
+                $startsOn ??= $after;
+            }
+            if ($startsOn !== null && $lastEnd !== null && $startsOn <= $lastEnd) {
+                $this->fail('starts_on', "Number {$deviceUserId} belonged to someone else until ".CarbonImmutable::parse($lastEnd)->format('d M Y').'. Choose a later first day.');
+            }
+
+            return $this->giveTimes(AttendanceIdentity::create(['device_user_id' => $deviceUserId, 'employee_id' => $employeeId, 'starts_on' => $startsOn, 'ends_on' => $endsOn, 'created_by' => $user->id]), $user);
         });
+    }
+
+    /** Clock times of the number that nobody has, in the days of this match, become this person's. */
+    private function giveTimes(AttendanceIdentity $identity, User $user): AttendanceIdentity
+    {
+        Employee::whereKey($identity->employee_id)->whereNotNull('attendance_removed_at')->update(['attendance_removed_at' => null]);
+        AttendancePunch::where('device_user_id', $identity->device_user_id)->whereNull('employee_id')
+            ->when($identity->starts_on, fn ($q, $d) => $q->where('punched_at', '>=', $d->toDateString().' 00:00:00'))
+            ->when($identity->ends_on, fn ($q, $d) => $q->where('punched_at', '<=', $d->toDateString().' 23:59:59'))
+            ->toBase()->update(['employee_id' => $identity->employee_id]);
+        $this->audit->log('attendance', 'number_matched', $identity, [], $identity->toArray() + ['user_id' => $user->id]);
+
+        return $identity;
     }
 
     /**
@@ -234,9 +289,7 @@ class AttendanceImporter
     {
         DB::transaction(function () use ($people, $user) {
             foreach ($people as $number => $employeeId) {
-                // A number somebody else had before belongs to the new person from the day after.
-                $last = AttendanceIdentity::where('device_user_id', (string) $number)->whereNotNull('ends_on')->max('ends_on');
-                $this->match((string) $number, (int) $employeeId, $last ? CarbonImmutable::parse($last)->addDay()->toDateString() : null, $user);
+                $this->match((string) $number, (int) $employeeId, null, $user);
             }
         });
     }

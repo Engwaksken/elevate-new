@@ -41,7 +41,7 @@ class EnrolmentAdminController extends Controller
     {
         $viewer=$request->user();
         // Program Officers see the enrolments of participants at their branches.
-        $query=BranchScope::scopeEnrolments(Enrolment::with(['course','user','cohort'])->latest(),$viewer);
+        $query=BranchScope::scopeEnrolments(Enrolment::with(['course','user','cohort'])->orderBy(User::select('name')->whereColumn('users.id','enrolments.user_id')->limit(1))->latest()->latest('id'),$viewer);
         $scoped=fn()=>BranchScope::scopeEnrolments(Enrolment::query(),$viewer);
 
         if($search=trim((string)$request->get('search'))){
@@ -56,7 +56,10 @@ class EnrolmentAdminController extends Controller
         if($status=$request->get('status')) $query->where('status',$status);
 
         if($format=$this->exportFormat($request)){
+            $no=0;
+
             return $this->exportTable($format,'Enrolments',$query,[
+                'No.'=>function() use(&$no){ return ++$no; },
                 'Learner'=>'user.name',
                 'Email'=>'user.email',
                 'Participant code'=>'user.participant_code',

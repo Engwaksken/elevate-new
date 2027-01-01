@@ -14,6 +14,7 @@ use App\Services\Attendance\AttendanceRemoval;
 use App\Support\AttendanceAccess;
 use App\Support\ManyFiles;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -138,8 +139,8 @@ class AttendanceImportController extends Controller
     public function match(Request $request)
     {
         $this->authorise($request);
-        $data = $request->validate(['device_user_id' => ['required', 'string', 'max:64'], 'employee_id' => ['required', 'integer', 'exists:employees,id'], 'starts_on' => ['nullable', 'date_format:Y-m-d']]);
-        $this->importer->match(trim($data['device_user_id']), (int) $data['employee_id'], $data['starts_on'] ?? null, $request->user());
+        $data = $request->validate(['device_user_id' => ['required', 'string', 'max:64'], 'employee_id' => ['required', 'integer', 'exists:employees,id'], 'starts_on' => ['nullable', 'date_format:Y-m-d'], 'move' => ['nullable', 'boolean']]);
+        $this->importer->match(trim($data['device_user_id']), (int) $data['employee_id'], $data['starts_on'] ?? null, $request->user(), $request->boolean('move'));
 
         return back()->with('success', 'Number '.$data['device_user_id'].' was matched.');
     }
@@ -186,6 +187,25 @@ class AttendanceImportController extends Controller
         $times = $removal->number($number);
 
         return back()->with('success', "Number {$number} was deleted, with ".number_format($times).' clock time(s).');
+    }
+
+    public function destroyNumbers(Request $request, AttendanceRemoval $removal)
+    {
+        abort_unless(AttendanceAccess::manages($request->user()), 403);
+        $numbers = $request->validate(['ids' => ['required', 'array', 'max:500'], 'ids.*' => ['string', 'max:64', 'distinct']])['ids'];
+        $times = DB::transaction(fn () => array_sum(array_map(fn ($n) => $removal->number($n), $numbers)));
+
+        return back()->with('success', count($numbers).' number(s) deleted, with '.number_format($times).' clock time(s).');
+    }
+
+    /** The clock files ticked in the list. */
+    public function destroySelected(Request $request, AttendanceRemoval $removal)
+    {
+        abort_unless(AttendanceAccess::manages($request->user()), 403);
+        $ids = $request->validate(['ids' => ['required', 'array', 'max:100'], 'ids.*' => ['integer']])['ids'];
+        [$files, $times] = $removal->files($ids);
+
+        return back()->with('success', $files.' clock file(s) deleted, with '.number_format($times).' clock time(s). Prepare draft reports for those days again.');
     }
 
     public function destroyAll(Request $request, AttendanceRemoval $removal)

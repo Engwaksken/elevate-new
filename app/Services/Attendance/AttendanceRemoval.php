@@ -63,6 +63,40 @@ class AttendanceRemoval
         });
     }
 
+    /**
+     * The chosen clock files with their clock times. A time that is also in another imported file stays, as that file's.
+     *
+     * @param  array<int, int>  $ids
+     * @return array{0: int, 1: int} files and clock times deleted
+     */
+    public function files(array $ids): array
+    {
+        [$files, $times, $paths] = DB::transaction(function () use ($ids) {
+            $imports = AttendanceImport::whereKey($ids)->where('status', '!=', 'discarded')->lockForUpdate()->get();
+            if ($imports->isEmpty()) {
+                $this->fail('Choose at least one clock file.');
+            }
+            $ids = $imports->modelKeys();
+            $before = AttendancePunch::count();
+            AttendancePunch::whereIn('attendance_import_id', $ids)->toBase()->delete();
+            AttendanceImportRow::whereIn('attendance_import_id', $ids)->delete();
+            AttendanceImport::whereKey($ids)->delete();
+
+            $identities = AttendanceIdentity::all()->groupBy('device_user_id');
+            foreach ($imports->where('status', 'imported')->whereNotNull('period_start') as $gone) {
+                $others = AttendanceImport::where('status', 'imported')->whereDate('period_start', '<=', $gone->period_end)->whereDate('period_end', '>=', $gone->period_start)->pluck('id');
+                AttendanceImportRow::whereIn('attendance_import_id', $others)->where('status', '!=', 'rejected')->chunkById(300, fn ($rows) => AttendanceImporter::storeTimes($rows, $identities));
+            }
+            $times = $before - AttendancePunch::count();
+            $this->audit->log('attendance', 'files_deleted', null, [], ['files' => $imports->pluck('file_name')->all(), 'clock_times' => $times]);
+
+            return [count($ids), $times, $imports->pluck('path')->filter()->all()];
+        });
+        Storage::disk('local')->delete($paths);
+
+        return [$files, $times];
+    }
+
     /** Every clock file and clock time. Whose number is whose, corrections, working hours and rules are kept. */
     public function everything(): int
     {

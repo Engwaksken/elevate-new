@@ -37,8 +37,7 @@ class DailyAttendanceController extends Controller
         $enrolments=$scope->scopeEnrolments(Enrolment::with('user')
             ->where('enrolments.course_id',$course->id)
             ->whereHas('user',fn($q)=>$q->where('user_type','participant')),$user,$course)
-            ->orderBy('user_id')
-            ->get();
+            ->get()->sortBy('user.name',SORT_NATURAL|SORT_FLAG_CASE)->values();
 
         $matrix=[];
         foreach($enrolments as $enrolment){

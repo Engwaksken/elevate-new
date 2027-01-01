@@ -2222,14 +2222,16 @@ Route::prefix('admin/hr/attendance')->name('admin.hr.attendance.')->middleware([
         Route::get('/imports/{import}', 'show')->name('imports.show')->whereNumber('import');
         Route::post('/imports/{import}/preview', 'preview')->name('imports.preview');
         Route::post('/imports/{import}/commit', 'commit')->name('imports.commit');
-        Route::delete('/imports/{import}', 'destroy')->name('imports.destroy');
+        Route::delete('/imports/{import}', 'destroy')->name('imports.destroy')->whereNumber('import');
+        Route::delete('/imports/selected', 'destroySelected')->name('imports.destroy-selected');
+        Route::delete('/numbers/selected', 'destroyNumbers')->name('numbers.destroy-selected');
         Route::delete('/imports', 'destroyAll')->name('imports.destroy-all');
         Route::get('/numbers', 'numbers')->name('numbers');
         Route::delete('/numbers', 'destroyNumber')->name('numbers.destroy');
         Route::delete('/people/{employee}', 'destroyPerson')->name('people.destroy');
         Route::post('/numbers', 'match')->name('numbers.match');
         Route::post('/numbers/all', 'matchAll')->name('numbers.match-all');
-        Route::delete('/numbers/{identity}', 'unmatch')->name('numbers.unmatch');
+        Route::delete('/numbers/{identity}', 'unmatch')->name('numbers.unmatch')->whereNumber('identity');
     });
     Route::controller(\App\Http\Controllers\Admin\HR\AttendanceSettingsController::class)->prefix('settings')->group(function () {
         Route::get('/', 'index')->name('settings');

@@ -110,7 +110,10 @@ class CourseAttendanceReportController extends Controller
         }
 
         if($format=$this->exportFormat($request)){
-            return $this->exportTable($format,'Participant Attendance Summary',(clone $query)->orderBy('u.name'),[
+            $no=0;
+
+            return $this->exportTable($format,'Participant Attendance Summary',(clone $query)->orderBy('u.name')->orderBy('u.id'),[
+                'No.'=>function() use(&$no){ return ++$no; },
                 'Participant'=>'name',
                 'Email'=>'email',
                 'Total records'=>'attendance_total',
@@ -122,7 +125,7 @@ class CourseAttendanceReportController extends Controller
         }
 
         return view('admin.attendance.participant-summary',[
-            'participants'=>$query->orderBy('u.name')->paginate(30)->withQueryString(),
+            'participants'=>$query->orderBy('u.name')->orderBy('u.id')->paginate(30)->withQueryString(),
         ]);
     }
 }

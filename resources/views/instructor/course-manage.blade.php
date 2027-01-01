@@ -794,10 +794,11 @@ document.addEventListener('DOMContentLoaded', function () {
     </form>
     <div class="table-responsive">
         <table class="admin-table">
-            <thead><tr><th>Participant</th><th>Cohort</th><th>Status</th><th>Progress</th><th>Final Score</th><th>Actions</th></tr></thead>
+            <thead><tr><th>No.</th><th>Participant</th><th>Cohort</th><th>Status</th><th>Progress</th><th>Final Score</th><th>Actions</th></tr></thead>
             <tbody>
             @forelse($participants as $enrolment)
             <tr>
+                <td>{{ $participants->firstItem() + $loop->index }}</td>
                 <td>{{ $enrolment->user?->name }}<br><small>{{ $enrolment->user?->participant_code ?? '-' }} · {{ $enrolment->user?->email }}</small><br>@include('partials.participant-history-badge', ['history' => $participantHistory[$enrolment->user_id] ?? null])</td>
                 <td>{{ $enrolment->cohort?->name ?? '-' }}</td>
                 <td>{{ ucfirst(str_replace('_',' ',$enrolment->status)) }}</td>
@@ -823,7 +824,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 </td>
             </tr>
             @empty
-            <tr><td colspan="6">No participants found.</td></tr>
+            <tr><td colspan="7">No participants found.</td></tr>
             @endforelse
             </tbody>
         </table>

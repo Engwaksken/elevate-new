@@ -607,6 +607,81 @@ class StaffAttendanceTest extends TestCase
         $this->assertMatchesRegularExpression('/^"?1"?,"?Ann Example.*^"?2"?,"?Bea Middle.*^"?3"?,"?Zoe Last/ms', $text);
     }
 
+    public function test_a_number_that_has_an_owner_can_be_matched_again_or_moved(): void
+    {
+        $match = fn (Employee $e, array $extra = []) => $this->actingAs($this->it)->from(route('admin.hr.attendance.numbers'))->post(route('admin.hr.attendance.numbers.match'), $extra + ['device_user_id' => '1001', 'employee_id' => $e->id]);
+        $has = fn (Employee $e) => AttendancePunch::where('employee_id', $e->id)->count();
+        $bea = $this->employee('Bea New');
+        $this->import($this->rows('1001', $this->dates('2026-06-01', 5)));
+
+        // The same person again, for example the form sent twice: nothing is wrong.
+        $match($this->ann)->assertSessionHasNoErrors();
+        $this->post(route('admin.hr.attendance.numbers.match-all'), ['matches' => [['device_user_id' => '1001', 'employee_id' => $this->ann->id]]])->assertSessionHasNoErrors();
+        $this->assertSame([1, 10], [AttendanceIdentity::count(), $has($this->ann)]);
+
+        // Somebody else: say how, and the form opens again.
+        $this->followingRedirects();
+        $match($bea)->assertSee('Number 1001 already belongs to Ann Example')->assertSee('data-modal-autoopen', false);
+        $this->followRedirects = false;
+        $this->assertSame(10, $has($this->ann));
+
+        // From a day on.
+        $match($bea, ['starts_on' => '2026-06-04'])->assertSessionHasNoErrors();
+        $this->assertSame([6, 4], [$has($this->ann), $has($bea)]);
+        $this->assertSame('2026-06-03', AttendanceIdentity::where('employee_id', $this->ann->id)->sole()->ends_on->toDateString());
+        $match($this->ann, ['starts_on' => '2026-06-02'])->assertSessionHasErrors();
+
+        // Matched to the wrong person.
+        $cat = $this->employee('Cat Right');
+        $match($cat, ['move' => 1])->assertSessionHasNoErrors();
+        $this->assertSame([6, 0, 4], [$has($this->ann), $has($bea), $has($cat)]);
+        $this->assertDatabaseMissing('attendance_identities', ['employee_id' => $bea->id]);
+    }
+
+    public function test_times_from_before_a_first_day_can_be_matched(): void
+    {
+        AttendanceIdentity::query()->update(['starts_on' => '2026-06-04']);
+        $bea = $this->employee('Bea Earlier');
+        $this->import($this->rows('1001', $this->dates('2026-06-01', 5)));
+        $all = fn (Employee $e) => $this->actingAs($this->it)->post(route('admin.hr.attendance.numbers.match-all'), ['matches' => [['device_user_id' => '1001', 'employee_id' => $e->id]]])->assertSessionHasNoErrors();
+        $all($bea);
+        $this->assertSame([4, 6], [AttendancePunch::where('employee_id', $this->ann->id)->count(), AttendancePunch::where('employee_id', $bea->id)->count()]);
+
+        $this->delete(route('admin.hr.attendance.numbers.unmatch', AttendanceIdentity::where('employee_id', $bea->id)->sole()))->assertSessionHasNoErrors();
+        $all($this->ann);
+        $this->assertSame(10, AttendancePunch::where('employee_id', $this->ann->id)->count());
+        $this->assertNull(AttendanceIdentity::sole()->starts_on);
+    }
+
+    public function test_chosen_clock_files_can_be_deleted(): void
+    {
+        $june = $this->import($this->rows('1001', $this->dates('2026-06-01', 3)));
+        $again = $this->import($this->rows('1001', $this->dates('2026-06-03', 3))); // 3 June is in both files
+        $other = $this->import($this->rows('1001', ['2026-06-10']));
+        $url = route('admin.hr.attendance.imports.destroy-selected');
+
+        $this->delete($url, ['ids' => [$june->id]])->assertForbidden();
+        $this->actingAs($this->hr)->get(route('admin.hr.attendance.imports'))->assertOk()->assertSee('data-row-select', false);
+        $this->delete($url, [])->assertSessionHasErrors('ids');
+
+        $this->delete($url, ['ids' => [$june->id, $other->id]])->assertSessionHasNoErrors();
+        $this->assertSame([$again->id], AttendanceImport::pluck('id')->all());
+        // The day that was in both files is still there.
+        $this->assertSame(['2026-06-03', '2026-06-04', '2026-06-05'], AttendancePunch::where('employee_id', $this->ann->id)->orderBy('punched_at')->get()->map(fn ($p) => $p->punched_at->toDateString())->unique()->values()->all());
+        $this->assertSame(0, \App\Models\AttendanceImportRow::where('attendance_import_id', '!=', $again->id)->count());
+    }
+
+    public function test_an_administrator_can_delete_several_numbers(): void
+    {
+        $this->import([...$this->rows('1001', ['2026-06-01']), ...$this->rows('77', ['2026-06-01']), ...$this->rows('078', ['2026-06-01'])]);
+        $url = route('admin.hr.attendance.numbers.destroy-selected');
+        $this->delete($url, ['ids' => ['77', '078']])->assertForbidden();
+        $this->actingAs($this->person('super-administrator'))->delete($url, ['ids' => ['77', '1001']])->assertSessionHasErrors('removal');
+        $this->assertSame(6, AttendancePunch::count()); // all of them or none
+        $this->delete($url, ['ids' => ['77', '078']])->assertSessionHasNoErrors();
+        $this->assertSame(['1001'], AttendancePunch::distinct()->pluck('device_user_id')->all());
+    }
+
     public function test_everyone_sees_only_what_they_may(): void
     {
         $supervisor = $this->person();

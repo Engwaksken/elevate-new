@@ -44,9 +44,12 @@ class EventController extends Controller{
  public function destroy(Event $event){$event->delete();return back()->with('success','Event archived.');}
  public function attendance(Request $r,Event $event){
   $event->load(['registrations.user','attendanceRecords']);
+  $event->setRelation('registrations',$event->registrations->sortBy(fn($reg)=>$reg->displayName(),SORT_NATURAL|SORT_FLAG_CASE)->values());
   if($format=$this->exportFormat($r)){
+   $no=0;
    $records=$event->attendanceRecords->keyBy('event_registration_id');
    return $this->exportTable($format,'Event Attendance: '.$event->title,$event->registrations,[
+    'No.'=>function() use(&$no){ return ++$no; },
     'Participant'=>fn($reg)=>$reg->displayName(),
     'Email'=>fn($reg)=>$reg->displayEmail(),
     'Phone'=>fn($reg)=>$reg->displayPhone(),

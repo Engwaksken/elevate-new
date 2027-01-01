@@ -43,7 +43,7 @@
         <h2 style="margin-top:0;font-size:1.05rem">Contracts for review (next 3 months)</h2>
         @forelse($upcomingContracts as $contract)
             <div style="display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--ad-border,#eee)">
-                <a href="{{ route('admin.hr.employees.show', $contract->employee) }}"><strong>{{ $contract->employee?->user?->name ?? 'Staff member' }}</strong></a>
+                <a href="{{ route('admin.hr.employees.show', $contract->employee) }}">{{ $loop->iteration }}. <strong>{{ $contract->employee?->user?->name ?? 'Staff member' }}</strong></a>
                 <span>Expires {{ $contract->end_date?->format('d M Y') }}</span>
             </div>
         @empty<div class="admin-empty">No active contracts expire in the next three months.</div>@endforelse

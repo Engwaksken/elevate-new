@@ -96,6 +96,7 @@
     <thead>
     <tr>
         <th class="select-col" style="width:42px"><input type="checkbox" data-cert-page aria-label="Select everyone eligible on this page"></th>
+        <th>No.</th>
         <th>Participant</th>
         <th>Cohort</th>
         <th>{{ $isEvent ? 'Registration & attendance' : 'Enrolment & progress' }}</th>
@@ -116,6 +117,7 @@
                    @checked(! $locked && in_array((string) $row['user']->id, array_map('strval', old('user_ids', [])), true))
                    aria-label="{{ $locked ? ($row['certificate'] ? 'Already certified: ' : 'Awaiting review: ') : 'Select ' }}{{ $row['user']->name }}">
         </td>
+        <td>{{ $participants->firstItem() + $loop->index }}</td>
         <td><strong>{{ $row['user']->name }}</strong><small class="admin-cell-hint">{{ $row['user']->participant_code ?? '-' }} · {{ $row['user']->email }}</small></td>
         <td>{{ $row['cohort'] ?? '-' }}</td>
         <td>{{ $row['detail'] }}<small class="admin-cell-hint">{{ $row['dates'] }}</small></td>

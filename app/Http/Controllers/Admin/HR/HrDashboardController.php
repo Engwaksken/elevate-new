@@ -47,7 +47,7 @@ class HrDashboardController extends Controller
             ...$this->leaveBalances($request),
             'upcomingContracts' => EmploymentContract::with('employee.user')->where('status', 'active')
                 ->whereNotNull('end_date')->whereBetween('end_date', [today(), today()->addMonths(3)])
-                ->orderBy('end_date')->limit(10)->get(),
+                ->get()->sortBy('employee.user.name', SORT_NATURAL | SORT_FLAG_CASE)->values(),
             'upcomingInterviews' => RecruitmentInterview::with(['applicant', 'vacancy'])
                 ->where('status', 'scheduled')->where('scheduled_at', '>=', now()->startOfDay())
                 ->orderBy('scheduled_at')->limit(20)->get(),

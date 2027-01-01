@@ -66,10 +66,11 @@
 
 <div class="admin-table-wrap">
 <table class="admin-table">
-<thead><tr><th>Learner</th><th>Email</th><th>Status</th></tr></thead>
+<thead><tr><th>No.</th><th>Learner</th><th>Email</th><th>Status</th></tr></thead>
 <tbody>
 @forelse($learners as $enrolment)
 <tr>
+<td>{{ $loop->iteration }}</td>
 <td><strong>{{ $enrolment->user->name }}</strong></td>
 <td>{{ $enrolment->user->email }}</td>
 <td>
@@ -81,7 +82,7 @@
 </td>
 </tr>
 @empty
-<tr><td colspan="3"><div class="admin-empty">No participants are enrolled in this course.</div></td></tr>
+<tr><td colspan="4"><div class="admin-empty">No participants are enrolled in this course.</div></td></tr>
 @endforelse
 </tbody>
 </table>

@@ -56,10 +56,11 @@ class PayrollController extends Controller
         $run->load('items', 'preparer:id,name', 'reviewer:id,name', 'vouchers');
 
         if ($format = $this->exportFormat($request)) {
+            $no = 0;
             $money = fn (string $column) => fn ($i) => number_format((float) $i->{$column}, 2, '.', '');
 
             return $this->exportTable($format, "Payroll {$run->periodLabel()} {$run->currency}", $run->items, [
-                'Staff No.' => 'employee_number', 'Name' => 'employee_name', 'Job title' => 'job_title', 'Basic' => $money('basic_salary'), 'Allowances' => $money('allowances'),
+                'No.' => function () use (&$no) { return ++$no; }, 'Staff No.' => 'employee_number', 'Name' => 'employee_name', 'Job title' => 'job_title', 'Basic' => $money('basic_salary'), 'Allowances' => $money('allowances'),
                 'Gross' => fn ($i) => number_format($i->gross(), 2, '.', ''), 'PAYE' => $money('paye'), 'NSSF employee' => $money('nssf_employee'), 'Other deductions' => $money('other_deductions'),
                 'Net pay' => $money('net_pay'), 'NSSF employer' => $money('nssf_employer'), 'Notes' => 'notes',
             ], ['Reference' => $run->reference, 'Status' => PayrollRun::STATUS_LABELS[$run->status]]);

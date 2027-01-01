@@ -23,8 +23,7 @@ class AttendanceController extends Controller
         $learners=$scope->scopeEnrolments(Enrolment::with('user')
             ->where('enrolments.course_id',$course->id)
             ->whereHas('user',fn($q)=>$q->where('user_type','participant')),auth()->user(),$course)
-            ->orderBy('user_id')
-            ->get();
+            ->get()->sortBy('user.name',SORT_NATURAL|SORT_FLAG_CASE)->values();
 
         $user=auth()->user();
         $sessionQuery=fn()=>$scope->scopeAttendanceSessions(AttendanceSession::query()
