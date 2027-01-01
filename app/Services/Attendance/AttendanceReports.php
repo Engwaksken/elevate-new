@@ -116,6 +116,7 @@ class AttendanceReports
         $employees = Employee::with('user:id,name', 'department:id,name')->where(fn ($q) => $q->whereNull('start_date')->orWhereDate('start_date', '<=', $to))
             ->where(fn ($q) => $q->whereNull('status')->orWhere('status', '!=', 'exited')->orWhereIn('id', DB::table('staff_exits')->whereDate('last_working_date', '>=', $from)->select('employee_id'))
                 ->orWhereIn('id', AttendancePunch::whereNotNull('employee_id')->whereBetween('punched_at', [$from, $to->endOfDay()])->select('employee_id')))
+            ->where(fn ($q) => $q->whereNull('attendance_removed_at')->orWhereNull('status')->orWhere('status', '!=', 'exited'))
             ->whereHas('user')->orderBy('id')->get();
         $lines = [];
         foreach ($employees->chunk(100) as $chunk) {

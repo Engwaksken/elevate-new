@@ -10,6 +10,7 @@ use App\Models\AttendanceImportRow;
 use App\Models\AttendancePunch;
 use App\Models\Employee;
 use App\Services\Attendance\AttendanceImporter;
+use App\Services\Attendance\AttendanceRemoval;
 use App\Support\AttendanceAccess;
 use App\Support\ManyFiles;
 use Illuminate\Http\Request;
@@ -30,6 +31,7 @@ class AttendanceImportController extends Controller
         return view('admin.hr.attendance.imports', [
             'imports' => AttendanceImport::with('user:id,name')->where('status', '!=', 'discarded')->latest('id')->paginate(15),
             'unmatched' => AttendancePunch::whereNull('employee_id')->distinct()->count('device_user_id'),
+            'manages' => AttendanceAccess::manages($request->user()), 'times' => AttendancePunch::count(),
         ]);
     }
 
@@ -126,8 +128,8 @@ class AttendanceImportController extends Controller
 
         return view('admin.hr.attendance.numbers', [
             'unmatched' => $unmatched, 'names' => $names, 'suggested' => $this->importer->suggestPeople($names->all(), $this->employees()),
-            'identities' => AttendanceIdentity::with('employee.user:id,name')->when(trim((string) $request->query('search')), fn ($q, $s) => $q->where(fn ($q) => $q->where('device_user_id', 'like', "%{$s}%")->orWhereHas('employee.user', fn ($u) => $u->where('name', 'like', "%{$s}%"))))->orderBy('device_user_id')->paginate(30)->withQueryString(),
-            'employees' => $this->employees(),
+            'identities' => AttendanceIdentity::with('employee.user:id,name')->when($request->query('show') === 'left', fn ($q) => $q->whereHas('employee', fn ($e) => $e->where('status', 'exited')))->when(trim((string) $request->query('search')), fn ($q, $s) => $q->where(fn ($q) => $q->where('device_user_id', 'like', "%{$s}%")->orWhereHas('employee.user', fn ($u) => $u->where('name', 'like', "%{$s}%"))))->orderBy('device_user_id')->paginate(30)->withQueryString(),
+            'employees' => $this->employees(), 'manages' => AttendanceAccess::manages($request->user()),
         ]);
     }
 
@@ -164,6 +166,33 @@ class AttendanceImportController extends Controller
         $this->importer->unmatch($identity, $data['last_day'] ?? null);
 
         return back()->with('success', ($data['last_day'] ?? null) ? 'The last day was saved.' : 'The match was removed.');
+    }
+
+    /** Someone who left: their number, clock times and corrections are deleted. HR only. */
+    public function destroyPerson(Request $request, Employee $employee, AttendanceRemoval $removal)
+    {
+        abort_unless(AttendanceAccess::manages($request->user()), 403);
+        $times = $removal->person($employee);
+
+        return back()->with('success', "Attendance of {$employee->user?->name} was deleted, with ".number_format($times).' clock time(s).');
+    }
+
+    public function destroyNumber(Request $request, AttendanceRemoval $removal)
+    {
+        abort_unless(AttendanceAccess::manages($request->user()), 403);
+        $number = $request->validate(['device_user_id' => ['required', 'string', 'max:64']])['device_user_id'];
+        $times = $removal->number($number);
+
+        return back()->with('success', "Number {$number} was deleted, with ".number_format($times).' clock time(s).');
+    }
+
+    public function destroyAll(Request $request, AttendanceRemoval $removal)
+    {
+        abort_unless(AttendanceAccess::manages($request->user()), 403);
+        $request->validate(['confirm' => ['required', 'in:DELETE']], ['confirm.*' => 'Type DELETE in capital letters to confirm.']);
+        $times = $removal->everything();
+
+        return redirect()->route('admin.hr.attendance.imports')->with('success', 'All uploaded attendance was deleted: '.number_format($times).' clock time(s).');
     }
 
     private function employees()

@@ -2,7 +2,7 @@
 @section('title','Clock files | ElevateHer360 Administration')
 @section('content')
 <div class="admin-page-header"><div><span class="admin-eyebrow">Attendance</span><h1>Clock files</h1><p>Upload the CSV file exported from the clocking device. You check it before anything is imported.</p></div>
-<div class="admin-page-actions"><x-export-buttons :formats="[]"><a href="{{ route('admin.hr.attendance.imports.template') }}"><i class="fas fa-download" aria-hidden="true"></i> Example file</a></x-export-buttons></div></div>
+<div class="admin-page-actions"><x-export-buttons :formats="[]"><a href="{{ route('admin.hr.attendance.imports.template') }}"><i class="fas fa-download" aria-hidden="true"></i> Example file</a></x-export-buttons>@if($manages && $imports->total())<button type="button" class="btn btn-danger" data-modal-open="delete-uploads"><i class="fas fa-trash" aria-hidden="true"></i> Delete all uploads</button>@endif</div></div>
 @include('admin.hr.attendance._nav')
 @if($errors->any())<div class="alert alert-danger" role="alert">@foreach($errors->all() as $e)<div>{{ $e }}</div>@endforeach</div>@endif
 <section class="admin-panel" style="margin-bottom:16px"><form method="POST" action="{{ route('admin.hr.attendance.imports.store') }}" enctype="multipart/form-data">@csrf
@@ -14,4 +14,12 @@
 <td><span class="status-chip {{ $i->status === 'imported' ? 'approved' : 'pending' }}">{{ \App\Models\AttendanceImport::STATUS_LABELS[$i->status] }}</span></td><td class="table-actions"><a class="btn {{ $i->status === 'imported' ? 'btn-outline' : 'btn-primary' }} btn-sm" href="{{ route('admin.hr.attendance.imports.show', $i) }}">{{ $i->status === 'imported' ? 'Open' : 'Continue' }}</a></td></tr>
 @empty<tr><td colspan="7"><div class="admin-empty">No files yet.</div></td></tr>@endforelse
 </tbody></table></div><div class="admin-pagination">{{ $imports->links() }}</div></div>
+@if($manages && $imports->total())
+<div class="eh-modal" id="delete-uploads" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="delete-uploads-title"><div class="eh-modal-dialog"><div class="eh-modal-header"><div><h2 id="delete-uploads-title">Delete all uploaded attendance</h2><p>This cannot be undone.</p></div><button type="button" class="eh-modal-close" data-modal-close aria-label="Close"><i class="fas fa-xmark" aria-hidden="true"></i></button></div>
+<form method="POST" action="{{ route('admin.hr.attendance.imports.destroy-all') }}">@csrf @method('DELETE')<div class="eh-modal-body">
+    <p>This deletes, for every staff member, all clock files and {{ number_format($times) }} clock time(s). Draft reports made from them are deleted too.</p>
+    <p>Kept: verified and released reports, device numbers, corrections and settings.</p>
+    <div class="form-group"><label for="delete-confirm">Type DELETE to confirm *</label><input id="delete-confirm" name="confirm" required pattern="DELETE" autocomplete="off" placeholder="DELETE"><small class="form-hint">In capital letters.</small></div>
+</div><div class="eh-modal-footer"><button type="button" class="btn btn-outline" data-modal-close>Cancel</button><button class="btn btn-danger">Delete all</button></div></form></div></div>
+@endif
 @endsection

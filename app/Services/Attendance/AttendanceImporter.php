@@ -5,6 +5,7 @@ namespace App\Services\Attendance;
 use App\Models\AttendanceIdentity;
 use App\Models\AttendanceImport;
 use App\Models\AttendancePunch;
+use App\Models\Employee;
 use App\Models\User;
 use App\Services\AuditService;
 use Carbon\CarbonImmutable;
@@ -156,7 +157,7 @@ class AttendanceImporter
                 $punches = [];
                 foreach ($rows as $row) {
                     foreach ($row->punches as $p) {
-                        $punches[] = ['attendance_import_id' => $import->id, 'device_user_id' => $row->device_user_id, 'employee_id' => $this->owner($identities->get($row->device_user_id), $p['at']), 'punched_at' => $p['at'], 'direction' => $p['direction'], 'device' => $p['device'], 'created_at' => now()];
+                        $punches[] = ['attendance_import_id' => $import->id, 'device_user_id' => $row->device_user_id, 'employee_id' => self::owner($identities->get($row->device_user_id), $p['at']), 'punched_at' => $p['at'], 'direction' => $p['direction'], 'device' => $p['device'], 'created_at' => now()];
                     }
                 }
                 AttendancePunch::insertOrIgnore($punches);
@@ -195,6 +196,7 @@ class AttendanceImporter
                 $this->fail('device_user_id', "Number {$deviceUserId} already belongs to ".($clash->employee?->user?->name ?? 'someone').'. Set the last day of that match first.');
             }
             $identity = AttendanceIdentity::create(['device_user_id' => $deviceUserId, 'employee_id' => $employeeId, 'starts_on' => $startsOn, 'created_by' => $user->id]);
+            Employee::whereKey($employeeId)->whereNotNull('attendance_removed_at')->update(['attendance_removed_at' => null]);
             AttendancePunch::where('device_user_id', $deviceUserId)->whereNull('employee_id')->when($startsOn, fn ($q) => $q->where('punched_at', '>=', $startsOn.' 00:00:00'))->toBase()->update(['employee_id' => $employeeId]);
             $this->audit->log('attendance', 'number_matched', $identity, [], $identity->toArray());
 
@@ -273,7 +275,7 @@ class AttendanceImporter
         ];
     }
 
-    private function owner(?Collection $identities, string $at): ?int
+    public static function owner(?Collection $identities, string $at): ?int
     {
         $day = substr($at, 0, 10);
 

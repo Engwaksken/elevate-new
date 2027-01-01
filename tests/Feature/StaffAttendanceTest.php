@@ -515,6 +515,76 @@ class StaffAttendanceTest extends TestCase
         AttendancePunch::first()->update(['punched_at' => '2026-06-01 07:00:00']);
     }
 
+    public function test_attendance_of_someone_who_left_can_be_deleted(): void
+    {
+        $ben = $this->employee('Ben Stays', '1002');
+        // Cleo had number 1001 before Ann: Cleo's clock times must survive.
+        $cleo = $this->employee('Cleo Before');
+        AttendanceIdentity::where('device_user_id', '1001')->update(['starts_on' => '2026-06-03']);
+        AttendanceIdentity::create(['device_user_id' => '1001', 'employee_id' => $cleo->id, 'ends_on' => '2026-06-02']);
+        $this->import([...$this->rows('1001', $this->dates('2026-06-01', 5)), ...$this->rows('1002', $this->dates('2026-06-01', 5))]);
+        $this->correct('2026-06-04', 'present');
+        $this->actingAs($this->hr)->post(route('admin.hr.attendance.reports.prepare'), ['type' => 'weekly', 'date' => '2026-06-01'])->assertSessionHasNoErrors();
+        $url = route('admin.hr.attendance.people.destroy', $this->ann);
+
+        $this->delete($url)->assertSessionHasErrors('removal'); // still employed
+        $this->get(route('admin.hr.attendance.numbers'))->assertOk()->assertDontSee('Delete attendance');
+        \Illuminate\Support\Facades\DB::table('staff_exits')->insert(['employee_id' => $this->ann->id, 'exit_type' => 'resignation', 'last_working_date' => '2026-06-30', 'status' => 'completed', 'created_at' => now(), 'updated_at' => now()]);
+        $this->ann->update(['status' => 'exited']);
+        $this->get(route('admin.hr.attendance.numbers', ['show' => 'left']))->assertOk()->assertSee('Delete attendance')->assertDontSee('end'.AttendanceIdentity::where('employee_id', $ben->id)->value('id').'"', false);
+        $this->actingAs($this->it)->delete($url)->assertForbidden();
+
+        $this->actingAs($this->hr)->delete($url)->assertSessionHasNoErrors()->assertSessionHas('success');
+        foreach (['punches', 'identities', 'adjustments', 'report_lines'] as $table) {
+            $this->assertDatabaseMissing('attendance_'.$table, ['employee_id' => $this->ann->id]);
+        }
+        $this->assertSame([4, 10], [AttendancePunch::where('employee_id', $cleo->id)->count(), AttendancePunch::where('employee_id', $ben->id)->count()]);
+        $this->assertSame(4, \App\Models\AttendanceImportRow::where('device_user_id', '1001')->count());
+        $this->assertDatabaseHas('employees', ['id' => $this->ann->id]);
+
+        // They worked until the end of June, but are not reported as absent.
+        $this->post(route('admin.hr.attendance.reports.prepare'), ['type' => 'weekly', 'date' => '2026-06-01'])->assertSessionHasNoErrors();
+        $this->assertDatabaseMissing('attendance_report_lines', ['employee_id' => $this->ann->id]);
+        $this->assertDatabaseHas('attendance_report_lines', ['employee_id' => $ben->id]);
+    }
+
+    public function test_a_number_of_nobody_can_be_deleted(): void
+    {
+        $this->import([...$this->rows('1001', ['2026-06-01']), ...$this->rows('77', ['2026-06-01'])]);
+        $url = route('admin.hr.attendance.numbers.destroy');
+        $this->delete($url, ['device_user_id' => '77'])->assertForbidden(); // the IT lead uploads, HR deletes
+        $this->actingAs($this->hr)->get(route('admin.hr.attendance.numbers'))->assertOk()->assertSee('Delete number 77');
+        $this->delete($url, ['device_user_id' => '1001'])->assertSessionHasErrors('removal');
+        $this->delete($url, ['device_user_id' => '77'])->assertSessionHasNoErrors();
+        $this->assertSame(['1001'], AttendancePunch::distinct()->pluck('device_user_id')->all());
+        $this->assertSame(0, \App\Models\AttendanceImportRow::where('device_user_id', '77')->count());
+    }
+
+    public function test_all_uploads_can_be_deleted_and_uploaded_again(): void
+    {
+        $rows = $this->rows('1001', $this->dates('2026-06-01', 5));
+        $this->import($rows);
+        $this->upload($this->csv($this->rows('1001', ['2026-06-08'])), 'waiting.csv');
+        $this->confirmRules();
+        $prepare = fn ($date) => $this->post(route('admin.hr.attendance.reports.prepare'), ['type' => 'weekly', 'date' => $date])->assertSessionHasNoErrors();
+        $prepare('2026-06-01');
+        $this->post(route('admin.hr.attendance.reports.verify', AttendanceReport::sole()))->assertSessionHasNoErrors();
+        $prepare('2026-06-08');
+
+        $url = route('admin.hr.attendance.imports.destroy-all');
+        $this->delete($url, ['confirm' => 'yes'])->assertSessionHasErrors('confirm');
+        $this->actingAs($this->it)->delete($url, ['confirm' => 'DELETE'])->assertForbidden();
+        $this->assertSame(10, AttendancePunch::count());
+
+        $this->actingAs($this->hr)->delete($url, ['confirm' => 'DELETE'])->assertSessionHasNoErrors();
+        $this->assertSame([0, 0, 0], [AttendancePunch::count(), AttendanceImport::count(), \App\Models\AttendanceImportRow::count()]);
+        $this->assertSame([], Storage::disk('local')->allFiles());
+        $this->assertSame(['verified'], AttendanceReport::pluck('status')->all());
+        $this->assertSame(1, AttendanceIdentity::count());
+        $this->import($rows);
+        $this->assertSame(10, AttendancePunch::where('employee_id', $this->ann->id)->count());
+    }
+
     public function test_everyone_sees_only_what_they_may(): void
     {
         $supervisor = $this->person();
