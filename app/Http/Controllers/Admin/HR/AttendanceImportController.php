@@ -11,8 +11,11 @@ use App\Models\AttendancePunch;
 use App\Models\Employee;
 use App\Services\Attendance\AttendanceImporter;
 use App\Services\Attendance\AttendanceRemoval;
+use App\Services\Attendance\AttendanceSettings;
+use App\Services\Attendance\AttendanceWeeks;
 use App\Support\AttendanceAccess;
 use App\Support\ManyFiles;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -101,7 +104,7 @@ class AttendanceImportController extends Controller
     {
         $to = redirect()->route('admin.hr.attendance.imports.show', $import);
 
-        return $import->status === 'imported' ? $to->with('success', 'Imported. This is the staff attendance in the file.') : $to;
+        return $import->status === 'imported' ? $to->with('success', 'Imported. These are the days each person attended.') : $to;
     }
 
     public function importNow(Request $request, AttendanceImport $import)
@@ -133,15 +136,38 @@ class AttendanceImportController extends Controller
 
     private function attendance(Request $request, AttendanceImport $import)
     {
-        $people = $this->importer->people($import);
-        $hours = fn (int $minutes) => $minutes ? sprintf('%d:%02d', intdiv($minutes, 60), $minutes % 60) : '';
-        if ($format = $this->exportFormat($request)) {
-            $days = $people->flatMap(fn ($p, $i) => collect($p['days'])->map(fn ($d, $date) => $d + ['no' => $i + 1, 'name' => $p['name'], 'number' => $p['number'], 'date' => $date])->values());
+        $numbers = $import->rows()->where('status', '!=', 'rejected')->distinct()->pluck('device_user_id')->all();
+        $from = CarbonImmutable::parse($import->period_start ?? $import->created_at);
 
-            return $this->exportTable($format, 'Attendance in '.$import->file_name, $days, ['No.' => 'no', 'Name' => 'name', 'Device number' => 'number', 'Date' => 'date', 'In' => 'in', 'Out' => 'out', 'Hours' => fn ($d) => $hours($d['minutes'])]);
+        return $this->weeks($request, $from, CarbonImmutable::parse($import->period_end ?? $from), $import, $numbers);
+    }
+
+    /** Everybody's weeks in a month, from all the clock files. Opens at the newest month there is. */
+    public function weekly(Request $request)
+    {
+        $this->authorise($request);
+        $data = $request->validate(['month' => ['nullable', 'date_format:Y-m']]);
+        $month = CarbonImmutable::parse(isset($data['month']) ? $data['month'].'-01' : (AttendanceImport::where('status', 'imported')->max('period_end') ?? now()))->startOfMonth();
+
+        return $this->weeks($request, $month, $month->endOfMonth());
+    }
+
+    private function weeks(Request $request, CarbonImmutable $from, CarbonImmutable $to, ?AttendanceImport $import = null, ?array $numbers = null)
+    {
+        $data = app(AttendanceWeeks::class)->between($from, $to, $numbers);
+        if ($format = $this->exportFormat($request)) {
+            $lines = $data['people']->flatMap(fn ($p, $i) => collect($p['weeks'])->map(fn ($f, $key) => $f + ['no' => $i + 1, 'name' => $p['name'], 'week' => $data['weeks'][$key]['label']])->values());
+            $day = fn (int $n) => function ($f) use ($n) {
+                $d = array_values($f['days'])[$n];
+
+                return $d['in'] || $d['out'] ? ($d['in'] ?? '?').' - '.($d['out'] ?? '?') : ['absent' => 'Absent', 'holiday' => 'Holiday', 'leave' => 'Leave'][$d['state']] ?? '';
+            };
+
+            return $this->exportTable($format, 'Weekly attendance '.($import?->file_name ?? $from->format('F Y')), $lines, ['No.' => 'no', 'Name' => 'name', 'Week' => 'week', 'Mon' => $day(0), 'Tue' => $day(1), 'Wed' => $day(2), 'Thu' => $day(3), 'Fri' => $day(4),
+                'Days attended' => 'attended', 'Days counted' => 'counted', 'Attendance' => fn ($f) => $f['percent'] === null ? '' : $f['percent'].'%', 'Hours' => fn ($f) => sprintf('%d:%02d', intdiv($f['minutes'], 60), $f['minutes'] % 60)]);
         }
 
-        return view('admin.hr.attendance.import-attendance', ['import' => $import, 'people' => $people, 'hours' => $hours, 'manages' => AttendanceAccess::manages($request->user())]);
+        return view('admin.hr.attendance.weekly', $data + ['import' => $import, 'month' => $from, 'manages' => AttendanceAccess::manages($request->user()), 'target' => number_format(app(AttendanceSettings::class)->targetHundredths() / 100, 2, '.', '')]);
     }
 
     public function destroy(Request $request, AttendanceImport $import)
@@ -156,14 +182,16 @@ class AttendanceImportController extends Controller
     {
         $this->authorise($request);
         $unmatched = AttendancePunch::whereNull('employee_id')->selectRaw('device_user_id, count(*) as times, min(punched_at) as first_at, max(punched_at) as last_at')->groupBy('device_user_id')->orderBy('device_user_id')->get();
-        $names = AttendanceImportRow::whereIn('device_user_id', $unmatched->pluck('device_user_id'))->whereNotNull('person_name')->orderBy('id')->pluck('person_name', 'device_user_id');
+        $device = $this->importer->deviceNames();
+        $names = $device->only($unmatched->pluck('device_user_id')->all());
+        $employees = Employee::working();
         // By name; numbers without a name come last.
         $unmatched = $unmatched->sortBy(fn ($u) => [isset($names[$u->device_user_id]) ? 0 : 1, mb_strtolower($names[$u->device_user_id] ?? ''), $u->device_user_id])->values();
 
         return view('admin.hr.attendance.numbers', [
-            'unmatched' => $unmatched, 'names' => $names, 'suggested' => $this->importer->suggestPeople($names->all(), $this->employees()),
-            'identities' => AttendanceIdentity::with('employee.user:id,name')->when($request->query('show') === 'left', fn ($q) => $q->whereHas('employee', fn ($e) => $e->where('status', 'exited')))->when(trim((string) $request->query('search')), fn ($q, $s) => $q->where(fn ($q) => $q->where('device_user_id', 'like', "%{$s}%")->orWhereHas('employee.user', fn ($u) => $u->where('name', 'like', "%{$s}%"))))->orderBy(Employee::nameOf('attendance_identities.employee_id'))->orderBy('device_user_id')->paginate(30)->withQueryString(),
-            'employees' => $this->employees(), 'manages' => AttendanceAccess::manages($request->user()),
+            'device' => $device, 'unmatched' => $unmatched, 'names' => $names, 'suggested' => $this->importer->suggestPeople($names->all(), $employees),
+            'identities' => AttendanceIdentity::with('employee.user:id,name')->when($request->query('show') === 'left', fn ($q) => $q->whereHas('employee', fn ($e) => $e->where('status', 'exited')))->when(trim((string) $request->query('search')), fn ($q, $s) => $q->where(fn ($q) => $q->where('device_user_id', 'like', "%{$s}%")->orWhereIn('device_user_id', AttendanceImportRow::where('person_name', 'like', "%{$s}%")->select('device_user_id'))->orWhereHas('employee.user', fn ($u) => $u->where('name', 'like', "%{$s}%"))))->orderBy(Employee::nameOf('attendance_identities.employee_id'))->orderBy('device_user_id')->paginate(30)->withQueryString(),
+            'employees' => $employees, 'manages' => AttendanceAccess::manages($request->user()),
         ]);
     }
 
@@ -173,7 +201,7 @@ class AttendanceImportController extends Controller
         $data = $request->validate(['device_user_id' => ['required', 'string', 'max:64'], 'employee_id' => ['required', 'integer', 'exists:employees,id'], 'starts_on' => ['nullable', 'date_format:Y-m-d'], 'move' => ['nullable', 'boolean']]);
         $this->importer->match(trim($data['device_user_id']), (int) $data['employee_id'], $data['starts_on'] ?? null, $request->user(), $request->boolean('move'));
 
-        return back()->with('success', 'Number '.$data['device_user_id'].' was matched.');
+        return back()->with('success', 'The staff member was matched. Their clock times now count.');
     }
 
     /** Several numbers at once, from the list of numbers that belong to nobody yet. */
@@ -190,7 +218,7 @@ class AttendanceImportController extends Controller
         }
         $this->importer->matchMany(array_column($chosen, 'employee_id', 'device_user_id'), $request->user());
 
-        return back()->with('success', count($chosen).' number(s) matched. Their clock times now count.');
+        return back()->with('success', count($chosen).' staff member(s) matched. Their clock times now count.');
     }
 
     public function unmatch(Request $request, AttendanceIdentity $identity)
@@ -246,11 +274,6 @@ class AttendanceImportController extends Controller
         $times = $removal->everything();
 
         return redirect()->route('admin.hr.attendance.imports')->with('success', 'All uploaded attendance was deleted: '.number_format($times).' clock time(s).');
-    }
-
-    private function employees()
-    {
-        return Employee::with('user:id,name')->whereHas('user')->where(fn ($q) => $q->whereNull('status')->orWhere('status', '!=', 'exited'))->get()->sortBy('user.name', SORT_NATURAL | SORT_FLAG_CASE);
     }
 
     private function authorise(Request $request): void

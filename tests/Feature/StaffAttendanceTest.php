@@ -237,15 +237,43 @@ class StaffAttendanceTest extends TestCase
     {
         $file = $this->timecard('Zed Unknown (55)', ['MON,06/15/2026,8:00 am,4:30 pm,,,', 'TUE,06/16/2026,8:10 am,,,,']).$this->timecard('Ann In File (1001)', ['MON,06/15/2026,9:00 pm,5:00 am,,,']);
         $this->actingAs($this->hr)->followingRedirects()->post(route('admin.hr.attendance.imports.store'), ['file' => UploadedFile::fake()->createWithContent('june.csv', $file)])->assertOk()
-            ->assertSee('1 of 2 people are not linked to a staff record yet')
+            ->assertSee('1 of 2 people on the device are not matched to a staff member yet')
             ->assertSeeInOrder(['<td>1</td><td><strong>Ann Example', '<td>2</td><td><strong>Zed Unknown'], false)
-            ->assertSeeInOrder(['Mon 15 Jun', '21:00', '05:00', '8:00', 'Mon 15 Jun', '08:00', '16:30', '8:30', 'Tue 16 Jun', '08:10', 'Missing']);
+            ->assertSeeInOrder(['15 Jun to 19 Jun', 'Part of the week', '21:00', '05:00', 'Absent', '08:00', '16:30', '08:10', 'No clock-out']);
         $this->followRedirects = false;
         $import = AttendanceImport::sole();
-        $this->get(route('admin.hr.attendance.imports.show', ['import' => $import, 'rows' => 'all']))->assertOk()->assertSee('Staff attendance in this file');
+        $this->get(route('admin.hr.attendance.imports.show', ['import' => $import, 'rows' => 'all']))->assertOk()->assertSee('Weekly attendance in this file');
         $this->assertStringContainsString('Zed Unknown', $this->get(route('admin.hr.attendance.imports.show', ['import' => $import, 'export' => 'csv']))->streamedContent());
         $this->get(route('admin.hr.attendance.index'))->assertOk()->assertSee('View staff attendance');
         $this->actingAs($this->person())->get(route('admin.hr.attendance.imports.show', $import))->assertForbidden();
+    }
+
+    public function test_weeks_show_days_attended_of_five_and_a_percentage(): void
+    {
+        $bea = $this->employee('Bea Mary Sample');
+        \App\Models\LeaveRequest::create(['employee_id' => $this->ann->id, 'leave_type_id' => \App\Models\LeaveType::create(['name' => 'Annual', 'code' => 'AN', 'days_allowed' => 20, 'is_active' => true])->id, 'start_date' => '2026-06-18', 'end_date' => '2026-06-19', 'days_requested' => 2, 'status' => 'hr_approved']);
+        $row = fn ($d, $out = '5:00 pm') => strtoupper(CarbonImmutable::parse("2026-06-$d")->format('D')).",06/$d/2026,8:00 am,$out,,,";
+        // Ann: week 1 four days of five, one without a clock-out, and a Saturday; week 2 three days and two of leave.
+        $file = $this->timecard('Ann Example (1001)', [$row('08'), $row('09'), $row('10'), $row('11', ''), $row('13'), $row('15'), $row('16'), $row('17')])
+            .$this->timecard('Sample Bea (7)', array_map($row, ['08', '09', '10', '11', '12', '15', '19', '22']));
+        $this->actingAs($this->hr)->post(route('admin.hr.attendance.imports.store'), ['file' => UploadedFile::fake()->createWithContent('june.csv', $file)])->assertSessionHasNoErrors();
+        // Matched by the name on the device, without anybody choosing.
+        $this->assertSame($bea->id, AttendanceIdentity::where('device_user_id', '7')->sole()->employee_id);
+
+        $holidays = app(\App\Services\Attendance\AttendanceSettings::class)->holidays();
+        $this->assertArrayNotHasKey('2026-06-08', $holidays);
+        $page = $this->get(route('admin.hr.attendance.weekly', ['month' => '2026-06']))->assertOk();
+        $figures = $page->viewData('people')->mapWithKeys(fn ($p) => [$p['name'] => array_map(fn ($w) => [$w['attended'], $w['counted'], $w['percent']], array_values($p['weeks']))])->all();
+        $open = 5 - count(array_intersect_key($holidays, array_flip($this->dates('2026-06-08', 5))));
+        $ann = $open === 5 ? 4 : 3;
+        $this->assertSame([[$ann, $open, (int) round($ann * 100 / $open)], [3, 3, 100], [0, 1, 0]], $figures['Ann Example']);
+        $this->assertSame([[$open, $open, 100], [2, 5, 40], [1, 1, 100]], $figures['Bea Mary Sample']);
+        $page->assertSee('2 of 5 days')->assertSee('40%')->assertSee('Everyone')->assertSee('Also clocked at the weekend: Sat 13 Jun')->assertSee('Leave');
+
+        $this->assertStringContainsString('40%', $this->get(route('admin.hr.attendance.weekly', ['month' => '2026-06', 'export' => 'csv']))->streamedContent());
+        $this->get(route('admin.hr.attendance.weekly'))->assertOk()->assertSee('June 2026');
+        $this->get(route('admin.hr.attendance.weekly', ['month' => '2026-01']))->assertOk()->assertSee('Nobody clocked in this period');
+        $this->actingAs($this->person())->get(route('admin.hr.attendance.weekly'))->assertForbidden();
     }
 
     public function test_a_timecard_uploaded_earlier_is_imported_with_one_button(): void
@@ -575,7 +603,7 @@ class StaffAttendanceTest extends TestCase
         $this->import([...$this->rows('1001', ['2026-06-01']), ...$this->rows('77', ['2026-06-01'])]);
         $url = route('admin.hr.attendance.numbers.destroy');
         $this->delete($url, ['device_user_id' => '77'])->assertForbidden(); // the IT lead uploads, HR deletes
-        $this->actingAs($this->hr)->get(route('admin.hr.attendance.numbers'))->assertOk()->assertSee('Delete number 77');
+        $this->actingAs($this->hr)->get(route('admin.hr.attendance.numbers'))->assertOk()->assertSee('Number 77');
         $this->delete($url, ['device_user_id' => '1001'])->assertSessionHasErrors('removal');
         $this->delete($url, ['device_user_id' => '77'])->assertSessionHasNoErrors();
         $this->assertSame(['1001'], AttendancePunch::distinct()->pluck('device_user_id')->all());
@@ -613,7 +641,7 @@ class StaffAttendanceTest extends TestCase
         $bea = $this->employee('Bea Middle', '2000');
         $this->import([...$this->rows('1001', ['2026-06-01']), '5,Yan Nobody,2026-06-01 08:00:00,In', '6,Abe Nobody,2026-06-01 08:00:00,In']);
         $this->actingAs($this->hr)->get(route('admin.hr.attendance.numbers'))->assertOk()
-            ->assertSeeInOrder(['<td>1</td><td>Abe Nobody', '<td>2</td><td>Yan Nobody', '<td>1</td><td>Ann Example', '<td>2</td><td>Bea Middle', '<td>3</td><td>Zoe Last'], false);
+            ->assertSeeInOrder(['<td>1</td><td><strong>Abe Nobody', '<td>2</td><td><strong>Yan Nobody', '<strong>Ann Example', '<strong>Bea Middle', '<strong>Zoe Last'], false);
 
         foreach ([$zoe, $this->ann, $bea] as $e) {
             \App\Models\AttendanceCorrection::create(['employee_id' => $e->id, 'date' => '2026-06-01', 'kind' => 'present', 'reason' => 'Device was off', 'status' => 'pending']);
@@ -643,7 +671,7 @@ class StaffAttendanceTest extends TestCase
 
         // Somebody else: say how, and the form opens again.
         $this->followingRedirects();
-        $match($bea)->assertSee('Number 1001 already belongs to Ann Example')->assertSee('data-modal-autoopen', false);
+        $match($bea)->assertSee('Someone (number 1001) is already matched to Ann Example')->assertSee('data-modal-autoopen', false);
         $this->followRedirects = false;
         $this->assertSame(10, $has($this->ann));
 

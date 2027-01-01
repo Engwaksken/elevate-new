@@ -5,6 +5,8 @@ class Employee extends Model
 {
     protected $fillable=['user_id','employee_number','department_id','position_id','supervisor_user_id','employment_type','work_location','start_date','probation_end_date','status','emergency_contact_name','emergency_contact_phone'];
     protected $casts=['start_date'=>'date','probation_end_date'=>'date'];
+    /** Staff who have not left, by name. */
+    public static function working(){ return static::with('user:id,name')->whereHas('user')->where(fn($q)=>$q->whereNull('status')->orWhere('status','!=','exited'))->get()->sortBy('user.name',SORT_NATURAL|SORT_FLAG_CASE); }
     /** For ordering a list by staff name: the name of the employee whose id is in the given column. */
     public static function nameOf(string $column){ return User::select('users.name')->join('employees','employees.user_id','=','users.id')->whereColumn('employees.id',$column)->limit(1); }
     public function user(){ return $this->belongsTo(User::class); }

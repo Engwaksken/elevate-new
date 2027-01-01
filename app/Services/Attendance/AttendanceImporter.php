@@ -4,6 +4,7 @@ namespace App\Services\Attendance;
 
 use App\Models\AttendanceIdentity;
 use App\Models\AttendanceImport;
+use App\Models\AttendanceImportRow;
 use App\Models\AttendancePunch;
 use App\Models\Employee;
 use App\Models\User;
@@ -178,44 +179,69 @@ class AttendanceImporter
         }
         $import = $this->preview($import, $outline['suggested'], $outline['formats'][0], config('app.timezone'));
 
-        return $import->rows_accepted ? $this->commit($import, $user) : $import;
+        if ($import->rows_accepted) {
+            $import = $this->commit($import, $user);
+            $this->matchByName($user);
+        }
+
+        return $import;
     }
 
     /**
-     * Who clocked in this file and when, by name. Straight from the file: leave, corrections and working hours are not in it.
+     * Who clocked in these files and when, by name. Straight from the files: leave and corrections are not in them.
      *
-     * @return Collection<int, array{number: string, name: string, employee_id: ?int, days: array, complete: int, minutes: int}>
+     * @param  array<int, int>  $importIds
+     * @param  array<int, string>|null  $numbers  only these device numbers
+     * @return Collection<int, array{number: string, name: string, employee_id: ?int, days: array<string, array>}>
      */
-    public function people(AttendanceImport $import): Collection
+    public function people(array $importIds, ?array $numbers = null): Collection
     {
         $identities = AttendanceIdentity::with('employee.user:id,name')->get()->groupBy('device_user_id');
-
-        return $import->rows()->where('status', '!=', 'rejected')->orderBy('row_number')->get(['id', 'device_user_id', 'person_name', 'punches'])->groupBy('device_user_id')->flatMap(function ($rows, $number) use ($identities) {
-            $people = [];
-            foreach ($rows as $row) {
-                // Both times of a row belong to the day it starts on, also when the clock-out is after midnight.
-                $day = substr($row->punches[0]['at'] ?? '', 0, 10);
-                $owner = self::owner($identities->get($number), $row->punches[0]['at'] ?? '');
-                $person = &$people[$owner ?? 0];
-                $person ??= ['number' => (string) $number, 'employee_id' => $owner, 'name' => $identities->get($number)?->firstWhere('employee_id', $owner)?->employee?->user?->name ?? $row->person_name ?? 'Number '.$number, 'days' => []];
-                $person['days'][$day] = [...($person['days'][$day] ?? []), ...($row->punches ?? [])];
-                unset($person);
+        $people = [];
+        $rows = AttendanceImportRow::whereIn('attendance_import_id', $importIds)->where('status', '!=', 'rejected')->when($numbers !== null, fn ($q) => $q->whereIn('device_user_id', $numbers));
+        foreach ($rows->select(['id', 'device_user_id', 'person_name', 'punches'])->lazyById(1000) as $row) {
+            if (! $at = $row->punches[0]['at'] ?? null) {
+                continue;
             }
+            // Both times of a row belong to the day it starts on, also when the clock-out is after midnight.
+            $day = substr($at, 0, 10);
+            $number = (string) $row->device_user_id;
+            $owner = self::owner($identities->get($number), $at);
+            $key = $owner ? 'staff'.$owner : 'number'.$number;
+            $people[$key] ??= ['number' => $number, 'employee_id' => $owner, 'name' => $identities->get($number)?->firstWhere('employee_id', $owner)?->employee?->user?->name ?? $row->person_name ?? 'Number '.$number, 'days' => []];
+            $people[$key]['days'][$day] = [...($people[$key]['days'][$day] ?? []), ...$row->punches];
+        }
 
-            return array_map(function ($person) {
-                ksort($person['days']);
-                $person['days'] = array_map(function ($punches) {
-                    $punches = collect($punches)->unique('at')->sortBy('at')->values();
-                    $in = $punches->first(fn ($p) => $p['direction'] !== 'out')['at'] ?? null;
-                    $out = $punches->last(fn ($p) => $p['direction'] !== 'in')['at'] ?? null;
-                    $whole = $in && $out && $out > $in;
+        return collect($people)->map(function ($person) {
+            ksort($person['days']);
+            $person['days'] = array_map(function ($punches) {
+                $punches = collect($punches)->unique('at')->sortBy('at')->values();
+                $in = $punches->first(fn ($p) => $p['direction'] !== 'out')['at'] ?? null;
+                $out = $punches->last(fn ($p) => $p['direction'] !== 'in')['at'] ?? null;
+                $whole = $in && $out && $out > $in;
 
-                    return ['in' => $in ? substr($in, 11, 5) : null, 'out' => $out && ($whole || ! $in) ? substr($out, 11, 5) : null, 'minutes' => $whole ? (int) floor(CarbonImmutable::parse($in)->diffInMinutes($out)) : 0];
-                }, $person['days']);
+                return ['in' => $in ? substr($in, 11, 5) : null, 'out' => $out && ($whole || ! $in) ? substr($out, 11, 5) : null, 'minutes' => $whole ? (int) floor(CarbonImmutable::parse($in)->diffInMinutes($out)) : 0];
+            }, $person['days']);
 
-                return $person + ['complete' => count(array_filter($person['days'], fn ($d) => $d['in'] && $d['out'])), 'minutes' => array_sum(array_column($person['days'], 'minutes'))];
-            }, array_values($people));
+            return $person;
         })->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE)->values();
+    }
+
+    /** @return Collection<string, string> number => the newest name the device gave it */
+    public function deviceNames(): Collection
+    {
+        return AttendanceImportRow::whereIn('id', AttendanceImportRow::whereNotNull('person_name')->whereNotNull('device_user_id')->groupBy('device_user_id')->selectRaw('max(id)'))->pluck('person_name', 'device_user_id');
+    }
+
+    /** Match the people on the device whose name fits one staff member. Returns how many. */
+    public function matchByName(User $user): int
+    {
+        $free = AttendancePunch::whereNull('employee_id')->distinct()->pluck('device_user_id');
+        $taken = AttendanceIdentity::whereNull('ends_on')->pluck('device_user_id');
+        $people = $this->suggestPeople($this->deviceNames()->only($free->diff($taken)->all())->all(), Employee::working());
+        $this->matchMany($people, $user);
+
+        return count($people);
     }
 
     /** Times already stored are left as they are. */
@@ -285,7 +311,7 @@ class AttendanceImporter
                     $endsOn = CarbonImmutable::parse($start)->subDay()->toDateString();
                     $startsOn = $after;
                 } else {
-                    $this->fail('device_user_id', "Number {$deviceUserId} already belongs to ".($current->employee?->user?->name ?? 'someone').'. To give it to someone else, press "Match a number" and either fill in the first day it was theirs, or tick "Take it from the person who has it now".');
+                    $this->fail('device_user_id', ($this->deviceNames()->get($deviceUserId) ?? 'Number '.$deviceUserId)." (number {$deviceUserId}) is already matched to ".($current->employee?->user?->name ?? 'someone').'. To match someone else, press "Match staff" and either fill in the first day it was theirs, or tick "Take it from the staff member who has it now".');
                 }
             } else {
                 $startsOn ??= $after;
