@@ -7,10 +7,10 @@
 @if(! $employee)
 <div class="admin-panel"><div class="admin-empty">You have no staff record yet, so there is no attendance to show. Ask HR.</div></div>
 @else
-@php $rate = $summary['scheduled_days'] ? round($summary['attended_days'] / $summary['scheduled_days'] * 100) : null; $average = $summary['attended_days'] ? intdiv($summary['worked_minutes'], $summary['attended_days']) : 0; $clock = fn (int $m) => sprintf('%d:%02d', intdiv($m, 60), $m % 60); @endphp
+@php $rate = $summary['scheduled_days'] ? round($summary['attended_days'] / $summary['scheduled_days'] * 100) : null; $average = $summary['attended_days'] ? intdiv($summary['worked_minutes'], $summary['attended_days']) : 0; $extra = collect($days)->where('status', 'attended')->sum(fn ($d) => max(0, \App\Services\Attendance\AttendanceCalculator::balance($d['worked'], $d['required'] ?? 0))); $clock = fn (int $m) => sprintf('%d:%02d', intdiv($m, 60), $m % 60); @endphp
 <div class="admin-stats-grid">
     <x-stat-card label="Attended" :value="$summary['attended_days'].' of '.$summary['scheduled_days']" icon="fa-calendar-check" :hint="$rate === null ? 'No working days yet' : $rate.'% of working days'" />
-    <x-stat-card label="Hours" :value="$clock($summary['worked_minutes'])" icon="fa-clock" :hint="$average ? 'About '.$clock($average).' a day' : 'In '.$month->format('F')" />
+    <x-stat-card label="Hours" :value="$clock($summary['worked_minutes'])" icon="fa-clock" :hint="$extra ? $clock($extra).' above the daily hours' : ($average ? 'About '.$clock($average).' a day' : 'In '.$month->format('F'))" />
     <x-stat-card label="Late arrivals" :value="$summary['late_days']" icon="fa-person-running" :hint="$summary['early_days'].' early '.($summary['early_days'] === 1 ? 'departure' : 'departures')" :tone="$summary['late_days'] ? 'warning' : null" />
     <x-stat-card label="Absent" :value="$summary['absent_days']" icon="fa-user-xmark" hint="Days missed or too short" :tone="$summary['absent_days'] ? 'danger' : null" />
     <x-stat-card label="To be resolved" :value="$summary['unresolved_days']" icon="fa-circle-question" :hint="$summary['missing_punches'] ? $summary['missing_punches'].' with a missing clock time' : ($summary['unresolved_days'] ? 'Ask for a correction' : 'Nothing to fix')" :tone="$summary['unresolved_days'] ? 'warning' : null" />

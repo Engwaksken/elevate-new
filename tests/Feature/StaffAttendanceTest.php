@@ -287,7 +287,7 @@ class StaffAttendanceTest extends TestCase
         $page = $this->get(route('admin.hr.attendance.summary'))->assertOk()->assertSee('June 2026')->assertSee('What happened to the working days')->assertSeeInOrder(['Ann Example', 'Zed Unknown']);
         $summary = $page->viewData('summary');
         // Ann: a full day, a day without clock-out, two absent, one on leave. Zed: two full days, three absent.
-        $this->assertSame(['complete' => 3, 'missing' => 1, 'absent' => 5, 'leave' => 1], $summary['parts']);
+        $this->assertSame(['complete' => 3, 'short' => 0, 'missing' => 1, 'absent' => 5, 'leave' => 1], $summary['parts']);
         $this->assertSame([100, 50, 0, 0, 100], array_column($summary['weekdays'], 'percent'));
         $this->assertSame([50, 40], $summary['people']->pluck('percent')->all());
         $this->assertSame([4, 9], [$page->viewData('total')['attended'], $page->viewData('total')['counted']]);
@@ -321,6 +321,21 @@ class StaffAttendanceTest extends TestCase
         // The weekly page reads the same file the same way.
         $ann = $this->actingAs($this->hr)->get(route('admin.hr.attendance.weekly', ['month' => '2026-06']))->assertOk()->viewData('people')->sole();
         $this->assertSame([['06:00', '23:00', 1020], ['06:05', '00:40', 1115], ['06:10', '22:50', 1000], [null, '17:20', 0], ['08:00', null, 0]], array_map('array_values', array_values($ann['days'])));
+    }
+
+    public function test_everybody_works_eight_hours_and_more_is_extra(): void
+    {
+        $line = fn ($at, $way) => "1001,Ann,2026-06-$at,$way";
+        $this->import([
+            $line('15 06:00:00', 'In'), $line('15 23:00:00', 'Out'), $line('16 08:00:00', 'In'), $line('16 16:00:00', 'Out'),
+            $line('17 08:00:00', 'In'), $line('17 15:59:00', 'Out'), $line('18 08:00:00', 'In'),
+        ]);
+        $this->assertSame(['attended', 'attended', 'short', 'missing_punch'], array_map(fn ($d) => $this->day("2026-06-$d")['status'], [15, 16, 17, 18]));
+        $ann = $this->actingAs($this->hr)->get(route('admin.hr.attendance.weekly', ['month' => '2026-06']))->assertOk()->assertSee('1 under 8 hours')->assertSee('9:00 extra')->assertSee('0:01 too few')->viewData('people')->sole();
+        $this->assertSame([4, 1, 540], [$ann['total']['attended'], $ann['total']['short'], $ann['total']['extra']]);
+        $parts = $this->get(route('admin.hr.attendance.summary', ['month' => '2026-06']))->assertOk()->assertSee('Attended, under 8 hours')->viewData('summary')['parts'];
+        $this->assertSame([2, 1, 1], [$parts['complete'], $parts['short'], $parts['missing']]);
+        $this->actingAs($this->ann->user)->get(route('staff.attendance.index', ['month' => '2026-06']))->assertOk()->assertSee('9:00 above the daily hours')->assertSee('0:01 too few')->assertSee('Too few hours');
     }
 
     public function test_a_timecard_uploaded_earlier_is_imported_with_one_button(): void
@@ -819,9 +834,11 @@ class StaffAttendanceTest extends TestCase
 
     public function test_working_hours_can_be_saved_and_given_to_staff(): void
     {
-        $this->actingAs($this->hr)->post(route('admin.hr.attendance.settings.schedule'), ['name' => 'Short days', 'on' => [1, 2], 'start' => [1 => '09:00', 2 => '09:00'], 'end' => [1 => '13:00', 2 => ''], 'grace_minutes' => 10, 'break_minutes' => 0, 'minimum_minutes' => 0])->assertSessionHasErrors('start');
-        $this->post(route('admin.hr.attendance.settings.schedule'), ['name' => 'Short days', 'on' => [1], 'start' => [1 => '09:00'], 'end' => [1 => '13:00'], 'grace_minutes' => 10, 'break_minutes' => 0, 'minimum_minutes' => 0])->assertSessionHasNoErrors();
+        $this->actingAs($this->hr)->post(route('admin.hr.attendance.settings.schedule'), ['name' => 'Short days', 'on' => [1, 2], 'start' => [1 => '09:00', 2 => '09:00'], 'end' => [1 => '13:00', 2 => ''], 'grace_minutes' => 10, 'break_minutes' => 0, 'daily_hours' => 4])->assertSessionHasErrors('start');
+        $this->post(route('admin.hr.attendance.settings.schedule'), ['name' => 'Short days', 'on' => [1], 'start' => [1 => '09:00'], 'end' => [1 => '13:00'], 'grace_minutes' => 10, 'break_minutes' => 0, 'daily_hours' => 3.5])->assertSessionHasNoErrors();
         $schedule = AttendanceSchedule::sole();
+        $this->assertSame(210, (int) $schedule->minimum_minutes);
+        $this->post(route('admin.hr.attendance.settings.schedule'), ['name' => 'Too short', 'on' => [1], 'start' => [1 => '09:00'], 'end' => [1 => '13:00'], 'grace_minutes' => 0, 'break_minutes' => 0, 'daily_hours' => 8])->assertSessionHasErrors('daily_hours');
         $this->post(route('admin.hr.attendance.settings.assign'), ['employee_ids' => [$this->ann->id], 'attendance_schedule_id' => $schedule->id, 'starts_on' => '2026-06-08'])->assertSessionHasNoErrors();
         $this->import(['1001,A,2026-06-08 09:10:00,In', '1001,A,2026-06-08 13:00:00,Out', '1001,A,2026-06-15 09:11:00,In', '1001,A,2026-06-15 13:00:00,Out']);
         $this->assertSame([0, 11, 'off', 'no_record'], [$this->day('2026-06-08')['late'], $this->day('2026-06-15')['late'], $this->day('2026-06-09')['status'], $this->day('2026-06-02')['status']]);

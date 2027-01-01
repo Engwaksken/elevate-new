@@ -67,6 +67,12 @@ class AttendanceCalculator
         return [[...$before, $leaving], true];
     }
 
+    /** Minutes worked above the daily hours, or below them as a negative number. Zero when a clock time is missing or no hours are set. */
+    public static function balance(int $worked, int $required): int
+    {
+        return $worked > 0 && $required > 0 ? $worked - $required : 0;
+    }
+
     /** @return array totals, outcome and days, ready for a report line */
     public function summarise(array $days): array
     {
@@ -215,7 +221,7 @@ class AttendanceCalculator
 
         return [
             'status' => $status, 'in' => $in?->format('H:i'), 'out' => $out?->format('H:i'), 'times' => array_map(fn ($t) => $t['at']->format('H:i').($t['direction'] ? ' '.$t['direction'] : ''), $times),
-            'worked' => $worked, 'late' => $late > (int) $schedule->grace_minutes ? $late : 0, 'early' => $early > (int) $schedule->grace_minutes ? $early : 0,
+            'worked' => $worked, 'required' => (int) $schedule->minimum_minutes, 'late' => $late > (int) $schedule->grace_minutes ? $late : 0, 'early' => $early > (int) $schedule->grace_minutes ? $early : 0,
             'adjusted' => $adjustment?->id, 'note' => implode(' ', $notes) ?: ($facts['holiday'] && $status === 'holiday' ? $facts['holiday'] : null),
         ];
     }

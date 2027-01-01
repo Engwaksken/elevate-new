@@ -50,7 +50,7 @@ class AttendanceSettingsController extends Controller
         $this->authorise($request);
         $data = $request->validate([
             'name' => ['required', 'string', 'max:100'], 'on' => ['nullable', 'array'], 'on.*' => ['integer', 'between:1,7'], 'start' => ['array'], 'end' => ['array'], 'start.*' => ['nullable', 'date_format:H:i'], 'end.*' => ['nullable', 'date_format:H:i'],
-            'grace_minutes' => ['required', 'integer', 'between:0,240'], 'break_minutes' => ['required', 'integer', 'between:0,240'], 'minimum_minutes' => ['required', 'integer', 'between:0,1440'], 'flexible' => ['nullable', 'boolean'], 'is_default' => ['nullable', 'boolean'],
+            'grace_minutes' => ['required', 'integer', 'between:0,240'], 'break_minutes' => ['required', 'integer', 'between:0,240'], 'daily_hours' => ['required', 'numeric', 'between:0,24'], 'flexible' => ['nullable', 'boolean'], 'is_default' => ['nullable', 'boolean'],
         ]);
         $days = [];
         foreach ($data['on'] ?? [] as $day) {
@@ -60,7 +60,14 @@ class AttendanceSettingsController extends Controller
             }
             $days[$day] = ['start' => $start, 'end' => $end];
         }
-        $values = ['name' => $data['name'], 'days' => $days, 'flexible' => (bool) ($data['flexible'] ?? false), 'is_default' => (bool) ($data['is_default'] ?? false)] + collect($data)->only(['grace_minutes', 'break_minutes', 'minimum_minutes'])->all();
+        $minimum = (int) round($data['daily_hours'] * 60);
+        foreach ($days as $hours) {
+            $length = (strtotime($hours['end']) - strtotime($hours['start'])) / 60;
+            if ($minimum > ($length > 0 ? $length : $length + 1440) - $data['break_minutes'] && empty($data['flexible'])) {
+                throw ValidationException::withMessages(['daily_hours' => 'The day from '.$hours['start'].' to '.$hours['end'].', without the break, is shorter than the hours to work. Lower the hours to work, or make the day longer.']);
+            }
+        }
+        $values = ['minimum_minutes' => $minimum, 'name' => $data['name'], 'days' => $days, 'flexible' => (bool) ($data['flexible'] ?? false), 'is_default' => (bool) ($data['is_default'] ?? false)] + collect($data)->only(['grace_minutes', 'break_minutes'])->all();
         DB::transaction(function () use ($schedule, $values) {
             $old = $schedule?->exists ? $schedule->toArray() : [];
             if ($values['is_default']) {

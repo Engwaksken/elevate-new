@@ -7,7 +7,9 @@
     $goal = rtrim(rtrim(number_format($target, 2, '.', ''), '0'), '.');
     $people = $summary['people'];
     $unmatched = $people->whereNull('employee_id')->count();
-    $names = ['complete' => 'Attended, clocked in and out', 'missing' => 'Attended, a clock time missing', 'absent' => 'Absent', 'leave' => 'On approved leave'];
+    $length = $daily ? round($daily / 60, 2).' hours' : 'the daily hours';
+    $clock = fn (int $m) => $m ? sprintf('%d:%02d', intdiv($m, 60), $m % 60) : '-';
+    $names = ['complete' => 'Attended, '.$length.' or more', 'short' => 'Attended, under '.$length, 'missing' => 'Attended, a clock time missing', 'absent' => 'Absent', 'leave' => 'On approved leave'];
     $whole = array_sum($summary['parts']);
     // Slices start at the top and go clockwise.
     $slices = [];
@@ -24,7 +26,7 @@
     ];
 @endphp
 <style>
-.as-viz{--as-complete:#2a78d6;--as-missing:#eda100;--as-absent:#e34948;--as-leave:#4a3aa7}
+.as-viz{--as-complete:#2a78d6;--as-short:#00b894;--as-missing:#eda100;--as-absent:#e34948;--as-leave:#4a3aa7}
 .as-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-bottom:16px}.as-wide{grid-column:1/-1}.as-grid h2{font-size:1.15rem;margin:0}
 .as-pie{display:flex;align-items:center;gap:28px;flex-wrap:wrap;margin-top:14px}.as-pie svg{width:210px;height:210px;flex:0 0 auto}
 .as-pie path,.as-pie circle{stroke:#fff;stroke-width:2;outline:none}.as-pie path:hover,.as-pie path:focus-visible{filter:brightness(1.12)}
@@ -52,7 +54,7 @@
 <div class="admin-panel"><div class="admin-empty">Nobody clocked in this period. <a href="{{ route('admin.hr.attendance.imports') }}">Upload a clock file</a> or choose another month.</div></div>
 @else
 @if($unmatched)<div class="alert alert-warning" role="status">{{ $unmatched }} of {{ $people->count() }} people on the device are not matched to a staff member yet, so their approved leave cannot be taken into account. <a href="{{ route('admin.hr.attendance.numbers') }}">Match them now</a>.</div>@endif
-<div class="admin-stats-grid compact">@foreach([['Attendance', 'fa-percent', $percent($total)], ['Days attended', 'fa-calendar-check', number_format($total['attended']).' of '.number_format($total['counted'])], ['Below the '.$goal.'% target', 'fa-arrow-trend-down', $summary['below'].' of '.$people->count().' people'], ['Days missing a clock time', 'fa-triangle-exclamation', number_format($summary['parts']['missing'])]] as [$label, $icon, $n])<div class="admin-stat" data-no-link><span class="admin-stat-icon"><i class="fas {{ $icon }}" aria-hidden="true"></i></span><div><small>{{ $label }}</small><strong>{{ $n }}</strong></div></div>@endforeach</div>
+<div class="admin-stats-grid compact">@foreach([['Attendance', 'fa-percent', $percent($total)], ['Days attended', 'fa-calendar-check', number_format($total['attended']).' of '.number_format($total['counted'])], ['Below the '.$goal.'% target', 'fa-arrow-trend-down', $summary['below'].' of '.$people->count().' people'], ['Days under '.$length, 'fa-hourglass-half', number_format($total['short'])], ['Extra hours', 'fa-business-time', $clock($total['extra'])], ['Days missing a clock time', 'fa-triangle-exclamation', number_format($summary['parts']['missing'])]] as [$label, $icon, $n])<div class="admin-stat" data-no-link><span class="admin-stat-icon"><i class="fas {{ $icon }}" aria-hidden="true"></i></span><div><small>{{ $label }}</small><strong>{{ $n }}</strong></div></div>@endforeach</div>
 <div class="as-viz">
 <div class="as-grid">
 <figure class="admin-panel as-wide" style="margin:0"><figcaption><h2>What happened to the working days</h2><p class="form-hint">{{ $days($whole) }} of everyone together. Public holidays are left out.</p></figcaption>
@@ -70,11 +72,11 @@
 @endforeach
 </div>
 <div class="admin-panel"><div class="admin-panel-head"><div><h2>Attendance by person</h2><p>The dashed line is the {{ $goal }}% target.</p></div><a class="btn btn-outline btn-sm" href="{{ route('admin.hr.attendance.weekly', ['month' => $month->format('Y-m')]) }}">See each week</a></div>
-<div class="admin-table-wrap"><table class="admin-table"><thead><tr><th class="row-no">No.</th><th>Staff member</th><th>Attended</th><th>Missing a clock time</th><th>Absent</th><th>On leave</th><th style="width:34%">Attendance</th></tr></thead><tbody>
-@foreach($people as $n => $p)<tr><td>{{ $n + 1 }}</td><td><strong>{{ $p['name'] }}</strong>@if(! $p['employee_id'])<small class="admin-cell-hint">Name on the device, not matched yet</small>@endif</td><td>{{ $p['attended'] }} of {{ $p['counted'] }}</td><td>{{ $p['parts']['missing'] }}</td><td>{{ $p['parts']['absent'] }}</td><td>{{ $p['parts']['leave'] }}</td>
+<div class="admin-table-wrap"><table class="admin-table"><thead><tr><th class="row-no">No.</th><th>Staff member</th><th>Attended</th><th>Under {{ $length }}</th><th>Missing a clock time</th><th>Absent</th><th>On leave</th><th>Extra hours</th><th style="width:26%">Attendance</th></tr></thead><tbody>
+@foreach($people as $n => $p)<tr><td>{{ $n + 1 }}</td><td><strong>{{ $p['name'] }}</strong>@if(! $p['employee_id'])<small class="admin-cell-hint">Name on the device, not matched yet</small>@endif</td><td>{{ $p['attended'] }} of {{ $p['counted'] }}</td><td>{{ $p['parts']['short'] }}</td><td>{{ $p['parts']['missing'] }}</td><td>{{ $p['parts']['absent'] }}</td><td>{{ $p['parts']['leave'] }}</td><td>{{ $clock($p['extra']) }}</td>
 <td><div class="as-person" tabindex="0" data-tip="{{ $p['name'] }}: {{ $p['attended'] }} of {{ $days($p['counted']) }}{{ $p['below'] ? ', below the target' : '' }}"><span class="as-track"><i style="width:{{ (int) $p['percent'] }}%"></i><em style="left:{{ min(100, $target) }}%"></em></span><strong>{{ $percent($p) }}</strong></div></td></tr>@endforeach
 </tbody></table></div>
-<p class="form-hint">A day counts as attended when the person clocked in or out. Approved leave and public holidays are left out of the percentage. Final results, with corrections, are in <a href="{{ route('admin.hr.attendance.index') }}">Reports</a>.</p></div>
+<p class="form-hint">A day counts as attended when the person clocked in or out. Days under {{ $length }} count here, but not in Reports. Extra hours are added up day by day and do not make up for a short day. Approved leave and public holidays are left out of the percentage. Final results, with corrections, are in <a href="{{ route('admin.hr.attendance.index') }}">Reports</a>.</p></div>
 </div>
 <div id="as-tip" role="status" hidden></div>
 <script>

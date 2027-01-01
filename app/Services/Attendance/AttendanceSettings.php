@@ -11,6 +11,9 @@ class AttendanceSettings
 {
     public const DEFAULTS = ['target' => '80', 'week_starts' => '1', 'pairing' => 'first_last', 'fieldwork' => 'exclude', 'repeat_minutes' => '2'];
 
+    /** Everybody works eight hours a day, unless HR saves other working hours. */
+    public const DAILY_MINUTES = 480;
+
     public const PAIRING = ['first_last' => 'First clock-in to last clock-out', 'pairs' => 'Every in and out, one after the other'];
 
     public const FIELDWORK = ['exclude' => 'Leave the day out', 'credit' => 'Count the day as attended'];
@@ -53,7 +56,7 @@ class AttendanceSettings
     {
         return AttendanceSchedule::where('is_default', true)->first() ?? new AttendanceSchedule([
             'name' => 'Office hours', 'days' => array_fill_keys($this->leave->workingWeekdays(), ['start' => '08:00', 'end' => '17:00']),
-            'grace_minutes' => 0, 'break_minutes' => 0, 'minimum_minutes' => 0, 'flexible' => false, 'is_default' => true,
+            'grace_minutes' => 0, 'break_minutes' => 0, 'minimum_minutes' => self::DAILY_MINUTES, 'flexible' => false, 'is_default' => true,
         ]);
     }
 }

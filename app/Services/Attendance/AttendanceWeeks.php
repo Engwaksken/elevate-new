@@ -3,6 +3,7 @@
 namespace App\Services\Attendance;
 
 use App\Models\AttendanceImport;
+use App\Models\AttendanceScheduleAssignment;
 use App\Models\Employee;
 use App\Models\LeaveRequest;
 use App\Models\StaffExit;
@@ -45,6 +46,7 @@ class AttendanceWeeks
             'exits' => StaffExit::whereIn('employee_id', $ids)->whereNotNull('last_working_date')->where('status', '!=', 'cancelled')->orderBy('id')->get()->keyBy('employee_id'),
             'leave' => LeaveRequest::whereIn('employee_id', $ids)->where('status', 'hr_approved')->whereDate('start_date', '<=', $end)->whereDate('end_date', '>=', $start)->get()->groupBy('employee_id'),
             'holidays' => $this->settings->holidays(),
+            'hours' => AttendanceScheduleAssignment::with('schedule')->whereIn('employee_id', $ids)->orderBy('starts_on')->get()->groupBy('employee_id'), 'default' => $this->settings->defaultSchedule(),
         ];
         $last = $end->toDateString();
         $people = $people->map(function ($person) use ($weeks, $facts, $start, $last) {
@@ -67,14 +69,14 @@ class AttendanceWeeks
      */
     public function summary(array $data): array
     {
-        $none = ['complete' => 0, 'missing' => 0, 'absent' => 0, 'leave' => 0];
+        $none = ['complete' => 0, 'short' => 0, 'missing' => 0, 'absent' => 0, 'leave' => 0];
         $parts = $none;
         $weekdays = array_fill(0, 5, ['attended' => 0, 'counted' => 0]);
         $people = $data['people']->map(function ($person) use (&$parts, &$weekdays, $none) {
             $mine = $none;
             foreach ($person['weeks'] as $week) {
                 foreach (array_values($week['days']) as $n => $day) {
-                    $part = $day['state'] === 'attended' ? ($day['in'] && $day['out'] ? 'complete' : 'missing') : $day['state'];
+                    $part = $day['state'] === 'attended' ? (! $day['in'] || ! $day['out'] ? 'missing' : ($day['balance'] < 0 ? 'short' : 'complete')) : $day['state'];
                     if (! isset($none[$part])) {
                         continue; // a holiday, or a day that does not count for this person
                     }
@@ -90,7 +92,7 @@ class AttendanceWeeks
             return ['name' => $person['name'], 'employee_id' => $person['employee_id'], 'parts' => $mine] + $person['total'];
         });
 
-        return ['parts' => $parts, 'weekdays' => array_map(fn ($d) => $this->figures($d['attended'], $d['counted'], 0), $weekdays), 'people' => $people, 'below' => $people->where('below', true)->count()];
+        return ['parts' => $parts, 'weekdays' => array_map(fn ($d) => $this->figures($d['attended'], $d['counted']), $weekdays), 'people' => $people, 'below' => $people->where('below', true)->count()];
     }
 
     private function week(array $person, array $week, array $facts): array
@@ -108,21 +110,24 @@ class AttendanceWeeks
                 $clocked !== null => 'attended',
                 default => 'absent',
             };
-            $days[$day] = ['state' => $state, 'in' => $clocked['in'] ?? null, 'out' => $clocked['out'] ?? null];
+            $hours = ($facts['hours']->get($id) ?? collect())->last(fn ($a) => $a->starts_on->toDateString() <= $day)?->schedule ?? $facts['default'];
+            $minutes = max(0, ($clocked['minutes'] ?? 0) - (int) $hours->break_minutes);
+            // Above or below the daily hours counts on working days only.
+            $days[$day] = ['state' => $state, 'in' => $clocked['in'] ?? null, 'out' => $clocked['out'] ?? null, 'minutes' => $minutes, 'balance' => $state === 'attended' ? AttendanceCalculator::balance($minutes, (int) $hours->minimum_minutes) : 0];
         }
         $states = array_count_values(array_column($days, 'state'));
-        $minutes = array_sum(array_map(fn ($d) => $person['days'][$d]['minutes'] ?? 0, $week['days']));
+        $balances = array_column($days, 'balance');
 
-        return ['days' => $days] + $this->figures($states['attended'] ?? 0, ($states['attended'] ?? 0) + ($states['absent'] ?? 0), $minutes);
+        return ['days' => $days] + $this->figures($states['attended'] ?? 0, ($states['attended'] ?? 0) + ($states['absent'] ?? 0), array_sum(array_column($days, 'minutes')), count(array_filter($balances, fn ($b) => $b < 0)), array_sum(array_filter($balances, fn ($b) => $b > 0)));
     }
 
     private function add(array $parts): array
     {
-        return $this->figures(array_sum(array_column($parts, 'attended')), array_sum(array_column($parts, 'counted')), array_sum(array_column($parts, 'minutes')));
+        return $this->figures(array_sum(array_column($parts, 'attended')), array_sum(array_column($parts, 'counted')), array_sum(array_column($parts, 'minutes')), array_sum(array_column($parts, 'short')), array_sum(array_column($parts, 'extra')));
     }
 
-    private function figures(int $attended, int $counted, int $minutes): array
+    private function figures(int $attended, int $counted, int $minutes = 0, int $short = 0, int $extra = 0): array
     {
-        return ['attended' => $attended, 'counted' => $counted, 'minutes' => $minutes, 'percent' => $counted ? (int) round($attended * 100 / $counted) : null, 'below' => AttendanceCalculator::below($attended, $counted, $this->settings->targetHundredths())];
+        return ['attended' => $attended, 'counted' => $counted, 'minutes' => $minutes, 'short' => $short, 'extra' => $extra, 'percent' => $counted ? (int) round($attended * 100 / $counted) : null, 'below' => AttendanceCalculator::below($attended, $counted, $this->settings->targetHundredths())];
     }
 }
