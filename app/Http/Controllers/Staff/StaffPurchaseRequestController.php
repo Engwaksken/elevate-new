@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Staff;
 
 use App\Http\Controllers\Concerns\ExportsTables;
+use App\Http\Controllers\Concerns\OpensRecordDialogs;
 use App\Http\Controllers\Controller;
 use App\Models\Department;
 use App\Models\Employee;
@@ -21,13 +22,13 @@ use Illuminate\Http\Request;
 class StaffPurchaseRequestController extends Controller
 {
     use ExportsTables;
+    use OpensRecordDialogs;
 
     public const STATUSES = ['draft','submitted','manager_approved','finance_reviewed','finance_approved','procurement_review','approved','sourcing','rejected','ordered','received'];
 
     public function index(Request $request)
     {
-        $mine=PurchaseRequest::where('requester_user_id',auth()->id());
-        $query=(clone $mine)->with(['items','approvals.user:id,name','approvalActions'])->latest();
+        $query=$this->mine()->with(['items','approvals.user:id,name','approvalActions'])->latest();
 
         if($search=trim((string)$request->get('search'))){
             $query->where(function($q) use($search){
@@ -52,30 +53,64 @@ class StaffPurchaseRequestController extends Controller
             ]);
         }
 
+        return $this->listing($query);
+    }
+
+    /** The list, with one request open over it when $dialog names a view. */
+    private function listing($query, ?string $dialog=null, array $data=[])
+    {
+        $mine=$this->mine();
         $employee=Employee::where('user_id',auth()->id())->first();
 
         return view('staff.purchase-requests.index',[
-            'requests'=>$query->paginate(15)->withQueryString(),
-            'programmes'=>Programme::orderBy('name')->get(['id','name']),
-            'projects'=>Project::orderBy('name')->get(['id','name']),
+            'dialog'=>$dialog,
+            'dialogData'=>$data,
+            'requests'=>$query->paginate(15)->withPath(route('staff.purchase-requests.index'))->withQueryString(),
             // Pre-select the requester's own department while it is still active.
             'defaultDepartment'=>$employee?->department_id ? Department::active()->whereKey($employee->department_id)->value('name') : null,
-            'departmentOptions'=>Department::activeNames(),
-            'fundingSourceOptions'=>FundingSource::activeNames(),
             'stats'=>[
                 'draft'=>(clone $mine)->where('status','draft')->count(),
                 'pending'=>(clone $mine)->whereIn('status',['submitted','manager_approved','finance_reviewed','finance_approved','procurement_review'])->count(),
                 'approved'=>(clone $mine)->whereIn('status',['approved','ordered','received'])->count(),
                 'rejected'=>(clone $mine)->where('status','rejected')->count(),
             ],
-        ]);
+        ]+$this->choices());
+    }
+
+    private function mine()
+    {
+        return PurchaseRequest::where('requester_user_id',auth()->id());
+    }
+
+    private function choices(): array
+    {
+        return [
+            'programmes'=>Programme::orderBy('name')->get(['id','name']),
+            'projects'=>Project::orderBy('name')->get(['id','name','programme_id']),
+            'departmentOptions'=>Department::activeNames(),
+            'fundingSourceOptions'=>FundingSource::activeNames(),
+        ];
+    }
+
+    private function dialog(Request $request, string $view, array $data)
+    {
+        return $this->wantsDialogOnly($request)
+            ? view($view,$data)
+            : $this->listing($this->mine()->with(['items','approvals.user:id,name','approvalActions'])->latest(),$view,$data);
+    }
+
+    public function show(Request $request, PurchaseRequest $purchaseRequest)
+    {
+        $this->ensureOwn($purchaseRequest);
+
+        return $this->dialog($request,'staff.purchase-requests.show',['purchaseRequest'=>$purchaseRequest->load('items','approvals.user:id,name','approvalActions','programme:id,name','project:id,name','budgetLine')]);
     }
 
     public function store(Request $request, PurchaseRequestService $requests)
     {
         $data=$request->validate(PurchaseRequestService::rules()+[
             'submit_now'=>['nullable','boolean'],
-        ]);
+        ],[],PurchaseRequestService::attributes());
 
         $purchaseRequest=$requests->create($data,auth()->id(),$request->boolean('submit_now') ? 'submitted' : 'draft');
 
@@ -85,23 +120,17 @@ class StaffPurchaseRequestController extends Controller
                 : "Purchase request {$purchaseRequest->request_number} saved as a draft.");
     }
 
-    public function edit(PurchaseRequest $purchaseRequest)
+    public function edit(Request $request, PurchaseRequest $purchaseRequest)
     {
         $this->ensureOwnDraft($purchaseRequest);
 
-        return view('staff.purchase-requests.edit',[
-            'purchaseRequest'=>$purchaseRequest->load('items'),
-            'programmes'=>Programme::orderBy('name')->get(['id','name']),
-            'projects'=>Project::orderBy('name')->get(['id','name']),
-            'departmentOptions'=>Department::activeNames(),
-            'fundingSourceOptions'=>FundingSource::activeNames(),
-        ]);
+        return $this->dialog($request,'staff.purchase-requests.edit',['purchaseRequest'=>$purchaseRequest->load('items')]+$this->choices());
     }
 
     public function update(Request $request, PurchaseRequest $purchaseRequest, PurchaseRequestService $requests)
     {
         $this->ensureOwnDraft($purchaseRequest);
-        $data=$request->validate(PurchaseRequestService::rules($purchaseRequest)+['submit_now'=>['nullable','boolean']]);
+        $data=$request->validate(PurchaseRequestService::rules($purchaseRequest)+['submit_now'=>['nullable','boolean']],[],PurchaseRequestService::attributes());
         $purchaseRequest=$requests->update($purchaseRequest,$data);
         if($request->boolean('submit_now')) $requests->submit($purchaseRequest,$request->user());
 
@@ -113,7 +142,7 @@ class StaffPurchaseRequestController extends Controller
         $this->ensureOwnDraft($purchaseRequest);
         $requests->submit($purchaseRequest,$request->user());
 
-        return back()->with('success',"Purchase request {$purchaseRequest->request_number} submitted for approval.");
+        return redirect()->route('staff.purchase-requests.index')->with('success',"Purchase request {$purchaseRequest->request_number} submitted for approval.");
     }
 
     public function destroy(PurchaseRequest $purchaseRequest)
@@ -123,12 +152,17 @@ class StaffPurchaseRequestController extends Controller
         $purchaseRequest->items()->delete();
         $purchaseRequest->delete();
 
-        return back()->with('success','Draft purchase request deleted.');
+        return redirect()->route('staff.purchase-requests.index')->with('success','Draft purchase request deleted.');
+    }
+
+    private function ensureOwn(PurchaseRequest $purchaseRequest): void
+    {
+        abort_unless((int)$purchaseRequest->requester_user_id===(int)auth()->id(),403);
     }
 
     private function ensureOwnDraft(PurchaseRequest $purchaseRequest): void
     {
-        abort_unless((int)$purchaseRequest->requester_user_id===(int)auth()->id(),403);
+        $this->ensureOwn($purchaseRequest);
         abort_unless($purchaseRequest->status==='draft',422,'Only draft requests can be changed.');
     }
 }

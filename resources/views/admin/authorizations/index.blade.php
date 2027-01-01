@@ -6,7 +6,7 @@
     <div><span class="admin-eyebrow">Finance</span><h1>Authorizations</h1><p>Refunds, purchase requests and concept notes on their way to the Executive Director.</p></div>
     <div class="admin-page-actions">
         @if(\App\Services\Finance\AuthorizationPolicy::manages(auth()->user()))<a class="btn btn-outline" href="{{ route('admin.authorizations.settings') }}"><i class="fas fa-sliders" aria-hidden="true"></i> Settings</a>@endif
-        <x-export-buttons />
+        <x-export-buttons :url="route('admin.authorizations.index')" :params="\Illuminate\Support\Arr::except(request()->query(), ['page', 'export', 'export_columns', 'modal'])" />
     </div>
 </div>
 @if(\App\Support\FinanceAccess::canView(auth()->user()))@include('admin.finance.partials.nav')@endif
@@ -17,7 +17,7 @@
     @endforeach
 </nav>
 <div class="admin-panel">
-<form method="GET" class="admin-toolbar" data-auto-filter>
+<form method="GET" action="{{ route('admin.authorizations.index') }}" class="admin-toolbar" data-auto-filter>
     <input type="hidden" name="show" value="{{ $show }}">
     <div class="search-box"><i class="fas fa-magnifying-glass" aria-hidden="true"></i><input name="search" value="{{ request('search') }}" placeholder="Search reference, purpose or requester..." aria-label="Search"></div>
     <select name="kind" aria-label="Type"><option value="">All types</option>@foreach($kinds as $k => $label)<option value="{{ $k }}" @selected(request('kind') === $k)>{{ $label }}</option>@endforeach</select>
@@ -33,12 +33,12 @@
         <td>{{ \App\Services\Finance\AuthorizationQueue::requesterName($row) ?: '-' }}</td>
         <td>{{ \App\Support\Money::show(...$row->terms()) }}</td>
         <td><span class="status-chip {{ $row->authorizationStage() ? 'pending' : 'approved' }}">{{ $row->statusLabel() }}</span></td>
-        <td class="table-actions"><a class="btn {{ $show === 'mine' ? 'btn-primary' : 'btn-outline' }} btn-sm" href="{{ $row->financeUrl() }}" @if($row->authorizationKind() === 'refund') data-record-modal-link @endif>{{ $show === 'mine' ? 'Review' : 'Open' }}</a></td>
+        <td class="table-actions"><a class="btn {{ $show === 'mine' ? 'btn-primary' : 'btn-outline' }} btn-sm" href="{{ $row->financeUrl() }}" data-record-modal-link>{{ $show === 'mine' ? 'Review' : 'Open' }}</a></td>
     </tr>
 @empty
     <tr><td colspan="6"><div class="admin-empty">{{ $show === 'mine' ? 'Nothing is waiting for you.' : 'No requests found.' }}</div></td></tr>
 @endforelse
 </tbody></table></div>
 </div>
-@include('partials.record-modal-host')
+@include('partials.record-modal-host', ['view' => $dialog, 'data' => $dialogData, 'listUrl' => $dialog ? route('admin.authorizations.index') : null])
 @endsection

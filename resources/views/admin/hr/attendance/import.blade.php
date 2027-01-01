@@ -11,7 +11,8 @@
 @if($matching)
 @php $chosen = $import->mapping['columns'] ?? $outline['suggested']; $format = old('date_format', $import->mapping['date_format'] ?? (count($outline['formats']) === 1 ? $outline['formats'][0] : '')); @endphp
 <div class="admin-panel"><form method="POST" action="{{ route('admin.hr.attendance.imports.preview', $import) }}">@csrf
-    <p>{{ number_format($outline['count']) }} row(s). Choose either one date and time column, or a date with a time, or a date with the first clock-in and last clock-out.</p>
+    @if($outline['timecard'])<p>This is an NGTeco timecard report with {{ number_format($outline['count']) }} row(s) of clock times. The columns below are already filled in, so you can go straight to Check rows.</p>
+    @else<p>{{ number_format($outline['count']) }} row(s). Choose either one date and time column, or a date with a time, or a date with the first clock-in and last clock-out.</p>@endif
     <div class="modal-grid">
     @foreach($fields as $field => $label)<div class="form-group"><label for="map-{{ $field }}">{{ $label }}{{ $field === 'device_user_id' ? ' *' : '' }}</label><select id="map-{{ $field }}" name="mapping[{{ $field }}]"><option value="">Not in the file</option>@foreach($outline['headings'] as $i => $heading)<option value="{{ $i }}" @selected((string) old('mapping.'.$field, $chosen[$field] ?? '') === (string) $i)>{{ $heading !== '' ? \Illuminate\Support\Str::limit($heading, 60) : 'Column '.($i + 1) }}</option>@endforeach</select>
         @if(isset($outline['suggested'][$field]) && $outline['sample'])<small class="form-hint">For example {{ \Illuminate\Support\Str::limit(collect($outline['sample'])->pluck($field)->filter()->first(), 40) }}</small>@endif</div>@endforeach

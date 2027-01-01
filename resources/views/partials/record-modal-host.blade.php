@@ -7,7 +7,7 @@
     with the dialog alone.
 
     Optional $view and $data: the dialog to show straight away. Optional $listUrl: the address to go
-    back to when it closes.
+    back to when it closes. Optional $leave: the page behind is not a list, so closing goes to $listUrl.
 --}}
 <style>
 [data-record-modal] .admin-panel{border:0;box-shadow:none;padding:0;margin:0 0 18px!important;background:transparent}
@@ -15,6 +15,8 @@
 [data-record-modal] .admin-panel-head h2{font-size:1rem}
 [data-record-modal] .auth-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:12px}
 [data-record-modal] .eh-modal-dialog{outline:0}
+/* Leaves the floating help and chat buttons free at both edges. */
+@media(min-width:900px){[data-record-modal].is-wide .eh-modal-dialog.eh-modal-lg{width:min(1120px,calc(100vw - 168px))!important;max-width:1120px!important}}
 [data-record-modal] .admin-table{min-width:0!important}
 [data-record-modal] fieldset .modal-check{display:flex!important;margin:0 0 8px!important}
 [data-record-modal] legend{margin-bottom:6px;font-size:.8rem;font-weight:700}
@@ -22,7 +24,7 @@
 .status-chip.approved{background:#ecfdf3;color:#067647}.status-chip.pending{background:#fffaeb;color:#b54708}.status-chip.rejected{background:#fef3f2;color:#b42318}
 [data-record-modal][aria-busy=true] .eh-modal-dialog{opacity:.55;pointer-events:none}
 </style>
-<div data-record-modal-host data-list-url="{{ $listUrl ?? '' }}">@if($view ?? null)@include($view, $data)@endif</div>
+<div data-record-modal-host data-list-url="{{ $listUrl ?? '' }}" @if($leave ?? false) data-leave @endif>@if($view ?? null)@include($view, $data)@endif</div>
 <script>
 (function () {
     var host = document.querySelector('[data-record-modal-host]');
@@ -98,6 +100,7 @@
     new MutationObserver(function () {
         if (!wasOpen || isOpen()) return;
         wasOpen = false;
+        if (host.hasAttribute('data-leave')) { location.href = listUrl; return; }
         address(listUrl);
         var row = opener && opener.closest('.table-actions');
         var back = (row && row.querySelector('.row-menu-toggle')) || opener;

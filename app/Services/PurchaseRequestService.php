@@ -24,6 +24,11 @@ class PurchaseRequestService
      * source must be active entries from their managed lists; an existing
      * request may keep the (possibly older, free-text) value it already has.
      */
+    public static function attributes(): array
+    {
+        return ['items.*.item_name'=>'item or service','items.*.specification'=>'specification','items.*.quantity'=>'quantity','items.*.unit'=>'unit','items.*.estimated_unit_cost'=>'unit cost','required_date'=>'needed by date','programme_id'=>'programme','project_id'=>'project','budget_line_id'=>'budget line'];
+    }
+
     public static function rules(?PurchaseRequest $existing = null): array
     {
         return [

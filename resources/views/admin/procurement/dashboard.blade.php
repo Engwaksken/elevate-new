@@ -93,7 +93,7 @@
         <tbody>
         @forelse($notes as $note)
             <tr>
-                <td><a href="{{ route('admin.finance.concept-notes.show', $note) }}"><strong>{{ $note->title }}</strong></a><small class="admin-cell-hint">{{ $note->reference_number }}</small></td>
+                <td><a href="{{ route('admin.finance.concept-notes.show', $note) }}" data-record-modal-link><strong>{{ $note->title }}</strong></a><small class="admin-cell-hint">{{ $note->reference_number }}</small></td>
                 <td>{{ $note->author?->name ?? '-' }}</td>
                 <td>{{ $note->activity?->title ?? '-' }}</td>
                 <td>{{ $note->reviewed_at?->format('d M Y') }}</td>
@@ -105,4 +105,5 @@
         </tbody>
     </table></div>
 </section>
+@include('partials.record-modal-host')
 @endsection

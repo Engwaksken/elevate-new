@@ -54,7 +54,7 @@ class ConceptNote extends Model
     public function authorizedStatus(): string { return 'approved'; }
     public static function committedStatuses(): array { return ['approved']; }
     public static function returnedStatus(): string { return 'returned'; }
-    public function requesterUrl(): string { return route('staff.concept-notes.index'); }
+    public function requesterUrl(): string { return route('staff.concept-notes.show', $this); }
     public function financeUrl(): string { return route('admin.finance.concept-notes.show', $this); }
 
     protected function materialTerms(): array

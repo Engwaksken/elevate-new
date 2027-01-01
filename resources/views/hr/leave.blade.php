@@ -113,7 +113,7 @@
             </div>
             <div class="form-group"><label for="leave-start">First day *</label><input id="leave-start" type="date" name="start_date" value="{{ old('start_date') }}" min="{{ today()->toDateString() }}" required></div>
             <div class="form-group"><label for="leave-end">Last day *</label><input id="leave-end" type="date" name="end_date" value="{{ old('end_date') }}" min="{{ today()->toDateString() }}" required></div>
-            <div class="form-group full"><label for="leave-reason">Reason</label><textarea id="leave-reason" name="reason" rows="3" maxlength="2000">{{ old('reason') }}</textarea></div>
+            <div class="form-group full"><label for="leave-reason">Reason</label><textarea id="leave-reason" name="reason" rows="3" maxlength="2000" placeholder="e.g. Family event out of town">{{ old('reason') }}</textarea><small class="form-hint">Your supervisor and HR read this.</small></div>
             <div class="form-group full" data-leave-doc style="display:none">
                 <label for="leave-doc">Supporting document *</label>
                 <input id="leave-doc" type="file" name="attachment" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx">
@@ -152,7 +152,7 @@
             </div>
             <div class="form-group"><label for="le-start-{{ $leave->id }}">First day *</label><input id="le-start-{{ $leave->id }}" type="date" name="start_date" value="{{ $editing ? old('start_date') : $leave->start_date->toDateString() }}" min="{{ today()->toDateString() }}" required></div>
             <div class="form-group"><label for="le-end-{{ $leave->id }}">Last day *</label><input id="le-end-{{ $leave->id }}" type="date" name="end_date" value="{{ $editing ? old('end_date') : $leave->end_date->toDateString() }}" min="{{ today()->toDateString() }}" required></div>
-            <div class="form-group full"><label for="le-reason-{{ $leave->id }}">Reason</label><textarea id="le-reason-{{ $leave->id }}" name="reason" rows="3" maxlength="2000">{{ $editing ? old('reason') : $leave->reason }}</textarea></div>
+            <div class="form-group full"><label for="le-reason-{{ $leave->id }}">Reason</label><textarea id="le-reason-{{ $leave->id }}" name="reason" rows="3" maxlength="2000" placeholder="e.g. Family event out of town">{{ $editing ? old('reason') : $leave->reason }}</textarea><small class="form-hint">Your supervisor and HR read this.</small></div>
             <div class="form-group full" data-leave-doc @if(! $leave->attachment_path) style="display:none" @endif>
                 <label for="le-doc-{{ $leave->id }}">Supporting document <span data-doc-star>*</span></label>
                 @if($leave->attachment_path)

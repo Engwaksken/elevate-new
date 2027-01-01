@@ -33,7 +33,7 @@
 <td class="table-actions"><div class="action-group">
 @if($pr->status==='draft' && auth()->user()->hasPermission('procurement.create'))<button type="button" class="btn-icon" title="Submit" data-modal-open="submitPR{{ $pr->id }}"><i class="fas fa-paper-plane"></i></button>@endif
 @if($pr->canBeDecidedBy(auth()->user()))<button type="button" class="btn-icon" title="Approval action" data-modal-open="approvePR{{ $pr->id }}"><i class="fas fa-check-double"></i></button>@endif
-@if($pr->usesAuthorization() && $pr->status!=='draft')<a class="btn btn-outline btn-sm" href="{{ route('admin.authorizations.purchase',$pr) }}">Approvals</a>@endif
+@if($pr->usesAuthorization() && $pr->status!=='draft')<a class="btn btn-outline btn-sm" href="{{ route('admin.authorizations.purchase',$pr) }}" data-record-modal-link>Approvals</a>@endif
 @if(auth()->user()->hasPermission('procurement.view'))<a class="btn btn-outline btn-sm" href="{{ route('admin.procurement.quotations.index',$pr) }}"><i class="fas fa-scale-balanced" aria-hidden="true"></i> Sourcing &amp; evaluation</a><a class="btn-icon" title="Process report" aria-label="Process report for {{ $pr->request_number }}" href="{{ route('admin.procurement.report',$pr) }}"><i class="fas fa-file-lines" aria-hidden="true"></i></a>@endif
 </div></td>
 </tr>
@@ -139,4 +139,5 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 });
 </script>
+@include('partials.record-modal-host')
 @endsection

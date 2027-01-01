@@ -138,6 +138,7 @@ Route::middleware(['auth', 'staff'])
     ->group(function () {
         Route::get('/', [\App\Http\Controllers\Staff\StaffPurchaseRequestController::class, 'index'])->name('index');
         Route::post('/', [\App\Http\Controllers\Staff\StaffPurchaseRequestController::class, 'store'])->name('store');
+        Route::get('/{purchaseRequest}', [\App\Http\Controllers\Staff\StaffPurchaseRequestController::class, 'show'])->name('show');
         Route::get('/{purchaseRequest}/edit', [\App\Http\Controllers\Staff\StaffPurchaseRequestController::class, 'edit'])->name('edit');
         Route::put('/{purchaseRequest}', [\App\Http\Controllers\Staff\StaffPurchaseRequestController::class, 'update'])->name('update');
         Route::post('/{purchaseRequest}/submit', [\App\Http\Controllers\Staff\StaffPurchaseRequestController::class, 'submit'])->name('submit');
@@ -166,6 +167,7 @@ Route::middleware(['auth', 'staff'])
         Route::get('/', 'index')->name('index');
         Route::get('/create', 'create')->name('create');
         Route::post('/', 'store')->name('store');
+        Route::get('/{conceptNote}', 'show')->name('show');
         Route::get('/{conceptNote}/edit', 'edit')->name('edit');
         Route::put('/{conceptNote}', 'update')->name('update');
         Route::delete('/{conceptNote}', 'destroy')->name('destroy');

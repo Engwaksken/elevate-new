@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin\Finance;
 
+use App\Http\Controllers\Concerns\OpensRecordDialogs;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Staff\StaffConceptNoteController;
 use App\Models\ConceptNote;
@@ -14,7 +15,15 @@ use Illuminate\Validation\Rule;
 /** Approvers and finance see every concept note; approvers approve or return them. */
 class ConceptNoteController extends Controller
 {
+    use OpensRecordDialogs;
+
     public function index(Request $request)
+    {
+        return $this->listing($request);
+    }
+
+    /** The list, with one note open over it when $dialog names a view. */
+    private function listing(Request $request, ?string $dialog = null, array $data = [])
     {
         $query = ConceptNote::with('author:id,name', 'activity:id,title,activity_code', 'reviewer:id,name')->latest();
         if ($status = $request->get('status')) {
@@ -28,16 +37,24 @@ class ConceptNoteController extends Controller
         }
 
         return view('admin.finance.concept-notes', [
-            'notes' => $query->paginate(20)->withQueryString(),
+            'dialog' => $dialog, 'dialogData' => $data,
+            'notes' => $query->paginate(20)->withPath(route('admin.finance.concept-notes.index'))->withQueryString(),
             'stats' => collect(ConceptNote::STATUS_LABELS)->map(fn ($label, $status) => ConceptNote::where('status', $status)->count()),
         ]);
     }
 
-    public function show(ConceptNote $conceptNote)
+    public function show(Request $request, ConceptNote $conceptNote)
     {
         $this->authorizeView($conceptNote);
 
-        return view('admin.finance.concept-note-show', ['note' => $conceptNote->load('scheduleItems', 'budgetItems', 'author', 'reviewer', 'activity', 'requisitions')]);
+        $view = 'admin.finance.concept-note-show';
+        $data = ['note' => $conceptNote->load('scheduleItems', 'budgetItems', 'author', 'reviewer', 'activity', 'requisitions', 'approvalActions')];
+
+        return match (true) {
+            $this->wantsDialogOnly($request) => view($view, $data),
+            self::seesAll($request->user()) => $this->listing($request, $view, $data),
+            default => view('partials.record-page', ['title' => $conceptNote->reference_number, 'backUrl' => route('admin.procurement.dashboard'), 'backLabel' => 'Procurement dashboard', 'dialog' => $view, 'dialogData' => $data]),
+        };
     }
 
     public function decide(Request $request, ConceptNote $conceptNote, ConceptNoteService $service, AuditService $audit)

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Staff;
 
 use App\Http\Controllers\Concerns\ExportsTables;
+use App\Http\Controllers\Concerns\OpensRecordDialogs;
 use App\Http\Controllers\Controller;
 use App\Models\Activity;
 use App\Models\PaymentVoucher;
@@ -21,6 +22,7 @@ use Illuminate\Support\Facades\Storage;
 class StaffRefundController extends Controller
 {
     use ExportsTables;
+    use OpensRecordDialogs;
 
     public function __construct(private RefundService $refunds) {}
 
@@ -69,7 +71,7 @@ class StaffRefundController extends Controller
     /** The dialog alone when the list page asks for it, otherwise the list with the dialog open. */
     private function dialog(Request $request, string $view, array $data)
     {
-        return $request->ajax() && $request->boolean('modal')
+        return $this->wantsDialogOnly($request)
             ? view($view, $data)
             : $this->listing($request, $this->mine($request)->withCount('receipts')->latest('id'), $view, $data);
     }

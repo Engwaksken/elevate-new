@@ -72,7 +72,7 @@ class PurchaseRequest extends Model
     public function authorizedStatus(): string { return $this->quotations()->exists() ? 'sourcing' : 'approved'; }
     public static function committedStatuses(): array { return ['approved','sourcing','ordered','received']; }
     public static function returnedStatus(): string { return 'draft'; }
-    public function requesterUrl(): string { return route('staff.purchase-requests.index'); }
+    public function requesterUrl(): string { return route('staff.purchase-requests.show',$this); }
     public function financeUrl(): string { return route('admin.authorizations.purchase',$this); }
     protected function materialTerms(): array
     {

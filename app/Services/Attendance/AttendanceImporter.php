@@ -38,6 +38,9 @@ class AttendanceImporter
         'device' => ['device', 'devicename', 'location', 'terminal', 'area', 'deviceserialnumber'],
     ];
 
+    /** The columns a timecard report is turned into. */
+    private const TIMECARD = ['Person ID', 'Name', 'Date', 'Clock In', 'Clock Out'];
+
     public function __construct(private AuditService $audit) {}
 
     public function upload(UploadedFile $file, User $user): AttendanceImport
@@ -73,7 +76,7 @@ class AttendanceImporter
         }
 
         return [
-            'headings' => $headings, 'suggested' => $suggested, 'dates' => array_slice(array_values($dates), 0, 3), 'formats' => $this->possibleFormats($dates),
+            'timecard' => $headings === self::TIMECARD, 'headings' => $headings, 'suggested' => $suggested, 'dates' => array_slice(array_values($dates), 0, 3), 'formats' => $this->possibleFormats($dates),
             'sample' => array_map(fn ($r) => array_map(fn ($i) => $r[$i] ?? '', $suggested), array_slice($samples, 0, 3)), 'count' => count($rows) - $header - 1,
         ];
     }
@@ -408,7 +411,63 @@ class AttendanceImporter
         }
         fclose($stream);
 
-        return $rows;
+        return $this->timecard($rows) ?? $rows;
+    }
+
+    /**
+     * The NGTeco "Timecard Report": a block for each person, headed by "Employee,,,Name (number)", with a row for each day
+     * and further rows without a date for more clock times on the same day. Turned into one plain table.
+     * Rows keep their place in the file, so a message about row 40 is about row 40 of the file.
+     *
+     * @return array<int, array<int, string>>|null null when the file is not such a report
+     */
+    private function timecard(array $rows): ?array
+    {
+        $table = [self::TIMECARD];
+        $weekdays = [];
+        $person = $columns = null;
+        $date = '';
+        foreach ($rows as $i => $row) {
+            $keys = array_map(fn ($c) => $this->key($c), $row);
+            if ($keys[0] === 'employee') {
+                $text = implode(' ', array_filter(array_slice($row, 1), 'strlen'));
+                $person = preg_match('/^(.*)\(([^()]+)\)$/su', $text, $m) ? [trim($m[2]), trim($m[1])] : ['', $text];
+                $date = '';
+            } elseif ($keys[0] === 'date' && in_array('in', $keys, true) && in_array('out', $keys, true)) {
+                // "Date" stands over two columns: the weekday and the date.
+                $columns = ['date' => ($keys[1] ?? null) === '' ? 1 : 0, 'in' => array_search('in', $keys, true), 'out' => array_search('out', $keys, true)];
+            } elseif ($person && $columns) {
+                $day = $row[$columns['date']] ?? '';
+                if (preg_match('/^\d+\D\w+\D\d+$/', $day)) {
+                    $date = $day;
+                    if ($columns['date'] === 1) {
+                        $weekdays[$day] = $keys[0];
+                    }
+                } elseif (implode('', array_slice($row, 0, $columns['date'] + 1)) !== '') {
+                    continue; // totals and other headings
+                }
+                [$in, $out] = [$row[$columns['in']] ?? '', $row[$columns['out']] ?? ''];
+                if ($in !== '' || $out !== '') {
+                    $table[$i] = [...$person, $date, $in, $out];
+                }
+            }
+        }
+        if (! $person || ! $columns) {
+            return null;
+        }
+
+        // The weekday beside each date tells 6 July from 7 June, so nobody has to choose.
+        $formats = array_values(array_filter(array_keys(self::DATE_FORMATS), fn ($format) => $weekdays && collect($weekdays)->every(
+            fn ($weekday, $day) => ($value = \DateTimeImmutable::createFromFormat('!'.$format, (string) $day)) && $value->format($format) === (string) $day && str_starts_with($weekday, strtolower($value->format('D')))
+        )));
+        if (count($formats) === 1) {
+            foreach (array_slice(array_keys($table), 1) as $i) {
+                $value = \DateTimeImmutable::createFromFormat('!'.$formats[0], $table[$i][2]);
+                $table[$i][2] = $value ? $value->format('Y-m-d') : $table[$i][2];
+            }
+        }
+
+        return $table;
     }
 
     /** The file as UTF-8 text, or null when it is not a text file. */

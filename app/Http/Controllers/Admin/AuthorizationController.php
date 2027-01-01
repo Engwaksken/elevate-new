@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Concerns\ExportsTables;
+use App\Http\Controllers\Concerns\OpensRecordDialogs;
 use App\Http\Controllers\Controller;
 use App\Models\AiIntegration;
 use App\Models\ConceptNote;
@@ -26,6 +27,7 @@ use Illuminate\Validation\Rule;
 class AuthorizationController extends Controller
 {
     use ExportsTables;
+    use OpensRecordDialogs;
 
     public const KINDS = ['refund' => StaffRefund::class, 'procurement' => PurchaseRequest::class, 'concept_note' => ConceptNote::class];
 
@@ -43,17 +45,32 @@ class AuthorizationController extends Controller
             ]);
         }
 
-        return view('admin.authorizations.index', ['rows' => $rows, 'show' => $show, 'counts' => $queue->counts($user), 'enabled' => app(AuthorizationPolicy::class)->enabled()]);
+        return $this->listing($user, $queue, $rows, $show);
+    }
+
+    /** The list, with one request open over it when $dialog names a view. */
+    private function listing($user, AuthorizationQueue $queue, $rows, string $show, ?string $dialog = null, array $data = [])
+    {
+        return view('admin.authorizations.index', ['dialog' => $dialog, 'dialogData' => $data, 'rows' => $rows, 'show' => $show, 'counts' => $queue->counts($user), 'enabled' => app(AuthorizationPolicy::class)->enabled()]);
     }
 
     /** A purchase request as Finance and the Executive Director need it, without the procurement pages. */
-    public function purchase(Request $request, PurchaseRequest $purchaseRequest)
+    public function purchase(Request $request, PurchaseRequest $purchaseRequest, AuthorizationQueue $queue)
     {
         $user = $request->user();
         abort_unless(FinanceRoles::isTeam($user) || $user->hasPermission('procurement.view'), 403);
         abort_if($purchaseRequest->status === 'draft' && ! $purchaseRequest->approvalActions()->exists(), 404);
 
-        return view('admin.authorizations.purchase', ['record' => $purchaseRequest->load('items', 'requester:id,name', 'budgetLine', 'activity', 'quotations.supplier', 'approvals.user:id,name', 'purchaseOrders')]);
+        $data = ['record' => $purchaseRequest->load('items', 'requester:id,name', 'budgetLine', 'activity', 'quotations.supplier', 'approvals.user:id,name', 'purchaseOrders')];
+        if ($this->wantsDialogOnly($request)) {
+            return view('admin.authorizations.purchase', $data);
+        }
+        if (! FinanceRoles::isTeam($user) && ! $user->isSuperAdmin()) {
+            return view('partials.record-page', ['title' => $purchaseRequest->request_number, 'backUrl' => route('admin.procurement.requests.index'), 'backLabel' => 'Purchase requests', 'dialog' => 'admin.authorizations.purchase', 'dialogData' => $data]);
+        }
+        $show = FinanceRoles::isTeam($user) ? 'mine' : 'progress';
+
+        return $this->listing($user, $queue, $queue->rows($user, $show, null, ''), $show, 'admin.authorizations.purchase', $data);
     }
 
     public function decide(Request $request, string $kind, int $id, AuthorizationService $authorization)

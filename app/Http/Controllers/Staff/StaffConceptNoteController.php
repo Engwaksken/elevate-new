@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Staff;
 
+use App\Http\Controllers\Concerns\OpensRecordDialogs;
 use App\Http\Controllers\Controller;
 use App\Models\Activity;
 use App\Models\BudgetLine;
@@ -17,22 +18,51 @@ use Illuminate\Validation\ValidationException;
 /** "My Concept Notes": staff write concept notes in the WITU format, submit them and raise requisitions from them. */
 class StaffConceptNoteController extends Controller
 {
+    use OpensRecordDialogs;
+
     public function index(Request $request)
     {
+        return $this->listing($request);
+    }
+
+    /** The list, with one note open over it when $dialog names a view. */
+    private function listing(Request $request, ?string $dialog = null, array $data = [])
+    {
+        $mine = ConceptNote::where('author_user_id', $request->user()->id);
+        $counts = (clone $mine)->selectRaw('status, count(*) as n')->groupBy('status')->pluck('n', 'status');
+
         return view('staff.concept-notes.index', [
-            'notes' => ConceptNote::where('author_user_id', $request->user()->id)->with('activity:id,title,activity_code', 'reviewer:id,name', 'approvalActions', 'requisitions:id,concept_note_id,requisition_number,status')
-                ->latest()->paginate(15),
+            'dialog' => $dialog, 'dialogData' => $data,
+            'stats' => [
+                'total' => $counts->sum(), 'draft' => $counts['draft'] ?? 0, 'returned' => $counts['returned'] ?? 0, 'approved' => $counts['approved'] ?? 0, 'rejected' => $counts['rejected'] ?? 0,
+                'waiting' => $counts->only(['submitted', 'reviewed', 'finance_reviewed', 'finance_approved'])->sum(),
+                'approved_value' => (clone $mine)->where('status', 'approved')->selectRaw('currency, sum(total_amount) as total')->groupBy('currency')->orderBy('currency')->pluck('total', 'currency'),
+            ],
+            'notes' => $mine->with('activity:id,title,activity_code', 'reviewer:id,name', 'approvalActions', 'requisitions:id,concept_note_id,requisition_number,status')
+                ->latest()->paginate(15)->withPath(route('staff.concept-notes.index')),
         ]);
     }
 
-    public function create()
+    private function dialog(Request $request, string $view, array $data)
     {
-        return view('finance.concept-notes.form', $this->formData(new ConceptNote(['currency' => 'UGX'])));
+        return $this->wantsDialogOnly($request) ? view($view, $data) : $this->listing($request, $view, $data);
+    }
+
+    public function show(Request $request, ConceptNote $conceptNote)
+    {
+        $this->ensureOwn($request, $conceptNote);
+
+        return $this->dialog($request, 'staff.concept-notes.show', ['note' => $conceptNote->load('scheduleItems', 'budgetItems', 'author', 'reviewer', 'activity', 'requisitions', 'approvalActions')]);
+    }
+
+    public function create(Request $request)
+    {
+        return $this->dialog($request, 'finance.concept-notes.form', $this->formData(new ConceptNote(['currency' => 'UGX'])));
     }
 
     public function store(Request $request, ConceptNoteService $service)
     {
-        $note = $service->save($request->validate(ConceptNoteService::rules()), $request->user());
+        $note = $service->save($request->validate(ConceptNoteService::rules(), [], ConceptNoteService::attributes()), $request->user());
 
         return $this->afterSave($request, $note, $service);
     }
@@ -42,13 +72,13 @@ class StaffConceptNoteController extends Controller
         $this->ensureOwn($request, $conceptNote);
         abort_unless($conceptNote->isEditable(), 403, 'Submitted concept notes cannot be edited.');
 
-        return view('finance.concept-notes.form', $this->formData($conceptNote->load('scheduleItems', 'budgetItems')));
+        return $this->dialog($request, 'finance.concept-notes.form', $this->formData($conceptNote->load('scheduleItems', 'budgetItems')));
     }
 
     public function update(Request $request, ConceptNote $conceptNote, ConceptNoteService $service)
     {
         $this->ensureOwn($request, $conceptNote);
-        $note = $service->save($request->validate(ConceptNoteService::rules()), $request->user(), $conceptNote);
+        $note = $service->save($request->validate(ConceptNoteService::rules(), [], ConceptNoteService::attributes()), $request->user(), $conceptNote);
 
         return $this->afterSave($request, $note, $service);
     }

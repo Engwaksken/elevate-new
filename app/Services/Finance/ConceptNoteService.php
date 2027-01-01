@@ -44,6 +44,21 @@ class ConceptNoteService
         return $rules;
     }
 
+    /** Words for error messages, so they name the field the person sees. */
+    public static function attributes(): array
+    {
+        $names = [
+            'activity_id' => 'workplan activity',
+            'schedule.*.date' => 'schedule date', 'schedule.*.activity' => 'schedule activity', 'schedule.*.location' => 'schedule location', 'schedule.*.focus' => 'schedule focus',
+            'budget.*.item' => 'budget item', 'budget.*.days' => 'budget days', 'budget.*.rate' => 'budget rate', 'budget.*.quantity' => 'budget quantity', 'budget.*.remarks' => 'budget remarks',
+        ];
+        foreach (ConceptNote::SECTIONS as $key => [$heading]) {
+            $names['sections.'.$key] = $heading;
+        }
+
+        return $names;
+    }
+
     public function save(array $data, User $author, ?ConceptNote $note = null): ConceptNote
     {
         if ($note && ! $note->isEditable()) {

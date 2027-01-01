@@ -45,6 +45,7 @@ class ConversationController extends Controller
     {
         return view('participant.chat.index', $this->shared($request) + [
             'conversations' => $this->conversationList($request)->paginate(30),
+            'stats' => $this->stats($request),
         ]);
     }
 
@@ -279,6 +280,22 @@ class ConversationController extends Controller
             ->with(['members:id,name', 'latestMessage.sender:id,name'])
             ->withCount('messages')
             ->orderByDesc('updated_at');
+    }
+
+    /** Cards above the conversation list. Who has read a message is not recorded, so nothing here says "unread". */
+    private function stats(Request $request): array
+    {
+        $me = $request->user()->id;
+        $mine = ParticipantConversation::whereHas('members', fn ($query) => $query->where('users.id', $me));
+        $ids = (clone $mine)->select('participant_conversations.id');
+        $types = (clone $mine)->selectRaw('type, count(*) as n')->groupBy('type')->pluck('n', 'type');
+
+        return [
+            'direct' => (int) ($types['direct'] ?? 0), 'groups' => (int) ($types['group'] ?? 0),
+            'to_answer' => (clone $mine)->where('type', 'direct')->whereHas('latestMessage', fn ($query) => $query->where('sender_id', '!=', $me))->count(),
+            'received' => ParticipantMessage::whereIn('conversation_id', $ids)->where('sender_id', '!=', $me)->where('created_at', '>=', now()->subDays(7))->count(),
+            'files' => ParticipantMessageAttachment::whereHas('message', fn ($query) => $query->whereIn('conversation_id', $ids))->count(),
+        ];
     }
 
     private function storeAttachment(ParticipantConversation $conversation, ParticipantMessage $message, UploadedFile $file): void

@@ -13,7 +13,7 @@
     @endforeach
 </div>
 <div class="admin-panel">
-<form method="GET" class="admin-toolbar" data-auto-filter>
+<form method="GET" action="{{ route('admin.finance.concept-notes.index') }}" class="admin-toolbar" data-auto-filter>
     <div class="search-box"><i class="fas fa-magnifying-glass" aria-hidden="true"></i><input name="search" value="{{ request('search') }}" placeholder="Search title, reference or author..." aria-label="Search"></div>
     <select name="status" aria-label="Status"><option value="">All submitted</option>@foreach(\App\Models\ConceptNote::STATUS_LABELS as $k => $label)@continue($k === 'draft')<option value="{{ $k }}" @selected(request('status') === $k)>{{ $label }}</option>@endforeach</select>
     <button class="btn btn-primary btn-sm">Apply</button><a href="{{ route('admin.finance.concept-notes.index') }}" class="btn btn-outline btn-sm">Reset</a>
@@ -30,7 +30,7 @@
         <td><span class="status-chip {{ $chip[$note->status] ?? $note->status }}">{{ $note->statusLabel() }}</span>@if($note->reviewer)<small class="admin-cell-hint">by {{ $note->reviewer->name }}</small>@endif</td>
         <td class="table-actions"><div class="action-group">
             <a class="btn-icon" href="{{ route('admin.finance.concept-notes.pdf', $note) }}" title="PDF" aria-label="PDF of {{ $note->reference_number }}"><i class="fas fa-file-pdf" aria-hidden="true"></i></a>
-            <a class="btn {{ $note->status === 'submitted' ? 'btn-primary' : 'btn-outline' }} btn-sm" href="{{ route('admin.finance.concept-notes.show', $note) }}">{{ $note->status === 'submitted' && auth()->user()->hasPermission('concept_notes.approve') ? 'Review' : 'Open' }}</a>
+            <a class="btn {{ $note->status === 'submitted' ? 'btn-primary' : 'btn-outline' }} btn-sm" href="{{ route('admin.finance.concept-notes.show', $note) }}" data-record-modal-link>{{ $note->status === 'submitted' && auth()->user()->hasPermission('concept_notes.approve') ? 'Review' : 'Open' }}</a>
         </div></td>
     </tr>
 @empty
@@ -39,4 +39,5 @@
 </tbody></table></div>
 <div class="admin-pagination">{{ $notes->links() }}</div>
 </div>
+@include('partials.record-modal-host', ['view' => $dialog, 'data' => $dialogData, 'listUrl' => $dialog ? route('admin.finance.concept-notes.index') : null])
 @endsection

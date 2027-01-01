@@ -2,6 +2,20 @@
 @section('title','My Evaluations | ElevateHer360')
 @section('content')
 <div class="admin-page-header"><div><span class="admin-eyebrow">Self-service</span><h1>My Evaluations</h1><p>Quotation evaluations you were invited to. Score each quotation independently, then sign and submit before the due date.</p></div></div>
+@php
+    $toDo = $invitations->filter(fn ($i) => ! $i->hasSubmitted() && $i->evaluation->isOpen());
+    $overdue = $toDo->filter(fn ($i) => $i->evaluation->due_date?->isPast())->count();
+    $nextDue = $toDo->pluck('evaluation.due_date')->filter()->sort()->first();
+    $toSign = $invitations->filter(fn ($i) => $i->hasSubmitted() && ! $i->hasSigned())->count();
+    $signed = $invitations->filter->hasSigned()->count();
+@endphp
+<div class="admin-stats-grid">
+    <x-stat-card label="Invitations" :value="$invitations->count()" icon="fa-envelope-open-text" hint="Evaluations you were asked to score" />
+    <x-stat-card label="To score" :value="$toDo->count()" icon="fa-list-check" :hint="$overdue ? $overdue.' overdue' : ($nextDue ? 'Next due '.$nextDue->format('d M Y') : ($toDo->isEmpty() ? 'Nothing waiting' : 'No due date'))" :tone="$overdue ? 'danger' : ($toDo->isNotEmpty() ? 'warning' : null)" />
+    <x-stat-card label="To sign" :value="$toSign" icon="fa-signature" :hint="$toSign ? 'Scored, signature missing' : 'Nothing to sign'" :tone="$toSign ? 'warning' : null" />
+    <x-stat-card label="Signed" :value="$signed" icon="fa-circle-check" hint="Finished" :tone="$signed ? 'success' : null" />
+    <x-stat-card label="Closed without your scores" :value="$invitations->count() - $toDo->count() - $toSign - $signed" icon="fa-lock" hint="No longer open" />
+</div>
 <div class="admin-panel">
 <div class="admin-table-wrap"><table class="admin-table">
 <thead><tr><th>Evaluation</th><th>Request</th><th>Due</th><th>Status</th><th class="table-actions"></th></tr></thead>
