@@ -391,6 +391,8 @@
                     'visible' => \App\Support\RoleDashboards::communications($sidebarUser), 'keywords' => 'communications content website stories publicity media'],
                 ['route' => 'admin.greetings.index', 'label' => 'Birthday & Holiday Messages', 'icon' => 'fa-cake-candles', 'permissions' => [], 'active' => ['admin.greetings.*'],
                     'visible' => \App\Support\GreetingAccess::manages($sidebarUser), 'keywords' => 'birthdays greetings public holidays wishes automatic messages'],
+                ['route' => 'admin.participant-announcement.index', 'label' => 'Email Imported Participants', 'icon' => 'fa-envelope-open-text', 'permissions' => [], 'active' => ['admin.participant-announcement.*'],
+                    'visible' => \App\Support\GreetingAccess::manages($sidebarUser), 'keywords' => 'old learning site announcement password batches email'],
                 ['route' => 'admin.events.index', 'label' => 'Events', 'icon' => 'fa-calendar-plus', 'permissions' => ['calendar.manage'], 'keywords' => 'workshops invitations registrations check-in'],
                 ['route' => 'admin.participant-feedback.index', 'label' => 'Participant Feedback', 'icon' => 'fa-comment-dots', 'permissions' => [], 'roles' => \App\Support\ParticipantFeedbackAccess::ROLES, 'keywords' => 'evaluation survey responses'],
             ],

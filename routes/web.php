@@ -1406,6 +1406,15 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff'])->group(fun
         Route::delete('/{greeting}', 'destroy')->name('destroy');
         Route::post('/{greeting}/test', 'test')->middleware('throttle:10,1')->name('test');
     });
+    // The email to people imported from the old learning site; same people as above.
+    Route::controller(\App\Http\Controllers\Admin\ParticipantAnnouncementController::class)->prefix('participant-announcement')->name('participant-announcement.')->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::put('/', 'update')->name('update');
+        Route::post('/test', 'test')->middleware('throttle:10,1')->name('test');
+        Route::post('/start', 'start')->name('start');
+        Route::post('/pause', 'pause')->name('pause');
+        Route::post('/retry', 'retry')->name('retry');
+    });
     Route::get('/communications-dashboard', \App\Http\Controllers\Admin\CommunicationsDashboardController::class)->name('communications.dashboard');
     Route::get('/placement-dashboard', \App\Http\Controllers\Admin\PlacementDashboardController::class)->name('placement.dashboard');
     // Any member of staff reports a concern; only App\Support\SafeguardingAccess::handles opens the cases.
