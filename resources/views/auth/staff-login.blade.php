@@ -102,7 +102,7 @@
 
             @include('partials.login-guides', ['audience' => 'staff'])
 
-            <p class="eh-staff-login-footnote">This portal is restricted to authorised WITU staff accounts.</p>
+            <p class="eh-staff-login-footnote">This portal is restricted to authorised WITU staff accounts. Not staff? <a href="{{ route('login') }}">Participant sign in</a></p>
         </div>
     </section>
 </main>

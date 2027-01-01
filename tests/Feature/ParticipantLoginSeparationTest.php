@@ -27,4 +27,10 @@ class ParticipantLoginSeparationTest extends TestCase
         $response->assertSessionHasErrors('email');
         $this->assertGuest();
     }
+
+    public function test_staff_can_find_their_sign_in_page_without_knowing_its_address(): void
+    {
+        $this->get(route('login'))->assertOk()->assertSee('href="'.route('admin.login').'" class="eh-login-create"', false)->assertSee('Staff: sign in');
+        $this->get(route('admin.login'))->assertOk()->assertSee('href="'.route('login').'"', false);
+    }
 }

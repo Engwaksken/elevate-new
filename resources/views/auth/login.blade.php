@@ -144,6 +144,15 @@
                     Create participant account
                 </a>
 
+                <div class="eh-login-divider">
+                    <span>WITU staff?</span>
+                </div>
+
+                <a href="{{ route('admin.login') }}" class="eh-login-create">
+                    <i class="fas fa-shield-halved"></i>
+                    Staff sign in
+                </a>
+
                 @include('partials.login-guides', ['audience' => 'participant'])
             </div>
         </section>

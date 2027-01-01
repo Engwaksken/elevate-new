@@ -141,6 +141,7 @@ $brandLogoUrl = $brandLogoPath && \Illuminate\Support\Facades\Route::has('brandi
 @if(Route::has('partners.'.$ptype.'.login'))<a class="nav-mobile-only" href="{{ route('partners.'.$ptype.'.login') }}"><i class="fas fa-handshake-angle"></i> {{ $plabel }}: sign in</a>@endif
 @if(Route::has('public.partners.'.$ptype))<a class="nav-mobile-only" href="{{ route('public.partners.'.$ptype) }}"><i class="fas fa-user-plus"></i> {{ $plabel }}: sign up</a>@endif
 @endforeach
+<a class="nav-mobile-only" href="{{ route('admin.login') }}"><i class="fas fa-shield-halved"></i> Staff: sign in</a>
 @endguest
 </nav>
 <div class="nav-actions">
@@ -265,7 +266,7 @@ $brandLogoUrl = $brandLogoPath && \Illuminate\Support\Facades\Route::has('brandi
 @endforeach
 @else
 <nav class="footer-column footer-links" aria-label="Footer navigation"><h2>Explore</h2><a href="{{ route('home') }}">Home</a>@if(Route::has('learning.index'))<a href="{{ route('learning.index') }}">Learning</a>@endif @if(Route::has('jobs.index'))<a href="{{ route('jobs.index') }}">Jobs</a>@endif @if(Route::has('library.index'))<a href="{{ route('library.index') }}">Library</a>@endif</nav>
-<nav class="footer-column footer-links" aria-label="Account and legal navigation"><h2>Account &amp; Legal</h2>@guest<a href="{{ route('login') }}">Sign In</a><a href="{{ route('register') }}">Register</a>@endguest @if(Route::has('legal.privacy'))<a href="{{ route('legal.privacy') }}">Privacy Policy</a>@endif @if(Route::has('legal.terms'))<a href="{{ route('legal.terms') }}">Terms of Use</a>@endif</nav>
+<nav class="footer-column footer-links" aria-label="Account and legal navigation"><h2>Account &amp; Legal</h2>@guest<a href="{{ route('login') }}">Sign In</a><a href="{{ route('register') }}">Register</a><a href="{{ route('admin.login') }}">Staff Sign In</a>@endguest @if(Route::has('legal.privacy'))<a href="{{ route('legal.privacy') }}">Privacy Policy</a>@endif @if(Route::has('legal.terms'))<a href="{{ route('legal.terms') }}">Terms of Use</a>@endif</nav>
 <nav class="footer-column footer-links" aria-label="Partner navigation"><h2>Partners</h2><a href="{{ route('public.partners.mentor') }}">Become a Mentor</a><a href="{{ route('public.partners.employer') }}">Register an Employer</a><a href="{{ route('public.faqs') }}">FAQs</a></nav>
 @endif
 </div></footer>
