@@ -485,7 +485,7 @@
                 ['route' => 'admin.notifications.index', 'label' => 'Send Notifications', 'icon' => 'fa-bullhorn', 'permissions' => ['notifications.send'], 'keywords' => 'announcements send messages'],
                 ['route' => 'admin.import-centre.index', 'label' => 'Import Centre', 'icon' => 'fa-file-import', 'permissions' => ['settings.manage'], 'keywords' => 'upload excel csv bulk migrate'],
                 ['route' => 'admin.platform-settings.index', 'label' => 'Platform Configuration', 'icon' => 'fa-sliders', 'permissions' => ['settings.manage'], 'keywords' => 'branding ai email login guides links'],
-                ['route' => 'admin.settings.index', 'label' => 'System Settings', 'icon' => 'fa-gears', 'permissions' => ['settings.manage'], 'keywords' => 'backup maintenance configuration'],
+                ['route' => 'admin.settings.index', 'label' => 'System Settings', 'icon' => 'fa-gears', 'permissions' => ['settings.manage'], 'keywords' => 'backup maintenance configuration change overview holidays support contacts'],
             ],
         ],
         $accountGroup,

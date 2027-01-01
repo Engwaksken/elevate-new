@@ -166,7 +166,7 @@ class FileAttachAndHrOptionsTest extends TestCase
         $this->actingAs($this->admin());
 
         $csp = $this->get(route('admin.platform-settings.index'))->assertOk()
-            ->assertSee('File Attachments')->assertSee('OneDrive / SharePoint')->assertSee('Google Drive')
+            ->assertSee('OneDrive and Google')->assertSee('OneDrive / SharePoint')->assertSee('Google Drive')
             ->headers->get('Content-Security-Policy');
         $this->assertStringNotContainsString('js.live.net', $csp);
 

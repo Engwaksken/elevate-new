@@ -23,15 +23,15 @@ class MailSettingsService
     public const CACHE_KEY = 'mail-settings:v1';
 
     public const MAILERS = [
-        'smtp' => 'SMTP server',
-        'sendmail' => 'Server sendmail',
-        'log' => 'Log only (emails are NOT delivered)',
+        'smtp' => 'Our mailbox (SMTP)',
+        'sendmail' => 'The web server itself (sendmail)',
+        'log' => 'Do not send, only keep a log (emails are NOT delivered)',
     ];
 
     public const ENCRYPTIONS = [
-        'tls' => 'STARTTLS (usually port 587)',
-        'ssl' => 'SSL/TLS (usually port 465)',
-        'none' => 'None (usually port 25)',
+        'tls' => 'STARTTLS (for port 587)',
+        'ssl' => 'SSL/TLS (for port 465)',
+        'none' => 'None (not safe, port 25)',
     ];
 
     /** Saved settings, or an empty array when the admin has not configured email yet. */
@@ -139,7 +139,7 @@ class MailSettingsService
         $data['password'] = filled($data['password'] ?? null) ? $data['password'] : ($saved['password'] ?? config('mail.mailers.smtp.password'));
 
         if ($data['mailer'] === 'log') {
-            return $this->remember(false, 'The "Log only" mailer writes emails to the server log and never delivers them. Choose SMTP or sendmail to send real email.');
+            return $this->remember(false, 'With "Do not send" chosen, the system only writes emails to a log and never delivers them. Choose "Our mailbox" to send real email.');
         }
 
         // A throwaway mailer so testing never disturbs the live configuration.

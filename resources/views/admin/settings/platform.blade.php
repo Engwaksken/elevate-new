@@ -11,14 +11,14 @@
     $faviconUrl = $faviconPath && \Illuminate\Support\Facades\Route::has('branding.asset')
         ? route('branding.asset', ['type' => 'favicon', 'v' => md5((string) $faviconPath)])
         : null;
-    $activeConfigTab = session('platform_settings_tab', $errors->has('guides') || $errors->has('guides.*') ? 'guides' : (old('provider') || $errors->has('ai_toggle') || request()->filled('ai_provider') ? 'ai' : (old('mailer') ? 'email' : 'branding')));
+    $activeConfigTab = session('platform_settings_tab', is_string(request('tab')) ? request('tab') : ($errors->has('guides') || $errors->has('guides.*') ? 'guides' : (old('provider') || $errors->has('ai_toggle') || request()->filled('ai_provider') ? 'ai' : (old('mailer') ? 'email' : 'branding'))));
 @endphp
 
 <div class="admin-page-header">
     <div>
         <span class="admin-eyebrow">System Administration</span>
         <h1>Platform Configuration</h1>
-        <p>Branding, appearance, email, login page guides, backups, storage and maintenance.</p>
+        <p>Pick a topic below, change what you need, then press Save. Each topic is saved on its own.</p>
     </div>
 </div>
 
@@ -40,14 +40,14 @@
 </style>
 
 <div class="appraisal-admin-kra-tabs">
-    <button class="appraisal-admin-kra-tab" type="button" data-config-tab="branding">Branding & Theme</button>
-    <button class="appraisal-admin-kra-tab" type="button" data-config-tab="backup">Backup & Storage</button>
-    <button class="appraisal-admin-kra-tab" type="button" data-config-tab="maintenance">Maintenance</button>
-    <button class="appraisal-admin-kra-tab" type="button" data-config-tab="email">Email</button>
-    <button class="appraisal-admin-kra-tab" type="button" data-config-tab="files">File Attachments</button>
-    <button class="appraisal-admin-kra-tab" type="button" data-config-tab="ai">AI Provider</button>
-    <button class="appraisal-admin-kra-tab" type="button" data-config-tab="admissions">Admissions</button>
-    <button class="appraisal-admin-kra-tab" type="button" data-config-tab="guides">Login Guides</button>
+    <button class="appraisal-admin-kra-tab" type="button" data-config-tab="branding">Name, logo and colours</button>
+    <button class="appraisal-admin-kra-tab" type="button" data-config-tab="backup">Backups</button>
+    <button class="appraisal-admin-kra-tab" type="button" data-config-tab="maintenance">Close for maintenance</button>
+    <button class="appraisal-admin-kra-tab" type="button" data-config-tab="email">Email sending</button>
+    <button class="appraisal-admin-kra-tab" type="button" data-config-tab="files">OneDrive and Google</button>
+    <button class="appraisal-admin-kra-tab" type="button" data-config-tab="ai">AI assistant</button>
+    <button class="appraisal-admin-kra-tab" type="button" data-config-tab="admissions">Entry assessment</button>
+    <button class="appraisal-admin-kra-tab" type="button" data-config-tab="guides">Sign-in page guides</button>
 </div>
 
 <section data-config-panel="branding">
@@ -56,20 +56,21 @@
 @csrf
 @method('PUT')
 
+@php($fontNow = old('font_family', $settings->get('branding.font_family', 'DM Sans')))
 <div class="eh-form-grid">
-    <div><label>System Name</label><input name="system_name" value="{{ old('system_name',$settings->get('branding.system_name','ElevateHer360')) }}" placeholder="System name" required></div>
-    <div><label>Short Name</label><input name="short_name" value="{{ old('short_name',$settings->get('branding.short_name','E360')) }}" placeholder="Short name"></div>
-    <div><label>Primary Colour</label><input type="color" name="primary_color" value="{{ old('primary_color',$settings->get('branding.primary_color','#800000')) }}"></div>
-    <div><label>Secondary Colour</label><input type="color" name="secondary_color" value="{{ old('secondary_color',$settings->get('branding.secondary_color','#ffffff')) }}"></div>
-    <div><label>Accent Colour</label><input type="color" name="accent_color" value="{{ old('accent_color',$settings->get('branding.accent_color','#D4AF37')) }}"></div>
-    <div><label>Font Family</label><input name="font_family" value="{{ old('font_family',$settings->get('branding.font_family','DM Sans')) }}" placeholder="e.g. DM Sans"></div>
-    <div><label>Base Font Size</label><input type="number" min="12" max="22" name="font_size" value="{{ old('font_size',$settings->get('branding.font_size',16)) }}"></div>
+    <div><label for="b-name">Name of the website *</label><input id="b-name" name="system_name" value="{{ old('system_name',$settings->get('branding.system_name','ElevateHer360')) }}" maxlength="120" required><small class="form-hint">Shown on documents, downloads and the phone app icon. The name at the top of the public website is changed under Frontend Pages, in the header.</small></div>
+    <div><label for="b-short">Short name</label><input id="b-short" name="short_name" value="{{ old('short_name',$settings->get('branding.short_name','E360')) }}" maxlength="30"><small class="form-hint">Used where there is little space, such as under an icon on a phone.</small></div>
+    <div><label for="b-primary">Main colour</label><input id="b-primary" type="color" name="primary_color" value="{{ old('primary_color',$settings->get('branding.primary_color','#800000')) }}"><small class="form-hint">Buttons and headings. Pick a dark colour so white writing on it is easy to read.</small></div>
+    <div><label for="b-secondary">Second colour</label><input id="b-secondary" type="color" name="secondary_color" value="{{ old('secondary_color',$settings->get('branding.secondary_color','#ffffff')) }}"></div>
+    <div><label for="b-accent">Highlight colour</label><input id="b-accent" type="color" name="accent_color" value="{{ old('accent_color',$settings->get('branding.accent_color','#D4AF37')) }}"></div>
+    <div><label for="b-font">Style of writing (font)</label><select id="b-font" name="font_family">@foreach(array_unique([$fontNow, 'DM Sans', 'Arial', 'Georgia', 'Tahoma', 'Trebuchet MS', 'Verdana']) as $font)<option value="{{ $font }}" @selected($font === $fontNow)>{{ $font }}</option>@endforeach</select></div>
+    <div><label for="b-size">Size of writing</label><input id="b-size" type="number" min="12" max="22" name="font_size" value="{{ old('font_size',$settings->get('branding.font_size',16)) }}" required><small class="form-hint">16 is normal. A bigger number makes all writing bigger.</small></div>
 </div>
 
 <div class="eh-brand-assets">
     <div class="eh-brand-asset-card">
         <h3>Logo</h3>
-        <p>The saved logo is used across the platform navigation.</p>
+        <p>Shown at the top of pages. Use a picture (PNG, JPG, WEBP or GIF) up to 4 MB.</p>
         <div class="eh-brand-preview" data-image-preview="logo">
             @if($logoUrl)
                 <img src="{{ $logoUrl }}" alt="Current platform logo" data-preview-image>
@@ -82,61 +83,68 @@
     </div>
 
     <div class="eh-brand-asset-card">
-        <h3>Favicon</h3>
-        <p>The favicon appears in browser tabs and bookmarks.</p>
+        <h3>Browser tab icon</h3>
+        <p>The small picture on the browser tab. Use a square PNG, JPG or WEBP up to 2 MB.</p>
         <div class="eh-brand-preview eh-brand-preview--favicon" data-image-preview="favicon">
             @if($faviconUrl)
                 <img src="{{ $faviconUrl }}" alt="Current favicon" data-preview-image>
             @else
-                <span class="eh-brand-preview-empty" data-preview-empty>No favicon uploaded yet.</span>
+                <span class="eh-brand-preview-empty" data-preview-empty>No icon uploaded yet.</span>
                 <img src="" alt="Selected favicon preview" data-preview-image hidden>
             @endif
         </div>
-        <input class="eh-brand-file-input" type="file" name="favicon" accept=".png,.ico,.jpg,.jpeg,.webp,image/png,image/x-icon,image/jpeg,image/webp" data-image-input="favicon">
+        <input class="eh-brand-file-input" type="file" name="favicon" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" data-image-input="favicon">
     </div>
 </div>
 
-<button class="btn btn-primary"><i class="fas fa-floppy-disk"></i> Save Branding</button>
+<button class="btn btn-primary"><i class="fas fa-floppy-disk"></i> Save name, logo and colours</button>
 </form>
 </div>
 </section>
 
 <section data-config-panel="backup" hidden>
 <div class="admin-panel">
-<h2>Backup & Storage Configuration</h2>
+<h2>Where backups are kept</h2>
+<p>A backup is a copy of the database. One is made only when somebody presses "Back up now" below.</p>
+@php($cloudChosen = $settings->get('backup.destination', 'local') === 'google')
+@if($cloudChosen)<div class="alert alert-warning" role="status">Google is chosen, but backups to Google do not work on this server yet. Choose "This server" so that "Back up now" works.</div>@endif
 <form method="POST" action="{{ route('admin.platform-settings.storage') }}">
 @csrf
 @method('PUT')
 <div class="eh-form-grid">
-    <div><label>Backup Destination</label><select name="backup_destination"><option value="local" @selected($settings->get('backup.destination','local')==='local')>Local server</option><option value="google" @selected($settings->get('backup.destination')==='google')>Google storage</option></select></div>
-    <div><label>Retention Days</label><input type="number" name="retention_days" min="1" max="3650" value="{{ $settings->get('backup.retention_days',30) }}"></div>
-    <div><label>Google Project ID</label><input name="google_project_id" value="{{ $settings->get('backup.google_project_id') }}" placeholder="Google project ID"></div>
-    <div><label>Google Bucket</label><input name="google_bucket" value="{{ $settings->get('backup.google_bucket') }}" placeholder="Bucket name"></div>
-    <div class="full"><label>Google Service Account JSON</label><textarea name="google_credentials_json" placeholder="Paste new credentials JSON only when changing credentials"></textarea></div>
+    <div><label for="k-where">Save backups to</label><select id="k-where" name="backup_destination"><option value="local" @selected(! $cloudChosen)>This server</option><option value="google" @selected($cloudChosen)>Google (needs extra setup by your IT person)</option></select></div>
+    <div><label for="k-days">Days to keep backups</label><input id="k-days" type="number" name="retention_days" min="1" max="3650" value="{{ $settings->get('backup.retention_days',30) }}" required><small class="form-hint">For your records only for now: old backups are not deleted automatically.</small></div>
 </div>
-<button class="btn btn-primary">Save Storage Configuration</button>
+<details style="margin:14px 0"><summary>Google details, for your IT person</summary>
+<div class="eh-form-grid" style="margin-top:10px">
+    <div><label for="k-project">Google project ID</label><input id="k-project" name="google_project_id" value="{{ $settings->get('backup.google_project_id') }}"></div>
+    <div><label for="k-bucket">Google storage bucket</label><input id="k-bucket" name="google_bucket" value="{{ $settings->get('backup.google_bucket') }}"></div>
+    <div class="full"><label for="k-json">Google service account key (JSON)</label><textarea id="k-json" name="google_credentials_json"></textarea><small class="form-hint">Leave empty to keep the saved key. It is stored encrypted and never shown.</small></div>
+</div>
+</details>
+<button class="btn btn-primary">Save backup choices</button>
 </form>
 </div>
 
 <div class="admin-panel">
 <div class="admin-panel-head">
-    <div><h2>Backup History</h2><p>Google configuration is stored encrypted; cloud upload requires the server adapter.</p></div>
-    <form method="POST" action="{{ route('admin.platform-settings.backup-now') }}">@csrf<button class="btn btn-primary"><i class="fas fa-database"></i> Backup Now</button></form>
+    <div><h2>Backups made so far</h2><p>Make one before any big change, such as an update to the system.</p></div>
+    <form method="POST" action="{{ route('admin.platform-settings.backup-now') }}">@csrf<button class="btn btn-primary"><i class="fas fa-database"></i> Back up now</button></form>
 </div>
 <div class="admin-table-wrap">
 <table class="admin-table">
-<thead><tr><th>Date</th><th>Destination</th><th>File</th><th>Size</th><th>Status</th></tr></thead>
+<thead><tr><th>Date</th><th>Saved to</th><th>File</th><th>Size</th><th>Status</th></tr></thead>
 <tbody>
 @forelse($backups as $backup)
 <tr>
     <td>{{ $backup->created_at?->format('d M Y H:i') }}</td>
-    <td>{{ ucfirst($backup->destination) }}</td>
+    <td>{{ $backup->destination === 'local' ? 'This server' : ucfirst($backup->destination) }}</td>
     <td>{{ $backup->filename }}</td>
     <td>{{ $backup->size_bytes ? number_format($backup->size_bytes/1024/1024,2).' MB' : '-' }}</td>
-    <td>{{ ucfirst($backup->status) }}</td>
+    <td>{{ ['completed' => 'Done', 'failed' => 'Failed', 'pending' => 'Not finished'][$backup->status] ?? ucfirst($backup->status) }}</td>
 </tr>
 @empty
-<tr><td colspan="5">No backup records.</td></tr>
+<tr><td colspan="5">No backups yet.</td></tr>
 @endforelse
 </tbody>
 </table>
@@ -149,11 +157,15 @@
 <form method="POST" action="{{ route('admin.platform-settings.maintenance') }}">
 @csrf
 @method('PUT')
-<label><input type="checkbox" name="enabled" value="1" @checked($settings->get('maintenance.enabled',false))> Enable Maintenance Mode</label>
-<label>Title</label><input name="title" value="{{ $settings->get('maintenance.title','Scheduled Maintenance') }}" placeholder="Maintenance title">
-<label>Message</label><textarea name="message" placeholder="Maintenance message">{{ $settings->get('maintenance.message') }}</textarea>
-<label>Expected Return</label><input type="datetime-local" name="return_at" value="{{ $settings->get('maintenance.return_at') }}">
-<button class="btn btn-primary">Save Maintenance Settings</button>
+<h2>Close the site for maintenance</h2>
+<p>While the site is closed, visitors, participants and partners see your message instead of the site. Staff pages such as My Tasks close too, except for super administrators. Administration pages and the sign-in pages stay open, so you can always come back here to open it again.</p>
+<div class="eh-form-grid">
+    <div class="full"><label><input type="checkbox" name="enabled" value="1" @checked($settings->get('maintenance.enabled',false))> Close the site now</label><small class="form-hint">Untick and save to open the site again.</small></div>
+    <div><label for="m-title">Heading</label><input id="m-title" name="title" value="{{ $settings->get('maintenance.title','Scheduled Maintenance') }}" maxlength="160"></div>
+    <div><label for="m-back">When will it open again?</label><input id="m-back" type="datetime-local" name="return_at" value="{{ $settings->get('maintenance.return_at') }}"><small class="form-hint">Only tells visitors. The site does not open by itself.</small></div>
+    <div class="full"><label for="m-text">Message to visitors</label><textarea id="m-text" name="message" maxlength="3000" placeholder="e.g. We are improving the site. Please come back this evening.">{{ $settings->get('maintenance.message') }}</textarea></div>
+</div>
+<button class="btn btn-primary">Save</button>
 </form>
 </div>
 </section>
@@ -161,13 +173,13 @@
 <section data-config-panel="email" hidden>
 <div class="admin-panel">
 <h2>Outgoing email</h2>
-<p>Every platform email (verification, password resets, notifications, recruitment) is sent with these settings. Saved settings override the MAIL_ values in the server's .env file. The password is stored encrypted and is never displayed.</p>
+<p>The system uses this mailbox for every email it sends, such as password resets, notices and invitations. Ask your email or hosting company for these details, fill them in, then send yourself a test.</p>
 @if($mail['mailer'] === 'log')
-    <div class="alert alert-danger" role="alert"><strong>Emails are not being delivered.</strong> The mailer is set to "Log only", so messages are written to the server log instead of being sent. Enter your SMTP details below and send a test email.</div>
+    <div class="alert alert-danger" role="alert"><strong>Emails are not being delivered.</strong> They are only written to a file on the server. Choose "Our mailbox" under "How emails are sent", fill in the details and send a test.</div>
 @elseif(str_ends_with(strtolower((string) $mail['from_address']), '@example.com'))
-    <div class="alert alert-danger" role="alert">The From address is still the placeholder <strong>{{ $mail['from_address'] }}</strong>. Mail servers reject or spam-folder these messages. Use a real address on your domain.</div>
+    <div class="alert alert-danger" role="alert">The sender address is still the example <strong>{{ $mail['from_address'] }}</strong>, so emails may be refused or land in spam. Use one of your real addresses under Sender.</div>
 @endif
-<p class="admin-cell-hint">Currently using: <strong>{{ \App\Services\MailSettingsService::MAILERS[$mail['mailer']] ?? $mail['mailer'] }}</strong>{{ $mail['mailer'] === 'smtp' ? ' ('.$mail['host'].':'.$mail['port'].')' : '' }}, configured in {{ $mail['source'] === 'settings' ? 'these settings' : 'the .env file' }}.
+<p class="admin-cell-hint">Currently using: <strong>{{ \App\Services\MailSettingsService::MAILERS[$mail['mailer']] ?? $mail['mailer'] }}</strong>{{ $mail['mailer'] === 'smtp' ? ' ('.$mail['host'].':'.$mail['port'].')' : '' }}, {{ $mail['source'] === 'settings' ? 'set on this page' : 'set on the server by your IT person. Saving this page replaces it' }}.
 @if($mail['last_test_at'])
     Last test {{ \Illuminate\Support\Carbon::parse($mail['last_test_at'])->format('d M Y H:i') }}: <span class="ai-test-result {{ $mail['last_test_ok'] ? 'is-ok' : 'is-fail' }}">{{ $mail['last_test_ok'] ? 'sent' : 'failed' }}</span>@if(! $mail['last_test_ok']) <small>({{ \Illuminate\Support\Str::limit($mail['last_test_message'], 200) }})</small>@endif
 @endif
@@ -177,28 +189,29 @@
 @csrf
 @method('PUT')
 <x-form-tabs id="mail-settings-tabs" label="Email settings" :tabs="[
-    'delivery' => ['label' => 'Delivery', 'icon' => 'fa-server', 'fields' => ['mailer', 'host', 'port', 'encryption', 'username', 'password', 'verify_peer', 'clear_password']],
+    'delivery' => ['label' => 'Mailbox', 'icon' => 'fa-server', 'fields' => ['mailer', 'host', 'port', 'encryption', 'username', 'password', 'verify_peer', 'clear_password']],
     'sender' => ['label' => 'Sender', 'icon' => 'fa-at', 'fields' => ['from_address', 'from_name']],
     'test' => ['label' => 'Test Email', 'icon' => 'fa-paper-plane', 'fields' => ['test_recipient']],
 ]">
 <x-form-tab name="delivery">
 <div class="eh-form-grid">
-    <div><label>Delivery method</label>
+    <div><label>How emails are sent</label>
         <select name="mailer" data-mail-mailer>
             @foreach(\App\Services\MailSettingsService::MAILERS as $value => $label)<option value="{{ $value }}" @selected(old('mailer', $mail['mailer']) === $value)>{{ $label }}</option>@endforeach
         </select>
     </div>
-    <div data-mail-smtp><label>SMTP host</label><input name="host" value="{{ old('host', $mail['host']) }}" placeholder="e.g. mail.yourdomain.org or smtp.gmail.com" maxlength="190"></div>
-    <div data-mail-smtp><label>Port</label><input type="number" name="port" min="1" max="65535" value="{{ old('port', $mail['port']) }}" data-mail-port></div>
-    <div data-mail-smtp><label>Encryption</label>
+    <div data-mail-smtp><label>Mail server (SMTP host)</label><input name="host" value="{{ old('host', $mail['host']) }}" placeholder="e.g. mail.yourdomain.org or smtp.gmail.com" maxlength="190"></div>
+    <div data-mail-smtp><label>Port</label><input type="number" name="port" min="1" max="65535" value="{{ old('port', $mail['port']) }}" data-mail-port><small class="form-hint">Usually 587 or 465.</small></div>
+    <div data-mail-smtp><label>Security (encryption)</label>
         <select name="encryption" data-mail-encryption>
             @foreach(\App\Services\MailSettingsService::ENCRYPTIONS as $value => $label)<option value="{{ $value }}" @selected(old('encryption', $mail['encryption']) === $value)>{{ $label }}</option>@endforeach
         </select>
+        <small class="form-hint">Changes by itself when you enter 587 or 465 as the port.</small>
     </div>
     <div data-mail-smtp><label>Username</label><input name="username" value="{{ old('username', $mail['username']) }}" autocomplete="off" placeholder="Usually the full email address" maxlength="190"></div>
-    <div data-mail-smtp><label>Password <span class="admin-cell-hint">{{ $mail['has_password'] ? '(configured - leave blank to keep)' : '(not configured)' }}</span></label><input type="password" name="password" value="" autocomplete="new-password" maxlength="500"></div>
+    <div data-mail-smtp><label>Password <span class="admin-cell-hint">{{ $mail['has_password'] ? '(configured - leave blank to keep)' : '(not saved yet)' }}</span></label><input type="password" name="password" value="" autocomplete="new-password" maxlength="500"></div>
     <div class="full" data-mail-smtp>
-        <label><input type="hidden" name="verify_peer" value="0"><input type="checkbox" name="verify_peer" value="1" @checked(old('verify_peer', $mail['verify_peer']))> Verify the server certificate (untick only if your host uses a self-signed certificate)</label>
+        <label><input type="hidden" name="verify_peer" value="0"><input type="checkbox" name="verify_peer" value="1" @checked(old('verify_peer', $mail['verify_peer']))> Check that the mail server is genuine (keep this ticked unless your hosting company says otherwise)</label>
         @if($mail['has_password'])<label><input type="checkbox" name="clear_password" value="1"> Remove the saved password</label>@endif
     </div>
 </div>
@@ -206,17 +219,17 @@
 
 <x-form-tab name="sender">
 <div class="eh-form-grid">
-    <div><label>From address</label><input type="email" name="from_address" value="{{ old('from_address', $mail['from_address']) }}" required maxlength="190" placeholder="noreply@yourdomain.org"></div>
-    <div><label>From name</label><input name="from_name" value="{{ old('from_name', $mail['from_name']) }}" maxlength="120" placeholder="ElevateHer360"></div>
+    <div><label>Emails come from *</label><input type="email" name="from_address" value="{{ old('from_address', $mail['from_address']) }}" required maxlength="190" placeholder="noreply@yourdomain.org"></div>
+    <div><label>Name people see</label><input name="from_name" value="{{ old('from_name', $mail['from_name']) }}" maxlength="120" placeholder="ElevateHer360"></div>
 </div>
 </x-form-tab>
 
 <x-form-tab name="test">
 <div class="admin-panel" style="margin-top:16px;background:#fafafb">
     <h3 style="margin-top:0">Send a test email</h3>
-    <p class="admin-cell-hint">Sends a real email using the values in this form, before or after saving, and shows the server's reply if it fails.</p>
+    <p class="admin-cell-hint">Sends a real email with what you have typed, even before you save. If it fails, the reason is shown here.</p>
     <div class="eh-form-grid">
-        <div><label>Send test to</label><input type="email" name="test_recipient" value="{{ auth()->user()->email }}" maxlength="190" data-mail-recipient></div>
+        <div><label>Send the test to</label><input type="email" name="test_recipient" value="{{ auth()->user()->email }}" maxlength="190" data-mail-recipient></div>
     </div>
     <div class="ai-actions">
         <button type="button" class="btn btn-outline" data-mail-test><i class="fas fa-paper-plane"></i> Send test email</button>
@@ -228,15 +241,21 @@
 
 <button class="btn btn-primary"><i class="fas fa-floppy-disk"></i> Save email settings</button>
 </form>
-<p class="admin-cell-hint" style="margin-top:12px">Common settings: Gmail / Google Workspace - smtp.gmail.com, 587, STARTTLS, app password. Microsoft 365 - smtp.office365.com, 587, STARTTLS. cPanel hosting - mail.yourdomain, 465, SSL/TLS, the mailbox's full address and password.</p>
+<h3 style="margin:18px 0 8px">What to type for common email services</h3>
+<div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Your email is with</th><th>Mail server</th><th>Port</th><th>Username and password</th></tr></thead><tbody>
+<tr><td>Gmail or Google Workspace</td><td>smtp.gmail.com</td><td>587</td><td>Full email address, and an "app password" made in the Google account</td></tr>
+<tr><td>Microsoft 365 or Outlook</td><td>smtp.office365.com</td><td>587</td><td>Full email address and its password</td></tr>
+<tr><td>Your web hosting (cPanel)</td><td>mail.yourdomain.org</td><td>465</td><td>Full email address and its password</td></tr>
+</tbody></table></div>
 </div>
 </section>
 
 <section data-config-panel="files" hidden>
 @php($fp = \App\Support\FilePickers::settings())
 <div class="admin-panel">
-<h2>Attach files from</h2>
-<p>Every file upload in the platform offers <strong>This device</strong>, and staff also get <strong>Document libraries</strong>. Add the IDs below to also offer <strong>OneDrive</strong> and <strong>Google Drive</strong> on every upload, and add a client secret to let staff <strong>sign in with Microsoft or Google</strong>. Leave a section empty to hide that option.</p>
+<h2>Attach files from OneDrive and Google Drive, and staff sign-in</h2>
+<p>Every file upload in the platform offers <strong>This device</strong>, and staff also get <strong>Document libraries</strong>. This page adds <strong>OneDrive</strong> and <strong>Google Drive</strong>, and lets staff <strong>sign in with Microsoft or Google</strong>. Everything else works without it.</p>
+<div class="alert alert-info" role="note">This needs codes from Microsoft or Google. Ask your IT person to fill it in; the steps for them are under each section. Leave a section empty to keep it off.</div>
 @if($errors->hasAny(['onedrive_client_id','google_client_id','google_api_key','google_app_id']))<div class="alert alert-danger" role="alert">{{ $errors->first() }}</div>@endif
 <form method="POST" action="{{ route('admin.platform-settings.file-pickers') }}">
 @csrf
@@ -250,7 +269,7 @@
         @if(\App\Support\FilePickers::secret('microsoft_client_secret') !== '')<label style="font-weight:400"><input type="checkbox" name="remove_secrets[]" value="microsoft_client_secret"> Remove saved secret</label>@endif</div>
     <div><label for="fp-tenant">Directory (tenant) ID or domain</label><input id="fp-tenant" name="microsoft_tenant" value="{{ old('microsoft_tenant', $fp['microsoft_tenant']) }}" maxlength="190" placeholder="e.g. witu.org - blank allows any Microsoft account"></div>
 </div>
-<p class="admin-cell-hint">In the Microsoft Entra admin centre, register an app (any organisational directory and personal Microsoft accounts), add a <em>Single-page application</em> platform with redirect URI <code>{{ route('file-pickers.onedrive-callback') }}</code>, and grant the delegated Microsoft Graph permission <code>Files.Read.All</code>. Paste the Application (client) ID here.<br><strong>Sign in with Microsoft:</strong> in the same app add a <em>Web</em> platform with redirect URI <code>{{ route('auth.cloud.callback', 'microsoft') }}</code>, create a client secret under <em>Certificates &amp; secrets</em> and paste it above. Enter your directory (tenant) ID or domain so only your organisation's accounts can sign in; staff are matched by their work email (user principal name).</p>
+<details style="margin:10px 0"><summary>Setup steps for Microsoft, for your IT person</summary><p class="admin-cell-hint">In the Microsoft Entra admin centre, register an app (any organisational directory and personal Microsoft accounts), add a <em>Single-page application</em> platform with redirect URI <code>{{ route('file-pickers.onedrive-callback') }}</code>, and grant the delegated Microsoft Graph permission <code>Files.Read.All</code>. Paste the Application (client) ID here.<br><strong>Sign in with Microsoft:</strong> in the same app add a <em>Web</em> platform with redirect URI <code>{{ route('auth.cloud.callback', 'microsoft') }}</code>, create a client secret under <em>Certificates &amp; secrets</em> and paste it above. Enter your directory (tenant) ID or domain so only your organisation's accounts can sign in; staff are matched by their work email (user principal name).</p></details>
 
 <h3 style="margin:18px 0 6px">Google Drive <span class="status-chip {{ \App\Support\FilePickers::googleEnabled() ? 'active' : 'inactive' }}">{{ \App\Support\FilePickers::googleEnabled() ? 'On' : 'Off' }}</span></h3>
 <div class="eh-form-grid">
@@ -260,8 +279,8 @@
         @if(\App\Support\FilePickers::secret('google_client_secret') !== '')<label style="font-weight:400"><input type="checkbox" name="remove_secrets[]" value="google_client_secret"> Remove saved secret</label>@endif</div>
     <div><label for="fp-gapp">Project number (App ID)</label><input id="fp-gapp" name="google_app_id" value="{{ old('google_app_id', $fp['google_app_id']) }}" inputmode="numeric" maxlength="40"></div>
 </div>
-<p class="admin-cell-hint">In Google Cloud Console, enable the <em>Google Picker API</em> and <em>Google Drive API</em>, create an OAuth client ID (Web application, authorised JavaScript origin <code>{{ rtrim(url('/'), '/') }}</code>) and an API key restricted to the Picker API and this site. The project number is on the project dashboard. The scope used is <code>drive.file</code>, so the platform only sees files the user picks.<br><strong>Sign in with Google:</strong> on the same OAuth client add the authorised redirect URI <code>{{ route('auth.cloud.callback', 'google') }}</code> and paste the client secret above. For Google Workspace, set the OAuth consent screen to <em>Internal</em> so only your organisation's accounts can use it.</p>
-<p class="admin-cell-hint">With sign-in on, the staff login page shows <em>Sign in with Microsoft / Google</em>. It signs in the existing staff account with the same email; it never creates accounts. The pickers also pre-select that account.</p>
+<details style="margin:10px 0"><summary>Setup steps for Google, for your IT person</summary><p class="admin-cell-hint">In Google Cloud Console, enable the <em>Google Picker API</em> and <em>Google Drive API</em>, create an OAuth client ID (Web application, authorised JavaScript origin <code>{{ rtrim(url('/'), '/') }}</code>) and an API key restricted to the Picker API and this site. The project number is on the project dashboard. The scope used is <code>drive.file</code>, so the platform only sees files the user picks.<br><strong>Sign in with Google:</strong> on the same OAuth client add the authorised redirect URI <code>{{ route('auth.cloud.callback', 'google') }}</code> and paste the client secret above. For Google Workspace, set the OAuth consent screen to <em>Internal</em> so only your organisation's accounts can use it.</p></details>
+<p class="admin-cell-hint">With sign-in on, the staff login page shows <em>Sign in with Microsoft / Google</em>. It opens the staff account that has the same email address. It never creates new accounts.</p>
 
 <button class="btn btn-primary"><i class="fas fa-floppy-disk"></i> Save file attachment settings</button>
 </form>
@@ -269,7 +288,7 @@
 </section>
 
 <section data-config-panel="ai" hidden><div class="admin-panel">
-<h2>System-wide AI Provider</h2><p>The active provider is used for resume and cover-letter parsing, writing, tailoring, ATS reviews and other system AI requests. Pick any supported provider or use a custom endpoint for any other OpenAI/Anthropic-compatible API. Keys are stored encrypted and are never displayed.</p>
+<h2>System-wide AI Provider</h2><p>The AI company that answers requests such as CV and cover letter help. You need an account with one of them, and the key they give you, which works like a password. They may charge for use. Keys are never shown after saving.</p>
 @php($aiProviders = \App\Services\AiProviderRegistry::PROVIDERS)
 @php($activeProvider = old('provider', $aiConfig->provider ?? 'openai'))
 
@@ -304,15 +323,15 @@
     </div></td>
 </tr>
 @empty
-<tr><td colspan="6"><div class="admin-empty">No AI providers saved yet. Add one with the form below.</div></td></tr>
+<tr><td colspan="6"><div class="admin-empty">None saved yet, so AI features are off. Press "Add provider" to start.</div></td></tr>
 @endforelse
 </tbody>
 </table>
 </div>
-<p class="admin-cell-hint" style="margin:6px 0 18px">Only one provider can be active at a time. Enabling a provider disables the others; each keeps its own saved key and model.</p>
+<p class="admin-cell-hint" style="margin:6px 0 18px">Only one can be in use at a time. Turning one on turns the others off, and their details stay saved.</p>
 @if($aiRecentIssues->isNotEmpty())
 <h3 style="margin:18px 0 8px">Recent AI problems</h3>
-<p class="admin-cell-hint" style="margin:0 0 8px">When a request fails, participants see offline guidance instead of an AI answer. The reason is recorded here.</p>
+<p class="admin-cell-hint" style="margin:0 0 8px">When the AI cannot answer, people see ready-made advice instead. The reasons are listed here.</p>
 <div class="admin-table-wrap">
 <table class="admin-table">
 <thead><tr><th>When</th><th>Feature</th><th>Provider / model</th><th>Status</th><th>Reason</th></tr></thead>
@@ -347,7 +366,8 @@
         @foreach($aiProviders as $value=>$meta)<option value="{{ $value }}" data-endpoint="{{ $meta['endpoint'] ?? '' }}" data-required="{{ ($meta['endpoint_required'] ?? false) ? '1' : '0' }}" @selected($activeProvider === $value)>{{ $meta['label'] }}</option>@endforeach
     </select>
 </div>
-<div><label>Model ID</label><input name="model" list="ai-model-options" value="{{ old('model', $aiConfig->model) }}" required maxlength="190" placeholder="Select or type a model ID">
+<div><label>AI model *</label><input name="model" list="ai-model-options" value="{{ old('model', $aiConfig->model) }}" required maxlength="190" placeholder="Select or type a model ID">
+    <small class="form-hint">Choose one from the list. Cheaper, smaller models are fine for most uses.</small>
     <datalist id="ai-model-options">
         @foreach($aiProviders as $meta)
             @foreach($meta['models'] as $m)<option value="{{ $m }}"></option>
@@ -355,12 +375,12 @@
         @endforeach
     </datalist>
 </div>
-<div class="full"><label>API endpoint <span data-ai-endpoint-label></span></label><input type="url" name="endpoint" data-ai-endpoint value="{{ old('endpoint', $aiConfig->endpoint) }}" maxlength="255" placeholder="https://..."></div>
-<div class="full"><label>API key <span data-ai-key-label>{{ $aiConfig->apiKey() ? '(configured - leave blank to retain)' : '(not configured)' }}</span></label><input type="password" name="api_key" value="" autocomplete="new-password" maxlength="1000"></div>
-<div><label>Daily system request limit</label><input type="number" min="1" max="100000" name="daily_limit" value="{{ old('daily_limit', data_get($aiConfig->settings, 'daily_limit', 1000)) }}"></div>
-<div><label>Daily request limit per user</label><input type="number" min="1" max="1000" name="user_daily_limit" value="{{ old('user_daily_limit', data_get($aiConfig->settings, 'user_daily_limit', 20)) }}"></div>
-<div><label>Temperature (optional, if supported by the model)</label><input type="number" min="0" max="2" step="0.1" name="temperature" value="{{ old('temperature', data_get($aiConfig->settings, 'temperature')) }}"></div>
-</div><label><input type="checkbox" name="enabled" value="1" @checked(old('enabled', $aiConfig->enabled))> Make this the active AI provider (disables the others)</label>
+<div class="full"><label>Web address of the service <span data-ai-endpoint-label></span></label><input type="url" name="endpoint" data-ai-endpoint value="{{ old('endpoint', $aiConfig->endpoint) }}" maxlength="255" placeholder="https://..."><small class="form-hint">Leave empty unless it says required.</small></div>
+<div class="full"><label>Key from the AI company (API key) <span data-ai-key-label>{{ $aiConfig->apiKey() ? '(configured - leave blank to retain)' : '(not configured)' }}</span></label><input type="password" name="api_key" value="" autocomplete="new-password" maxlength="1000"></div>
+<div><label>Most requests a day, everyone together</label><input type="number" min="1" max="100000" name="daily_limit" value="{{ old('daily_limit', data_get($aiConfig->settings, 'daily_limit', 1000)) }}"></div>
+<div><label>Most requests a day for one person</label><input type="number" min="1" max="1000" name="user_daily_limit" value="{{ old('user_daily_limit', data_get($aiConfig->settings, 'user_daily_limit', 20)) }}"></div>
+<div><label>Creativity, 0 to 2 (optional)</label><input type="number" min="0" max="2" step="0.1" name="temperature" value="{{ old('temperature', data_get($aiConfig->settings, 'temperature')) }}"><small class="form-hint">Leave empty if you are not sure.</small></div>
+</div><label><input type="checkbox" name="enabled" value="1" @checked(old('enabled', $aiConfig->enabled))> Use this one (turns the others off)</label>
 <div class="ai-test-result" data-ai-test-result role="status" style="margin-top:10px"></div>
 </div>
 <div class="eh-modal-footer">
@@ -375,7 +395,7 @@
 <section data-config-panel="admissions" hidden>
 <div class="admin-panel">
 <h2>Entry assessment</h2>
-<p>Choose the platform entry assessment. When enabled, participants must pass it before they can select a mentor or apply for jobs.</p>
+<p>Choose a test that new participants take first, then tick what they need to pass it for. Nothing is blocked until you tick at least one box.</p>
 <form method="POST" action="{{ route('admin.platform-settings.admissions') }}">
 @csrf
 @method('PUT')
@@ -383,16 +403,16 @@
     <div class="full">
         <label>Entry assessment</label>
         <select name="entry_assessment_id">
-            <option value="">None - mentorship and jobs are open</option>
+            <option value="">None. Everyone can choose a mentor and apply for jobs</option>
             @foreach($assessments as $assessment)
                 <option value="{{ $assessment->id }}" @selected((int) old('entry_assessment_id', $entryAssessmentId) === (int) $assessment->id)>{{ $assessment->title }}</option>
             @endforeach
         </select>
     </div>
-    <div><label><input type="checkbox" name="mentorship_requires_assessment" value="1" @checked(old('mentorship_requires_assessment', $settings->get('admissions.mentorship_requires_assessment', false)))> Require for mentorship</label></div>
-    <div><label><input type="checkbox" name="jobs_require_assessment" value="1" @checked(old('jobs_require_assessment', $settings->get('admissions.jobs_require_assessment', false)))> Require for job applications</label></div>
+    <div><label><input type="checkbox" name="mentorship_requires_assessment" value="1" @checked(old('mentorship_requires_assessment', $settings->get('admissions.mentorship_requires_assessment', false)))> They must pass before choosing a mentor</label></div>
+    <div><label><input type="checkbox" name="jobs_require_assessment" value="1" @checked(old('jobs_require_assessment', $settings->get('admissions.jobs_require_assessment', false)))> They must pass before applying for jobs</label></div>
 </div>
-<button class="btn btn-primary">Save admissions</button>
+<button class="btn btn-primary">Save entry assessment</button>
 </form>
 </div>
 </section>

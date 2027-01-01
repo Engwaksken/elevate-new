@@ -7,119 +7,105 @@ use App\Http\Controllers\Concerns\ExportsTables;
 use App\Http\Controllers\Controller;
 use App\Models\SystemSetting;
 use App\Services\SettingsService;
+use App\Support\SettingsGuide;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 
+/**
+ * An overview of every setting in plain words, each with a button to the page where it is changed.
+ * Only settings without a page of their own are changed here.
+ */
 class SettingsController extends Controller
 {
-    use ExportsTables;
     use BulkDeletesRecords;
+    use ExportsTables;
 
     protected function bulkDeleteModel(): string
     {
         return SystemSetting::class;
     }
 
+    protected function bulkDeleteExcludedIds(array $ids): array
+    {
+        return SystemSetting::whereKey($ids)->get()->filter(fn ($s) => SettingsGuide::ownerOf($s->key) !== null)->modelKeys();
+    }
+
     public function index(Request $request)
     {
-        $query=SystemSetting::query()->orderBy('group')->orderBy('key');
-
-        if($search=trim((string)$request->get('search'))){
-            $query->where(function($q) use($search){
-                $q->where('key','like',"%{$search}%")
-                    ->orWhere('group','like',"%{$search}%");
-            });
-        }
-
-        if($group=$request->get('group')){
-            $query->where('group',$group);
-        }
-
-        if($format=$this->exportFormat($request)){
-            return $this->exportTable($format,'System Settings',$query,[
-                'Group'=>'group',
-                'Key'=>'key',
-                'Type'=>'type',
+        if ($format = $this->exportFormat($request)) {
+            return $this->exportTable($format, 'System Settings', SystemSetting::query()->orderBy('group')->orderBy('key'), [
+                'Area' => fn ($s) => ($owner = SettingsGuide::ownerOf($s->key)) ? SettingsGuide::areaName($owner) : 'Other',
+                'Setting' => fn ($s) => SettingsGuide::name($s->key),
                 // Encrypted values are never exported in plain text.
-                'Value'=>fn($s)=>$s->is_encrypted ? '********' : (is_scalar($s->value) || $s->value===null ? (string)$s->value : json_encode($s->value)),
-                'Public'=>fn($s)=>(bool)$s->is_public,
-                'Encrypted'=>fn($s)=>(bool)$s->is_encrypted,
+                'Value' => fn ($s) => $s->is_encrypted ? '********' : (string) $s->value,
+                'Technical name' => 'key',
             ]);
         }
 
-        return view('admin.settings.index',[
-            'settings'=>$query->paginate(25)->withQueryString(),
-            'groups'=>SystemSetting::select('group')->distinct()->orderBy('group')->pluck('group'),
-            'stats'=>[
-                'total'=>SystemSetting::count(),
-                'public'=>SystemSetting::where('is_public',true)->count(),
-                'encrypted'=>SystemSetting::where('is_encrypted',true)->count(),
-                'groups'=>SystemSetting::distinct('group')->count('group'),
-            ],
+        return view('admin.settings.index', [
+            'areas' => SettingsGuide::areas($request->user()),
+            'others' => SystemSetting::orderBy('key')->get()->filter(fn ($s) => SettingsGuide::ownerOf($s->key) === null)->values(),
         ]);
     }
 
     public function store(Request $request, SettingsService $service)
     {
-        $data=$this->validated($request);
+        $data = $request->validate([
+            'key' => ['required', 'string', 'max:190', 'regex:/^[A-Za-z0-9._-]+$/', 'unique:system_settings,key'],
+            'group' => ['nullable', 'string', 'max:100'],
+            'type' => ['required', 'in:string,boolean,integer,float,json'],
+            'value' => ['nullable', 'string'],
+        ], [
+            'key.regex' => 'The technical name can only have letters, numbers, dots, dashes and underscores.',
+            'key.unique' => 'A setting with this technical name already exists. Edit that one instead.',
+        ], ['key' => 'technical name']);
+        $this->refuseIfOwned($data['key']);
 
-        $value=$data['type']==='json' && is_string($data['value'])
-            ? json_decode($data['value'],true)
-            : $data['value'];
+        $service->set($data['key'], $this->clean($data['type'], $data['value'] ?? null), $data['type'], $data['group'] ?? 'general', $request->boolean('is_public'), $request->boolean('is_encrypted'));
 
-        $service->set(
-            $data['key'],$value,$data['type'],$data['group'],
-            $request->boolean('is_public'),
-            $request->boolean('is_encrypted'),
-        );
-
-        return back()->with('success','Setting saved.');
+        return back()->with('success', 'The setting was added.');
     }
 
+    /** Only the value changes: a different name or kind would stop the feature that reads it. */
     public function update(Request $request, SystemSetting $setting, SettingsService $service)
     {
-        $data=$this->validated($request);
-
-        $value=$data['type']==='json' && is_string($data['value'])
-            ? json_decode($data['value'],true)
-            : $data['value'];
-
-        $service->set(
-            $data['key'],$value,$data['type'],$data['group'],
-            $request->boolean('is_public'),
-            $request->boolean('is_encrypted'),
-        );
-
-        if($setting->key!==$data['key']){
-            $setting->delete();
+        $this->refuseIfOwned($setting->key);
+        $value = $request->validate(['value' => ['nullable', 'string']])['value'] ?? null;
+        if ($setting->is_encrypted && blank($value)) {
+            return back()->with('success', 'Nothing was changed. The saved value was kept.');
         }
 
-        return back()->with('success','Setting updated.');
+        $service->set($setting->key, $this->clean($setting->type, $value), $setting->type, $setting->group, $setting->is_public, $setting->is_encrypted);
+
+        return back()->with('success', SettingsGuide::name($setting->key).' was saved.');
     }
 
     public function destroy(SystemSetting $setting)
     {
+        $this->refuseIfOwned($setting->key);
         $setting->delete();
-        return back()->with('success','Setting deleted.');
+
+        return back()->with('success', SettingsGuide::name($setting->key).' was deleted.');
     }
 
-    private function validated(Request $request): array
+    private function refuseIfOwned(string $key): void
     {
-        $data=$request->validate([
-            'key'=>['required','string','max:190'],
-            'group'=>['required','string','max:100'],
-            'type'=>['required','in:string,boolean,integer,float,json'],
-            'value'=>['nullable'],
-            'is_public'=>['nullable','boolean'],
-            'is_encrypted'=>['nullable','boolean'],
-        ]);
-
-        if($data['type']==='json' && is_string($data['value']) && $data['value']!==''){
-            json_decode($data['value'],true);
-            if(json_last_error()!==JSON_ERROR_NONE){
-                abort(422,'Invalid JSON value.');
-            }
+        if ($owner = SettingsGuide::ownerOf($key)) {
+            throw ValidationException::withMessages(['value' => 'This setting belongs to "'.SettingsGuide::areaName($owner).'". Use the Change button there.']);
         }
+    }
 
-        return $data;
+    private function clean(string $type, ?string $value): mixed
+    {
+        $value = trim((string) $value);
+        $fail = fn (string $message) => throw ValidationException::withMessages(['value' => $message]);
+
+        return match ($type) {
+            'boolean' => filter_var($value, FILTER_VALIDATE_BOOLEAN) ? '1' : '0',
+            'integer' => $value === '' || filter_var($value, FILTER_VALIDATE_INT) !== false ? $value : $fail('Enter a whole number, such as 10.'),
+            'float' => $value === '' || is_numeric($value) ? $value : $fail('Enter a number, such as 10 or 2.5.'),
+            'json' => $value === '' || json_validate($value) ? json_decode($value ?: 'null', true) : $fail('This list is not written correctly, so nothing was saved. Ask your IT person to check it.'),
+            default => $value,
+        };
     }
 }
