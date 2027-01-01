@@ -166,6 +166,58 @@ class AttendanceImporter
         return $import;
     }
 
+    /**
+     * A timecard report says by itself what each column and date is, so it is checked and imported in one go.
+     * Other files, and timecards with nothing new in them, wait for a person.
+     */
+    public function importKnown(AttendanceImport $import, User $user): AttendanceImport
+    {
+        $outline = $this->outline($import);
+        if (! $outline['timecard'] || count($outline['formats']) !== 1) {
+            return $import;
+        }
+        $import = $this->preview($import, $outline['suggested'], $outline['formats'][0], config('app.timezone'));
+
+        return $import->rows_accepted ? $this->commit($import, $user) : $import;
+    }
+
+    /**
+     * Who clocked in this file and when, by name. Straight from the file: leave, corrections and working hours are not in it.
+     *
+     * @return Collection<int, array{number: string, name: string, employee_id: ?int, days: array, complete: int, minutes: int}>
+     */
+    public function people(AttendanceImport $import): Collection
+    {
+        $identities = AttendanceIdentity::with('employee.user:id,name')->get()->groupBy('device_user_id');
+
+        return $import->rows()->where('status', '!=', 'rejected')->orderBy('row_number')->get(['id', 'device_user_id', 'person_name', 'punches'])->groupBy('device_user_id')->flatMap(function ($rows, $number) use ($identities) {
+            $people = [];
+            foreach ($rows as $row) {
+                // Both times of a row belong to the day it starts on, also when the clock-out is after midnight.
+                $day = substr($row->punches[0]['at'] ?? '', 0, 10);
+                $owner = self::owner($identities->get($number), $row->punches[0]['at'] ?? '');
+                $person = &$people[$owner ?? 0];
+                $person ??= ['number' => (string) $number, 'employee_id' => $owner, 'name' => $identities->get($number)?->firstWhere('employee_id', $owner)?->employee?->user?->name ?? $row->person_name ?? 'Number '.$number, 'days' => []];
+                $person['days'][$day] = [...($person['days'][$day] ?? []), ...($row->punches ?? [])];
+                unset($person);
+            }
+
+            return array_map(function ($person) {
+                ksort($person['days']);
+                $person['days'] = array_map(function ($punches) {
+                    $punches = collect($punches)->unique('at')->sortBy('at')->values();
+                    $in = $punches->first(fn ($p) => $p['direction'] !== 'out')['at'] ?? null;
+                    $out = $punches->last(fn ($p) => $p['direction'] !== 'in')['at'] ?? null;
+                    $whole = $in && $out && $out > $in;
+
+                    return ['in' => $in ? substr($in, 11, 5) : null, 'out' => $out && ($whole || ! $in) ? substr($out, 11, 5) : null, 'minutes' => $whole ? (int) floor(CarbonImmutable::parse($in)->diffInMinutes($out)) : 0];
+                }, $person['days']);
+
+                return $person + ['complete' => count(array_filter($person['days'], fn ($d) => $d['in'] && $d['out'])), 'minutes' => array_sum(array_column($person['days'], 'minutes'))];
+            }, array_values($people));
+        })->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE)->values();
+    }
+
     /** Times already stored are left as they are. */
     public static function storeTimes(iterable $rows, Collection $identities): void
     {

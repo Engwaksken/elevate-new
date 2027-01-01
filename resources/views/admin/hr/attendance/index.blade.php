@@ -10,6 +10,9 @@
 @if($stats)<div class="admin-stats-grid compact">
     @foreach($stats as $label => $value)<div class="admin-stat"><span class="admin-stat-icon"><i class="fas fa-clock" aria-hidden="true"></i></span><div><small>{{ $label }}</small><strong>{{ number_format($value) }}</strong></div></div>@endforeach
 </div>@endif
+@if($works && $latest)
+<div class="alert alert-info" role="status">@if($latest->status === 'imported')Latest clock file: <strong>{{ $latest->file_name }}</strong>. <a href="{{ route('admin.hr.attendance.imports.show', $latest) }}">View staff attendance</a>. The list below is for weekly and monthly reports, which you prepare from it.@else<strong>{{ $latest->file_name }}</strong> was uploaded but not imported yet, so its attendance does not show. <a href="{{ route('admin.hr.attendance.imports.show', $latest) }}">Continue</a>.@endif</div>
+@endif
 <div class="admin-panel">
 <form method="GET" class="admin-toolbar" data-auto-filter>
     <select name="type" aria-label="Period"><option value="">Weeks and months</option><option value="weekly" @selected(request('type') === 'weekly')>Weeks</option><option value="monthly" @selected(request('type') === 'monthly')>Months</option></select>

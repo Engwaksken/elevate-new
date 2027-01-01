@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AttendanceAdjustment;
 use App\Models\AttendanceAdvisory;
 use App\Models\AttendanceCorrection;
+use App\Models\AttendanceImport;
 use App\Models\AttendancePunch;
 use App\Models\AttendanceReport;
 use App\Models\AttendanceReportLine;
@@ -40,7 +41,7 @@ class AttendanceController extends Controller
             ->orderByDesc('period_start')->orderBy('type')->orderByDesc('version')->paginate(20)->withQueryString();
 
         return view('admin.hr.attendance.index', [
-            'reports' => $reports, 'works' => $works,
+            'reports' => $reports, 'works' => $works, 'latest' => $works ? AttendanceImport::where('status', '!=', 'discarded')->latest('id')->first() : null,
             'stats' => $works ? [
                 'Reports to verify' => AttendanceReport::where('status', 'draft')->count(), 'Reports to release' => AttendanceReport::where('status', 'verified')->count(),
                 'Corrections to decide' => AttendanceCorrection::where('status', 'pending')->count(), 'Numbers to match' => AttendancePunch::whereNull('employee_id')->distinct()->count('device_user_id'),

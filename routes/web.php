@@ -2222,6 +2222,7 @@ Route::prefix('admin/hr/attendance')->name('admin.hr.attendance.')->middleware([
         Route::get('/imports/{import}', 'show')->name('imports.show')->whereNumber('import');
         Route::post('/imports/{import}/preview', 'preview')->name('imports.preview');
         Route::post('/imports/{import}/commit', 'commit')->name('imports.commit');
+        Route::post('/imports/{import}/import-now', 'importNow')->name('imports.now');
         Route::delete('/imports/{import}', 'destroy')->name('imports.destroy')->whereNumber('import');
         Route::delete('/imports/selected', 'destroySelected')->name('imports.destroy-selected');
         Route::delete('/numbers/selected', 'destroyNumbers')->name('numbers.destroy-selected');

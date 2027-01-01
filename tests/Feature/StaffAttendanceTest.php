@@ -167,7 +167,7 @@ class StaffAttendanceTest extends TestCase
         $this->assertSame(['Y-m-d'], app(AttendanceImporter::class)->outline($import)['formats']);
         $this->assertSame(0, AttendancePunch::count());
         $this->get(route('admin.hr.attendance.imports.show', $import))->assertOk()->assertSee('is not a valid date and time')->assertSee('No person number')->assertSee('Not matched yet');
-        $this->post(route('admin.hr.attendance.imports.commit', $import))->assertRedirect(route('admin.hr.attendance.numbers'));
+        $this->post(route('admin.hr.attendance.imports.commit', $import))->assertRedirect(route('admin.hr.attendance.imports.show', $import));
         $this->assertSame(2, AttendancePunch::count());
         $this->assertSame([], Storage::disk('local')->allFiles('attendance'));
         $this->post(route('admin.hr.attendance.imports.commit', $import))->assertSessionHasErrors('import');
@@ -220,19 +220,41 @@ class StaffAttendanceTest extends TestCase
             'MON,06/01/2026,8:05 am,5:10 pm,9.08,9.08,', 'TUE,06/02/2026,12:02 pm,,,,Missing OUT', ',,,6:43 pm,,,Missing IN', 'WED,06/03/2026,,,,,', 'Total Hours,,,,,9.08,', ',,,,,,',
             'Employee,,,Bea Example (7),,,', 'Date,,IN,OUT,Work Time, Daily Total, Note', 'MON,06/01/2026,8:00 am,nonsense,,,', 'Total Hours,,,,,0,', '',
         ]));
-        $outline = app(AttendanceImporter::class)->outline($import);
-        $this->assertTrue($outline['timecard']);
-        $this->assertSame(['device_user_id' => 0, 'person_name' => 1, 'date' => 2, 'clock_in' => 3, 'clock_out' => 4], $outline['suggested']);
-        $this->assertSame(['Y-m-d'], $outline['formats']);
-        $this->assertSame(4, $outline['count']);
-        $this->get(route('admin.hr.attendance.imports.show', $import))->assertOk()->assertSee('NGTeco timecard report');
-
-        $this->post(route('admin.hr.attendance.imports.preview', $import), ['mapping' => $outline['suggested'], 'date_format' => 'Y-m-d', 'timezone' => config('app.timezone')])->assertSessionHasNoErrors();
+        // It says by itself what everything is, so it is imported straight away.
+        $this->assertSame('imported', $import->status);
         $this->assertSame([5 => 'ready', 6 => 'ready', 7 => 'ready', 13 => 'rejected'], $import->rows()->orderBy('row_number')->pluck('status', 'row_number')->all());
-        $this->post(route('admin.hr.attendance.imports.commit', $import))->assertSessionHasNoErrors();
         $this->assertSame(['2026-06-01 08:05:00 in', '2026-06-01 17:10:00 out', '2026-06-02 12:02:00 in', '2026-06-02 18:43:00 out'],
             AttendancePunch::orderBy('punched_at')->get()->map(fn ($p) => $p->punched_at->format('Y-m-d H:i:s').' '.$p->direction)->all());
         $this->assertSame(['12:02', '18:43'], [$this->day('2026-06-02')['in'], $this->day('2026-06-02')['out']]);
+    }
+
+    private function timecard(string $person, array $days): string
+    {
+        return implode("\r\n", [',,,,Timecard Report,,', "Employee,,,$person,,,", 'Date,,IN,OUT,Work Time, Daily Total, Note', ...$days, '']);
+    }
+
+    public function test_an_uploaded_timecard_shows_who_clocked_in(): void
+    {
+        $file = $this->timecard('Zed Unknown (55)', ['MON,06/15/2026,8:00 am,4:30 pm,,,', 'TUE,06/16/2026,8:10 am,,,,']).$this->timecard('Ann In File (1001)', ['MON,06/15/2026,9:00 pm,5:00 am,,,']);
+        $this->actingAs($this->hr)->followingRedirects()->post(route('admin.hr.attendance.imports.store'), ['file' => UploadedFile::fake()->createWithContent('june.csv', $file)])->assertOk()
+            ->assertSee('1 of 2 people are not linked to a staff record yet')
+            ->assertSeeInOrder(['<td>1</td><td><strong>Ann Example', '<td>2</td><td><strong>Zed Unknown'], false)
+            ->assertSeeInOrder(['Mon 15 Jun', '21:00', '05:00', '8:00', 'Mon 15 Jun', '08:00', '16:30', '8:30', 'Tue 16 Jun', '08:10', 'Missing']);
+        $this->followRedirects = false;
+        $import = AttendanceImport::sole();
+        $this->get(route('admin.hr.attendance.imports.show', ['import' => $import, 'rows' => 'all']))->assertOk()->assertSee('Staff attendance in this file');
+        $this->assertStringContainsString('Zed Unknown', $this->get(route('admin.hr.attendance.imports.show', ['import' => $import, 'export' => 'csv']))->streamedContent());
+        $this->get(route('admin.hr.attendance.index'))->assertOk()->assertSee('View staff attendance');
+        $this->actingAs($this->person())->get(route('admin.hr.attendance.imports.show', $import))->assertForbidden();
+    }
+
+    public function test_a_timecard_uploaded_earlier_is_imported_with_one_button(): void
+    {
+        $import = app(AttendanceImporter::class)->upload(UploadedFile::fake()->createWithContent('old.csv', $this->timecard('Ann (1001)', ['MON,06/15/2026,8:00 am,4:30 pm,,,'])), $this->hr);
+        $this->actingAs($this->hr)->get(route('admin.hr.attendance.index'))->assertOk()->assertSee('not imported yet');
+        $this->get(route('admin.hr.attendance.imports.show', $import))->assertOk()->assertSee('Import now');
+        $this->post(route('admin.hr.attendance.imports.now', $import))->assertRedirect(route('admin.hr.attendance.imports.show', $import));
+        $this->assertSame(2, AttendancePunch::where('employee_id', $this->ann->id)->count());
     }
 
     public function test_files_that_are_not_csv_are_refused(): void

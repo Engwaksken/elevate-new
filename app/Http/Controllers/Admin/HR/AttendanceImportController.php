@@ -49,23 +49,23 @@ class AttendanceImportController extends Controller
         $request->validate(['file' => ['required', ManyFiles::rule(['max:5120', 'extensions:csv,txt'])]]);
         $files = ManyFiles::from($request, 'file');
         if (count($files) === 1) {
-            return redirect()->route('admin.hr.attendance.imports.show', $this->importer->upload($files[0], $request->user()));
+            return $this->opened($this->importer->importKnown($this->importer->upload($files[0], $request->user()), $request->user()));
         }
 
         // One unusable file does not stop the others.
-        $done = 0;
+        $done = $waiting = 0;
         $problems = [];
         foreach ($files as $file) {
             try {
-                $this->importer->upload($file, $request->user());
-                $done++;
+                $import = $this->importer->importKnown($this->importer->upload($file, $request->user()), $request->user());
+                $import->status === 'imported' ? $done++ : $waiting++;
             } catch (ValidationException $e) {
                 $problems[] = $file->getClientOriginalName().': '.collect($e->errors())->flatten()->first();
             }
         }
         $back = redirect()->route('admin.hr.attendance.imports');
-        if ($done) {
-            $back->with('success', "{$done} file(s) uploaded. Press Continue on each one to check and import it.");
+        if ($done || $waiting) {
+            $back->with('success', trim(($done ? "{$done} file(s) imported. Press View attendance to see who clocked in." : '').($waiting ? " {$waiting} file(s) not imported yet: press Continue on each one." : '')));
         }
 
         return $problems ? $back->withErrors(['file' => $problems]) : $back;
@@ -76,6 +76,9 @@ class AttendanceImportController extends Controller
         $this->authorise($request);
         abort_if($import->status === 'discarded', 404);
         $matching = $import->status === 'uploaded' || ($import->status === 'preview' && $request->boolean('columns'));
+        if ($import->status === 'imported' && ! $request->has('rows')) {
+            return $this->attendance($request, $import);
+        }
         $status = in_array($request->query('rows'), ['ready', 'duplicate', 'rejected'], true) ? $request->query('rows') : null;
         $rows = $import->rows()->when($status, fn ($q) => $q->where('status', $status))->orderBy('row_number');
 
@@ -91,6 +94,21 @@ class AttendanceImportController extends Controller
             'rows' => $matching ? null : $rows->paginate(50)->withQueryString(),
             'known' => $matching ? [] : AttendanceIdentity::pluck('device_user_id')->all(),
         ]);
+    }
+
+    /** The attendance of an imported file, or the step the file is waiting at. */
+    private function opened(AttendanceImport $import)
+    {
+        $to = redirect()->route('admin.hr.attendance.imports.show', $import);
+
+        return $import->status === 'imported' ? $to->with('success', 'Imported. This is the staff attendance in the file.') : $to;
+    }
+
+    public function importNow(Request $request, AttendanceImport $import)
+    {
+        $this->authorise($request);
+
+        return $this->opened($this->importer->importKnown($import, $request->user()));
     }
 
     public function preview(Request $request, AttendanceImport $import)
@@ -110,7 +128,20 @@ class AttendanceImportController extends Controller
         $this->authorise($request);
         $import = $this->importer->commit($import, $request->user());
 
-        return redirect()->route($import->rows_unmatched ? 'admin.hr.attendance.numbers' : 'admin.hr.attendance.imports')->with('success', 'Imported '.$import->rows_accepted.' row(s).'.($import->rows_unmatched ? ' Now say whose numbers these are.' : ''));
+        return $this->opened($import);
+    }
+
+    private function attendance(Request $request, AttendanceImport $import)
+    {
+        $people = $this->importer->people($import);
+        $hours = fn (int $minutes) => $minutes ? sprintf('%d:%02d', intdiv($minutes, 60), $minutes % 60) : '';
+        if ($format = $this->exportFormat($request)) {
+            $days = $people->flatMap(fn ($p, $i) => collect($p['days'])->map(fn ($d, $date) => $d + ['no' => $i + 1, 'name' => $p['name'], 'number' => $p['number'], 'date' => $date])->values());
+
+            return $this->exportTable($format, 'Attendance in '.$import->file_name, $days, ['No.' => 'no', 'Name' => 'name', 'Device number' => 'number', 'Date' => 'date', 'In' => 'in', 'Out' => 'out', 'Hours' => fn ($d) => $hours($d['minutes'])]);
+        }
+
+        return view('admin.hr.attendance.import-attendance', ['import' => $import, 'people' => $people, 'hours' => $hours, 'manages' => AttendanceAccess::manages($request->user())]);
     }
 
     public function destroy(Request $request, AttendanceImport $import)

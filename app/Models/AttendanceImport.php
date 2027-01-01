@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 /** One uploaded clock file. The file itself is deleted once its rows are stored. */
 class AttendanceImport extends Model
 {
-    public const STATUS_LABELS = ['uploaded' => 'Columns to match', 'preview' => 'Waiting to be imported', 'imported' => 'Imported', 'discarded' => 'Dropped'];
+    public const STATUS_LABELS = ['uploaded' => 'Not imported yet', 'preview' => 'Not imported yet', 'imported' => 'Imported', 'discarded' => 'Dropped'];
 
     protected $fillable = ['file_name', 'sha256', 'path', 'status', 'mapping', 'rows_total', 'rows_accepted', 'rows_duplicate', 'rows_rejected', 'rows_unmatched', 'period_start', 'period_end', 'user_id', 'committed_at'];
 
