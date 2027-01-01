@@ -93,6 +93,9 @@ class StaffComplaintController extends Controller
     public function attachment(Request $request, StaffComplaint $complaint)
     {
         abort_unless(ComplaintAccess::canView($request->user(), $complaint), 403);
+        if ($more = $complaint->furtherFile($request->query('more'))) {
+            return $more->send();
+        }
         abort_unless($complaint->attachment_path && Storage::disk(self::DISK)->exists($complaint->attachment_path), 404);
 
         $extension = pathinfo($complaint->attachment_path, PATHINFO_EXTENSION);

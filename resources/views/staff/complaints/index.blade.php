@@ -18,7 +18,7 @@
 @forelse($complaints as $c)
     <article class="cp-card">
         <div class="cp-top"><h3>{{ $c->subject }}</h3><span class="status-chip {{ $chip[$c->status] ?? $c->status }}">{{ $c->statusLabel() }}</span></div>
-        <p class="cp-meta">{{ $c->reference }} · To the {{ $c->recipientLabel() }} · {{ $c->category }} · {{ $c->created_at->format('d M Y') }}@if($c->attachment_path) · <a href="{{ route('staff.complaints.attachment', $c) }}" target="_blank" rel="noopener"><i class="fas fa-paperclip"></i> Document</a>@endif</p>
+        <p class="cp-meta">{{ $c->reference }} · To the {{ $c->recipientLabel() }} · {{ $c->category }} · {{ $c->created_at->format('d M Y') }}@if($c->attachment_path) · <a href="{{ route('staff.complaints.attachment', $c) }}" target="_blank" rel="noopener"><i class="fas fa-paperclip"></i> Document</a>@include('partials.more-files', ['record' => $c, 'url' => route('staff.complaints.attachment', $c)])@endif</p>
         <p class="cp-details">{{ $c->details }}</p>
         @if($c->response)<div class="cp-response"><strong>Response{{ $c->responder ? ' from '.$c->responder->name : '' }}{{ $c->responded_at ? ' · '.$c->responded_at->format('d M Y') : '' }}:</strong>
 {{ $c->response }}</div>@endif
@@ -39,7 +39,7 @@
         <div class="form-group"><label for="cp-cat">Category *</label><select id="cp-cat" name="category" required><option value="">Choose a category</option>@foreach(\App\Models\StaffComplaint::CATEGORIES as $cat)<option value="{{ $cat }}" @selected(old('category') === $cat)>{{ $cat }}</option>@endforeach</select></div>
         <div class="form-group full"><label for="cp-sub">Subject *</label><input id="cp-sub" name="subject" required maxlength="190" value="{{ old('subject') }}" placeholder="A short summary"></div>
         <div class="form-group full"><label for="cp-det">What happened? *</label><textarea id="cp-det" name="details" required maxlength="10000" rows="7" placeholder="Include what happened, when and where, who was involved, and any witnesses.">{{ old('details') }}</textarea></div>
-        <div class="form-group full"><label for="cp-doc">Supporting document</label><input id="cp-doc" type="file" name="attachment" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx"><small class="form-hint">Optional. PDF, Word or image, up to 10 MB.</small></div>
+        <div class="form-group full"><label for="cp-doc">Supporting documents</label><x-many-files name="attachment" id="cp-doc" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" /><small class="form-hint">Optional. You can choose several files: PDF, Word or image, up to 10 MB each.</small></div>
     </div>
 </div>
 <div class="eh-modal-footer"><button type="button" class="btn btn-outline" data-modal-close>Cancel</button><button class="btn btn-primary"><i class="fas fa-paper-plane"></i> Send complaint</button></div>

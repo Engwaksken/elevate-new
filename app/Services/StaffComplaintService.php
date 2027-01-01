@@ -6,6 +6,7 @@ use App\Models\StaffComplaint;
 use App\Models\User;
 use App\Support\ComplaintAccess;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -19,9 +20,10 @@ class StaffComplaintService
     }
 
     /** @param array{recipient:string,category:string,subject:string,details:string} $data */
-    public function create(User $user, array $data, ?UploadedFile $attachment = null): StaffComplaint
+    public function create(User $user, array $data, UploadedFile|array|null $attachment = null): StaffComplaint
     {
-        $complaint = DB::transaction(function () use ($data, $user, $attachment) {
+        $files = Arr::wrap($attachment);
+        $complaint = DB::transaction(function () use ($data, $user, $files) {
             $complaint = StaffComplaint::create([
                 'reference' => 'TMP-'.Str::random(12),
                 'user_id' => $user->id,
@@ -29,10 +31,11 @@ class StaffComplaintService
                 'category' => $data['category'],
                 'subject' => trim($data['subject']),
                 'details' => trim($data['details']),
-                'attachment_path' => $attachment?->store('staff-complaints', self::DISK),
+                'attachment_path' => ($files[0] ?? null)?->store('staff-complaints', self::DISK),
                 'status' => 'submitted',
             ]);
             $complaint->forceFill(['reference' => sprintf('CMP-%s-%05d', now()->format('Y'), $complaint->id)])->save();
+            $complaint->keepMoreFiles(array_slice($files, 1), 'staff-complaints');
 
             return $complaint;
         });
@@ -56,7 +59,7 @@ class StaffComplaintService
             'category' => ['required', \Illuminate\Validation\Rule::in(StaffComplaint::CATEGORIES)],
             'subject' => ['required', 'string', 'max:190'],
             'details' => ['required', 'string', 'max:10000'],
-            'attachment' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png,doc,docx', 'max:10240'],
+            'attachment' => ['nullable', \App\Support\ManyFiles::rule(['mimes:pdf,jpg,jpeg,png,doc,docx', 'max:10240'])],
         ];
     }
 }

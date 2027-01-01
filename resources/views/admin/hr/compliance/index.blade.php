@@ -27,7 +27,7 @@
         @foreach($pending as $doc)
             <tr>
                 <td><strong>{{ $doc->user?->name }}</strong><small class="admin-cell-hint">{{ $doc->user?->email }}</small></td>
-                <td><a href="{{ route('admin.hr.compliance.documents.download', $doc) }}">{{ $doc->title }}</a><small class="admin-cell-hint">{{ $doc->original_name }}</small></td>
+                <td><a href="{{ route('admin.hr.compliance.documents.download', $doc) }}">{{ $doc->title }}</a><small class="admin-cell-hint">{{ $doc->original_name }}</small>@include('partials.more-files', ['record' => $doc, 'url' => route('admin.hr.compliance.documents.download', $doc)])</td>
                 <td>{{ $doc->created_at->format('d M Y') }}</td>
                 <td class="table-actions">
                     @if($canManage)
@@ -94,7 +94,7 @@
         <div class="eh-modal-body"><div class="modal-grid">
             <div class="form-group"><label>Document type</label><select name="requirement_id"><option value="">Other (name it)</option>@foreach($requirements->where('is_active', true) as $r)<option value="{{ $r->id }}">{{ $r->name }}</option>@endforeach</select></div>
             <div class="form-group"><label>Name (if Other)</label><input name="title"></div>
-            <div class="form-group" style="grid-column:1/-1"><label>File *</label><input type="file" name="file" required accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"></div>
+            <div class="form-group" style="grid-column:1/-1"><label>Files *</label><x-many-files name="file" required accept=".pdf,.doc,.docx,.jpg,.jpeg,.png" /><small class="form-hint">You can choose several, up to 10 MB each.</small></div>
         </div></div>
         <div class="eh-modal-footer"><button type="button" class="btn btn-outline" data-modal-close>Cancel</button><button class="btn btn-primary">Upload</button></div>
     </form>

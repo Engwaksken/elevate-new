@@ -29,7 +29,7 @@ class OperationsRecordController extends Controller
 
     private const DISK = 'local';
 
-    private const FILE_RULES = ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png,doc,docx,xls,xlsx', 'max:10240'];
+    private const FILE_RULES = ['mimes:pdf,jpg,jpeg,png,doc,docx,xls,xlsx', 'max:10240'];
 
     public function __construct(private NotificationDispatcher $notifications) {}
 
@@ -89,7 +89,7 @@ class OperationsRecordController extends Controller
         abort_unless(self::canCreate($user, $kind, $meeting), 403);
 
         $data = $request->validate(['kind' => ['required', Rule::in(array_keys(OperationsRecord::KINDS))]] + $this->rules($kind));
-        $file = $request->file('evidence');
+        $file = \App\Support\ManyFiles::from($request, 'evidence');
         unset($data['evidence']);
         $data['staff_meeting_id'] = $meeting?->id;
         $data['requester_user_id'] = $user->id;
@@ -117,7 +117,7 @@ class OperationsRecordController extends Controller
 
         $record = DB::transaction(function () use ($data, $user, $file) {
             $record = OperationsRecord::create($data + ['reference' => OperationsRecord::nextReference($data['kind'])]);
-            $record->log($user, 'Created', null, $this->keep($file));
+            $record->log($user, 'Created', null, $this->keep($file))->keepMoreFiles(array_slice($file, 1), 'operations-evidence');
 
             return $record;
         });
@@ -175,9 +175,9 @@ class OperationsRecordController extends Controller
             'actual_cost' => ['nullable', 'numeric', 'min:0', 'max:9999999999'],
             'decision' => ['nullable', 'string', 'max:5000'],
             'activity_id' => ['nullable', 'integer', Rule::in($action === 'link' ? self::deliverables($user, $record->activity_id)->modelKeys() : [])],
-            'evidence' => self::FILE_RULES,
+            'evidence' => ['nullable', \App\Support\ManyFiles::rule(self::FILE_RULES)],
         ], ['note.required' => 'Write a short note or reason.'], ['owner_user_id' => 'owner', 'due_date' => 'new due date']);
-        $file = $request->file('evidence');
+        $file = \App\Support\ManyFiles::from($request, 'evidence');
 
         if ($action === 'complete' && $record->kind === 'obligation' && ! $file && ! $record->events()->whereNotNull('file_path')->exists()) {
             throw ValidationException::withMessages(['evidence' => 'Attach the evidence (the permit, receipt or report) before completing an obligation.']);
@@ -202,7 +202,7 @@ class OperationsRecordController extends Controller
             $current = OperationsRecord::whereKey($record->id)->lockForUpdate()->value('status');
             abort_if($current !== $record->status, 409, 'This record has just changed. Open it again.');
             $record->update($changes);
-            $record->log($user, $label, $data['note'] ?? null, $this->keep($file));
+            $record->log($user, $label, $data['note'] ?? null, $this->keep($file))->keepMoreFiles(array_slice($file, 1), 'operations-evidence');
 
             return $action === 'verify' ? $this->renew($record, $user) : null;
         });
@@ -224,6 +224,9 @@ class OperationsRecordController extends Controller
     public function file(Request $request, OperationsRecordEvent $event)
     {
         $this->authorizeView($request->user(), $event->record);
+        if ($more = $event->furtherFile($request->query('more'))) {
+            return $more->send();
+        }
         abort_unless($event->file_path && Storage::disk(self::DISK)->exists($event->file_path), 404);
 
         return Storage::disk(self::DISK)->download($event->file_path, Str::ascii($event->file_name ?: 'evidence'), ['X-Content-Type-Options' => 'nosniff']);
@@ -293,7 +296,7 @@ class OperationsRecordController extends Controller
             'recurrence' => ['nullable', Rule::in(array_keys(OperationsRecord::RECURRENCE))],
             'check_result' => [$it ? 'required_unless:category,Outage' : 'nullable', 'nullable', Rule::in(['passed', 'failed'])],
             'downtime_minutes' => [$it ? 'required_if:category,Outage' : 'nullable', 'nullable', 'integer', 'min:0', 'max:525600'],
-            'evidence' => self::FILE_RULES,
+            'evidence' => ['nullable', \App\Support\ManyFiles::rule(self::FILE_RULES)],
         ];
     }
 
@@ -315,8 +318,10 @@ class OperationsRecordController extends Controller
         return $next;
     }
 
-    private function keep($file): array
+    private function keep(array $files): array
     {
+        $file = $files[0] ?? null;
+
         return $file ? ['file_path' => $file->store('operations-evidence', self::DISK), 'file_name' => Str::limit($file->getClientOriginalName(), 200, '')] : [];
     }
 

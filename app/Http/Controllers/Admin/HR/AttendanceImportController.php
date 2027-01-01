@@ -11,8 +11,10 @@ use App\Models\AttendancePunch;
 use App\Models\Employee;
 use App\Services\Attendance\AttendanceImporter;
 use App\Support\AttendanceAccess;
+use App\Support\ManyFiles;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 /** Bringing in the clocking device's file and saying whose number is whose. HR and the IT Lead. */
 class AttendanceImportController extends Controller
@@ -41,9 +43,29 @@ class AttendanceImportController extends Controller
     public function store(Request $request)
     {
         $this->authorise($request);
-        $request->validate(['file' => ['required', 'file', 'max:5120', 'extensions:csv,txt']], ['file.extensions' => 'Choose a CSV file. If the device gave you an Excel file, save it as CSV first.', 'file.max' => 'The file is larger than 5 MB. Export a shorter period.']);
+        $request->validate(['file' => ['required', ManyFiles::rule(['max:5120', 'extensions:csv,txt'])]]);
+        $files = ManyFiles::from($request, 'file');
+        if (count($files) === 1) {
+            return redirect()->route('admin.hr.attendance.imports.show', $this->importer->upload($files[0], $request->user()));
+        }
 
-        return redirect()->route('admin.hr.attendance.imports.show', $this->importer->upload($request->file('file'), $request->user()));
+        // One unusable file does not stop the others.
+        $done = 0;
+        $problems = [];
+        foreach ($files as $file) {
+            try {
+                $this->importer->upload($file, $request->user());
+                $done++;
+            } catch (ValidationException $e) {
+                $problems[] = $file->getClientOriginalName().': '.collect($e->errors())->flatten()->first();
+            }
+        }
+        $back = redirect()->route('admin.hr.attendance.imports');
+        if ($done) {
+            $back->with('success', "{$done} file(s) uploaded. Press Continue on each one to check and import it.");
+        }
+
+        return $problems ? $back->withErrors(['file' => $problems]) : $back;
     }
 
     public function show(Request $request, AttendanceImport $import)

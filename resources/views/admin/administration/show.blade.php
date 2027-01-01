@@ -40,7 +40,7 @@
     <section class="admin-panel"><div class="admin-panel-head"><div><h2>Notes and file</h2></div></div>
         @foreach($long as $k => $f)<h3 style="font-size:.95rem;margin:0 0 4px">{{ $f[0] }}</h3><p style="white-space:pre-line">{{ $e->data[$k] }}</p>@endforeach
         @if($e->notes)@if($long->isNotEmpty())<h3 style="font-size:.95rem;margin:0 0 4px">Notes</h3>@endif<p style="white-space:pre-line">{{ $e->notes }}</p>@endif
-        @if($e->file_path)<p><a href="{{ route('admin.administration.registers.file', $e) }}"><i class="fas fa-paperclip" aria-hidden="true"></i> {{ $e->file_name }}</a></p>@endif
+        @if($e->file_path)<p><a href="{{ route('admin.administration.registers.file', $e) }}"><i class="fas fa-paperclip" aria-hidden="true"></i> {{ $e->file_name }}</a>@include('partials.more-files', ['record' => $e, 'url' => route('admin.administration.registers.file', $e)])</p>@endif
         @if($long->isEmpty() && ! $e->notes && ! $e->file_path)<p>Nothing added.</p>@endif</section>
 </div>
 @if($manages)@include('admin.administration._form')@endif

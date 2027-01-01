@@ -51,7 +51,7 @@
     </section>
     <section class="admin-panel">
         <div class="admin-panel-head"><div><h2>History</h2></div></div>
-        <ul>@foreach($record->events as $e)<li style="display:block"><strong>{{ $e->action }}</strong> <small class="admin-cell-hint">{{ $e->user?->name ?? 'System' }} · {{ $e->created_at->format('d M Y, H:i') }}</small>@if($e->note)<div style="white-space:pre-line">{{ $e->note }}</div>@endif @if($e->file_path)<a href="{{ route('admin.operations.records.file', $e) }}"><i class="fas fa-paperclip" aria-hidden="true"></i> {{ $e->file_name }}</a>@endif</li>@endforeach</ul>
+        <ul>@foreach($record->events as $e)<li style="display:block"><strong>{{ $e->action }}</strong> <small class="admin-cell-hint">{{ $e->user?->name ?? 'System' }} · {{ $e->created_at->format('d M Y, H:i') }}</small>@if($e->note)<div style="white-space:pre-line">{{ $e->note }}</div>@endif @if($e->file_path)<a href="{{ route('admin.operations.records.file', $e) }}"><i class="fas fa-paperclip" aria-hidden="true"></i> {{ $e->file_name }}</a>@include('partials.more-files', ['record' => $e, 'url' => route('admin.operations.records.file', $e)])@endif</li>@endforeach</ul>
     </section>
 </div>
 
@@ -66,7 +66,7 @@
     @if($date)<div class="form-group"><label for="{{ $key }}-d">New due date *</label><input id="{{ $key }}-d" type="date" name="due_date" min="{{ today()->toDateString() }}" value="{{ $again ? old('due_date') : '' }}" required></div>@endif
     <div class="form-group"><label for="{{ $key }}-n">{{ $note }}{{ $required ? ' *' : '' }}</label><textarea id="{{ $key }}-n" name="note" rows="4" maxlength="5000" @required($required)>{{ $again ? old('note') : '' }}</textarea></div>
     @if($key === 'complete' && $record->kind === 'admin')<div class="form-group"><label for="{{ $key }}-c">Actual cost ({{ $record->currency }})</label><input id="{{ $key }}-c" type="number" min="0" step="0.01" name="actual_cost" value="{{ $again ? old('actual_cost') : '' }}"></div>@endif
-    @if($files)<div class="form-group"><label for="{{ $key }}-f">Evidence</label><input id="{{ $key }}-f" type="file" name="evidence" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx"><small class="form-hint">{{ $key === 'complete' && $record->kind === 'obligation' ? 'Needed for an obligation, unless it is already attached.' : 'Optional.' }} Up to 10 MB.</small></div>@endif
+    @if($files)<div class="form-group"><label for="{{ $key }}-f">Evidence</label><x-many-files name="evidence" :id="$key.'-f'" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx" /><small class="form-hint">{{ $key === 'complete' && $record->kind === 'obligation' ? 'Needed for an obligation, unless it is already attached.' : 'Optional.' }} You can choose several, up to 10 MB each.</small></div>@endif
 </div>
 <div class="eh-modal-footer"><button type="button" class="btn btn-outline" data-modal-close>Back</button><button class="btn btn-primary">{{ $label }}</button></div>
 </form></div></div>

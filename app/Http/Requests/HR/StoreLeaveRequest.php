@@ -19,7 +19,7 @@ class StoreLeaveRequest extends FormRequest
             'end_date' => ['required', 'date', 'after_or_equal:start_date'],
             'reason' => ['nullable', 'string'],
             'handover_user_id' => ['nullable', 'exists:users,id'],
-            'attachment' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png,doc,docx', 'max:10240'],
+            'attachment' => ['nullable', \App\Support\ManyFiles::rule(['mimes:pdf,jpg,jpeg,png,doc,docx', 'max:10240'])],
             'remove_attachment' => ['nullable', 'boolean'],
         ];
     }

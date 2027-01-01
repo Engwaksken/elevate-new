@@ -76,11 +76,13 @@ class LeaveRequestController extends Controller
         $this->assertAttachment($request, $data);
 
         $data = $this->withoutFileFields($data);
-        if ($request->hasFile('attachment')) {
-            $data['attachment_path'] = $request->file('attachment')->store(self::ATTACHMENT_DIR, self::ATTACHMENT_DISK);
+        $files = \App\Support\ManyFiles::from($request, 'attachment');
+        if ($files) {
+            $data['attachment_path'] = $files[0]->store(self::ATTACHMENT_DIR, self::ATTACHMENT_DISK);
         }
 
-        $employee->leaveRequests()->create($data+['status'=>'submitted']);
+        $leave = $employee->leaveRequests()->create($data+['status'=>'submitted']);
+        $leave->keepMoreFiles(array_slice($files, 1), self::ATTACHMENT_DIR);
 
         return redirect()->route('hr.leave.index')->with('success','Leave request submitted for approval.');
     }
@@ -103,13 +105,17 @@ class LeaveRequestController extends Controller
 
         $old = $leave->attachment_path;
         $data = $this->withoutFileFields($data);
-        if ($request->hasFile('attachment')) {
-            $data['attachment_path'] = $request->file('attachment')->store(self::ATTACHMENT_DIR, self::ATTACHMENT_DISK);
+        $files = \App\Support\ManyFiles::from($request, 'attachment');
+        if ($files) {
+            $data['attachment_path'] = $files[0]->store(self::ATTACHMENT_DIR, self::ATTACHMENT_DISK);
         } elseif ($removing) {
             $data['attachment_path'] = null;
         }
 
         $leave->update($data);
+        if ($files || $removing) {
+            $leave->keepMoreFiles(array_slice($files, 1), self::ATTACHMENT_DIR);
+        }
 
         if ($old && $old !== $leave->attachment_path) {
             Storage::disk(self::ATTACHMENT_DISK)->delete($old);
@@ -179,7 +185,7 @@ class LeaveRequestController extends Controller
     }
 
     /** The supporting document: the employee, their supervisor, HR and administrators. */
-    public function attachment(LeaveRequest $leave)
+    public function attachment(Request $request, LeaveRequest $leave)
     {
         $user = auth()->user();
         $ownerId = $leave->employee?->user_id;
@@ -188,6 +194,9 @@ class LeaveRequestController extends Controller
             403,
             'You cannot open this document.'
         );
+        if ($more = $leave->furtherFile($request->query('more'))) {
+            return $more->send();
+        }
         abort_unless($leave->attachment_path && Storage::disk(self::ATTACHMENT_DISK)->exists($leave->attachment_path), 404);
 
         $extension = pathinfo($leave->attachment_path, PATHINFO_EXTENSION);

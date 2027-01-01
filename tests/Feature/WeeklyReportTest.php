@@ -127,7 +127,10 @@ class WeeklyReportTest extends TestCase
 
     public function test_only_the_person_and_the_current_supervisor_read_a_report(): void
     {
-        $this->send($this->staff, self::DONE + ['file' => UploadedFile::fake()->create('offers.pdf', 20, 'application/pdf')])->assertSessionHasNoErrors();
+        $this->send($this->staff, self::DONE + ['file' => [UploadedFile::fake()->create('offers.pdf', 20, 'application/pdf'), UploadedFile::fake()->create('second.pdf', 5, 'application/pdf')]])->assertSessionHasNoErrors();
+        $item = \App\Models\WeeklyReportItem::whereNotNull('evidence_path')->sole();
+        $more = route('staff.weekly.evidence', [$item, 'more' => $item->furtherFiles()->sole()->id]);
+        $this->actingAs($this->staff)->get($more)->assertOk();
         $report = WeeklyReport::sole();
         $item = $report->items()->sole();
         $new = $this->person('Nina New');

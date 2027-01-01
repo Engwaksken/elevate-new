@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /** A complaint a staff member raises with HR or the Executive Director. */
 class StaffComplaint extends Model
 {
+    use \App\Models\Concerns\HasMoreFiles;
     public const RECIPIENTS = [
         'hr' => 'HR',
         'executive_director' => 'Executive Director',

@@ -70,6 +70,7 @@ class AdministrationRegisterController extends Controller
     {
         $definition = $this->open($request, $register, true);
         $entry = AdministrationEntry::create($this->validated($request, $definition) + ['register' => $register, 'created_by' => $request->user()->id]);
+        $entry->keepMoreFiles(array_slice(\App\Support\ManyFiles::from($request, 'file'), 1), 'administration');
         $next = $entry->renew($request->user());
 
         return redirect()->route('admin.administration.registers.index', $register)->with('success', "{$entry->title} saved.".$this->nextNote($next));
@@ -85,6 +86,9 @@ class AdministrationRegisterController extends Controller
             $entry->reminded_at = null;
         }
         $entry->save();
+        if (isset($data['file_path'])) {
+            $entry->keepMoreFiles(array_slice(\App\Support\ManyFiles::from($request, 'file'), 1), 'administration');
+        }
         if ($old) {
             Storage::disk(self::DISK)->delete($old);
         }
@@ -141,6 +145,9 @@ class AdministrationRegisterController extends Controller
     public function file(Request $request, AdministrationEntry $entry)
     {
         $this->open($request, $entry->register);
+        if ($more = $entry->furtherFile($request->query('more'))) {
+            return $more->send();
+        }
         abort_unless($entry->file_path && Storage::disk(self::DISK)->exists($entry->file_path), 404);
 
         return Storage::disk(self::DISK)->download($entry->file_path, Str::ascii($entry->file_name ?: 'file'), ['X-Content-Type-Options' => 'nosniff']);
@@ -264,7 +271,7 @@ class AdministrationRegisterController extends Controller
             'status' => ['required', Rule::in($definition['statuses'])],
             'branch_id' => ['nullable', 'integer', 'exists:branches,id'],
             'notes' => ['nullable', 'string', 'max:5000'],
-            'file' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png,doc,docx,xls,xlsx', 'max:10240'],
+            'file' => ['nullable', \App\Support\ManyFiles::rule(['mimes:pdf,jpg,jpeg,png,doc,docx,xls,xlsx', 'max:10240'])],
         ];
         $names = ['title' => lcfirst($definition['title']), 'branch_id' => 'branch'];
         if (isset($definition['categories'])) {
@@ -312,7 +319,7 @@ class AdministrationRegisterController extends Controller
         $data = $request->validate($rules, [], $names);
         $data['data'] = array_filter($data['data'] ?? [], fn ($v) => filled($v)) ?: null;
         unset($data['file']);
-        if ($file = $request->file('file')) {
+        if ($file = \App\Support\ManyFiles::from($request, 'file')[0] ?? null) {
             $data += ['file_path' => $file->store('administration', self::DISK), 'file_name' => Str::limit($file->getClientOriginalName(), 200, '')];
         }
 

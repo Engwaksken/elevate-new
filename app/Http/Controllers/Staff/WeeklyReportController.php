@@ -119,6 +119,9 @@ class WeeklyReportController extends Controller
     public function evidence(Request $request, WeeklyReportItem $item)
     {
         abort_unless($this->reports->canView($request->user(), $item->report), 403);
+        if ($more = $item->furtherFile($request->query('more'))) {
+            return $more->send();
+        }
         abort_unless($item->evidence_path && Storage::disk('local')->exists($item->evidence_path), 404);
 
         return Storage::disk('local')->download($item->evidence_path, $item->evidence_name);

@@ -98,15 +98,18 @@ class OperationsWorkflowTest extends TestCase
         $this->assertSame(1, $this->told($this->ben));
 
         $this->actingAs($this->ben);
-        $this->act($record, 'complete', ['note' => 'Booked', 'actual_cost' => 280000, 'evidence' => UploadedFile::fake()->createWithContent('ticket.pdf', "%PDF-1.4\n%%EOF")])->assertSessionHasNoErrors();
+        $this->act($record, 'complete', ['note' => 'Booked', 'actual_cost' => 280000, 'evidence' => [UploadedFile::fake()->createWithContent('ticket.pdf', "%PDF-1.4\n%%EOF"), UploadedFile::fake()->create('second.pdf', 5, 'application/pdf')]])->assertSessionHasNoErrors();
         $this->act($record, 'verify')->assertForbidden();
         $this->actingAs($this->asha)->get(route('admin.operations.records.show', $record))->assertOk()->assertSee('ticket.pdf');
         $event = $record->events()->whereNotNull('file_path')->sole();
         $this->get(route('admin.operations.records.file', $event))->assertOk();
+        $more = route('admin.operations.records.file', [$event, 'more' => $event->furtherFiles()->sole()->id]);
+        $this->get($more)->assertOk();
         $this->act($record, 'verify')->assertSessionHasNoErrors();
         $this->assertSame('closed', $record->fresh()->status);
         $this->act($record, 'cancel', ['note' => 'x'])->assertForbidden();
         $this->actingAs($this->staff('Other'))->get(route('admin.operations.records.file', $event))->assertForbidden();
+        $this->get($more)->assertForbidden();
     }
 
     public function test_nobody_approves_their_own_request_not_even_the_lead(): void
@@ -265,7 +268,7 @@ class OperationsWorkflowTest extends TestCase
 
         $this->actingAs($this->asha)->get(route('admin.meetings.show', $meeting))->assertOk()->assertSee('Save and share')->assertDontSee('id="meetingForm"', false);
         $this->put(route('admin.meetings.minutes', $meeting), ['share' => 1])->assertSessionHasErrors('minutes');
-        $this->put(route('admin.meetings.minutes', $meeting), ['minutes' => 'Budget was agreed', 'attendance' => [$this->ben->id => 'present'], 'minutes_file' => UploadedFile::fake()->createWithContent('signed.pdf', "%PDF-1.4\n%%EOF")])->assertSessionHasNoErrors();
+        $this->put(route('admin.meetings.minutes', $meeting), ['minutes' => 'Budget was agreed', 'attendance' => [$this->ben->id => 'present'], 'minutes_file' => [UploadedFile::fake()->createWithContent('signed.pdf', "%PDF-1.4\n%%EOF"), UploadedFile::fake()->create('second.pdf', 5, 'application/pdf')]])->assertSessionHasNoErrors();
         $action = ['kind' => 'action', 'category' => 'Meeting action', 'title' => 'Send the budget', 'staff_meeting_id' => $meeting->id, 'owner_user_id' => $this->ben->id];
         $this->submit($action)->assertSessionHasNoErrors();
         $this->submit(['staff_meeting_id' => null] + $action)->assertForbidden();
@@ -287,6 +290,8 @@ class OperationsWorkflowTest extends TestCase
         $this->actingAs($this->ben)->get(route('admin.meetings.show', $meeting))->assertOk()->assertSee('Budget was agreed')->assertSee('Send the budget');
         $this->get(route('admin.meetings.pdf', $meeting))->assertOk();
         $this->get(route('admin.meetings.file', $meeting))->assertOk();
+        $this->get(route('admin.meetings.file', [$meeting, 'more' => $meeting->furtherFiles()->sole()->id]))->assertOk();
+        $this->get(route('admin.meetings.show', $meeting))->assertSee('second.pdf');
 
         $this->actingAs($this->staff('Olga Other'))->get(route('admin.meetings.show', $meeting))->assertForbidden();
         $this->get(route('admin.meetings.file', $meeting))->assertForbidden();

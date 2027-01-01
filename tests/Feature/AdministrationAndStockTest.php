@@ -89,11 +89,12 @@ class AdministrationAndStockTest extends TestCase
                 'number' => '12.5', 'date' => '2026-12-10', 'datetime' => '2026-12-10T09:30', 'time' => '09:30', 'select' => $f[2][0], default => "About {$key}",
             })->all();
             $this->post(route('admin.administration.registers.store', $key), ['title' => "Title {$key}", 'status' => $d['statuses'][0], 'category' => $d['categories'][1][0] ?? null, 'entry_date' => '2026-12-10', 'due_date' => '2026-12-20', 'amount' => 5000, 'data' => $data,
-                'responsible_user_id' => $this->asha->id, 'file' => UploadedFile::fake()->create('proof.pdf', 10, 'application/pdf')])->assertSessionHasNoErrors()->assertRedirect();
+                'responsible_user_id' => $this->asha->id, 'file' => [UploadedFile::fake()->create('proof.pdf', 10, 'application/pdf'), UploadedFile::fake()->create('second.pdf', 5, 'application/pdf')]])->assertSessionHasNoErrors()->assertRedirect();
             $entry = AdministrationEntry::where('register', $key)->sole();
             $this->assertEquals($data, $entry->data, $key);
             $this->get(route('admin.administration.registers.show', $entry))->assertOk()->assertSee("Title {$key}")->assertSee('proof.pdf');
             $this->get(route('admin.administration.registers.file', $entry))->assertOk();
+            $this->get(route('admin.administration.registers.file', [$entry, 'more' => $entry->furtherFiles()->sole()->id]))->assertOk();
             $this->get(route('admin.administration.registers.index', [$key, 'search' => 'title', 'status' => 'attention']))->assertOk();
             $this->get(route('admin.administration.registers.index', [$key, 'export' => 'csv']))->assertOk();
         }

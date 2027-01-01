@@ -54,7 +54,7 @@ class LeaveAttachmentTest extends TestCase
     {
         $this->actingAs($this->me)->get(route('hr.leave.index'))->assertOk()
             ->assertSee('enctype="multipart/form-data" data-leave-form', false)
-            ->assertSee('name="attachment"', false)
+            ->assertSee('name="attachment[]"', false)
             ->assertSee('value="'.$this->sick->id.'" data-needs-doc="1"', false)
             ->assertSee('value="'.$this->annual->id.'" data-needs-doc="0"', false);
     }

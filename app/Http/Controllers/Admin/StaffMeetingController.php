@@ -300,12 +300,13 @@ class StaffMeetingController extends Controller
         abort_if($meeting->cancelled_at || ! $meeting->hasStarted(), 422, 'Minutes can be added once the meeting has started.');
         $data = $request->validate([
             'minutes' => ['nullable', 'string', 'max:100000'],
-            'minutes_file' => ['nullable', 'file', 'mimes:pdf,doc,docx', 'max:10240'],
+            'minutes_file' => ['nullable', \App\Support\ManyFiles::rule(['mimes:pdf,doc,docx', 'max:10240'])],
             'attendance' => ['nullable', 'array'],
             'attendance.*' => ['nullable', Rule::in(array_keys(StaffMeeting::ATTENDANCE))],
             'share' => ['nullable', 'boolean'],
         ]);
-        $file = $request->file('minutes_file');
+        $files = \App\Support\ManyFiles::from($request, 'minutes_file');
+        $file = $files[0] ?? null;
         $sharing = $request->boolean('share') && ! $meeting->minutes_shared_at;
         if (blank($data['minutes'] ?? null) && ! $file && ! $meeting->minutes_path && ($sharing || $meeting->minutes_shared_at)) {
             throw ValidationException::withMessages(['minutes' => 'Write the minutes or attach them before sharing.']);
@@ -319,8 +320,11 @@ class StaffMeetingController extends Controller
         if ($sharing) {
             $meeting->minutes_shared_at = now();
         }
-        DB::transaction(function () use ($meeting, $data) {
+        DB::transaction(function () use ($meeting, $data, $files) {
             $meeting->save();
+            if ($files) {
+                $meeting->keepMoreFiles(array_slice($files, 1), 'staff-meetings');
+            }
             foreach ($meeting->attendees()->pluck('users.id') as $id) {
                 if (array_key_exists($id, $data['attendance'] ?? [])) {
                     $meeting->attendees()->updateExistingPivot($id, ['attendance' => $data['attendance'][$id]]);
@@ -341,6 +345,9 @@ class StaffMeetingController extends Controller
     {
         $this->authorizeView($request->user(), $meeting);
         abort_unless($meeting->canReadMinutes($request->user()), 403);
+        if ($more = $meeting->furtherFile($request->query('more'))) {
+            return $more->send();
+        }
         abort_unless($meeting->minutes_path && Storage::disk(self::DISK)->exists($meeting->minutes_path), 404);
 
         return Storage::disk(self::DISK)->download($meeting->minutes_path, Str::ascii($meeting->minutes_name ?: 'minutes'), ['X-Content-Type-Options' => 'nosniff']);

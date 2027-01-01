@@ -51,7 +51,7 @@
     @endif
     <div class="form-group"><label for="{{ $id }}-branch">Branch</label><select id="{{ $id }}-branch" name="branch_id"><option value="">Whole organisation</option>@foreach($branches as $b)<option value="{{ $b->id }}" @selected((int) $v('branch_id') === $b->id)>{{ $b->name }}</option>@endforeach</select></div>
     <div class="form-group full"><label for="{{ $id }}-notes">Notes</label><textarea id="{{ $id }}-notes" name="notes" rows="3" maxlength="5000">{{ $v('notes') }}</textarea></div>
-    <div class="form-group full"><label for="{{ $id }}-file">File</label><input id="{{ $id }}-file" type="file" name="file" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx"><small class="form-hint">{{ $entry?->file_path ? 'A new file replaces '.$entry->file_name.'.' : 'Optional.' }} Up to 10 MB.</small></div>
+    <div class="form-group full"><label for="{{ $id }}-file">Files</label><x-many-files name="file" :id="$id.'-file'" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx" /><small class="form-hint">{{ $entry?->file_path ? 'New files replace the ones already attached.' : 'Optional.' }} You can choose several, up to 10 MB each.</small></div>
 </div></div>
 <div class="eh-modal-footer"><button type="button" class="btn btn-outline" data-modal-close>Cancel</button><button class="btn btn-primary">Save</button></div>
 </form></div></div>

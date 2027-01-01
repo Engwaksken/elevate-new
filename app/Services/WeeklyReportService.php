@@ -40,7 +40,7 @@ final class WeeklyReportService
         'items.*.achievement' => ['nullable', 'string', 'max:5000'],
         'items.*.achieved_value' => ['nullable', 'numeric', 'min:0', 'max:999999999999'],
         'items.*.evidence' => ['nullable', 'string', 'max:5000'],
-        'items.*.file' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png,doc,docx,xls,xlsx,csv', 'max:10240'],
+        'items.*.file' => ['nullable'],
     ];
 
     public function __construct(private StaffTaskService $tasks, private KpiProgressService $progress, private NotificationDispatcher $notifications) {}
@@ -110,6 +110,7 @@ final class WeeklyReportService
     {
         $rules = self::RULES;
         $rules['week'][] = 'before_or_equal:'.today()->addWeeks(5)->toDateString();
+        $rules['items.*.file'][] = \App\Support\ManyFiles::rule(['mimes:pdf,jpg,jpeg,png,doc,docx,xls,xlsx,csv', 'max:10240']);
         $data = $request->validate($rules, [], ['items.*.estimated_hours' => 'estimated hours', 'items.*.achieved_value' => 'result', 'items.*.file' => 'evidence file', 'items.*.achievement' => 'achievement', 'items.*.deliverable' => 'deliverable', 'items.*.evidence' => 'evidence']);
         $items = collect($data['items'] ?? []);
 
@@ -194,7 +195,7 @@ final class WeeklyReportService
         });
     }
 
-    private function saveItem(WeeklyReport $report, WeeklyReportItem $item, array $row, ?UploadedFile $file): void
+    private function saveItem(WeeklyReport $report, WeeklyReportItem $item, array $row, UploadedFile|array|null $file): void
     {
         $task = $item->task;
         $leftOut = ! empty($row['left_out']);
@@ -213,14 +214,18 @@ final class WeeklyReportService
         $values = array_intersect_key($row, array_flip(['estimated_hours', 'deliverable', 'achievement', 'evidence']));
         $item->fill($values + ['weekly_report_id' => $report->id, 'left_out' => $leftOut, 'title' => $task->title, 'staff_kpi_id' => $task->staff_kpi_id,
             'task_status' => self::shownStatus($task->status), 'achieved_value' => $countable ? ($row['achieved_value'] ?? null) : null]);
-        if ($file) {
+        $files = array_values(array_filter(is_array($file) ? $file : [$file]));
+        if ($files) {
             $old = $item->evidence_path;
-            $item->fill(['evidence_path' => $file->store('weekly-evidence', 'local'), 'evidence_name' => mb_substr($file->getClientOriginalName(), 0, 255)]);
+            $item->fill(['evidence_path' => $files[0]->store('weekly-evidence', 'local'), 'evidence_name' => mb_substr($files[0]->getClientOriginalName(), 0, 255)]);
             if ($old) {
                 DB::afterCommit(fn () => Storage::disk('local')->delete($old));
             }
         }
         $item->save();
+        if ($files) {
+            $item->keepMoreFiles(array_slice($files, 1), 'weekly-evidence');
+        }
     }
 
     public static function shownStatus(?string $status): string

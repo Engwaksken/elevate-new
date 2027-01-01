@@ -115,14 +115,14 @@
                         @elseif($latest->status === 'rejected')<span class="status-chip cancelled">Re-upload needed</span><small class="admin-cell-hint">{{ $latest->review_note }}</small>
                         @else<span class="status-chip draft">Awaiting HR review</span>@endif
                     </td>
-                    <td>@if($latest)<a href="{{ route('staff.hr.documents.download', $latest) }}">{{ $latest->original_name }}</a><small class="admin-cell-hint">{{ $latest->created_at->format('d M Y') }}</small>@else - @endif</td>
+                    <td>@if($latest)<a href="{{ route('staff.hr.documents.download', $latest) }}">{{ $latest->original_name }}</a>@include('partials.more-files', ['record' => $latest, 'url' => route('staff.hr.documents.download', $latest)])<small class="admin-cell-hint">{{ $latest->created_at->format('d M Y') }}</small>@else - @endif</td>
                     <td class="table-actions">
                         @if(! $latest || $latest->status !== 'approved')
                         @php $signUrl = $r->form_path ? route('staff.hr.requirements.sign', $r) : ($latest?->isPdf() ? route('staff.hr.documents.sign', $latest) : null); @endphp
                         @if($signUrl)<p style="margin:0 0 8px"><a href="{{ $signUrl }}" class="btn btn-primary btn-sm"><i class="fas fa-signature" aria-hidden="true"></i> {{ $r->form_path ? ($latest ? 'Sign form again' : 'Sign form') : 'Sign this PDF' }}</a></p>@endif
                         <form method="POST" action="{{ route('staff.hr.documents.store') }}" enctype="multipart/form-data" style="display:flex;gap:6px;justify-content:flex-start;align-items:center;flex-wrap:wrap">@csrf
                             <input type="hidden" name="requirement_id" value="{{ $r->id }}">
-                            <input type="file" name="file" required accept=".pdf,.doc,.docx,.jpg,.jpeg,.png" aria-label="File for {{ $r->name }}" style="max-width:220px">
+                            <x-many-files name="file" required accept=".pdf,.doc,.docx,.jpg,.jpeg,.png" :aria-label="'Files for '.$r->name" style="max-width:220px" />
                             <button class="btn btn-outline btn-sm">{{ $latest ? 'Replace' : 'Upload' }}</button>
                         </form>
                         @endif
@@ -147,7 +147,7 @@
                 @foreach($others as $doc)
                     <tr>
                         <td><strong>{{ $doc->title }}</strong><small class="admin-cell-hint">{{ $doc->created_at->format('d M Y') }}</small></td>
-                        <td><a href="{{ route('staff.hr.documents.download', $doc) }}">{{ $doc->original_name }}</a></td>
+                        <td><a href="{{ route('staff.hr.documents.download', $doc) }}">{{ $doc->original_name }}</a>@include('partials.more-files', ['record' => $doc, 'url' => route('staff.hr.documents.download', $doc)])</td>
                         <td><span class="status-chip {{ ['approved' => 'active', 'rejected' => 'cancelled'][$doc->status] ?? 'draft' }}">{{ $doc->status === 'submitted' ? 'Awaiting HR review' : ucfirst($doc->status) }}</span></td>
                         <td class="table-actions">
                             @if($doc->status !== 'approved')
@@ -169,7 +169,7 @@
         <input type="hidden" name="_form" value="other">
         <div class="eh-modal-body"><div class="modal-grid">
             <div class="form-group" style="grid-column:1/-1"><label for="o-t">Document name *</label><input id="o-t" name="title" value="{{ $uploadErrors ? old('title') : '' }}" required maxlength="190" placeholder="e.g. Professional certificate">@if($uploadErrors)@error('title')<small class="form-error" style="color:#b42318">{{ $message }}</small>@enderror @endif</div>
-            <div class="form-group" style="grid-column:1/-1"><label for="o-f">File *</label><input id="o-f" type="file" name="file" required accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"><small class="form-hint">PDF, Word or image, up to 10 MB.</small>@if($uploadErrors)@error('file')<small class="form-error" style="color:#b42318;display:block">{{ $message }}</small>@enderror @endif</div>
+            <div class="form-group" style="grid-column:1/-1"><label for="o-f">Files *</label><x-many-files name="file" id="o-f" required accept=".pdf,.doc,.docx,.jpg,.jpeg,.png" /><small class="form-hint">You can choose several files, such as the front and back: PDF, Word or image, up to 10 MB each.</small>@if($uploadErrors)@error('file')<small class="form-error" style="color:#b42318;display:block">{{ $message }}</small>@enderror @endif</div>
         </div></div>
         <div class="eh-modal-footer"><button type="button" class="btn btn-outline" data-modal-close>Cancel</button><button class="btn btn-primary">Upload</button></div>
     </form>

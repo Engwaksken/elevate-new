@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /** One line of an office administration register. The registers are described in config/administration.php. */
 class AdministrationEntry extends Model
 {
+    use \App\Models\Concerns\HasMoreFiles;
     protected $guarded = ['id'];
 
     protected $casts = ['data' => 'array', 'entry_date' => 'date', 'due_date' => 'date', 'amount' => 'decimal:2', 'repeat_months' => 'integer', 'reminded_at' => 'datetime', 'renewed_at' => 'datetime'];

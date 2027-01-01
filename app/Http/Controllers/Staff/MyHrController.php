@@ -136,7 +136,7 @@ class MyHrController extends Controller
         $data = $request->validate([
             'requirement_id' => ['nullable', Rule::exists('hr_document_requirements', 'id')->where('is_active', true)],
             'title' => ['required_without:requirement_id', 'nullable', 'string', 'max:190'],
-            'file' => ['required', 'file', 'max:10240', 'mimes:pdf,doc,docx,jpg,jpeg,png'],
+            'file' => ['required', \App\Support\ManyFiles::rule(['max:10240', 'mimes:pdf,doc,docx,jpg,jpeg,png'])],
         ], ['title.required_without' => 'Name the document you are uploading.']);
 
         // A new upload for a requirement replaces earlier copies HR has not approved.
@@ -144,7 +144,7 @@ class MyHrController extends Controller
             self::replaceUnapproved($request->user(), (int) $data['requirement_id']);
         }
 
-        HrComplianceController::storeDocument($request->user(), $request->file('file'), $data);
+        HrComplianceController::storeDocument($request->user(), \App\Support\ManyFiles::from($request, 'file'), $data);
 
         return redirect()->route('staff.hr.index', ['tab' => 'documents'])->with('success', 'Document uploaded. HR will review it.');
     }
@@ -163,6 +163,9 @@ class MyHrController extends Controller
     public function download(Request $request, StaffDocument $document)
     {
         abort_unless($document->user_id === $request->user()->id, 403);
+        if ($more = $document->furtherFile(request()->query('more'))) {
+            return $more->send();
+        }
         abort_unless(Storage::disk(StaffDocument::DISK)->exists($document->path), 404);
 
         return Storage::disk(StaffDocument::DISK)->download($document->path, $document->original_name);

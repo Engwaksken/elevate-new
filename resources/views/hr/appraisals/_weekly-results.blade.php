@@ -6,7 +6,7 @@
 @foreach($weekly as $items)
 <tr><th colspan="5">{{ $items->first()->staffKpi?->title ?? 'Work outside the KPIs' }}</th></tr>
 @foreach($items as $item)<tr><td style="white-space:nowrap">{{ $item->report->week_start->format('d M Y') }}</td><td>{{ $item->title }}</td><td style="white-space:pre-line">{{ $item->achievement }}</td><td>{{ $item->achieved_value === null ? '-' : $n($item->achieved_value).' '.$item->staffKpi?->unit }}</td>
-<td style="overflow-wrap:anywhere">{{ $item->evidence }}@if($item->evidence_path) <a href="{{ route('staff.weekly.evidence', $item) }}">{{ $item->evidence_name }}</a>@endif</td></tr>@endforeach
+<td style="overflow-wrap:anywhere">{{ $item->evidence }}@if($item->evidence_path) <a href="{{ route('staff.weekly.evidence', $item) }}">{{ $item->evidence_name }}</a>@include('partials.more-files', ['record' => $item, 'url' => route('staff.weekly.evidence', $item)])@endif</td></tr>@endforeach
 @endforeach
 </tbody></table></div></div></details>
 @endif

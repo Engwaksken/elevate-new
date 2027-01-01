@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 /** A document a staff member submitted to HR. */
 class StaffDocument extends Model
 {
+    use \App\Models\Concerns\HasMoreFiles;
     public const DISK = 'local';
 
     protected $fillable = [

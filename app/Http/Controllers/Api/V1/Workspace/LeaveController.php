@@ -121,11 +121,13 @@ class LeaveController extends Controller
         }
 
         unset($data['attachment'], $data['remove_attachment']);
-        if ($request->hasFile('attachment')) {
-            $data['attachment_path'] = $request->file('attachment')->store(self::ATTACHMENT_DIR, self::ATTACHMENT_DISK);
+        $files = \App\Support\ManyFiles::from($request, 'attachment');
+        if ($files) {
+            $data['attachment_path'] = $files[0]->store(self::ATTACHMENT_DIR, self::ATTACHMENT_DISK);
         }
 
         $leave = $employee->leaveRequests()->create($data + ['status' => 'submitted']);
+        $leave->keepMoreFiles(array_slice($files, 1), self::ATTACHMENT_DIR);
 
         return response()->json(['message' => 'Leave request submitted for approval.', 'request' => $this->leave($leave->load('leaveType'))], 201);
     }

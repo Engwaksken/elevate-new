@@ -65,7 +65,7 @@
 <p class="muted">Submitted {{ $report->submitted_at?->format('D d M Y H:i') }}@if($report->isLate()) (late)@endif @if($report->reviewer) · Reviewed by {{ $report->reviewer->name }}@endif</p>
 <table class="list"><thead><tr><th style="width:26%">Activity</th><th>Hours</th><th>Expected deliverable</th><th style="width:28%">Achieved</th><th>Result</th><th>Evidence</th></tr></thead><tbody>
 @foreach($items as $item)
-<tr><td>{{ $item->title }}@if($item->staffKpi)<div class="muted">{{ $item->staffKpi->title }}</div>@endif</td><td>{{ $item->estimated_hours === null ? '–' : $n($item->estimated_hours) }}</td><td>{{ $item->deliverable ?: '–' }}</td><td>{{ $item->achievement }}</td><td>{{ $item->achieved_value === null ? '–' : $n($item->achieved_value).' '.$item->staffKpi?->unit }}</td><td>{{ \Illuminate\Support\Str::limit((string) $item->evidence, 200) }} {{ $item->evidence_name }}</td></tr>
+<tr><td>{{ $item->title }}@if($item->staffKpi)<div class="muted">{{ $item->staffKpi->title }}</div>@endif</td><td>{{ $item->estimated_hours === null ? '–' : $n($item->estimated_hours) }}</td><td>{{ $item->deliverable ?: '–' }}</td><td>{{ $item->achievement }}</td><td>{{ $item->achieved_value === null ? '–' : $n($item->achieved_value).' '.$item->staffKpi?->unit }}</td><td>{{ \Illuminate\Support\Str::limit((string) $item->evidence, 200) }} {{ collect([$item->evidence_name])->merge($item->evidence_path ? $item->furtherFiles()->pluck('name') : [])->filter()->implode(', ') }}</td></tr>
 @endforeach
 </tbody></table>
 @foreach(['priorities' => 'Priorities', 'challenges' => 'Challenges', 'solutions' => 'Solutions', 'support_needed' => 'Support needed', 'review_comment' => 'Supervisor comment'] as $field => $label)

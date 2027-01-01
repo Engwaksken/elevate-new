@@ -23,7 +23,7 @@
 @forelse($complaints as $c)
     <article class="cp-card">
         <div class="cp-top"><h3>{{ $c->subject }}</h3><span class="status-chip {{ $chip[$c->status] ?? $c->status }}">{{ $c->statusLabel() }}</span></div>
-        <p class="cp-meta">{{ $c->reference }} · From <strong>{{ $c->user?->name }}</strong> ({{ $c->user?->email }}) · To the {{ $c->recipientLabel() }} · {{ $c->category }} · {{ $c->created_at->format('d M Y H:i') }}@if($c->attachment_path) · <a href="{{ route('staff.complaints.attachment', $c) }}" target="_blank" rel="noopener"><i class="fas fa-paperclip"></i> Document</a>@endif</p>
+        <p class="cp-meta">{{ $c->reference }} · From <strong>{{ $c->user?->name }}</strong> ({{ $c->user?->email }}) · To the {{ $c->recipientLabel() }} · {{ $c->category }} · {{ $c->created_at->format('d M Y H:i') }}@if($c->attachment_path) · <a href="{{ route('staff.complaints.attachment', $c) }}" target="_blank" rel="noopener"><i class="fas fa-paperclip"></i> Document</a>@include('partials.more-files', ['record' => $c, 'url' => route('staff.complaints.attachment', $c)])@endif</p>
         <p class="cp-details">{{ $c->details }}</p>
         @if($c->response)<div class="cp-response"><strong>Response{{ $c->responder ? ' from '.$c->responder->name : '' }}{{ $c->responded_at ? ' · '.$c->responded_at->format('d M Y') : '' }}:</strong>
 {{ $c->response }}</div>@endif

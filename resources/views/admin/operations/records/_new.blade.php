@@ -46,7 +46,7 @@
     <div class="form-group"><label for="{{ $id }}-dm">Minutes of downtime</label><input id="{{ $id }}-dm" type="number" min="0" name="downtime_minutes" value="{{ $o('downtime_minutes') }}"><small class="form-hint">Outages only.</small></div>
     @endif
     <div class="form-group full"><label for="{{ $id }}-x">Details</label><textarea id="{{ $id }}-x" name="description" rows="4" maxlength="10000">{{ $o('description') }}</textarea></div>
-    <div class="form-group full"><label for="{{ $id }}-f">File</label><input id="{{ $id }}-f" type="file" name="evidence" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx"><small class="form-hint">Optional. Up to 10 MB.</small></div>
+    <div class="form-group full"><label for="{{ $id }}-f">Files</label><x-many-files name="evidence" :id="$id.'-f'" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx" /><small class="form-hint">Optional. You can choose several, up to 10 MB each.</small></div>
 </div></div>
 <div class="eh-modal-footer"><button type="button" class="btn btn-outline" data-modal-close>Cancel</button><button class="btn btn-primary">{{ $kind === 'admin' ? 'Submit' : 'Save' }}</button></div>
 </form></div></div>

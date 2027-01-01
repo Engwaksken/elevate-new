@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 /** A staff meeting and its minutes. Its action points are operations records of the kind "action". */
 class StaffMeeting extends Model
 {
+    use \App\Models\Concerns\HasMoreFiles;
     public const TYPES = ['All staff', 'Management', 'Department', 'Project', 'Committee', 'Board', 'Other'];
 
     public const ATTENDANCE = ['present' => 'Present', 'apology' => 'Apology', 'absent' => 'Absent'];

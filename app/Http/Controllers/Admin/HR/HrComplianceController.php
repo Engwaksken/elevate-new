@@ -141,26 +141,31 @@ class HrComplianceController extends Controller
         $data = $request->validate([
             'requirement_id' => ['nullable', Rule::exists('hr_document_requirements', 'id')],
             'title' => ['required_without:requirement_id', 'nullable', 'string', 'max:190'],
-            'file' => ['required', 'file', 'max:10240', 'mimes:pdf,doc,docx,jpg,jpeg,png'],
+            'file' => ['required', \App\Support\ManyFiles::rule(['max:10240', 'mimes:pdf,doc,docx,jpg,jpeg,png'])],
         ]);
-        $this->storeDocument($user, $request->file('file'), $data, 'approved', $request->user()->id);
+        $this->storeDocument($user, \App\Support\ManyFiles::from($request, 'file'), $data, 'approved', $request->user()->id);
 
         return back()->with('success', 'Document saved to '.$user->name.'\'s HR file.');
     }
 
     public function download(StaffDocument $document)
     {
+        if ($more = $document->furtherFile(request()->query('more'))) {
+            return $more->send();
+        }
         abort_unless(Storage::disk(StaffDocument::DISK)->exists($document->path), 404);
 
         return Storage::disk(StaffDocument::DISK)->download($document->path, $document->original_name);
     }
 
-    public static function storeDocument(User $user, \Illuminate\Http\UploadedFile $file, array $data, string $status = 'submitted', ?int $reviewerId = null): StaffDocument
+    public static function storeDocument(User $user, \Illuminate\Http\UploadedFile|array $files, array $data, string $status = 'submitted', ?int $reviewerId = null): StaffDocument
     {
         $requirement = ! empty($data['requirement_id']) ? HrDocumentRequirement::find($data['requirement_id']) : null;
+        $files = is_array($files) ? $files : [$files];
+        $file = $files[0];
         $ext = strtolower($file->getClientOriginalExtension() ?: 'pdf');
 
-        return StaffDocument::create([
+        $document = StaffDocument::create([
             'user_id' => $user->id,
             'requirement_id' => $requirement?->id,
             'title' => $requirement?->name ?? trim((string) $data['title']),
@@ -172,6 +177,9 @@ class HrComplianceController extends Controller
             'reviewed_by' => $status === 'approved' ? $reviewerId : null,
             'reviewed_at' => $status === 'approved' ? now() : null,
         ]);
+        $document->keepMoreFiles(array_slice($files, 1), 'hr/staff-documents/'.$user->id);
+
+        return $document;
     }
 
     private function validatedRequirement(Request $request): array

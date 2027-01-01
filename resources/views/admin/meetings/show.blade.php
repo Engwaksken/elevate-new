@@ -55,7 +55,7 @@
     @endforeach
     </tbody></table></div>
     <div class="form-group" style="margin-top:16px"><label for="mn-text">Minutes</label><textarea id="mn-text" name="minutes" rows="14" maxlength="100000" placeholder="What was discussed and decided. Add the actions below, so they can be followed up.">{{ $minutesErrors ? old('minutes') : $meeting->minutes }}</textarea></div>
-    <div class="form-group"><label for="mn-file">Minutes file</label><input id="mn-file" type="file" name="minutes_file" accept=".pdf,.doc,.docx"><small class="form-hint">Optional. PDF or Word, up to 10 MB.@if($meeting->minutes_path) Now: <a href="{{ route('admin.meetings.file', $meeting) }}">{{ $meeting->minutes_name }}</a>. A new file replaces it.@endif</small></div>
+    <div class="form-group"><label for="mn-file">Minutes files</label><x-many-files name="minutes_file" id="mn-file" accept=".pdf,.doc,.docx" /><small class="form-hint">Optional. You can choose several PDF or Word files, up to 10 MB each.@if($meeting->minutes_path) Now: <a href="{{ route('admin.meetings.file', $meeting) }}">{{ $meeting->minutes_name }}</a>@include('partials.more-files', ['record' => $meeting, 'url' => route('admin.meetings.file', $meeting)]). New files replace these.@endif</small></div>
     <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end">
         <button class="btn {{ $meeting->minutes_shared_at ? 'btn-primary' : 'btn-outline' }}">{{ $meeting->minutes_shared_at ? 'Save changes' : 'Save draft' }}</button>
         @unless($meeting->minutes_shared_at)<button class="btn btn-primary" name="share" value="1" onclick="return confirm('Share these minutes with everyone invited?')">Save and share</button>@endunless
@@ -66,7 +66,7 @@
     <div class="admin-panel-head"><div><h2>Minutes</h2></div></div>
     @if($canRead)
         @if(filled($meeting->minutes))<div style="white-space:pre-line">{{ $meeting->minutes }}</div>@endif
-        @if($meeting->minutes_path)<p><a href="{{ route('admin.meetings.file', $meeting) }}"><i class="fas fa-paperclip" aria-hidden="true"></i> {{ $meeting->minutes_name }}</a></p>@endif
+        @if($meeting->minutes_path)<p><a href="{{ route('admin.meetings.file', $meeting) }}"><i class="fas fa-paperclip" aria-hidden="true"></i> {{ $meeting->minutes_name }}</a>@include('partials.more-files', ['record' => $meeting, 'url' => route('admin.meetings.file', $meeting)])</p>@endif
     @else
         <div class="admin-empty">{{ $meeting->cancelled_at ? 'This meeting was cancelled.' : ($meeting->hasStarted() ? 'The minutes have not been shared yet.' : 'Minutes can be added once the meeting has started.') }}</div>
     @endif

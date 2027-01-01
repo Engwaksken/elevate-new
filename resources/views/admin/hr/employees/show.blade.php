@@ -69,7 +69,7 @@
         @endif
         @forelse($documents as $doc)
             <div style="display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--ad-border,#eee)">
-                <div><a href="{{ route('admin.hr.compliance.documents.download', $doc) }}">{{ $doc->title }}</a><small class="admin-cell-hint">{{ $doc->original_name }} · {{ $doc->created_at->format('d M Y') }}{{ $doc->review_note ? ' · '.$doc->review_note : '' }}</small></div>
+                <div><a href="{{ route('admin.hr.compliance.documents.download', $doc) }}">{{ $doc->title }}</a><small class="admin-cell-hint">{{ $doc->original_name }} · {{ $doc->created_at->format('d M Y') }}{{ $doc->review_note ? ' · '.$doc->review_note : '' }}</small>@include('partials.more-files', ['record' => $doc, 'url' => route('admin.hr.compliance.documents.download', $doc)])</div>
                 <span class="status-chip {{ ['approved' => 'active', 'rejected' => 'cancelled'][$doc->status] ?? 'draft' }}">{{ ucfirst($doc->status) }}</span>
             </div>
         @empty
@@ -79,7 +79,7 @@
             <form method="POST" action="{{ route('admin.hr.compliance.documents.upload', $user) }}" enctype="multipart/form-data" style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end">@csrf
                 <div><label for="ed-r" class="admin-cell-hint">Type</label><select id="ed-r" name="requirement_id"><option value="">Other</option>@foreach($requirements as $r)<option value="{{ $r->id }}">{{ $r->name }}</option>@endforeach</select></div>
                 <div><label for="ed-t" class="admin-cell-hint">Name (if Other)</label><input id="ed-t" name="title"></div>
-                <div><label for="ed-f" class="admin-cell-hint">File</label><input id="ed-f" type="file" name="file" required accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"></div>
+                <div><label for="ed-f" class="admin-cell-hint">Files</label><x-many-files name="file" id="ed-f" required accept=".pdf,.doc,.docx,.jpg,.jpeg,.png" /></div>
                 <button class="btn btn-outline btn-sm">Upload</button>
             </form>
         @endif

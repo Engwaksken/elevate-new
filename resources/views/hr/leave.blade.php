@@ -50,7 +50,7 @@
             </div>
             <div class="lv-dates"><i class="fas fa-calendar-days"></i> {{ $leave->start_date->format('D d M Y') }} @if(! $leave->start_date->isSameDay($leave->end_date)) – {{ $leave->end_date->format('D d M Y') }} @endif <span>· {{ rtrim(rtrim(number_format((float) $leave->days_requested, 1), '0'), '.') }} {{ \Illuminate\Support\Str::plural('day', (float) $leave->days_requested) }}</span></div>
             @if($leave->reason)<p class="lv-reason">{{ $leave->reason }}</p>@endif
-            @if($leave->attachment_path)<a class="lv-doc" href="{{ route('hr.leave.attachment', $leave) }}" target="_blank" rel="noopener"><i class="fas fa-paperclip"></i> Supporting document</a>@endif
+            @if($leave->attachment_path)<a class="lv-doc" href="{{ route('hr.leave.attachment', $leave) }}" target="_blank" rel="noopener"><i class="fas fa-paperclip"></i> Supporting document</a>@include('partials.more-files', ['record' => $leave, 'url' => route('hr.leave.attachment', $leave)])@endif
             @if($leave->decision_notes)<p class="lv-note"><i class="fas fa-comment-dots"></i> {{ $leave->decision_notes }}</p>@endif
             <ol class="lv-steps" aria-label="Approval progress">
                 @php $step = ['pending' => 1, 'submitted' => 1, 'supervisor_approved' => 2, 'hr_approved' => 3][$leave->status] ?? 0; @endphp
@@ -116,8 +116,8 @@
             <div class="form-group full"><label for="leave-reason">Reason</label><textarea id="leave-reason" name="reason" rows="3" maxlength="2000" placeholder="e.g. Family event out of town">{{ old('reason') }}</textarea><small class="form-hint">Your supervisor and HR read this.</small></div>
             <div class="form-group full" data-leave-doc style="display:none">
                 <label for="leave-doc">Supporting document *</label>
-                <input id="leave-doc" type="file" name="attachment" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx">
-                <small class="form-hint">This leave type needs a supporting document, such as a medical certificate or letter. PDF, Word or image, up to 10 MB.</small>
+                <x-many-files name="attachment" id="leave-doc" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" />
+                <small class="form-hint">This leave type needs a supporting document, such as a medical certificate or letter. You can choose several files: PDF, Word or image, up to 10 MB each.</small>
             </div>
         </div>
         <p class="lv-muted">Non-working days and public holidays aren’t counted as leave days.</p>
@@ -156,11 +156,11 @@
             <div class="form-group full" data-leave-doc @if(! $leave->attachment_path) style="display:none" @endif>
                 <label for="le-doc-{{ $leave->id }}">Supporting document <span data-doc-star>*</span></label>
                 @if($leave->attachment_path)
-                    <p class="lv-doc-current"><a href="{{ route('hr.leave.attachment', $leave) }}" target="_blank" rel="noopener"><i class="fas fa-paperclip"></i> View current document</a>
-                    <label class="lv-doc-remove" data-doc-remove><input type="checkbox" name="remove_attachment" value="1"> Remove it</label></p>
+                    <p class="lv-doc-current"><a href="{{ route('hr.leave.attachment', $leave) }}" target="_blank" rel="noopener"><i class="fas fa-paperclip"></i> View current document</a>@include('partials.more-files', ['record' => $leave, 'url' => route('hr.leave.attachment', $leave)])
+                    <label class="lv-doc-remove" data-doc-remove><input type="checkbox" name="remove_attachment" value="1"> Remove</label></p>
                 @endif
-                <input id="le-doc-{{ $leave->id }}" type="file" name="attachment" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx">
-                <small class="form-hint">{{ $leave->attachment_path ? 'Attach a file to replace the current one.' : 'PDF, Word or image, up to 10 MB.' }}</small>
+                <x-many-files name="attachment" :id="'le-doc-'.$leave->id" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" />
+                <small class="form-hint">{{ $leave->attachment_path ? 'New files replace all the current ones.' : 'You can choose several files: PDF, Word or image, up to 10 MB each.' }}</small>
             </div>
         </div>
         <p class="lv-muted">Non-working days and public holidays aren’t counted as leave days.</p>
