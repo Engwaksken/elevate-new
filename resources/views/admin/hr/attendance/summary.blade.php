@@ -36,13 +36,13 @@
 .as-plot>span{position:absolute;left:0;right:0;border-top:1px solid #e1e0d9}.as-plot>span b{position:absolute;right:100%;margin-right:6px;transform:translateY(-50%);font-size:.68rem;font-weight:400;color:#6b6a65}
 .as-plot>.as-goal{border-top:1.5px dashed #52514e;z-index:1;pointer-events:none}
 .as-cols{position:absolute;inset:0;display:flex}.as-col{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;outline:none}
-.as-col i{display:block;width:min(24px,60%);background:var(--as-complete);border-radius:4px 4px 0 0}.as-col:hover i,.as-col:focus-visible i{filter:brightness(1.12)}
+.as-col i{display:block;flex:0 0 auto;width:min(24px,60%);background:var(--as-complete);border-radius:4px 4px 0 0}.as-col:hover i,.as-col:focus-visible i{filter:brightness(1.12)}
 .as-col b{font-size:.72rem;color:#0b0b0b;font-weight:600;background:#fff;padding:0 2px;position:relative;z-index:2}
 .as-names{display:flex;margin:6px 0 0 34px;font-size:.7rem;color:#52514e;text-align:center}.as-names span{flex:1 1 0;min-width:0}
 .as-key{font-size:.72rem;color:#52514e;margin:10px 0 0;display:flex;align-items:center;gap:6px}.as-key i{width:20px;border-top:1.5px dashed #52514e}
 .as-track{position:relative;display:block;width:100%;min-width:130px;height:16px;border-left:1px solid #c3c2b7}.as-track i{display:block;height:100%;background:var(--as-complete);border-radius:0 4px 4px 0}
 .as-track em{position:absolute;top:-4px;bottom:-4px;border-left:1.5px dashed #52514e}
-.as-person{display:grid;grid-template-columns:minmax(130px,1fr) 42px;gap:10px;align-items:center;outline:none}.as-person strong{text-align:right}
+.as-person{display:grid;grid-template-columns:minmax(130px,1fr) 58px;gap:10px;align-items:center;outline:none}.as-person strong{text-align:right}
 #as-tip{position:fixed;z-index:60;pointer-events:none;background:#0b0b0b;color:#fff;font-size:.75rem;padding:6px 9px;border-radius:6px;max-width:260px}
 @media(max-width:900px){.as-grid{grid-template-columns:minmax(0,1fr)}}
 </style>
@@ -77,7 +77,7 @@
 <div class="admin-panel"><div class="admin-panel-head"><div><h2>Attendance by person</h2><p>The dashed line is the {{ $goal }}% target.</p></div><a class="btn btn-outline btn-sm" href="{{ route('admin.hr.attendance.weekly', ['month' => $month->format('Y-m')] + array_filter(['search' => $search])) }}">See each week</a></div>
 <div class="admin-table-wrap"><table class="admin-table"><thead><tr><th class="row-no">No.</th><th>Staff member</th><th>Attended</th><th>Under {{ $length }}</th><th>Missing a clock time</th><th>Absent</th><th>On leave</th><th>Extra hours</th><th style="width:26%">Attendance</th></tr></thead><tbody>
 @foreach($people as $n => $p)<tr><td>{{ $n + 1 }}</td><td><strong>{{ $p['name'] }}</strong>@if(! $p['employee_id'])<small class="admin-cell-hint">Name on the device, not matched yet</small>@endif</td><td>{{ $p['attended'] }} of {{ $p['counted'] }}</td><td>{{ $p['parts']['short'] }}</td><td>{{ $p['parts']['missing'] }}</td><td>{{ $p['parts']['absent'] }}</td><td>{{ $p['parts']['leave'] }}</td><td>{{ $clock($p['extra']) }}</td>
-<td><div class="as-person" tabindex="0" data-tip="{{ $p['name'] }}: {{ $p['attended'] }} of {{ $days($p['counted']) }}{{ $p['below'] ? ', below the target' : '' }}"><span class="as-track"><i style="width:{{ (int) $p['percent'] }}%"></i><em style="left:{{ min(100, $target) }}%"></em></span><strong>{{ $percent($p) }}</strong></div></td></tr>@endforeach
+<td><div class="as-person" tabindex="0" data-tip="{{ $p['name'] }}: {{ $p['attended'] }} of {{ $days($p['counted']) }}{{ $p['below'] ? ', below the target' : '' }}"><span class="as-track"><i style="width:{{ (int) $p['percent'] }}%"></i><em style="left:{{ min(100, $target) }}%"></em></span><strong>{{ $p['percent'] === null && $p['leave'] ? 'On leave' : $percent($p) }}</strong></div></td></tr>@endforeach
 </tbody></table></div>
 <p class="form-hint">A day counts as attended when the person clocked in or out. Days under {{ $length }} count here, but not in Reports. Lunch is taken off the hours. Extra hours are added up day by day and do not make up for a short day. Approved leave and public holidays are left out of the percentage, and staff on leave are listed even if they did not clock in. Final results, with corrections, are in <a href="{{ route('admin.hr.attendance.index') }}">Reports</a>.</p></div>
 </div>

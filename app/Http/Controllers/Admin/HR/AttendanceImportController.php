@@ -173,7 +173,7 @@ class AttendanceImportController extends Controller
             $clock = fn (int $m) => sprintf('%d:%02d', intdiv($m, 60), $m % 60);
 
             return $this->exportTable($format, 'Attendance summary '.$period, $summary['people']->map(fn ($p, $i) => $p + ['no' => $i + 1])->values(), ['No.' => 'no', 'Name' => 'name', 'Days attended' => 'attended', 'Days under daily hours' => 'short', 'Missing a clock time' => fn ($p) => $p['parts']['missing'], 'Days absent' => fn ($p) => $p['parts']['absent'], 'Days on leave' => fn ($p) => $p['parts']['leave'],
-                'Days counted' => 'counted', 'Attendance' => fn ($p) => $p['percent'] === null ? '' : $p['percent'].'%', 'Hours' => fn ($p) => $clock($p['minutes']), 'Extra hours' => fn ($p) => $clock($p['extra'])], ['Period' => $period] + array_filter(['Search' => $search]));
+                'Days counted' => 'counted', 'Attendance' => fn ($p) => $p['percent'] === null ? ($p['leave'] ? 'On leave' : '') : $p['percent'].'%', 'Hours' => fn ($p) => $clock($p['minutes']), 'Extra hours' => fn ($p) => $clock($p['extra'])], ['Period' => $period] + array_filter(['Search' => $search]));
         }
 
         return view('admin.hr.attendance.summary', ['weeks' => $data['weeks'], 'all' => $data['all'], 'total' => $data['total'], 'summary' => $summary, 'search' => $search, 'month' => $month, 'months' => $months, 'period' => $period, 'daily' => app(AttendanceSettings::class)->defaultSchedule()->minimum_minutes, 'target' => app(AttendanceSettings::class)->targetHundredths() / 100]);
@@ -191,7 +191,7 @@ class AttendanceImportController extends Controller
             };
 
             return $this->exportTable($format, 'Weekly attendance '.($import?->file_name ?? $from->format('F Y')), $lines, ['No.' => 'no', 'Name' => 'name', 'Week' => 'week', 'Mon' => $day(0), 'Tue' => $day(1), 'Wed' => $day(2), 'Thu' => $day(3), 'Fri' => $day(4),
-                'Days attended' => 'attended', 'Days counted' => 'counted', 'Days on leave' => 'leave', 'Attendance' => fn ($f) => $f['percent'] === null ? '' : $f['percent'].'%', 'Hours' => fn ($f) => sprintf('%d:%02d', intdiv($f['minutes'], 60), $f['minutes'] % 60), 'Days under daily hours' => 'short', 'Extra hours' => fn ($f) => sprintf('%d:%02d', intdiv($f['extra'], 60), $f['extra'] % 60)], array_filter(['Search' => $search]));
+                'Days attended' => 'attended', 'Days counted' => 'counted', 'Days on leave' => 'leave', 'Attendance' => fn ($f) => $f['percent'] === null ? ($f['leave'] ? 'On leave' : '') : $f['percent'].'%', 'Hours' => fn ($f) => sprintf('%d:%02d', intdiv($f['minutes'], 60), $f['minutes'] % 60), 'Days under daily hours' => 'short', 'Extra hours' => fn ($f) => sprintf('%d:%02d', intdiv($f['extra'], 60), $f['extra'] % 60)], array_filter(['Search' => $search]));
         }
 
         return view('admin.hr.attendance.weekly', $data + ['search' => $search, 'import' => $import, 'month' => $from, 'manages' => AttendanceAccess::manages($request->user()), 'daily' => app(AttendanceSettings::class)->defaultSchedule()->minimum_minutes, 'target' => number_format(app(AttendanceSettings::class)->targetHundredths() / 100, 2, '.', '')]);

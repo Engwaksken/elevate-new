@@ -335,9 +335,10 @@ class StaffAttendanceTest extends TestCase
         $file = $this->timecard('Ann Example (1001)', ['MON,06/15/2026,8:00 am,4:30 pm,,,', 'FRI,06/19/2026,8:00 am,4:30 pm,,,']);
         $this->actingAs($this->hr)->post(route('admin.hr.attendance.imports.store'), ['file' => UploadedFile::fake()->createWithContent('june.csv', $file)])->assertSessionHasNoErrors();
 
-        $people = $this->get(route('admin.hr.attendance.weekly', ['month' => '2026-06']))->assertOk()->assertSee('2 on leave')->assertSee('5 on leave')->viewData('people');
+        $people = $this->get(route('admin.hr.attendance.weekly', ['month' => '2026-06']))->assertOk()->assertSee('2 on leave')->assertSee('<strong>On leave</strong><small>5 days</small>', false)->viewData('people');
+        $this->assertStringContainsString('On leave', $this->get(route('admin.hr.attendance.weekly', ['month' => '2026-06', 'export' => 'csv']))->streamedContent());
         $this->assertSame([['Ann Example', 1, 3, 2, 33], ['Bea Away', 0, 0, 5, null]], $people->map(fn ($p) => [$p['name'], $p['total']['attended'], $p['total']['counted'], $p['total']['leave'], $p['total']['percent']])->all());
-        $summary = $this->get(route('admin.hr.attendance.summary', ['month' => '2026-06']))->assertOk()->viewData('summary');
+        $summary = $this->get(route('admin.hr.attendance.summary', ['month' => '2026-06']))->assertOk()->assertSee('<strong>On leave</strong>', false)->viewData('summary');
         $this->assertSame([7, ['Ann Example', 'Bea Away'], 1], [$summary['parts']['leave'], $summary['people']->pluck('name')->all(), $summary['below']]);
         // The page of one clock file keeps to the people in it.
         $this->assertSame(['Ann Example'], $this->get(route('admin.hr.attendance.imports.show', AttendanceImport::sole()))->assertOk()->viewData('people')->pluck('name')->all());
