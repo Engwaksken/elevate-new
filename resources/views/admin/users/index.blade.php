@@ -236,6 +236,7 @@
     @if($canBulkSelect)
         <th class="select-col"><input type="checkbox" data-select-all data-bulk-target="#usersBulkBar" aria-label="Select all users"></th>
     @endif
+    <th>No.</th>
     <th>User</th>
     <th>Phone</th>
     <th>Type</th>
@@ -254,6 +255,7 @@
     @if($canBulkSelect)
         <td><input type="checkbox" data-row-select value="{{ $user->id }}" aria-label="Select {{ $user->name }}"></td>
     @endif
+    <td>{{ $users->firstItem() + $loop->index }}</td>
     <td>
         <strong>{{ $user->name }}</strong>
         @if($user->participant_code)<span class="participant-code">{{ $user->participant_code }}</span>@endif
@@ -347,7 +349,7 @@
     </td>
 </tr>
 @empty
-<tr><td colspan="{{ $canBulkSelect ? 11 : 10 }}"><div class="admin-empty">No users found.</div></td></tr>
+<tr><td colspan="{{ $canBulkSelect ? 12 : 11 }}"><div class="admin-empty">No users found.</div></td></tr>
 @endforelse
 </tbody>
 </table>

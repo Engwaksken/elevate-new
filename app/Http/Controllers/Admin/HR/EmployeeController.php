@@ -38,7 +38,7 @@ class EmployeeController extends Controller
         $showAll=$request->get('people')==='all';
         $staffOnly=fn($q)=>$q->whereHas('user',fn($u)=>$u->where('user_type','staff'));
 
-        $query=Employee::with(['user.profile','supervisor'])->latest();
+        $query=Employee::with(['user.profile','supervisor'])->orderBy(User::select('name')->whereColumn('users.id','employees.user_id')->limit(1))->orderBy('id');
         // Disability details are for people who manage employee records.
         $canSeeDisability=EmployeeDirectoryAccess::canManage($request->user());
         if(! $showAll) $staffOnly($query);
@@ -67,7 +67,10 @@ class EmployeeController extends Controller
             $departments=Department::pluck('name','id');
             $positions=Position::pluck('title','id');
 
+            $no=0;
+
             return $this->exportTable($format,'Employees',$query,[
+                'No.'=>function() use(&$no){ return ++$no; },
                 'Employee'=>'user.name',
                 'Email'=>'user.email',
                 'Employee No.'=>'employee_number',

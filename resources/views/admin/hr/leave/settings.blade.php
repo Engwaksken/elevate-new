@@ -205,10 +205,11 @@
     </form>
 
     <div class="admin-table-wrap"><table class="admin-table">
-        <thead><tr><th>Employee</th><th>Leave type</th><th>Allowance</th><th>Accrued</th><th>Adjustments</th><th>Used</th><th>Remaining</th><th class="table-actions">Actions</th></tr></thead>
+        <thead><tr><th>No.</th><th>Employee</th><th>Leave type</th><th>Allowance</th><th>Accrued</th><th>Adjustments</th><th>Used</th><th>Remaining</th><th class="table-actions">Actions</th></tr></thead>
         <tbody>
         @forelse($balances as $balance)
             <tr>
+                <td>{{ $loop->iteration }}</td>
                 <td><strong>{{ $balance->employee?->user?->name ?? 'Employee #'.$balance->employee_id }}</strong><small class="admin-cell-hint">{{ $balance->employee?->employee_number }}</small></td>
                 <td>{{ $balance->leaveType?->name ?? '-' }}</td>
                 <td>{{ $fmt($balance->opening_balance) }}</td>
@@ -222,7 +223,7 @@
                 </div></td>
             </tr>
         @empty
-            <tr><td colspan="8" class="ls-muted">No balances for {{ $year }}{{ $search !== '' || request('type') ? ' match these filters' : '' }}. @if($search === '' && ! request('type'))Use "Set up {{ $year }} balances" to create them from each leave type's allowance.@endif</td></tr>
+            <tr><td colspan="9" class="ls-muted">No balances for {{ $year }}{{ $search !== '' || request('type') ? ' match these filters' : '' }}. @if($search === '' && ! request('type'))Use "Set up {{ $year }} balances" to create them from each leave type's allowance.@endif</td></tr>
         @endforelse
         </tbody>
     </table></div>

@@ -44,7 +44,7 @@ class UserController extends Controller
             'profile.branch:id,name', 'enrolments.course:id,title',
             'enrolments.course.compulsoryFor:id,title', 'enrolments.course.compulsoryCourses:id,title',
             'enrolments.cohort:id,name',
-        ])->latest();
+        ])->orderBy('name')->orderBy('id');
 
         // Program Officers only see people at the branches assigned to them.
         BranchScope::scopeUsers($query, $request->user());
@@ -94,7 +94,10 @@ class UserController extends Controller
         }
 
         if ($format = $this->exportFormat($request)) {
+            $no = 0;
+
             return $this->exportTable($format, $forcedType ? 'Participants' : 'Users', $query, [
+                'No.' => function () use (&$no) { return ++$no; },
                 'Name' => 'name',
                 'Email' => 'email',
                 'Phone' => 'phone',

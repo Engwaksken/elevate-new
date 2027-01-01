@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin\HR;
 use App\Http\Controllers\Admin\Concerns\BulkDeletesRecords;
 use App\Http\Controllers\Concerns\ExportsTables;
 use App\Http\Controllers\Controller;
+use App\Models\Employee;
 use App\Models\LeaveRequest;
 use App\Models\LeaveType;
 use App\Services\LeaveService;
@@ -36,7 +37,8 @@ class LeaveApprovalController extends Controller
         abort_unless(Access::canAccess($user), 403, 'Leave approvals are for supervisors, HR and administrators.');
 
         $visible = fn () => Access::scope(LeaveRequest::query(), $user);
-        $query = $visible()->with(['employee.user', 'employee.supervisor', 'leaveType'])->latest();
+        $query = $visible()->with(['employee.user', 'employee.supervisor', 'leaveType'])
+            ->orderBy(Employee::nameOf('leave_requests.employee_id'))->latest()->latest('id'); // by name, each person's newest first
 
         if ($search = trim((string) $request->get('search'))) {
             $query->whereHas('employee.user', fn ($u) => $u
@@ -54,7 +56,10 @@ class LeaveApprovalController extends Controller
         }
 
         if ($format = $this->exportFormat($request)) {
+            $no = 0;
+
             return $this->exportTable($format, 'Leave Requests', $query, [
+                'No.' => function () use (&$no) { return ++$no; },
                 'Employee' => 'employee.user.name',
                 'Employee No.' => 'employee.employee_number',
                 'Leave Type' => 'leaveType.name',

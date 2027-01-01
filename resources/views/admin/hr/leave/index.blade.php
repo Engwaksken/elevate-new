@@ -14,9 +14,10 @@
 @if($isHr)
 @include('partials.admin-bulk-bar', ['bulkRoute' => route('admin.hr.leave.bulk-destroy'), 'bulkTableId' => $bulkTableId])
 @endif
-<div class="admin-table-wrap"><table class="admin-table" id="{{ $bulkTableId }}"><thead><tr>@if($isHr)<th style="width:34px"><input type="checkbox" data-select-all data-bulk-target="#{{ $bulkTableId }}-bar" aria-label="Select all"></th>@endif<th>Employee</th><th>Leave Type</th><th>Dates</th><th>Days</th><th>Status</th><th class="table-actions">Actions</th></tr></thead><tbody>
+<div class="admin-table-wrap"><table class="admin-table" id="{{ $bulkTableId }}"><thead><tr>@if($isHr)<th style="width:34px"><input type="checkbox" data-select-all data-bulk-target="#{{ $bulkTableId }}-bar" aria-label="Select all"></th>@endif<th>No.</th><th>Employee</th><th>Leave Type</th><th>Dates</th><th>Days</th><th>Status</th><th class="table-actions">Actions</th></tr></thead><tbody>
 @forelse($requests as $leave)
 <tr>@if($isHr)<td><input type="checkbox" data-row-select value="{{ $leave->id }}" aria-label="Select {{ data_get($leave,'employee.user.name','leave request') }}"></td>@endif
+<td>{{ $requests->firstItem() + $loop->index }}</td>
 <td><strong>{{ data_get($leave,'employee.user.name','-') }}</strong><small class="admin-cell-hint">{{ data_get($leave,'employee.user.email','') }}@if($isHr && $leave->employee?->supervisor) · Supervisor: {{ $leave->employee->supervisor->name }}@endif</small></td>
 <td>{{ data_get($leave,'leaveType.name','-') }}@if($leave->attachment_path) <a href="{{ route('hr.leave.attachment', $leave) }}" target="_blank" rel="noopener" title="Supporting document" aria-label="Open supporting document" style="color:#800000"><i class="fas fa-paperclip"></i></a>@include('partials.more-files', ['record' => $leave, 'url' => route('hr.leave.attachment', $leave)])@endif @if($leave->reason)<small class="admin-cell-hint">{{ \Illuminate\Support\Str::limit($leave->reason, 70) }}</small>@endif</td>
 <td>{{ optional($leave->start_date)->format('d M Y') ?: '-' }} - {{ optional($leave->end_date)->format('d M Y') ?: '-' }}</td>
@@ -30,7 +31,7 @@
 @if(Access::canDecideCancellation($me, $leave))<button type="button" class="btn-icon" data-modal-open="cancel{{ $leave->id }}" title="Approve cancellation" aria-label="Approve cancellation"><i class="fas fa-check"></i></button><button type="button" class="btn-icon danger" data-modal-open="keep{{ $leave->id }}" title="Decline cancellation" aria-label="Decline cancellation"><i class="fas fa-xmark"></i></button>
 @elseif(Access::canCancel($me, $leave))<button type="button" class="btn-icon danger" data-modal-open="cancel{{ $leave->id }}" title="Cancel approved leave" aria-label="Cancel approved leave"><i class="fas fa-ban"></i></button>@endif
 </div></td></tr>
-@empty<tr><td colspan="{{ $isHr ? 7 : 6 }}"><div class="admin-empty">No leave requests found.</div></td></tr>@endforelse
+@empty<tr><td colspan="{{ $isHr ? 8 : 7 }}"><div class="admin-empty">No leave requests found.</div></td></tr>@endforelse
 </tbody></table></div><div class="admin-pagination">{{ $requests->links() }}</div></div>
 
 @foreach($requests as $leave)
