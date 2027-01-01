@@ -834,6 +834,23 @@ class UserController extends Controller
             ->with('success','User updated.');
     }
 
+    /** For someone who lost their phone and recovery codes: back to password only, and signed out everywhere. */
+    public function resetTwoFactor(User $user, AuditService $audit)
+    {
+        $this->authoriseManage($user);
+        abort_if((int) $user->id === (int) auth()->id(), 403, 'Turn off your own two-step sign-in from your profile.');
+        abort_if($user->isSuperAdmin() && ! auth()->user()->isSuperAdmin(), 403, 'Only a Super Administrator can do this for another Super Administrator.');
+
+        if ($user->hasTwoFactor()) {
+            $method = $user->two_factor_method;
+            app(\App\Services\TwoFactor::class)->disable($user, true);
+            app(\App\Services\AccountSessions::class)->endOthers($user);
+            $audit->log('users', 'two_factor_reset', $user, ['method' => $method]);
+        }
+
+        return back()->with('success', "Two-step sign-in was turned off for {$user->name}. They can sign in with their password and turn it on again.");
+    }
+
     /**
      * Accounts the signed-in user may change. Program Officers manage the
      * participant accounts at their branches only (never staff accounts).

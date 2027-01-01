@@ -198,6 +198,7 @@ class ApiService {
   Future<Map<String, dynamic>> login({
     required String email,
     required String password,
+    String? code,
   }) =>
       _guard(() async {
         // One sign-in for participants, staff, mentors and employers.
@@ -206,6 +207,8 @@ class ApiService {
           data: {
             'email': email.trim().toLowerCase(),
             'password': password,
+            // Second step: from the authenticator app, an email or a recovery code.
+            if (code != null && code.trim().isNotEmpty) 'code': code.trim(),
             'device_name': 'ElevateHer360 ${Platform.operatingSystem}',
           },
         );

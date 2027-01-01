@@ -15,6 +15,15 @@ class SignInRecorder
 {
     public function record(User $user, Request $request, string $channel = 'web', array $extra = []): void
     {
+        // Not signed in yet: the code page records it once the second step is done.
+        if ($channel === 'web' && $request->hasSession() && app(TwoFactor::class)->pending($request, $user)) {
+            if ($extra) {
+                $user->forceFill($extra)->save();
+            }
+
+            return;
+        }
+
         $user->forceFill(['last_login_at' => now()] + $extra)->save();
 
         // The history row must never stop someone signing in.

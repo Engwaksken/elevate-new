@@ -23,7 +23,7 @@ class User extends Authenticatable implements MustVerifyEmail
         'notification_preferences','must_change_password',
     ];
 
-    protected $hidden = ['password','remember_token'];
+    protected $hidden = ['password','remember_token','two_factor_secret','two_factor_recovery_codes','two_factor_last_step'];
 
     protected function casts(): array
     {
@@ -33,6 +33,9 @@ class User extends Authenticatable implements MustVerifyEmail
             'password' => 'hashed',
             'notification_preferences' => 'array',
             'must_change_password' => 'boolean',
+            'two_factor_secret' => 'encrypted',
+            'two_factor_recovery_codes' => 'encrypted:array',
+            'two_factor_confirmed_at' => 'datetime',
         ];
     }
 
@@ -54,6 +57,9 @@ class User extends Authenticatable implements MustVerifyEmail
             }
         });
     }
+
+    /** Signing in also needs a code (authenticator app or email). */
+    public function hasTwoFactor(): bool { return $this->two_factor_method !== null; }
 
     public function profile(): HasOne { return $this->hasOne(Profile::class); }
     public function participantIdAliases(): HasMany { return $this->hasMany(ParticipantIdAlias::class); }

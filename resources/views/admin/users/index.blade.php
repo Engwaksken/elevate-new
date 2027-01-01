@@ -326,6 +326,13 @@
                 <i class="fas fa-pen"></i> Edit
             </button>
         @endif
+        @if($canEditUsers && $user->hasTwoFactor() && $user->id !== auth()->id() && (! $user->isSuperAdmin() || auth()->user()->isSuperAdmin()))
+            <form method="POST" action="{{ route('admin.users.two-step.reset', $user) }}" style="display:inline"
+                  onsubmit="return confirm('Turn off two-step sign-in for this person? Do this only if you are sure they asked for it, for example after losing their phone.')">
+                @csrf @method('DELETE')
+                <button class="btn btn-outline btn-sm"><i class="fas fa-shield-halved"></i> Turn off two-step</button>
+            </form>
+        @endif
         @if($canDeleteUsers && $user->id !== auth()->id() && ! $user->isSuperAdmin())
             <form method="POST" action="{{ route('admin.users.bulk-destroy') }}" style="display:inline"
                   onsubmit="return confirm('Delete {{ addslashes($user->name) }}? Their enrolments, progress and submissions are removed too. This cannot be undone.')">

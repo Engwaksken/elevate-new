@@ -32,6 +32,8 @@ class MobileHandoffController extends Controller
 
         Auth::guard('web')->login($user);
         $request->session()->regenerate();
+        // The app was given its token only after the second step.
+        app(\App\Services\TwoFactor::class)->markPassed($request, $user);
         app(\App\Services\SignInRecorder::class)->record($user, $request, 'app-web');
 
         return redirect(HomeController::safePath($request->query('to')) ?? '/');

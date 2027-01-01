@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1\Participant;
 
 use App\Http\Controllers\Controller;
+use App\Support\AppTwoFactor;
 use Illuminate\Http\Request;
 use App\Models\User;
 use Illuminate\Support\Facades\Hash;
@@ -16,6 +17,7 @@ class AuthController extends Controller
             'email' => ['required','email'],
             'password' => ['required','string'],
             'device_name' => ['nullable','string','max:120'],
+            'code' => ['nullable', 'string', 'max:40'],
         ]);
 
         app(\App\Services\SignInGuard::class)->ensureAllowed($request);
@@ -37,6 +39,10 @@ class AuthController extends Controller
             throw ValidationException::withMessages([
                 'email' => ['This account is not authorised for the participant mobile app.'],
             ]);
+        }
+
+        if ($stop = AppTwoFactor::check($user, $credentials['code'] ?? null)) {
+            return $stop;
         }
 
         app(\App\Services\SignInRecorder::class)->record($user, $request, 'app');

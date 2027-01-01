@@ -118,6 +118,6 @@ class AccountDeletionService
             // users.status is an enum (active/inactive/suspended/pending); inactive blocks sign-in.
             'status' => 'inactive',
             'remember_token' => null,
-        ])->save();
+        ] + TwoFactor::cleared())->save();
     }
 }

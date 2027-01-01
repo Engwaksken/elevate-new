@@ -218,6 +218,22 @@ Route::middleware('guest')->group(function () {
 Route::get('/file-pickers/onedrive-callback', fn () => response('<!DOCTYPE html><html><head><meta charset="utf-8"><title>OneDrive</title></head><body></body></html>'))
     ->name('file-pickers.onedrive-callback');
 
+// Two-step sign-in: the code page after the password, and each person's own on/off page.
+Route::middleware('auth')->name('two-factor.')->group(function () {
+    Route::get('/two-step', [\App\Http\Controllers\Auth\TwoFactorChallengeController::class, 'show'])->name('challenge');
+    Route::post('/two-step', [\App\Http\Controllers\Auth\TwoFactorChallengeController::class, 'verify'])->middleware('throttle:20,1,two-step')->name('verify');
+    Route::post('/two-step/email', [\App\Http\Controllers\Auth\TwoFactorChallengeController::class, 'resend'])->middleware('throttle:10,1,two-step-email')->name('resend');
+
+    Route::middleware('verified')->prefix('account/two-step')->group(function () {
+        Route::get('/', [\App\Http\Controllers\Auth\TwoFactorSettingsController::class, 'show'])->name('settings');
+        Route::post('/start', [\App\Http\Controllers\Auth\TwoFactorSettingsController::class, 'start'])->middleware('throttle:10,1,two-step-setup')->name('start');
+        Route::post('/confirm', [\App\Http\Controllers\Auth\TwoFactorSettingsController::class, 'confirm'])->middleware('throttle:20,1,two-step-confirm')->name('confirm');
+        Route::post('/cancel', [\App\Http\Controllers\Auth\TwoFactorSettingsController::class, 'cancel'])->name('cancel');
+        Route::post('/recovery-codes', [\App\Http\Controllers\Auth\TwoFactorSettingsController::class, 'recoveryCodes'])->middleware('throttle:10,1,two-step-codes')->name('recovery-codes');
+        Route::delete('/', [\App\Http\Controllers\Auth\TwoFactorSettingsController::class, 'destroy'])->middleware('throttle:10,1,two-step-off')->name('destroy');
+    });
+});
+
 // Users given a temporary password by an administrator must choose their own first.
 Route::middleware('auth')->group(function () {
     Route::get('/password/change', [\App\Http\Controllers\Auth\ForcedPasswordChangeController::class, 'show'])->name('password.change');
@@ -479,6 +495,9 @@ Route::prefix('admin')
 
         Route::post('/users/import',[UserController::class,'import'])
             ->middleware('permission:users.edit')->name('users.import');
+
+        Route::delete('/users/{user}/two-step',[UserController::class,'resetTwoFactor'])
+            ->middleware('permission:users.edit')->name('users.two-step.reset');
 
         Route::resource('users',UserController::class)->except(['show','destroy'])
             ->middleware('permission:users.edit');

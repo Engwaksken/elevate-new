@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Support\AppAudience;
+use App\Support\AppTwoFactor;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
@@ -22,6 +23,7 @@ class AuthController extends Controller
             'email' => ['required', 'email'],
             'password' => ['required', 'string'],
             'device_name' => ['nullable', 'string', 'max:120'],
+            'code' => ['nullable', 'string', 'max:40'],
         ]);
 
         app(\App\Services\SignInGuard::class)->ensureAllowed($request);
@@ -46,6 +48,10 @@ class AuthController extends Controller
             throw ValidationException::withMessages(['email' => [$user->status === 'pending'
                 ? 'Your account is still awaiting approval.'
                 : 'Your account is not active. Please contact an administrator.']]);
+        }
+
+        if ($stop = AppTwoFactor::check($user, $credentials['code'] ?? null)) {
+            return $stop;
         }
 
         app(\App\Services\SignInRecorder::class)->record($user, $request, 'app');

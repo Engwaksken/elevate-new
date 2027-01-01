@@ -149,6 +149,7 @@ $profileFormTabs = [
 
 <x-form-tab name="security">
 <div class="eh-tab-section">
+@include('partials.two-step-link')
 <p class="eh-section-note">Leave the password fields blank if you do not want to change your password.</p>
 <div class="eh-form-grid">
     <div class="full"><label>Current Password</label><div class="password-wrap"><input id="profile_current_password" type="password" name="current_password" autocomplete="current-password"><button type="button" class="password-toggle" data-password-toggle="profile_current_password" aria-label="Show or hide password"><i class="fas fa-eye"></i></button></div></div>

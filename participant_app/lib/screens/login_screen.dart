@@ -27,6 +27,11 @@ class _LoginScreenState extends State<LoginScreen> {
   final _email = TextEditingController();
   final _password = TextEditingController();
   final _passwordFocus = FocusNode();
+  final _code = TextEditingController();
+
+  /// Set once the password is right and the account uses two-step sign-in:
+  /// the server's `TWO_FACTOR_APP` or `TWO_FACTOR_EMAIL`.
+  String? _twoStep;
 
   bool _loading = false;
   bool _obscure = true;
@@ -45,12 +50,24 @@ class _LoginScreenState extends State<LoginScreen> {
     _email.dispose();
     _password.dispose();
     _passwordFocus.dispose();
+    _code.dispose();
     super.dispose();
   }
 
-  Future<void> _login() async {
+  /// Back to email and password, e.g. to use another account.
+  void _leaveTwoStep() => setState(() {
+        _twoStep = null;
+        _code.clear();
+        _error = null;
+      });
+
+  Future<void> _login({bool newCode = false}) async {
     FocusScope.of(context).unfocus();
-    if (!_formKey.currentState!.validate()) return;
+    if (newCode) {
+      _code.clear();
+    } else if (!_formKey.currentState!.validate()) {
+      return;
+    }
 
     setState(() {
       _loading = true;
@@ -61,6 +78,7 @@ class _LoginScreenState extends State<LoginScreen> {
       final data = await ApiService.instance.login(
         email: _email.text,
         password: _password.text,
+        code: _twoStep == null ? null : _code.text,
       );
 
       final user = data['user'];
@@ -83,6 +101,13 @@ class _LoginScreenState extends State<LoginScreen> {
       final mapped = AppException.from(error);
       if (mounted) {
         setState(() {
+          if (mapped.code == 'TWO_FACTOR_APP' || mapped.code == 'TWO_FACTOR_EMAIL') {
+            final first = _twoStep == null;
+            _twoStep = mapped.code;
+            // The code box explains itself; only a problem is worth a red message.
+            if (first && !mapped.message.startsWith('We could not')) return;
+            if (newCode && !mapped.message.startsWith('We could not')) return;
+          }
           _error = mapped.kind == AppErrorKind.notFound
               ? "We couldn't reach the sign-in service. Please try again later."
               : mapped.message;
@@ -237,7 +262,7 @@ class _LoginScreenState extends State<LoginScreen> {
             const SizedBox(height: AppSpacing.xl),
             TextFormField(
               controller: _email,
-              enabled: !_loading,
+              enabled: !_loading && _twoStep == null,
               keyboardType: TextInputType.emailAddress,
               textInputAction: TextInputAction.next,
               autocorrect: false,
@@ -264,7 +289,7 @@ class _LoginScreenState extends State<LoginScreen> {
             TextFormField(
               controller: _password,
               focusNode: _passwordFocus,
-              enabled: !_loading,
+              enabled: !_loading && _twoStep == null,
               obscureText: _obscure,
               keyboardType: TextInputType.visiblePassword,
               textInputAction: TextInputAction.done,
@@ -288,6 +313,47 @@ class _LoginScreenState extends State<LoginScreen> {
               validator: (value) =>
                   (value ?? '').isEmpty ? 'Enter your password' : null,
             ),
+            if (_twoStep != null) ...[
+              const SizedBox(height: AppSpacing.lg),
+              Text(
+                _twoStep == 'TWO_FACTOR_EMAIL'
+                    ? 'We emailed you a 6-digit code. Enter it to finish signing in.'
+                    : 'Enter the 6-digit code from your authenticator app.',
+                style: theme.textTheme.bodyMedium,
+              ),
+              const SizedBox(height: AppSpacing.md),
+              TextFormField(
+                key: const Key('two-step-code'),
+                controller: _code,
+                enabled: !_loading,
+                autofocus: true,
+                autocorrect: false,
+                enableSuggestions: false,
+                autofillHints: const [AutofillHints.oneTimeCode],
+                decoration: const InputDecoration(
+                  labelText: 'Code',
+                  helperText: 'You can also use a recovery code.',
+                  prefixIcon: Icon(Icons.shield_outlined),
+                ),
+                onFieldSubmitted: (_) => _loading ? null : _login(),
+                validator: (value) =>
+                    (value ?? '').trim().isEmpty ? 'Enter your code' : null,
+              ),
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                children: [
+                  TextButton(
+                    onPressed: _loading ? null : _leaveTwoStep,
+                    child: const Text('Use another account'),
+                  ),
+                  if (_twoStep == 'TWO_FACTOR_EMAIL')
+                    TextButton(
+                      onPressed: _loading ? null : () => _login(newCode: true),
+                      child: const Text('Email me a new code'),
+                    ),
+                ],
+              ),
+            ] else
             Align(
               alignment: Alignment.centerRight,
               child: TextButton(
