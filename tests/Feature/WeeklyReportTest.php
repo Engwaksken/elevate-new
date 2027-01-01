@@ -87,7 +87,7 @@ class WeeklyReportTest extends TestCase
 
     public function test_an_accepted_report_counts_once_from_kpi_to_organization(): void
     {
-        $this->actingAs($this->staff)->get(route('staff.weekly.index'))->assertOk()->assertSee('Meet employers')->assertSee('Submit report');
+        $this->actingAs($this->staff)->get(route('staff.weekly.index', ['week' => self::WEEK]))->assertOk()->assertSee('Meet employers')->assertSee('Submit report');
         $this->send($this->staff, ['achievement' => ''] + self::DONE)->assertSessionHasErrors('report');
         $this->send($this->staff, ['evidence' => ''] + self::DONE)->assertSessionHasErrors('report');
         $this->send($this->staff, self::DONE)->assertSessionHasNoErrors();
@@ -169,6 +169,45 @@ class WeeklyReportTest extends TestCase
         $this->assertEquals([10, null], [(float) $kpi->fresh()->achieved_value, $this->child->fresh()->achieved_value]);
     }
 
+    public function test_reports_open_in_a_dialog_over_their_list(): void
+    {
+        $ajax = ['X-Requested-With' => 'XMLHttpRequest'];
+        $open = 'id="recordModal"';
+        $this->actingAs($this->staff)->get(route('staff.weekly.index'))->assertOk()->assertSee('01 Feb to 07 Feb 2027')->assertSee('This week')->assertDontSee($open, false)->assertDontSee('Meet employers');
+        $week = route('staff.weekly.index', ['week' => self::WEEK]);
+        $this->get($week)->assertOk()->assertSee('My weeks')->assertSee($open, false)->assertSee('Add activity');
+        $this->get($week.'&modal=1', $ajax)->assertOk()->assertSee($open, false)->assertDontSee('My weeks')->assertDontSee('<html', false);
+        $this->get(route('staff.weekly.index', ['week' => 'nonsense']))->assertOk();
+
+        // Saving keeps the report open; sending it goes back to the list.
+        $this->send($this->staff, self::DONE, false)->assertRedirect($week);
+        $this->send($this->staff, self::DONE)->assertRedirect(route('staff.weekly.index'));
+        $report = WeeklyReport::sole();
+        $this->get($week)->assertSee('Take back to change')->assertDontSee('Submit report');
+        // The address in the notification opens the same dialog over the person's own list.
+        $this->get(route('staff.weekly.show', $report))->assertOk()->assertSee('My weeks')->assertSee('Take back to change')->assertDontSee('Accept report');
+
+        $this->actingAs($this->lead)->get(route('staff.weekly.show', $report))->assertOk()->assertSee('Weekly reports to review')->assertSee($open, false)->assertSee('Accept report')->assertSee('Few employers');
+        $this->get(route('staff.weekly.show', $report).'?modal=1', $ajax)->assertOk()->assertSee('Accept report')->assertDontSee('Weekly reports to review');
+        $this->post(route('staff.weekly.review', $report), ['decision' => 'return', 'review_comment' => 'Add names'])->assertRedirect(route('staff.weekly.team', ['week' => self::WEEK]));
+        $this->actingAs($this->staff)->get(route('staff.weekly.show', $report))->assertOk()->assertSee('Add names')->assertSee('Submit report');
+    }
+
+    public function test_my_weeks_show_what_is_missing_and_the_cards_count_it(): void
+    {
+        $this->send($this->staff, self::DONE);
+        $this->actingAs($this->lead)->post(route('staff.weekly.review', WeeklyReport::sole()), ['decision' => 'accept']);
+        // Two weeks pass without a report; one of them was leave.
+        $this->travelTo('2027-02-24 09:00:00');
+        \App\Models\LeaveRequest::create(['employee_id' => $this->employee->id, 'leave_type_id' => \App\Models\LeaveType::firstOrCreate(['name' => 'Annual Leave'], ['code' => 'ANNUAL', 'is_active' => true])->id, 'start_date' => '2027-02-15', 'end_date' => '2027-02-19', 'days_requested' => 5, 'reason' => 'Rest', 'status' => \App\Models\LeaveRequest::STATUS_HR_APPROVED]);
+        $weeks = app(\App\Services\WeeklyReportService::class)->weeksOf($this->staff);
+        $this->assertSame(['2027-03-01' => 'draft', '2027-02-22' => 'draft', '2027-02-15' => 'leave', '2027-02-08' => 'overdue', '2027-02-01' => 'accepted'], $weeks->mapWithKeys(fn ($w) => [$w['monday']->toDateString() => $w['state']])->all());
+        $this->actingAs($this->staff)->get(route('staff.weekly.index'))->assertOk()->assertSee('1 overdue')->assertSee('1 of 1 report')->assertSee('100%')->assertSee('Due Friday 26 Feb');
+        // Somebody who has never written one: last week, this week and next week.
+        $this->employ($new = $this->person('Nina New'), $this->lead);
+        $this->assertSame(['draft', 'draft', 'overdue'], app(\App\Services\WeeklyReportService::class)->weeksOf($new)->pluck('state')->all());
+    }
+
     public function test_units_and_shared_results_are_not_added_up_wrongly(): void
     {
         $this->kpi->update(['unit' => 'reports']);
@@ -228,7 +267,7 @@ class WeeklyReportTest extends TestCase
         $this->actingAs($this->lead)->post(route('staff.weekly.review', WeeklyReport::sole()), ['decision' => 'accept']);
         $this->actingAs($this->staff)->get(route('staff.kpis.index'))->assertOk()->assertSee('Q1 2027')->assertSee('Accepted so far: 10 of 40')
             ->assertSee('<input id="kpi-new-title" name="title" value=""', false);
-        $this->get(route('staff.weekly.index'))->assertOk()->assertSee('10 of 10')->assertSee('10 of 20');
+        $this->get(route('staff.weekly.index', ['week' => self::WEEK]))->assertOk()->assertSee('10 of 10')->assertSee('10 of 20');
     }
 
     public function test_the_latest_figure_counts_for_level_targets(): void

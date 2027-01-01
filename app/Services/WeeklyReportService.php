@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Models\WeeklyReport;
 use App\Models\WeeklyReportItem;
 use App\Services\Planning\KpiProgressService;
+use App\Services\Planning\PlanningWorkItems;
 use App\Support\ExecutiveKpis;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -298,16 +299,47 @@ final class WeeklyReportService
 
         return $employees->sortBy('user.name')->map(function ($employee) use ($reports, $away, $monday) {
             $report = $reports->get($employee->user_id);
-            $waiting = ! $report || $report->isEditable();
 
-            return ['employee' => $employee, 'report' => $report, 'late' => (bool) $report?->isLate(),
-                'state' => match (true) {
-                    ! $waiting || $report?->status === 'returned' => $report->status,
-                    $away->contains($employee->id) => 'leave',
-                    now()->gt(WeeklyReport::friday($monday)) => 'overdue',
-                    default => 'draft',
-                }];
+            return ['employee' => $employee, 'report' => $report, 'late' => (bool) $report?->isLate(), 'state' => self::state($report, $away->contains($employee->id), $monday)];
         })->values();
+    }
+
+    private static function state(?WeeklyReport $report, bool $away, Carbon $monday): string
+    {
+        return match (true) {
+            $report && $report->status !== 'draft' => $report->status,
+            $away => 'leave',
+            now()->gt(WeeklyReport::friday($monday)) => 'overdue',
+            default => 'draft',
+        };
+    }
+
+    /**
+     * The person's own weeks, newest first: from their first report (or last week, once reports are in
+     * use) to next week, so a week without a report shows too.
+     *
+     * @return Collection<int, array{monday: Carbon, report: ?WeeklyReport, late: bool, state: string}>
+     */
+    public function weeksOf(User $person): Collection
+    {
+        $reports = WeeklyReport::where('user_id', $person->id)->withCount(['items' => fn ($q) => $q->where('left_out', false)])->get()->keyBy(fn ($r) => $r->week_start->toDateString());
+        $thisWeek = self::monday(null);
+        $known = $reports->map(fn ($r) => $r->week_start)->push($thisWeek);
+        $lastWeek = PlanningWorkItems::lastWeek();
+        if (PlanningWorkItems::inUse($lastWeek) && $this->reviewersOf($person)->isNotEmpty()) {
+            $known->push($lastWeek);
+        }
+        $first = $known->min();
+        $leave = LeaveRequest::where('status', LeaveRequest::STATUS_HR_APPROVED)->whereHas('employee', fn ($q) => $q->where('user_id', $person->id))->whereDate('end_date', '>=', $first->toDateString())->get(['start_date', 'end_date']);
+        $weeks = collect();
+        for ($monday = $known->push($thisWeek->copy()->addWeek())->max()->copy(); $monday->gte($first); $monday = $monday->copy()->subWeek()) {
+            [$from, $to] = [$monday->toDateString(), $monday->copy()->addDays(4)->toDateString()];
+            $report = $reports->get($from);
+            $away = $leave->contains(fn ($l) => $l->start_date->toDateString() <= $from && $l->end_date->toDateString() >= $to);
+            $weeks->push(['monday' => $monday, 'report' => $report, 'late' => (bool) $report?->isLate(), 'state' => self::state($report, $away, $monday)]);
+        }
+
+        return $weeks;
     }
 
     private function tell(User $person, string $title, string $message, WeeklyReport $report): void
