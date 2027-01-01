@@ -1,5 +1,5 @@
 {{-- One panel of <x-form-tabs>. See components/form-tabs.blade.php. --}}
-@aware(['id', 'tabs' => []])
+@aware(['id', 'tabs' => [], 'active' => null])
 @props(['name'])
 @php
     $formTabActive = array_key_first($tabs);
@@ -11,7 +11,7 @@
             }
         }
     }
-    $formTabIsActive = $name === $formTabActive;
+    $formTabIsActive = $name === (isset($tabs[$active]) ? $active : $formTabActive);
 @endphp
 <section
     {{ $attributes->merge(['class' => 'eh-tab-pane form-tabs__panel'.($formTabIsActive ? ' active' : '')]) }}

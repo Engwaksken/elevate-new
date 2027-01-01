@@ -75,7 +75,7 @@ class ProjectController extends Controller
         ]);
     }
 
-    public function create(){ return redirect()->route('admin.projects.index')->with('open_modal','project-create'); }
+    public function create(){ return redirect()->route('admin.projects.index')->with('open_modal','projectCreate'); }
 
     public function store(Request $request, AuditService $audit)
     {
@@ -90,7 +90,7 @@ class ProjectController extends Controller
         return redirect()->route('admin.projects.index')->with('success','Project created. Code: '.$project->code);
     }
 
-    public function edit(Project $project){ return redirect()->route('admin.projects.index')->with('open_modal','project-'.$project->id); }
+    public function edit(Project $project){ return redirect()->route('admin.projects.index')->with('open_modal','project'.$project->id); }
 
     public function update(Request $request, Project $project, AuditService $audit)
     {

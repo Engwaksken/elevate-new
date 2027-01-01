@@ -42,15 +42,23 @@ class RefundController extends Controller
         }
         if ($format = $this->exportFormat($request)) {
             // Payment details stay on the page.
-            return $this->exportTable($format, 'Staff refunds', $query->with('budgetLine', 'financeReviewer:id,name', 'financeApprover:id,name', 'authorizer:id,name'), [
-                'Reference' => 'reference', 'Staff' => 'staff_name', 'Staff number' => 'staff_number', 'Department' => 'department', 'Purpose' => 'purpose', 'Budget line' => fn ($r) => $r->budgetLine?->label() ?? $r->cost_centre,
+            return $this->exportTable($format, 'Staff refunds', $query->with('budgetLine', 'programme:id,name', 'project:id,name', 'financeReviewer:id,name', 'financeApprover:id,name', 'authorizer:id,name'), [
+                'Reference' => 'reference', 'Staff' => 'staff_name', 'Staff number' => 'staff_number', 'Department' => 'department', 'Purpose' => 'purpose', 'Programme' => 'programme.name', 'Project' => 'project.name', 'Budget line' => fn ($r) => $r->budgetLine?->label() ?? $r->cost_centre,
                 'Currency' => 'currency', 'Spent' => 'total_spent', 'Claimed' => 'amount_requested', 'Authorized' => 'authorized_amount', 'Paid' => 'paid_amount', 'Status' => fn ($r) => $r->statusLabel(),
                 'Submitted' => fn ($r) => $r->submitted_at?->format('d M Y'), 'Reviewed by' => 'financeReviewer.name', 'Approved by' => 'financeApprover.name', 'Authorized by' => 'authorizer.name', 'Authorized on' => fn ($r) => $r->authorized_at?->format('d M Y'),
             ]);
         }
 
+        return $this->listing($query);
+    }
+
+    /** The list, with one claim open over it when $dialog names a view. */
+    private function listing($query, ?string $dialog = null, array $data = [])
+    {
         return view('admin.finance.refunds.index', [
-            'refunds' => $query->paginate(20)->withQueryString(),
+            'dialog' => $dialog,
+            'dialogData' => $data,
+            'refunds' => $query->paginate(20)->withPath(route('admin.finance.refunds.index'))->withQueryString(),
             'stats' => $this->visible()->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status'),
         ]);
     }
@@ -64,14 +72,19 @@ class RefundController extends Controller
             return redirect()->route('staff.refunds.show', $refund);
         }
 
-        return view('admin.finance.refunds.show', [
-            'record' => $refund->load('items.receipts', 'receipts.items', 'receipts.checks.user:id,name', 'receipts.verifier:id,name', 'activity', 'project', 'budgetLine', 'vouchers.payer:id,name'),
+        $data = [
+            'record' => $refund->load('items.receipts', 'receipts.items', 'receipts.checks.user:id,name', 'receipts.verifier:id,name', 'activity', 'programme', 'project', 'budgetLine', 'vouchers.payer:id,name'),
             'summary' => $reconciliation->summary($refund),
             'duplicates' => $refund->receipts->mapWithKeys(fn ($r) => [$r->id => $r->status === 'duplicate_suspected' ? $reconciliation->duplicateOf($r) : null]),
             'canCheck' => $refund->authorizationStage() === 'review' && $authorization->refusal($refund, $user) === null,
             'canPay' => $refund->status === 'authorized' && FinanceRoles::pays($user) && (int) $refund->user_id !== (int) $user->id,
             'accounts' => ReconciliationController::accounts(),
-        ]);
+        ];
+
+        // The dialog alone when the list page asks for it, otherwise the list with the dialog open.
+        return $request->ajax() && $request->boolean('modal')
+            ? view('admin.finance.refunds.show', $data)
+            : $this->listing($this->visible()->withCount('receipts')->latest('submitted_at')->latest('id'), 'admin.finance.refunds.show', $data);
     }
 
     public function verify(Request $request, StaffRefundReceipt $receipt)
@@ -85,14 +98,14 @@ class RefundController extends Controller
         $data['currency'] = strtoupper($data['currency']);
         $this->refunds->verifyReceipt($receipt, $request->user(), $data + ['receipt_number' => null, 'tax' => null], $data['reason']);
 
-        return back()->with('success', 'Receipt checked.');
+        return back()->with('record_tab', 'receipts')->with('success', 'Receipt checked.');
     }
 
     public function justify(Request $request, StaffRefund $refund)
     {
         $this->refunds->justify($refund, $request->user(), $request->validate(['discrepancy_note' => ['required', 'string', 'max:2000']])['discrepancy_note']);
 
-        return back()->with('success', 'Explanation saved.');
+        return back()->with('record_tab', 'receipts')->with('success', 'Explanation saved.');
     }
 
     public function pay(Request $request, StaffRefund $refund)
@@ -112,7 +125,7 @@ class RefundController extends Controller
             throw $e;
         }
 
-        return back()->with('success', "Payment recorded on voucher {$voucher->voucher_number}.");
+        return back()->with('record_tab', 'payment')->with('success', "Payment recorded on voucher {$voucher->voucher_number}.");
     }
 
     public function reverse(Request $request, PaymentVoucher $voucher)
@@ -120,7 +133,7 @@ class RefundController extends Controller
         abort_unless($voucher->staff_refund_id, 404);
         $this->refunds->reverse($voucher, $request->user(), $request->validate(['reason' => ['required', 'string', 'max:500']])['reason']);
 
-        return back()->with('success', "Payment {$voucher->voucher_number} reversed. The claim is waiting for payment again.");
+        return back()->with('record_tab', 'payment')->with('success', "Payment {$voucher->voucher_number} reversed. The claim is waiting for payment again.");
     }
 
     private function visible()

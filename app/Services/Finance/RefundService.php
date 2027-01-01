@@ -4,6 +4,7 @@ namespace App\Services\Finance;
 
 use App\Jobs\ReadRefundReceipt;
 use App\Models\PaymentVoucher;
+use App\Models\Project;
 use App\Models\StaffRefund;
 use App\Models\StaffRefundReceipt;
 use App\Models\User;
@@ -33,6 +34,7 @@ class RefundService
         return [
             'purpose' => ['required', 'string', 'max:2000'],
             'activity_id' => ['nullable', 'exists:activities,id'],
+            'programme_id' => ['nullable', 'exists:programmes,id'],
             'project_id' => ['nullable', 'exists:projects,id'],
             'budget_line_id' => ['nullable', 'exists:budget_lines,id'],
             'cost_centre' => ['nullable', 'string', 'max:100'],
@@ -56,6 +58,12 @@ class RefundService
         return ['items.*.amount.regex' => 'Enter each amount as a number with at most two decimals.', 'amount_requested.regex' => 'Enter the amount as a number with at most two decimals.', 'items.required' => 'Add at least one expense.'];
     }
 
+    /** Plain names for the fields, so a message never says "items.1.amount". */
+    public static function attributes(): array
+    {
+        return ['items.*.description' => 'expense description', 'items.*.category' => 'expense category', 'items.*.supplier' => 'paid to', 'items.*.expense_date' => 'expense date', 'items.*.amount' => 'expense amount', 'programme_id' => 'programme', 'project_id' => 'project', 'activity_id' => 'activity', 'budget_line_id' => 'budget line', 'amount_requested' => 'amount to claim'];
+    }
+
     /** Create or change a draft. Totals are worked out here, never taken from the form. */
     public function save(array $data, User $user, ?StaffRefund $refund = null): StaffRefund
     {
@@ -76,6 +84,8 @@ class RefundService
             $attributes = [
                 'staff_number' => $employee?->employee_number, 'staff_name' => $user->name, 'department' => $employee?->department?->name,
                 'purpose' => $data['purpose'], 'activity_id' => $data['activity_id'] ?? null, 'project_id' => $data['project_id'] ?? null,
+                // A project that belongs to a programme decides the programme.
+                'programme_id' => (filled($data['project_id'] ?? null) ? Project::whereKey($data['project_id'])->value('programme_id') : null) ?? $data['programme_id'] ?? null,
                 'budget_line_id' => $data['budget_line_id'] ?? null, 'cost_centre' => $data['cost_centre'] ?? null, 'currency' => strtoupper($data['currency']),
                 'total_spent' => Money::decimal($total), 'amount_requested' => Money::decimal($requested), 'partial_reason' => $requested < $total ? $data['partial_reason'] : null,
                 'payment_method' => $data['payment_method'] ?? null, 'payment_details' => $data['payment_details'] ?? null,

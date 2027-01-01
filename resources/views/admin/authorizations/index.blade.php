@@ -33,11 +33,12 @@
         <td>{{ \App\Services\Finance\AuthorizationQueue::requesterName($row) ?: '-' }}</td>
         <td>{{ \App\Support\Money::show(...$row->terms()) }}</td>
         <td><span class="status-chip {{ $row->authorizationStage() ? 'pending' : 'approved' }}">{{ $row->statusLabel() }}</span></td>
-        <td class="table-actions"><a class="btn {{ $show === 'mine' ? 'btn-primary' : 'btn-outline' }} btn-sm" href="{{ $row->financeUrl() }}">{{ $show === 'mine' ? 'Review' : 'Open' }}</a></td>
+        <td class="table-actions"><a class="btn {{ $show === 'mine' ? 'btn-primary' : 'btn-outline' }} btn-sm" href="{{ $row->financeUrl() }}" @if($row->authorizationKind() === 'refund') data-record-modal-link @endif>{{ $show === 'mine' ? 'Review' : 'Open' }}</a></td>
     </tr>
 @empty
     <tr><td colspan="6"><div class="admin-empty">{{ $show === 'mine' ? 'Nothing is waiting for you.' : 'No requests found.' }}</div></td></tr>
 @endforelse
 </tbody></table></div>
 </div>
+@include('partials.record-modal-host')
 @endsection

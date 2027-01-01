@@ -2,7 +2,7 @@
      without JavaScript the link still opens in a new tab. Add data-file-preview-no-download for
      view-only files and data-file-download-url to point the Download button at a specific URL. --}}
 <style>
-    .fp-modal { position:fixed; inset:0; z-index:2000; display:none; align-items:center; justify-content:center; padding:16px; background:rgba(16,24,40,.6); }
+    .fp-modal { position:fixed; inset:0; z-index:5000; display:none; align-items:center; justify-content:center; padding:16px; background:rgba(16,24,40,.6); }
     .fp-modal.is-open { display:flex; }
     .fp-dialog { display:flex; flex-direction:column; width:min(1200px,100%); height:min(92vh,100%); background:#fff; border-radius:12px; overflow:hidden; box-shadow:0 24px 48px rgba(16,24,40,.3); }
     .fp-head { display:flex; align-items:center; gap:8px; padding:10px 14px; border-bottom:1px solid #e4e7ec; }
@@ -91,7 +91,9 @@
     });
 
     document.addEventListener('keydown', function (event) {
-        if (event.key === 'Escape' && modal.classList.contains('is-open')) close();
-    });
+        if (event.key !== 'Escape' || !modal.classList.contains('is-open')) return;
+        event.stopImmediatePropagation(); // a dialog underneath stays open
+        close();
+    }, true);
 })();
 </script>

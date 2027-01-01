@@ -63,7 +63,7 @@ class ProgrammeController extends Controller
         ]);
     }
 
-    public function create(){ return redirect()->route('admin.programmes.index')->with('open_modal','programme-create'); }
+    public function create(){ return redirect()->route('admin.programmes.index')->with('open_modal','programmeCreate'); }
 
     public function store(Request $request, AuditService $audit)
     {
@@ -78,7 +78,7 @@ class ProgrammeController extends Controller
         return redirect()->route('admin.programmes.index')->with('success','Programme created. Code: '.$programme->code);
     }
 
-    public function edit(Programme $programme){ return redirect()->route('admin.programmes.index')->with('open_modal','programme-'.$programme->id); }
+    public function edit(Programme $programme){ return redirect()->route('admin.programmes.index')->with('open_modal','programme'.$programme->id); }
 
     public function update(Request $request, Programme $programme, AuditService $audit)
     {

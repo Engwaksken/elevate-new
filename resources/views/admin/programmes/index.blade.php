@@ -44,32 +44,10 @@ $bulkTableId = 'programmesTable';
 <div class="admin-pagination">{{ $programmes->links() }}</div>
 </div>
 
-<div class="eh-modal" id="programmeCreate" aria-hidden="true"><div class="eh-modal-dialog eh-modal-lg">
-<div class="eh-modal-header"><div><h2>Add Programme</h2><p>Create a new programme record.</p></div><button type="button" class="eh-modal-close" data-modal-close><i class="fas fa-xmark"></i></button></div>
-<form method="POST" action="{{ route('admin.programmes.store') }}">@csrf
-<div class="eh-modal-body"><div class="modal-grid">
-<div class="form-group full"><label>Name *</label><input name="name" value="{{ old('name') }}" placeholder="e.g. ElevateHer360 Digital Skills Programme" required><small class="form-hint">Required. Use the official programme name.</small></div>
-<div class="form-group"><label>Code</label><input name="code" value="{{ old('code') }}" placeholder="e.g. EH360-2026"><small class="form-hint">Optional. Enter a short unique programme code.</small></div>
-<div class="form-group"><label>Status *</label><select name="status" required>@foreach(['draft','active','completed','on_hold','cancelled'] as $s)<option value="{{ $s }}">{{ ucfirst(str_replace('_',' ',$s)) }}</option>@endforeach</select><small class="form-hint">Required. Select the current programme status.</small></div>
-<div class="form-group"><label>Start Date</label><input type="date" name="start_date"><small class="form-hint">Optional. Choose the programme start date.</small></div>
-<div class="form-group"><label>End Date</label><input type="date" name="end_date"><small class="form-hint">Optional. Must be on or after the start date.</small></div>
-<div class="form-group full"><label>Description</label><textarea name="description" rows="5" placeholder="Describe the programme purpose, target group and scope...">{{ old('description') }}</textarea><small class="form-hint">Optional. Provide a concise programme overview.</small></div>
-</div></div>
-<div class="eh-modal-footer"><button type="button" class="btn btn-outline" data-modal-close>Cancel</button><button class="btn btn-primary">Create Programme</button></div>
-</form></div></div>
+@include('admin.programmes.modal', ['id' => 'programmeCreate', 'programme' => new \App\Models\Programme])
 
 @foreach($programmes as $programme)
-<div class="eh-modal" id="programme{{ $programme->id }}" aria-hidden="true"><div class="eh-modal-dialog eh-modal-lg"><div class="eh-modal-header"><div><h2>Edit Programme</h2><p>{{ $programme->name }}</p></div><button type="button" class="eh-modal-close" data-modal-close><i class="fas fa-xmark"></i></button></div>
-<form method="POST" action="{{ route('admin.programmes.update',$programme) }}">@csrf @method('PUT')
-<div class="eh-modal-body"><div class="modal-grid">
-<div class="form-group full"><label>Name *</label><input name="name" value="{{ $programme->name }}" placeholder="e.g. ElevateHer360 Digital Skills Programme" required><small class="form-hint">Required. Use the official programme name.</small></div>
-<div class="form-group"><label>Code</label><input name="code" value="{{ $programme->code }}" placeholder="e.g. EH360-2026"><small class="form-hint">Optional. Keep this unique.</small></div>
-<div class="form-group"><label>Status *</label><select name="status">@foreach(['draft','active','completed','on_hold','cancelled'] as $s)<option value="{{ $s }}" @selected($programme->status===$s)>{{ ucfirst(str_replace('_',' ',$s)) }}</option>@endforeach</select><small class="form-hint">Required. Select the current programme status.</small></div>
-<div class="form-group"><label>Start Date</label><input type="date" name="start_date" value="{{ optional($programme->start_date)->format('Y-m-d') }}"><small class="form-hint">Optional. Choose the programme start date.</small></div>
-<div class="form-group"><label>End Date</label><input type="date" name="end_date" value="{{ optional($programme->end_date)->format('Y-m-d') }}"><small class="form-hint">Optional. Must be on or after the start date.</small></div>
-<div class="form-group full"><label>Description</label><textarea name="description" rows="5" placeholder="Describe the programme purpose, target group and scope...">{{ $programme->description }}</textarea><small class="form-hint">Optional. Provide a concise programme overview.</small></div>
-</div></div>
-<div class="eh-modal-footer"><button type="button" class="btn btn-outline" data-modal-close>Cancel</button><button class="btn btn-primary">Save Changes</button></div></form></div></div>
+@include('admin.programmes.modal', ['id' => 'programme'.$programme->id])
 <div class="eh-modal" id="programmeDelete{{ $programme->id }}" aria-hidden="true"><div class="eh-modal-dialog eh-modal-sm"><div class="eh-modal-header"><div><h2>Delete Programme?</h2><p>{{ $programme->name }}</p></div><button type="button" class="eh-modal-close" data-modal-close><i class="fas fa-xmark"></i></button></div><div class="eh-modal-body"><p>Delete only if this programme has no dependent records. Otherwise the system will block the deletion.</p></div><div class="eh-modal-footer"><button type="button" class="btn btn-outline" data-modal-close>Cancel</button><form method="POST" action="{{ route('admin.programmes.destroy',$programme) }}">@csrf @method('DELETE')<button class="btn btn-danger">Delete</button></form></div></div></div>
 <div class="eh-modal" id="programmeTargets{{ $programme->id }}" aria-hidden="true"><div class="eh-modal-dialog eh-modal-lg">
 <div class="eh-modal-header"><div><h2>Targets &amp; Progress</h2><p>{{ $programme->name }}</p></div><button type="button" class="eh-modal-close" data-modal-close><i class="fas fa-xmark"></i></button></div>

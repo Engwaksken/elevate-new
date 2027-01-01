@@ -432,6 +432,75 @@ class StaffRefundTest extends TestCase
         $this->actingAs($this->staff)->get(route('admin.finance.refunds.index', ['export' => 'csv']))->assertForbidden();
     }
 
+    // -- Dialogs over the list, and what the money was for ---------------------------------
+
+    public function test_claims_open_over_their_list_and_keep_their_own_address(): void
+    {
+        $refund = $this->draft();
+        $ajax = ['X-Requested-With' => 'XMLHttpRequest', 'Accept' => 'text/html'];
+        foreach ([route('staff.refunds.create') => 'New refund claim', route('staff.refunds.edit', $refund) => 'Edit '.$refund->reference, route('staff.refunds.show', $refund) => 'Delete draft'] as $url => $text) {
+            $this->actingAs($this->staff)->get($url)->assertOk()->assertSee('<h1>My Refunds</h1>', false)->assertSee('data-record-modal ', false)->assertSee($text);
+            $this->get($url.'?modal=1', $ajax)->assertOk()->assertDontSee('<h1>', false)->assertSee('data-record-modal ', false)->assertSee($text);
+        }
+        // The list itself opens nothing, and its page links stay on the list.
+        $this->get(route('staff.refunds.index'))->assertDontSee('id="recordModal"', false)->assertSee('data-record-modal-link', false);
+
+        $refund = $this->submitted();
+        $url = route('admin.finance.refunds.show', $refund);
+        $this->actingAs($this->accountant)->get($url)->assertOk()->assertSee('<h1>Staff refunds</h1>', false)->assertSee('id="recordModal"', false);
+        $this->get($url.'?modal=1', $ajax)->assertOk()->assertDontSee('<h1>', false)->assertSee('Confidential discussion');
+        // Nobody reads a claim through the dialog who could not read it before.
+        $this->actingAs($this->person())->get(route('staff.refunds.show', $refund).'?modal=1', $ajax)->assertForbidden();
+        $this->get($url.'?modal=1', $ajax)->assertForbidden();
+    }
+
+    public function test_the_dialog_opens_on_the_tab_that_needs_attention(): void
+    {
+        $tab = fn (string $name) => 'data-start-tab="'.$name.'"';
+        $refund = $this->draft();
+        // Just saved: receipts come next. Opened again later: the claim itself.
+        $this->actingAs($this->staff)->get(route('staff.refunds.show', $refund))->assertSee($tab('receipts'), false);
+        $this->get(route('staff.refunds.show', $refund))->assertDontSee('data-start-tab', false);
+
+        $this->followingRedirects()->post(route('staff.refunds.receipts.store', $refund), ['receipts' => [$this->png('a.png', 'a')], 'item_ids' => [$refund->items->first()->id]])->assertSee($tab('receipts'), false)->assertSee('Receipt attached.');
+        $this->followingRedirects()->post(route('staff.refunds.receipts.store', $refund), ['receipts' => [$this->png('b.png', 'b')], 'item_ids' => [$refund->items->last()->id]])->assertSee($tab('submit'), false);
+
+        // A mistake on the second tab opens the form there, with everything typed still in it.
+        $data = $this->claimData(['100']);
+        $data['items'][0]['amount'] = 'ten';
+        $this->followingRedirects()->from(route('staff.refunds.create'))->post(route('staff.refunds.store'), $data)
+            ->assertSee('data-error-tab="expenses"', false)->assertSee('Field visit to Gulu')->assertSee('value="ten"', false);
+        $data['items'][0]['amount'] = '';
+        $this->followingRedirects()->from(route('staff.refunds.create'))->post(route('staff.refunds.store'), $data)->assertSee('The expense amount field is required.')->assertDontSee('items.0.amount');
+
+        $refund = $this->submitted();
+        $receipt = $refund->receipts->first();
+        $this->actingAs($this->accountant)->followingRedirects()->from(route('admin.finance.refunds.show', $refund))
+            ->post(route('admin.finance.refunds.receipts.verify', $receipt), ['_receipt' => $receipt->id, '_tab' => 'receipts'])->assertSee($tab('receipts'), false);
+    }
+
+    public function test_a_claim_names_its_programme_and_project(): void
+    {
+        $digital = \App\Models\Programme::create(['name' => 'Digital Skills', 'status' => 'active']);
+        $health = \App\Models\Programme::create(['name' => 'Health', 'status' => 'active']);
+        $project = \App\Models\Project::create(['name' => 'Gulu Hub', 'programme_id' => $digital->id, 'status' => 'active']);
+
+        $alone = $this->draft(null, ['100'], ['programme_id' => $health->id]);
+        $this->assertSame([$health->id, null], [$alone->programme_id, $alone->project_id]);
+        // The project decides, so the two can never disagree.
+        $refund = $this->submitted(null, ['100'], ['programme_id' => $health->id, 'project_id' => $project->id]);
+        $this->assertSame([$digital->id, $project->id], [$refund->programme_id, $refund->project_id]);
+
+        $this->actingAs($this->staff)->get(route('staff.refunds.show', $refund))->assertSee('Gulu Hub, Digital Skills');
+        $this->actingAs($this->accountant)->get(route('admin.finance.refunds.show', $refund))->assertSee('Gulu Hub, Digital Skills');
+        $response = $this->get(route('admin.finance.refunds.index', ['export' => 'csv']));
+        $this->assertStringContainsString('Digital Skills', $response->streamedContent() ?: $response->getContent());
+        $this->actingAs($this->staff)->post(route('staff.refunds.store'), $this->claimData(['100'], ['programme_id' => 999]))->assertSessionHasErrors('programme_id');
+
+        $this->expectException(\LogicException::class);
+        $refund->update(['programme_id' => $health->id]);
+    }
+
     // -- Reading receipts ----------------------------------------------------------------
 
     private function ai(string $provider = 'anthropic', bool $approve = true): void

@@ -25,9 +25,9 @@ class StaffRefund extends Model
     public const CATEGORIES = ['Transport', 'Fuel', 'Accommodation', 'Meals', 'Airtime & internet', 'Stationery & supplies', 'Venue & events', 'Printing', 'Other'];
 
     /** What the claim says. Locked from submission; changing any of it needs a return and a new review. */
-    private const MATERIAL = ['user_id', 'purpose', 'activity_id', 'project_id', 'budget_line_id', 'cost_centre', 'currency', 'total_spent', 'amount_requested', 'partial_reason', 'payment_method', 'payment_details'];
+    private const MATERIAL = ['user_id', 'purpose', 'activity_id', 'programme_id', 'project_id', 'budget_line_id', 'cost_centre', 'currency', 'total_spent', 'amount_requested', 'partial_reason', 'payment_method', 'payment_details'];
 
-    protected $fillable = ['reference', 'user_id', 'staff_number', 'staff_name', 'department', 'purpose', 'activity_id', 'project_id', 'budget_line_id', 'cost_centre', 'currency', 'total_spent', 'amount_requested', 'partial_reason', 'payment_method', 'payment_details', 'declared_at', 'status', 'submitted_at'];
+    protected $fillable = ['reference', 'user_id', 'staff_number', 'staff_name', 'department', 'purpose', 'activity_id', 'programme_id', 'project_id', 'budget_line_id', 'cost_centre', 'currency', 'total_spent', 'amount_requested', 'partial_reason', 'payment_method', 'payment_details', 'declared_at', 'status', 'submitted_at'];
 
     protected $attributes = ['status' => 'draft', 'currency' => 'UGX', 'total_spent' => 0, 'amount_requested' => 0, 'paid_amount' => 0, 'terms_version' => 1];
 
@@ -56,6 +56,7 @@ class StaffRefund extends Model
 
     public function user(): BelongsTo { return $this->belongsTo(User::class); }
     public function activity(): BelongsTo { return $this->belongsTo(Activity::class); }
+    public function programme(): BelongsTo { return $this->belongsTo(Programme::class); }
     public function project(): BelongsTo { return $this->belongsTo(Project::class); }
     public function budgetLine(): BelongsTo { return $this->belongsTo(BudgetLine::class); }
     public function items(): HasMany { return $this->hasMany(StaffRefundItem::class)->orderBy('position')->orderBy('id'); }
@@ -70,6 +71,12 @@ class StaffRefund extends Model
     public function statusLabel(): string
     {
         return $this->status === 'authorized' && Money::minor($this->paid_amount) > 0 ? 'Part paid' : (self::STATUS_LABELS[$this->status] ?? $this->status);
+    }
+
+    /** What the money was for: activity, project and programme. */
+    public function workLabel(): ?string
+    {
+        return collect([$this->activity?->title, $this->project?->name, $this->programme?->name])->filter()->unique()->implode(', ') ?: null;
     }
 
     public function outstandingMinor(): int
@@ -115,6 +122,8 @@ class StaffRefund extends Model
             (string) $this->payment_method, (string) $this->payment_details,
             $this->items()->get()->map(fn ($i) => [$i->description, $i->category, $i->supplier, $i->expense_date->toDateString(), self::decimalText($i->amount)])->all(),
             $this->receipts()->pluck('sha256')->all(),
+            // Only when given, so claims authorized before this field existed still match.
+            ...($this->programme_id ? ['programme:'.$this->programme_id] : []),
         ];
     }
 }

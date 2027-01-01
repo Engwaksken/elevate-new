@@ -10,10 +10,10 @@
     </x-form-tabs>
 
     `fields` lists the input names in each tab; the first tab holding a Laravel validation error is
-    opened automatically. Behaviour (keyboard, URL hash, browser validation) lives in
+    opened automatically. `active` names the tab to open first instead. Behaviour (keyboard, URL hash, browser validation) lives in
     partials/form-tabs-assets, which both layouts include.
 --}}
-@props(['id', 'tabs' => [], 'label' => 'Form sections'])
+@props(['id', 'tabs' => [], 'label' => 'Form sections', 'active' => null])
 @php
     $formTabsErrorKeys = [];
     foreach ($tabs as $formTabKey => $formTab) {
@@ -24,9 +24,10 @@
             }
         }
     }
-    $formTabsActive = $formTabsErrorKeys[0] ?? array_key_first($tabs);
+    $active = isset($tabs[$active]) ? $active : null;
+    $formTabsActive = $active ?? $formTabsErrorKeys[0] ?? array_key_first($tabs);
 @endphp
-<div {{ $attributes->merge(['class' => 'eh-tabs form-tabs']) }} id="{{ $id }}" data-form-tabs @if($formTabsErrorKeys) data-error-tab="{{ $formTabsErrorKeys[0] }}" @endif>
+<div {{ $attributes->merge(['class' => 'eh-tabs form-tabs']) }} id="{{ $id }}" data-form-tabs @if($formTabsErrorKeys) data-error-tab="{{ $formTabsErrorKeys[0] }}" @endif @if($active) data-start-tab="{{ $active }}" @endif>
     <div class="eh-tab-nav form-tabs__nav" role="tablist" aria-label="{{ $label }}">
         @foreach($tabs as $key => $tab)
             @php($isActive = $key === $formTabsActive)

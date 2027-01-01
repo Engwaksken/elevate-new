@@ -6,6 +6,7 @@ use App\Http\Controllers\Concerns\ExportsTables;
 use App\Http\Controllers\Controller;
 use App\Models\Activity;
 use App\Models\PaymentVoucher;
+use App\Models\Programme;
 use App\Models\Project;
 use App\Models\StaffRefund;
 use App\Models\StaffRefundReceipt;
@@ -25,8 +26,7 @@ class StaffRefundController extends Controller
 
     public function index(Request $request)
     {
-        $mine = fn () => StaffRefund::where('user_id', $request->user()->id);
-        $query = $mine()->withCount('receipts')->latest('id');
+        $query = $this->mine($request)->withCount('receipts')->latest('id');
         if (isset(StaffRefund::STATUS_LABELS[$request->query('status')])) {
             $query->where('status', $request->query('status'));
         }
@@ -34,14 +34,24 @@ class StaffRefundController extends Controller
             $query->where(fn ($q) => $q->where('reference', 'like', "%{$search}%")->orWhere('purpose', 'like', "%{$search}%"));
         }
         if ($format = $this->exportFormat($request)) {
-            return $this->exportTable($format, 'My refund claims', $query, [
-                'Reference' => 'reference', 'Purpose' => 'purpose', 'Currency' => 'currency', 'Spent' => 'total_spent', 'Claimed' => 'amount_requested', 'Paid' => 'paid_amount',
+            return $this->exportTable($format, 'My refund claims', $query->with('programme:id,name', 'project:id,name'), [
+                'Reference' => 'reference', 'Purpose' => 'purpose', 'Programme' => 'programme.name', 'Project' => 'project.name', 'Currency' => 'currency', 'Spent' => 'total_spent', 'Claimed' => 'amount_requested', 'Paid' => 'paid_amount',
                 'Status' => fn ($r) => $r->statusLabel(), 'Submitted' => fn ($r) => $r->submitted_at?->format('d M Y'),
             ]);
         }
 
+        return $this->listing($request, $query);
+    }
+
+    /** The list, with one claim open over it when $dialog names a view. */
+    private function listing(Request $request, $query, ?string $dialog = null, array $data = [])
+    {
+        $mine = fn () => $this->mine($request);
+
         return view('staff.refunds.index', [
-            'refunds' => $query->paginate(15)->withQueryString(),
+            'dialog' => $dialog,
+            'dialogData' => $data,
+            'refunds' => $query->paginate(15)->withPath(route('staff.refunds.index'))->withQueryString(),
             'stats' => [
                 'Drafts and returned' => $mine()->whereIn('status', ['draft', 'returned'])->count(),
                 'In progress' => $mine()->whereIn('status', ['submitted', 'finance_reviewed', 'finance_approved'])->count(),
@@ -51,16 +61,29 @@ class StaffRefundController extends Controller
         ]);
     }
 
-    public function create()
+    private function mine(Request $request)
     {
-        return $this->form(new StaffRefund);
+        return StaffRefund::where('user_id', $request->user()->id);
+    }
+
+    /** The dialog alone when the list page asks for it, otherwise the list with the dialog open. */
+    private function dialog(Request $request, string $view, array $data)
+    {
+        return $request->ajax() && $request->boolean('modal')
+            ? view($view, $data)
+            : $this->listing($request, $this->mine($request)->withCount('receipts')->latest('id'), $view, $data);
+    }
+
+    public function create(Request $request)
+    {
+        return $this->form($request, new StaffRefund);
     }
 
     public function store(Request $request)
     {
-        $refund = $this->refunds->save($request->validate(RefundService::rules(), RefundService::messages()), $request->user());
+        $refund = $this->refunds->save($request->validate(RefundService::rules(), RefundService::messages(), RefundService::attributes()), $request->user());
 
-        return redirect()->route('staff.refunds.show', $refund)->with('success', "{$refund->reference} saved. Now attach the receipts and submit it.");
+        return redirect()->route('staff.refunds.show', $refund)->with('record_tab', 'receipts')->with('success', "{$refund->reference} saved. Now attach the receipts and submit it.");
     }
 
     public function edit(Request $request, StaffRefund $refund)
@@ -70,13 +93,13 @@ class StaffRefundController extends Controller
             return redirect()->route('staff.refunds.show', $refund)->with('error', 'A submitted claim cannot be changed unless Finance returns it.');
         }
 
-        return $this->form($refund->load('items'));
+        return $this->form($request, $refund->load('items'));
     }
 
     public function update(Request $request, StaffRefund $refund)
     {
         $this->own($request, $refund);
-        $this->refunds->save($request->validate(RefundService::rules(), RefundService::messages()), $request->user(), $refund);
+        $this->refunds->save($request->validate(RefundService::rules(), RefundService::messages(), RefundService::attributes()), $request->user(), $refund);
 
         return redirect()->route('staff.refunds.show', $refund)->with('success', 'Claim saved.');
     }
@@ -85,8 +108,8 @@ class StaffRefundController extends Controller
     {
         $this->own($request, $refund);
 
-        return view('staff.refunds.show', [
-            'refund' => $refund->load('items.receipts', 'receipts.items', 'activity', 'project', 'budgetLine', 'approvalActions', 'vouchers'),
+        return $this->dialog($request, 'staff.refunds.show', [
+            'refund' => $refund->load('items.receipts', 'receipts.items', 'activity', 'programme', 'project', 'budgetLine', 'approvalActions', 'vouchers'),
             'aiReads' => $reader->available(),
         ]);
     }
@@ -108,7 +131,9 @@ class StaffRefundController extends Controller
         ], ['item_ids.required' => 'Tick the expense(s) this receipt is for.', 'receipts.*.mimes' => 'Attach PDF, JPG or PNG files.', 'receipts.*.mimetypes' => 'Attach PDF, JPG or PNG files.', 'receipts.*.max' => 'Each file must be 10 MB or smaller.', 'receipts.*.uploaded' => 'A file failed to upload. It may be larger than the server allows.']);
         $count = $this->refunds->attach($refund, $request->file('receipts'), $data['item_ids']);
 
-        return back()->with('success', $count === 1 ? 'Receipt attached.' : "{$count} receipts attached.");
+        $ready = $refund->items()->whereDoesntHave('receipts')->doesntExist();
+
+        return redirect()->route('staff.refunds.show', $refund)->with('record_tab', $ready ? 'submit' : 'receipts')->with('success', $count === 1 ? 'Receipt attached.' : "{$count} receipts attached.");
     }
 
     public function detach(Request $request, StaffRefundReceipt $receipt)
@@ -116,7 +141,7 @@ class StaffRefundController extends Controller
         $this->own($request, $receipt->refund);
         $this->refunds->removeReceipt($receipt);
 
-        return back()->with('success', 'Receipt removed.');
+        return redirect()->route('staff.refunds.show', $receipt->staff_refund_id)->with('record_tab', 'receipts')->with('success', 'Receipt removed.');
     }
 
     public function submit(Request $request, StaffRefund $refund)
@@ -153,12 +178,13 @@ class StaffRefundController extends Controller
         return $preview->wantsPreview($request) ? $preview->respond($request, 'local', $path, $name) : Storage::disk('local')->download($path, str_replace(['/', '\\'], '-', $name));
     }
 
-    private function form(StaffRefund $refund)
+    private function form(Request $request, StaffRefund $refund)
     {
-        return view('staff.refunds.form', [
+        return $this->dialog($request, 'staff.refunds.form', [
             'refund' => $refund,
             'activities' => Activity::orderBy('title')->get(['id', 'title', 'activity_code']),
-            'projects' => Project::orderBy('name')->get(['id', 'name', 'code']),
+            'programmes' => Programme::orderBy('name')->get(['id', 'name']),
+            'projects' => Project::orderBy('name')->get(['id', 'name', 'programme_id']),
         ]);
     }
 

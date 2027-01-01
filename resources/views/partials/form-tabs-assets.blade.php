@@ -71,8 +71,9 @@
 
         // Initial tab: a server-side validation error wins, then error markup, then the URL hash.
         var initial = null;
-        if (root.dataset.errorTab) {
-            initial = tabs.filter(function (t) { return t.dataset.formTab === root.dataset.errorTab; })[0] || null;
+        var chosen = root.dataset.startTab || root.dataset.errorTab;
+        if (chosen) {
+            initial = tabs.filter(function (t) { return t.dataset.formTab === chosen; })[0] || null;
         }
         if (!initial) {
             tabs.some(function (t) {
