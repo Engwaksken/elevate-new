@@ -276,6 +276,30 @@ class StaffAttendanceTest extends TestCase
         $this->assertSame('attended', $this->day('2026-06-01', $bea)['status']);
     }
 
+    public function test_numbers_are_suggested_by_name_and_matched_together(): void
+    {
+        $bea = $this->employee('Bea Mary Sample');
+        $cat = $this->employee('Cat Sample');
+        $this->employee('Dan Twin');
+        $this->employee('Dan Twin');
+        $line = fn ($number, $name) => "$number,$name,2026-06-01 08:00:00,In";
+        // Names the other way round, an extra name, two people with one name, one word only, and somebody who already has a number.
+        $this->import([$line(5, 'SAMPLE Bea'), $line(6, 'Sample Cat'), $line(7, 'Twin Dan'), $line(8, 'Sample'), $line(9, 'Example Ann')]);
+        $page = $this->get(route('admin.hr.attendance.numbers'))->assertOk()->assertSee('2 of 5 filled in');
+        $this->assertEquals([5 => $bea->id, 6 => $cat->id], $page->viewData('suggested'));
+
+        $send = fn (array $people) => $this->post(route('admin.hr.attendance.numbers.match-all'), ['matches' => array_map(fn ($n, $id) => ['device_user_id' => (string) $n, 'employee_id' => $id], array_keys($people), $people)]);
+        $send([5 => $bea->id, 6 => $bea->id])->assertSessionHasErrors();
+        $send([5 => null])->assertSessionHasErrors('matches');
+        $send([5 => $bea->id, 1001 => $cat->id])->assertSessionHasErrors('device_user_id');
+        $this->assertSame(1, AttendanceIdentity::count());
+
+        $send([5 => $bea->id, 6 => $cat->id, 7 => null])->assertSessionHasNoErrors();
+        $this->assertSame([$bea->id, $cat->id], AttendancePunch::whereNotNull('employee_id')->orderBy('device_user_id')->pluck('employee_id')->all());
+        $this->assertSame(3, AttendancePunch::whereNull('employee_id')->count());
+        $this->actingAs($this->person())->post(route('admin.hr.attendance.numbers.match-all'), [])->assertForbidden();
+    }
+
     public function test_each_kind_of_day_is_recognised(): void
     {
         app(LeaveSettings::class)->addHoliday('2026-06-03', 'Martyrs Day');

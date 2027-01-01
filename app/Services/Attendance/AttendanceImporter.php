@@ -202,6 +202,43 @@ class AttendanceImporter
         });
     }
 
+    /**
+     * Whose number each one probably is, going by the name in the file. The order of the names does not matter, and one side may
+     * have an extra name. Only a clear answer is given: one person fits, no other number fits them, and they have no number yet.
+     *
+     * @param  array<int|string, string>  $names  number => name in the file
+     * @return array<int|string, int> number => employee id
+     */
+    public function suggestPeople(array $names, Collection $employees): array
+    {
+        $words = fn (?string $name) => array_values(array_unique(preg_split('/[^\p{L}\p{N}]+/u', mb_strtolower((string) $name), -1, PREG_SPLIT_NO_EMPTY)));
+        $taken = AttendanceIdentity::whereNull('ends_on')->pluck('employee_id')->all();
+        $people = $employees->mapWithKeys(fn ($e) => [$e->id => $words($e->user?->name)]);
+        $found = [];
+        foreach ($names as $number => $name) {
+            $file = $words($name);
+            $fits = $people->filter(fn ($own) => min(count($own), count($file)) >= 2 && count(array_intersect($own, $file)) === min(count($own), count($file)));
+            if ($fits->count() === 1) {
+                $found[$number] = $fits->keys()->first();
+            }
+        }
+        $times = array_count_values($found);
+
+        return array_filter($found, fn ($id) => $times[$id] === 1 && ! in_array($id, $taken, true));
+    }
+
+    /** @param array<int|string, int|string> $people number => employee id. All of them or none. */
+    public function matchMany(array $people, User $user): void
+    {
+        DB::transaction(function () use ($people, $user) {
+            foreach ($people as $number => $employeeId) {
+                // A number somebody else had before belongs to the new person from the day after.
+                $last = AttendanceIdentity::where('device_user_id', (string) $number)->whereNotNull('ends_on')->max('ends_on');
+                $this->match((string) $number, (int) $employeeId, $last ? CarbonImmutable::parse($last)->addDay()->toDateString() : null, $user);
+            }
+        });
+    }
+
     /** End a match (the number goes to somebody else) or, without a date, undo one made by mistake. */
     public function unmatch(AttendanceIdentity $identity, ?string $lastDay): void
     {

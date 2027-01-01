@@ -2225,6 +2225,7 @@ Route::prefix('admin/hr/attendance')->name('admin.hr.attendance.')->middleware([
         Route::delete('/imports/{import}', 'destroy')->name('imports.destroy');
         Route::get('/numbers', 'numbers')->name('numbers');
         Route::post('/numbers', 'match')->name('numbers.match');
+        Route::post('/numbers/all', 'matchAll')->name('numbers.match-all');
         Route::delete('/numbers/{identity}', 'unmatch')->name('numbers.unmatch');
     });
     Route::controller(\App\Http\Controllers\Admin\HR\AttendanceSettingsController::class)->prefix('settings')->group(function () {

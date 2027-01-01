@@ -103,7 +103,7 @@ class AttendanceImportController extends Controller
         $names = AttendanceImportRow::whereIn('device_user_id', $unmatched->pluck('device_user_id'))->whereNotNull('person_name')->orderBy('id')->pluck('person_name', 'device_user_id');
 
         return view('admin.hr.attendance.numbers', [
-            'unmatched' => $unmatched, 'names' => $names,
+            'unmatched' => $unmatched, 'names' => $names, 'suggested' => $this->importer->suggestPeople($names->all(), $this->employees()),
             'identities' => AttendanceIdentity::with('employee.user:id,name')->when(trim((string) $request->query('search')), fn ($q, $s) => $q->where(fn ($q) => $q->where('device_user_id', 'like', "%{$s}%")->orWhereHas('employee.user', fn ($u) => $u->where('name', 'like', "%{$s}%"))))->orderBy('device_user_id')->paginate(30)->withQueryString(),
             'employees' => $this->employees(),
         ]);
@@ -116,6 +116,23 @@ class AttendanceImportController extends Controller
         $this->importer->match(trim($data['device_user_id']), (int) $data['employee_id'], $data['starts_on'] ?? null, $request->user());
 
         return back()->with('success', 'Number '.$data['device_user_id'].' was matched.');
+    }
+
+    /** Several numbers at once, from the list of numbers that belong to nobody yet. */
+    public function matchAll(Request $request)
+    {
+        $this->authorise($request);
+        $data = $request->validate([
+            'matches' => ['required', 'array', 'max:500'], 'matches.*.device_user_id' => ['required', 'string', 'max:64', 'distinct'],
+            'matches.*.employee_id' => ['nullable', 'integer', 'distinct', 'exists:employees,id'],
+        ], ['matches.*.employee_id.distinct' => 'The same staff member is chosen for two numbers. Match the second number on its own if they really have two.']);
+        $chosen = array_filter($data['matches'], fn ($m) => filled($m['employee_id'] ?? null));
+        if (! $chosen) {
+            return back()->withErrors(['matches' => 'Choose a staff member for at least one number.']);
+        }
+        $this->importer->matchMany(array_column($chosen, 'employee_id', 'device_user_id'), $request->user());
+
+        return back()->with('success', count($chosen).' number(s) matched. Their clock times now count.');
     }
 
     public function unmatch(Request $request, AttendanceIdentity $identity)
