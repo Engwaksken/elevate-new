@@ -28,16 +28,17 @@
     <button class="btn btn-primary btn-sm">Apply</button><a href="{{ route('admin.hr.attendance.reports.show', $report) }}" class="btn btn-outline btn-sm">Reset</a>
 </form>
 <div class="admin-table-wrap"><table class="admin-table">
-<thead><tr><th>Staff member</th><th>Scheduled</th><th>Attended</th><th>Not attended</th><th>Approved absence</th><th>Unresolved</th><th>Late</th><th>Left early</th><th>Hours</th><th>Attendance</th><th>Result</th></tr></thead>
+<thead><tr><th class="row-no">No.</th><th>Staff member</th><th>Scheduled</th><th>Attended</th><th>Not attended</th><th>Approved absence</th><th>Unresolved</th><th>Late</th><th>Left early</th><th>Hours</th><th>Attendance</th><th>Result</th></tr></thead>
 <tbody>
 @forelse($lines as $line)
     <tr>
+        <td>{{ $lines->firstItem() + $loop->index }}</td>
         <td><a href="{{ route('admin.hr.attendance.person', ['employee' => $line->employee_id, 'month' => $report->period_start->format('Y-m')]) }}"><strong>{{ $line->name }}</strong></a><small class="admin-cell-hint">{{ $line->department }}</small></td>
         <td>{{ $line->scheduled_days }}</td><td>{{ $line->attended_days }}</td><td>{{ $line->absent_days }}</td><td>{{ $line->approved_days }}</td><td>{{ $line->unresolved_days }}</td><td>{{ $line->late_days }}</td><td>{{ $line->early_days }}</td><td>{{ $line->hours() }}</td>
         <td>{{ $line->result() }}</td><td><span class="status-chip {{ $chip[$line->outcome] }}">{{ \App\Models\AttendanceReportLine::OUTCOMES[$line->outcome] }}</span></td>
     </tr>
 @empty
-    <tr><td colspan="11"><div class="admin-empty">Nobody found.</div></td></tr>
+    <tr><td colspan="12"><div class="admin-empty">Nobody found.</div></td></tr>
 @endforelse
 </tbody></table></div>
 <div class="admin-pagination">{{ $lines->links() }}</div>
@@ -48,9 +49,9 @@
 </tbody></table></div></section>
 @if($manages && $advisories->isNotEmpty())
 <section class="admin-panel"><div class="admin-panel-head"><div><h2>Messages</h2><p>For staff below {{ $target }}%. They are sent when you release the report.</p></div></div>
-<div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Staff member</th><th>Status</th><th>Sent</th><th>Read</th><th class="table-actions">Action</th></tr></thead><tbody>
+<div class="admin-table-wrap"><table class="admin-table"><thead><tr><th class="row-no">No.</th><th>Staff member</th><th>Status</th><th>Sent</th><th>Read</th><th class="table-actions">Action</th></tr></thead><tbody>
 @foreach($advisories as $a)<tr>
-    <td>{{ $a->employee?->user?->name }}@if($a->previous_id)<small class="admin-cell-hint">Replaces an earlier message</small>@endif</td>
+    <td>{{ $loop->iteration }}</td><td>{{ $a->employee?->user?->name }}@if($a->previous_id)<small class="admin-cell-hint">Replaces an earlier message</small>@endif</td>
     <td><span class="status-chip {{ $aChip[$a->status] ?? 'draft' }}">{{ \App\Models\AttendanceAdvisory::STATUS_LABELS[$a->status] }}</span>@if($a->note)<small class="admin-cell-hint">{{ $a->note }}</small>@endif</td>
     <td>{{ $a->sent_at?->format('d M Y H:i') ?? '-' }}</td><td>{{ $a->read_at?->format('d M Y H:i') ?? '-' }}</td>
     <td class="table-actions"><button type="button" class="btn btn-outline btn-sm" data-modal-open="message{{ $a->id }}">Open</button></td></tr>@endforeach

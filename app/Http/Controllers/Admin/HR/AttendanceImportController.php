@@ -125,10 +125,12 @@ class AttendanceImportController extends Controller
         $this->authorise($request);
         $unmatched = AttendancePunch::whereNull('employee_id')->selectRaw('device_user_id, count(*) as times, min(punched_at) as first_at, max(punched_at) as last_at')->groupBy('device_user_id')->orderBy('device_user_id')->get();
         $names = AttendanceImportRow::whereIn('device_user_id', $unmatched->pluck('device_user_id'))->whereNotNull('person_name')->orderBy('id')->pluck('person_name', 'device_user_id');
+        // By name; numbers without a name come last.
+        $unmatched = $unmatched->sortBy(fn ($u) => [isset($names[$u->device_user_id]) ? 0 : 1, mb_strtolower($names[$u->device_user_id] ?? ''), $u->device_user_id])->values();
 
         return view('admin.hr.attendance.numbers', [
             'unmatched' => $unmatched, 'names' => $names, 'suggested' => $this->importer->suggestPeople($names->all(), $this->employees()),
-            'identities' => AttendanceIdentity::with('employee.user:id,name')->when($request->query('show') === 'left', fn ($q) => $q->whereHas('employee', fn ($e) => $e->where('status', 'exited')))->when(trim((string) $request->query('search')), fn ($q, $s) => $q->where(fn ($q) => $q->where('device_user_id', 'like', "%{$s}%")->orWhereHas('employee.user', fn ($u) => $u->where('name', 'like', "%{$s}%"))))->orderBy('device_user_id')->paginate(30)->withQueryString(),
+            'identities' => AttendanceIdentity::with('employee.user:id,name')->when($request->query('show') === 'left', fn ($q) => $q->whereHas('employee', fn ($e) => $e->where('status', 'exited')))->when(trim((string) $request->query('search')), fn ($q, $s) => $q->where(fn ($q) => $q->where('device_user_id', 'like', "%{$s}%")->orWhereHas('employee.user', fn ($u) => $u->where('name', 'like', "%{$s}%"))))->orderBy(Employee::nameOf('attendance_identities.employee_id'))->orderBy('device_user_id')->paginate(30)->withQueryString(),
             'employees' => $this->employees(), 'manages' => AttendanceAccess::manages($request->user()),
         ]);
     }

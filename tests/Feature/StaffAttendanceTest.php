@@ -585,6 +585,28 @@ class StaffAttendanceTest extends TestCase
         $this->assertSame(10, AttendancePunch::where('employee_id', $this->ann->id)->count());
     }
 
+    public function test_staff_lists_are_by_name_and_numbered(): void
+    {
+        $zoe = $this->employee('Zoe Last', '0001');
+        $bea = $this->employee('Bea Middle', '2000');
+        $this->import([...$this->rows('1001', ['2026-06-01']), '5,Yan Nobody,2026-06-01 08:00:00,In', '6,Abe Nobody,2026-06-01 08:00:00,In']);
+        $this->actingAs($this->hr)->get(route('admin.hr.attendance.numbers'))->assertOk()
+            ->assertSeeInOrder(['<td>1</td><td>Abe Nobody', '<td>2</td><td>Yan Nobody', '<td>1</td><td>Ann Example', '<td>2</td><td>Bea Middle', '<td>3</td><td>Zoe Last'], false);
+
+        foreach ([$zoe, $this->ann, $bea] as $e) {
+            \App\Models\AttendanceCorrection::create(['employee_id' => $e->id, 'date' => '2026-06-01', 'kind' => 'present', 'reason' => 'Device was off', 'status' => 'pending']);
+        }
+        $this->get(route('admin.hr.attendance.corrections'))->assertOk()->assertSeeInOrder(['<td>1</td>', 'Ann Example', '<td>2</td>', 'Bea Middle', '<td>3</td>', 'Zoe Last'], false);
+        $this->get(route('admin.hr.attendance.settings'))->assertOk();
+
+        $this->post(route('admin.hr.attendance.reports.prepare'), ['type' => 'weekly', 'date' => '2026-06-01'])->assertSessionHasNoErrors();
+        $report = AttendanceReport::sole();
+        $this->get(route('admin.hr.attendance.reports.show', $report))->assertOk()->assertSeeInOrder(['<td>1</td>', 'Ann Example', '<td>2</td>', 'Bea Middle'], false);
+        $csv = $this->get(route('admin.hr.attendance.reports.show', [$report, 'export' => 'csv']))->assertOk();
+        $text = $csv->baseResponse instanceof \Symfony\Component\HttpFoundation\StreamedResponse || $csv->baseResponse instanceof \Symfony\Component\HttpFoundation\BinaryFileResponse ? $csv->streamedContent() : $csv->getContent();
+        $this->assertMatchesRegularExpression('/^"?1"?,"?Ann Example.*^"?2"?,"?Bea Middle.*^"?3"?,"?Zoe Last/ms', $text);
+    }
+
     public function test_everyone_sees_only_what_they_may(): void
     {
         $supervisor = $this->person();

@@ -65,8 +65,10 @@ class AttendanceController extends Controller
         $lines = $base()->orderBy('name')->when(trim((string) $request->query('search')), fn ($q, $s) => $q->where(fn ($q) => $q->where('name', 'like', "%{$s}%")->orWhere('employee_number', 'like', "%{$s}%")))
             ->when($request->query('department'), fn ($q, $d) => $q->where('department', $d))->when(isset(AttendanceReportLine::OUTCOMES[$request->query('outcome')]), fn ($q) => $q->where('outcome', $request->query('outcome')));
         if ($format = $this->exportFormat($request)) {
+            $no = 0;
+
             return $this->exportTable($format, 'Attendance '.$report->period().' version '.$report->version, $lines, [
-                'Name' => 'name', 'Staff number' => 'employee_number', 'Department' => 'department', 'Scheduled days' => 'scheduled_days', 'Attended' => 'attended_days', 'Not attended' => 'absent_days', 'Approved absence' => 'approved_days', 'Unresolved' => 'unresolved_days',
+                'No.' => function () use (&$no) { return ++$no; }, 'Name' => 'name', 'Staff number' => 'employee_number', 'Department' => 'department', 'Scheduled days' => 'scheduled_days', 'Attended' => 'attended_days', 'Not attended' => 'absent_days', 'Approved absence' => 'approved_days', 'Unresolved' => 'unresolved_days',
                 'Late' => 'late_days', 'Left early' => 'early_days', 'Missing clock times' => 'missing_punches', 'Hours worked' => fn ($l) => $l->hours(), 'Attendance' => fn ($l) => $l->result(), 'Result' => fn ($l) => AttendanceReportLine::OUTCOMES[$l->outcome],
             ], ['Report' => AttendanceReport::STATUS_LABELS[$report->status], 'Target' => $report->target.'%'] + array_filter($request->only(['department', 'outcome', 'search'])));
         }
@@ -77,7 +79,7 @@ class AttendanceController extends Controller
             'report' => $report->load('verifier:id,name', 'releaser:id,name'), 'lines' => $lines->paginate(50)->withQueryString(), 'manages' => $manages,
             'departments' => $all->groupBy(fn ($l) => $l->department ?: 'No department')->sortKeys(), 'outcomes' => $all->countBy('outcome'), 'unresolved' => $all->sum('unresolved_days'),
             'outOfDate' => $manages && $report->status === 'draft' && $this->reports->outOfDate($report),
-            'advisories' => $manages ? $report->advisories()->with('employee.user:id,name', 'previous')->get() : collect(),
+            'advisories' => $manages ? $report->advisories()->with('employee.user:id,name', 'previous')->get()->sortBy('employee.user.name', SORT_NATURAL | SORT_FLAG_CASE)->values() : collect(),
         ]);
     }
 
@@ -138,7 +140,7 @@ class AttendanceController extends Controller
         $this->authoriseManager($request);
         $status = in_array($request->query('status'), ['accepted', 'declined', 'all'], true) ? $request->query('status') : 'pending';
 
-        return view('admin.hr.attendance.corrections', ['status' => $status, 'corrections' => AttendanceCorrection::with('employee.user:id,name', 'decider:id,name')->when($status !== 'all', fn ($q) => $q->where('status', $status))->orderByDesc('id')->paginate(30)->withQueryString()]);
+        return view('admin.hr.attendance.corrections', ['status' => $status, 'corrections' => AttendanceCorrection::with('employee.user:id,name', 'decider:id,name')->when($status !== 'all', fn ($q) => $q->where('status', $status))->orderBy(Employee::nameOf('attendance_corrections.employee_id'))->orderByDesc('date')->orderByDesc('id')->paginate(30)->withQueryString()]);
     }
 
     public function decide(Request $request, AttendanceCorrection $correction, AttendanceDays $days)

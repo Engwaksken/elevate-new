@@ -25,7 +25,7 @@ class AttendanceSettingsController extends Controller
 
         return view('admin.hr.attendance.settings', [
             'settings' => $this->settings, 'default' => $this->settings->defaultSchedule(), 'schedules' => AttendanceSchedule::withCount('assignments')->orderByDesc('is_default')->orderBy('name')->get(),
-            'assignments' => AttendanceScheduleAssignment::with('employee.user:id,name', 'schedule')->orderByDesc('starts_on')->paginate(30),
+            'assignments' => AttendanceScheduleAssignment::with('employee.user:id,name', 'schedule')->orderBy(Employee::nameOf('attendance_schedule_assignments.employee_id'))->orderByDesc('starts_on')->paginate(30),
             'employees' => Employee::with('user:id,name')->whereHas('user')->where(fn ($q) => $q->whereNull('status')->orWhere('status', '!=', 'exited'))->get()->sortBy('user.name', SORT_NATURAL | SORT_FLAG_CASE),
         ]);
     }

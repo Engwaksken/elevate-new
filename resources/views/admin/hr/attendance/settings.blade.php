@@ -21,9 +21,9 @@ $summary = fn ($s) => $s->days ? collect($s->days)->map(fn ($h, $d) => substr($w
 </tbody></table></div></section>
 @if($schedules->isNotEmpty())
 <section class="admin-panel"><div class="admin-panel-head"><div><h2>Staff with their own hours</h2></div><button type="button" class="btn btn-primary btn-sm" data-modal-open="hours-give">Give hours</button></div>
-<div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Staff member</th><th>Working hours</th><th>From</th><th class="table-actions">Action</th></tr></thead><tbody>
-@forelse($assignments as $a)<tr><td>{{ $a->employee?->user?->name }}</td><td>{{ $a->schedule?->name }}</td><td>{{ $a->starts_on->format('d M Y') }}</td><td class="table-actions"><form method="POST" action="{{ route('admin.hr.attendance.settings.unassign', $a) }}">@csrf @method('DELETE')<button class="btn btn-outline btn-sm">Remove</button></form></td></tr>
-@empty<tr><td colspan="4"><div class="admin-empty">Everyone follows the default.</div></td></tr>@endforelse
+<div class="admin-table-wrap"><table class="admin-table"><thead><tr><th class="row-no">No.</th><th>Staff member</th><th>Working hours</th><th>From</th><th class="table-actions">Action</th></tr></thead><tbody>
+@forelse($assignments as $a)<tr><td>{{ $assignments->firstItem() + $loop->index }}</td><td>{{ $a->employee?->user?->name }}</td><td>{{ $a->schedule?->name }}</td><td>{{ $a->starts_on->format('d M Y') }}</td><td class="table-actions"><form method="POST" action="{{ route('admin.hr.attendance.settings.unassign', $a) }}">@csrf @method('DELETE')<button class="btn btn-outline btn-sm">Remove</button></form></td></tr>
+@empty<tr><td colspan="5"><div class="admin-empty">Everyone follows the default.</div></td></tr>@endforelse
 </tbody></table></div><div class="admin-pagination">{{ $assignments->links() }}</div></section>
 <div class="eh-modal" id="hours-give" aria-hidden="true"><div class="eh-modal-dialog"><div class="eh-modal-header"><div><h2>Give working hours</h2></div><button type="button" class="eh-modal-close" data-modal-close aria-label="Close"><i class="fas fa-xmark" aria-hidden="true"></i></button></div>
 <form method="POST" action="{{ route('admin.hr.attendance.settings.assign') }}">@csrf<div class="eh-modal-body"><div class="modal-grid">

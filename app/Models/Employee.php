@@ -5,6 +5,8 @@ class Employee extends Model
 {
     protected $fillable=['user_id','employee_number','department_id','position_id','supervisor_user_id','employment_type','work_location','start_date','probation_end_date','status','emergency_contact_name','emergency_contact_phone'];
     protected $casts=['start_date'=>'date','probation_end_date'=>'date'];
+    /** For ordering a list by staff name: the name of the employee whose id is in the given column. */
+    public static function nameOf(string $column){ return User::select('users.name')->join('employees','employees.user_id','=','users.id')->whereColumn('employees.id',$column)->limit(1); }
     public function user(){ return $this->belongsTo(User::class); }
     /** Recorded on the person's profile (shared with Users and My Profile). */
     public function gender(): ?string { return $this->user?->profile?->gender; }
