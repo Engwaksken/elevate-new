@@ -205,6 +205,9 @@ class AttendanceImporter
             }
             // Both times of a row belong to the day it starts on, also when the clock-out is after midnight.
             $day = substr($at, 0, 10);
+            if ((int) substr($at, 11, 2) < AttendanceCalculator::NIGHT_ENDS && $row->punches[0]['direction'] !== 'in') {
+                $day = CarbonImmutable::parse($day)->subDay()->toDateString(); // left after midnight
+            }
             $number = (string) $row->device_user_id;
             $owner = self::owner($identities->get($number), $at);
             $key = $owner ? 'staff'.$owner : 'number'.$number;
@@ -216,6 +219,8 @@ class AttendanceImporter
             ksort($person['days']);
             $person['days'] = array_map(function ($punches) {
                 $punches = collect($punches)->unique('at')->sortBy('at')->values();
+                [$read] = AttendanceCalculator::readLeaving($punches->map(fn ($p) => ['at' => CarbonImmutable::parse($p['at']), 'direction' => $p['direction']])->all());
+                $punches = collect($read)->map(fn ($p) => ['at' => $p['at']->format('Y-m-d H:i:s'), 'direction' => $p['direction']]);
                 $in = $punches->first(fn ($p) => $p['direction'] !== 'out')['at'] ?? null;
                 $out = $punches->last(fn ($p) => $p['direction'] !== 'in')['at'] ?? null;
                 $whole = $in && $out && $out > $in;

@@ -34,12 +34,37 @@ class AttendanceCalculator
 
     private const LATE_MINUTES = 360;
 
+    /** People may come at 06:00 and leave late at night: until this hour a clock time still belongs to the day before. */
+    public const NIGHT_ENDS = 4;
+
+    /** From this hour a lone or second clock-in is somebody leaving: the device often records the last press of the day as a clock-in. */
+    private const LEAVING_FROM = 15;
+
     public function __construct(private AttendanceSettings $settings) {}
 
     /** Exact comparison with whole numbers: 80% of the days is not below 80%. */
     public static function below(int $attended, int $scheduled, int $targetHundredths): bool
     {
         return $scheduled > 0 && $attended * 10000 < $scheduled * $targetHundredths;
+    }
+
+    /**
+     * Reads the last press of a day as leaving when the device recorded no clock-out that day.
+     *
+     * @param  array<int, array{at: CarbonImmutable, direction: ?string}>  $times  in order
+     * @return array{0: array, 1: bool} the times, and whether one was read differently from the device
+     */
+    public static function readLeaving(array $times): array
+    {
+        $last = $times ? $times[count($times) - 1] : null;
+        if (! $last || in_array('out', array_column($times, 'direction'), true) || $last['at']->hour < self::LEAVING_FROM || (count($times) > 1 && $last['direction'] !== 'in')) {
+            return [$times, false];
+        }
+        $leaving = ['at' => $last['at'], 'direction' => 'out'];
+        // Presses within the hour before are the same departure, pressed again.
+        $before = array_values(array_filter(array_slice($times, 0, -1), fn ($t) => $t['at']->diffInMinutes($last['at']) >= 60));
+
+        return [[...$before, $leaving], true];
     }
 
     /** @return array totals, outcome and days, ready for a report line */
@@ -130,7 +155,7 @@ class AttendanceCalculator
         $distance = null;
         foreach ([$at->subDay()->toDateString(), $at->toDateString(), $at->addDay()->toDateString()] as $key) {
             $w = $windows[$key] ?? null;
-            if (! $w || ! $w['start'] || $at->lt($w['start']->subMinutes(self::EARLY_MINUTES)) || $at->gt($w['end']->addMinutes(self::LATE_MINUTES))) {
+            if (! $w || ! $w['start'] || $at->lt($w['start']->subMinutes(self::EARLY_MINUTES)) || $at->gt($w['end']->addMinutes(self::LATE_MINUTES)->max($w['start']->addDay()->setTime(self::NIGHT_ENDS, 0)->subSecond()))) {
                 continue;
             }
             $away = $at->lt($w['start']) ? $at->diffInMinutes($w['start']) : ($at->gt($w['end']) ? $w['end']->diffInMinutes($at) : 0);
@@ -151,6 +176,10 @@ class AttendanceCalculator
             $in = CarbonImmutable::parse($date.' '.$adjustment->start_time);
             $out = CarbonImmutable::parse($date.' '.$adjustment->end_time);
             $times = [['at' => $in, 'direction' => 'in'], ['at' => $out->lte($in) ? $out->addDay() : $out, 'direction' => 'out']];
+        }
+        $read = false;
+        if ($adjustment?->kind !== 'times' && ! ($window['start'] && $window['start']->hour >= 12)) {
+            [$times, $read] = self::readLeaving($times);
         }
         [$in, $out, $worked, $problem] = $this->pair($times);
         $schedule = $window['schedule'];
@@ -173,6 +202,9 @@ class AttendanceCalculator
         };
         if ($problem !== null && $adjustment?->kind !== 'present' && in_array($status, ['missing_punch', 'off', 'holiday'], true)) {
             $notes[] = $problem;
+        }
+        if ($read && in_array($status, ['attended', 'short', 'missing_punch'], true) && $adjustment?->kind !== 'present') {
+            $notes[] = 'The device recorded the last press as a clock-in; it is read as leaving.';
         }
         if ($facts['leave'] && $times !== [] && $status === 'leave') {
             $notes[] = 'Clocked while on approved leave.';

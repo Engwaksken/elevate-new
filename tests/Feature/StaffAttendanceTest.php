@@ -299,6 +299,30 @@ class StaffAttendanceTest extends TestCase
         $this->actingAs($this->person())->get(route('admin.hr.attendance.summary'))->assertForbidden();
     }
 
+    public function test_long_days_and_evening_presses_recorded_as_clock_ins(): void
+    {
+        $line = fn ($at, $way) => "1001,Ann,2026-06-$at,$way";
+        $this->import([
+            $line('15 06:00:00', 'In'), $line('15 23:00:00', 'Out'),
+            $line('16 06:05:00', 'In'), $line('17 00:40:00', 'Out'), // left after midnight
+            $line('17 06:10:00', 'In'), $line('17 22:50:00', 'In'), // leaving recorded as a clock-in
+            $line('18 17:05:00', 'In'), $line('18 17:20:00', 'In'), // only pressed when leaving
+            $line('19 08:00:00', 'In'), $line('19 08:20:00', 'In'), // pressed twice in the morning, never when leaving
+        ]);
+        $day = fn ($d) => array_slice(array_intersect_key($this->day("2026-06-$d"), array_flip(['status', 'in', 'out', 'worked'])), 0);
+        $this->assertSame(['status' => 'attended', 'in' => '06:00', 'out' => '23:00', 'worked' => 1020], $day(15));
+        $this->assertSame(['status' => 'attended', 'in' => '06:05', 'out' => '00:40', 'worked' => 1115], $day(16));
+        $this->assertSame(['status' => 'attended', 'in' => '06:10', 'out' => '22:50', 'worked' => 1000], $day(17));
+        $this->assertSame(['status' => 'missing_punch', 'in' => null, 'out' => '17:20', 'worked' => 0], $day(18));
+        $this->assertSame(['status' => 'missing_punch', 'in' => '08:00', 'out' => null, 'worked' => 0], $day(19));
+        $this->assertStringContainsString('read as leaving', $this->day('2026-06-17')['note']);
+        $this->assertNull($this->day('2026-06-15')['note']);
+
+        // The weekly page reads the same file the same way.
+        $ann = $this->actingAs($this->hr)->get(route('admin.hr.attendance.weekly', ['month' => '2026-06']))->assertOk()->viewData('people')->sole();
+        $this->assertSame([['06:00', '23:00', 1020], ['06:05', '00:40', 1115], ['06:10', '22:50', 1000], [null, '17:20', 0], ['08:00', null, 0]], array_map('array_values', array_values($ann['days'])));
+    }
+
     public function test_a_timecard_uploaded_earlier_is_imported_with_one_button(): void
     {
         $import = app(AttendanceImporter::class)->upload(UploadedFile::fake()->createWithContent('old.csv', $this->timecard('Ann (1001)', ['MON,06/15/2026,8:00 am,4:30 pm,,,'])), $this->hr);
