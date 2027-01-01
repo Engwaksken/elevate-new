@@ -51,3 +51,6 @@ Schedule::command('staff:daily-reminders')->weekdays()->at('07:30')->timezone('A
 
 // Birthday, public holiday and special-day messages: once per person, in batches through the day.
 Schedule::command('greetings:send')->everyFiveMinutes()->timezone('Africa/Kampala')->between('08:00', '20:00')->withoutOverlapping();
+
+// People imported from the old learning site: how to set a password. Sends only after Start is pressed on its page.
+Schedule::command('participants:send-announcement')->everyFiveMinutes()->timezone('Africa/Kampala')->between('08:00', '18:00')->withoutOverlapping();
